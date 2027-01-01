@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.30.1 - 2026-12-31
+
+### Fixes
+
+- On Windows, Agent Tower can now update Antigravity's work plan plugin even if `agy` is running when you open a VS Code window in a trusted workspace or change the token mode. If installation still fails, a warning shows the folder and the error. It appears once in that window, and Agent Tower retries automatically. Previously, an update from 2.28.0 to 2.29.3 with the old background process still running `agy` left Antigravity using the older plugin; Agent Tower logged `EBUSY: resource busy or locked, rename '<folder>' -> '<folder>.<number>.<hex>.old'` once in its output channel and did not retry. See [**When Agent Tower installs the plugin**](docs/antigravity-work-plan.md#when-agent-tower-installs-the-plugin).
+- Scheduled tasks no longer pause because Agent Tower hasn't read the agent's full conversation list, whether the background process has just started (for example, after an update) or the list is unreadable. A prompt task still pauses with `Paused: the conversation is gone` if its conversation is missing from the full list. Commands run on schedule even then; if **Wake when** calls for delivery, Agent Tower drops the result and issues one VS Code warning (or a notice to the supervisor leading the conversation) ending with `The task keeps running; edit it to wake another conversation.` Without a full list, Agent Tower asks the agent to open the conversation and treats it as gone if the agent reports it missing. If the agent can't tell (for example, when Codex channels use more than one `CODEX_HOME`), a failed attempt counts as a failed delivery, and three in a row pause a command task with `Paused: its result could not be delivered three times in a row (...)`. Previously, tasks could pause with `Paused: the conversation is gone` for an existing conversation, causing command tasks to skip a run; a missing conversation stopped command runs until you chose **Resume**. See [**When the conversation cannot take the result**](docs/scheduled-tasks-commands.md#when-the-conversation-cannot-take-the-result).
+- On Codex, OpenCode and Antigravity chat pages, the command box on a permission request card now shows direction-changing, zero width and control characters as codes, each in a thin box. The same codes, including `«U+202E»` for a right-to-left override, appear in other views of the command, in subagents' current and past shell calls and in Codex rows that start with **Command declined by auto-review:**. Previously, some characters were invisible, and a right-to-left override could make part of the command or the whole row read backwards. See [**Permission requests**](docs/chat.md#permission-requests).
+
 ## 2.30.0 - 2026-12-31
 
 ### New

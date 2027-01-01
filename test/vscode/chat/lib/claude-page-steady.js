@@ -50,6 +50,7 @@ const { pointerAway } = require('./pointer-away');
 const TURN = require('../helper/stand-in-turns/claude-page-steady');
 const JW = require('./jump-watch');
 const SB = require('./steady-begun');
+const { sideBarAwayFor } = require('./editor-room');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const CX_FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -669,4 +670,4 @@ async function runOpenCode(t) {
   }
 }
 
-module.exports = { run, runCodex, runOpenCode, summary, judge, lastRowStill, turnEnd, atEnd, sentAtEnd, AFTER_END_MS, FILL_ROOM, startSteady, stopSteady, phaseIs, sendThroughForm, pushPast, takePast, WIDTHS, THEMES, PAST, TURN_PHASES };
+module.exports = { run: sideBarAwayFor(run), runCodex: sideBarAwayFor(runCodex), runOpenCode: sideBarAwayFor(runOpenCode), summary, judge, lastRowStill, turnEnd, atEnd, sentAtEnd, AFTER_END_MS, FILL_ROOM, startSteady, stopSteady, phaseIs, sendThroughForm, pushPast, takePast, WIDTHS, THEMES, PAST, TURN_PHASES };

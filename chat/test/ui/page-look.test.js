@@ -84,7 +84,7 @@ test('a file on a row is named by its name and then its folder', () => {
   assert.deepEqual(P.pathParts('/etc/hosts'), { name: 'hosts', dir: '/etc' });
   assert.deepEqual(P.pathParts('/hosts'), { name: 'hosts', dir: '/' });
   assert.deepEqual(P.pathParts('C:\\work\\a\\b.txt'), { name: 'b.txt', dir: 'C:\\work\\a' });
-  assert.match(PAGE, /put\(entry\.summary, parts \? parts\.name \+ parts\.rest : said\);/);
+  assert.match(PAGE, /put\(entry\.summary, \(ccShell \? commandShown : String\)\(parts \? parts\.name \+ parts\.rest : said\)\);/);
 });
 
 test("a call's input shows a command as typed and one-line arguments as name: value lines, anything else as its JSON", () => {

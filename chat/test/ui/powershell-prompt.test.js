@@ -53,10 +53,10 @@ function fillBox() {
     'the box is marked as PowerShell\'s for a PowerShell command, and unmarked for anything else');
   /* CE is the part that lets a Claude Code command be changed on its card (claude-command-edit.js): none here, so the box
      is filled as on any page. */
-  const run = vmod.runInNewContext(`(function (entry, lines, req, AGENT, window, inFolder, CE) {\n${code}\n})`, {});
+  const run = vmod.runInNewContext(`(function (entry, lines, req, AGENT, window, inFolder, CE, commandShown) {\n${code}\n})`, {});
   return (what, req, decided, agent = 'Claude Code') => {
     const lines = P.requestLines(req, decided);
-    run({ what }, lines, req, agent, { CommandLines: { fill: (box, text) => { box.textContent = text; } } }, (s) => s, null);
+    run({ what }, lines, req, agent, { CommandLines: { fill: (box, text) => { box.textContent = text; } } }, (s) => s, null, (s) => s);
     return what;
   };
 }

@@ -81,6 +81,11 @@
  *                              SHAPES: Codex's thread ids are UUIDs of version 7, where Claude Code's are of version
  *                              4 and OpenCode's start with ses_), so that it is that engine that says it has no record
  *                              of it; to OpenCode when none has.
+ *   absent(id)                 optional: a Promise of whether the engine knows it has no conversation of that id, from
+ *                              where owns() looks for one (Claude Code's transcripts, Antigravity's data folder); false
+ *                              when it has one or cannot tell, as when that place cannot be read. The conversation host
+ *                              asks it of the engine a conversation is opened with when owns() said no
+ *                              (src/agent-host/host.js open, with its engine alone)
  *   listSessions(opts)         Promise of the engine's conversations, each SessionInfo: { id, title, cwd, createdAt,
  *                              lastActiveAt, status: 'working' | 'waiting' | 'idle', waitingFor?: { kind: 'permission' |
  *                              'question', tool, input? }, lastUserAt, lastReplyAt }, times in epoch milliseconds (`input`,
@@ -1747,7 +1752,12 @@ class EngineError extends Error {
      holder; its refusal to rename or delete one carries `engine`, `where` when it can name the holder, and `retryable`
      only while the holder lets go of it. A start or an opening that fails because the agent's own program is not
      installed carries `notInstalled: true` and `engine`, whatever its code ('notFound' for Claude Code's), which a page
-     offers to install it by; the window gets both as they are (src/agent-host/wire.js). */
+     offers to install it by; the window gets both as they are (src/agent-host/wire.js). An opening that fails because
+     the agent has no conversation of that id carries `absent: true`, whatever its code, only where that is known: the
+     conversation host's open() with the engine alone when absent() says so ('notFound'), Codex's when the app-server has
+     no record of the thread and every channel keeps its conversations in one CODEX_HOME, OpenCode's when its whole list
+     of conversations was read without it ('noConversation'). A scheduled task's run takes it for
+     its conversation gone (src/agent-host/schedule-dispatch.js). */
   constructor(code, message) {
     super(message);
     this.name = 'EngineError';

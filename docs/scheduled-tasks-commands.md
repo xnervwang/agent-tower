@@ -272,7 +272,7 @@ Sending the result takes a turn of the conversation and counts toward the [limit
 | It is open in another program, such as a terminal. | Agent Tower tries again a minute later. |
 | No VS Code window is open. The agent needs one to continue the conversation, or you set this task or all tasks to run only while VS Code is open. | Agent Tower tries again when a window connects. |
 | The background process could not load the agent, or the conversation did not take the message. | Agent Tower counts a failed delivery and tries again a minute later. |
-| It is deleted or a temporary conversation waiting to be deleted. | Agent Tower gives up on all the task's waiting results. The task pauses as [a task that sends a prompt](scheduled-tasks-runs.md#when-a-task-pauses-itself) does. |
+| It is deleted or a temporary conversation waiting to be deleted. | Agent Tower drops all pending results for the task and [warns you once](#on-the-tasks-row-and-in-the-run-list). The command keeps running on schedule, but Agent Tower drops results from later runs while the conversation is gone. It checks for the conversation only when it's about to send a result, in that agent's full list of conversations or, without that list, by opening the conversation: the conversation is gone when the agent says it has none of that id. When the agent cannot tell, as Codex cannot while its channels keep conversations in more than one `CODEX_HOME`, the result that was not sent counts as a failed delivery. |
 | Its permission mode lets the agent run more without asking than when you made the task, or its folder is gone or VS Code no longer trusts it. | Agent Tower holds the result and pauses the task. Choose **Resume** to send it. |
 
 If the turn the message starts ends in an error, that also counts as a failed delivery. Three failed deliveries of the same kind in a row pause the task with `Paused: its result could not be delivered three times in a row (...)`. **Resume** starts the count at zero.
@@ -302,7 +302,7 @@ Just before handing over the message, Agent Tower records that it has started se
 
 The first time Agent Tower holds back the same failure, you get a warning, for example `Scheduled task #4 "Nightly build" failed again with the same result, so it no longer wakes "Build triage" until the result changes.`
 
-If Agent Tower gives up on a result, it warns you once, for example `The result of scheduled task #4 "Nightly build" did not reach "Build triage": <reason>.` When a window opens again, the notification counts those runs: `While you were away, scheduled tasks ran 12 times; 2 did not succeed, and the results of 3 runs did not reach their conversation.`
+If Agent Tower gives up on a result, it warns you once, for example `The result of scheduled task #4 "Nightly build" did not reach "Build triage": <reason>.` When a window opens again, the notification counts those runs: `While you were away, scheduled tasks ran 12 times; 2 did not succeed, and the results of 3 runs did not reach their conversation.` If the conversation no longer exists or is temporary and awaiting deletion, the warning ends with `The task keeps running; edit it to wake another conversation.` A supervisor conversation that leads the target receives the same text as a notice. You see the warning in a VS Code window only if no lead accepts it.
 
 ### What reaches the agent
 

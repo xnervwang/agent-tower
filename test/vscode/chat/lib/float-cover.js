@@ -38,6 +38,7 @@ const vm = require(path.join(ROOT, 'chat', 'src', 'ui', 'view-model.js'));
 const { agentPages } = require('./tower-notice-look');
 const SP = require('./screen-px');
 const { helpers } = require('./window');
+const { sideBarAwayFor } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURNS = 30;
@@ -284,4 +285,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, viewOf, readFloat, LAST, ROOM, SHORT };
+module.exports = { run: sideBarAwayFor(run), viewOf, readFloat, LAST, ROOM, SHORT };

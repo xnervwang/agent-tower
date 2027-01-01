@@ -1546,6 +1546,13 @@ function createEngine(ctx = {}) {
     loginArgs: ['auth', 'login'],
     program,
     owns: (id) => SESSION_ID.test(String(id || '')) && (open.has(id) || !!fileOf(id) || !!unsent.get(id)),
+    /* Known to have no conversation `id`: none open or waiting for its first message here, and no transcript in the
+       projects folder of any home, each of which could be read. */
+    absent: async (id) => {
+      if (!SESSION_ID.test(String(id || '')) || open.has(id) || unsent.get(id)) return false;
+      const hs = homes();
+      return hs.length > 0 && hs.every((h) => sessions.rootFolders(sessions.projectsDir(h.env)) !== null) && !located(id);
+    },
     /* opts: { folders, hostPid }, the folders whose conversations to list (without, the most recent anywhere), and the
        extension host of the window the list is for (hostPidsOf). */
     listSessions: async (opts = {}) => {

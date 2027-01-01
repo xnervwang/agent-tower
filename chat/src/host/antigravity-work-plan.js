@@ -12,7 +12,10 @@
  * newer build of Agent Tower put there, or one a build neither newer nor older put there while its window runs, is left
  * in place (plugin.js install), and the log says so once for each such build. The Python files a copy fitted to Python
  * leaves for the conversations agy started before go once none of those can still run (plugin.js settleLegacy), and the
- * log says when.
+ * log says when. An install that fails, as one whose old copy cannot be moved aside or written over while a process holds
+ * it, is said once in the window with its reason, the rest of the pass done all the same; the pass runs again by
+ * itself, retryFirstMs after the first failure and twice as long after each further one, at most RETRY_MOST_MS apart,
+ * until the plugin is in place, and the log says each try.
  *
  * The token mode's Interface features turns the plugin off in its own plugin.json (setLoaded) and leaves UNLOADED_MARKER
  * beside the plans; the first pass in any other mode that finds the marker turns the plugin on again and removes it. A
@@ -48,7 +51,8 @@
  * reader's time zone), engine() (the Antigravity engine as the window sees it, with pluginReview(), or null before
  * the engines are made), engines() (the window's engines, for the first channel and the program of Antigravity's); for
  * tests env, userHome, platform, launcher (the launcher's path, the one in userHome by default), agy (plugin.js
- * install's), everyMs (how long planOn(true) keeps what it found of the plugin), reviewEveryMs (REVIEW_EVERY_MS), now.
+ * install's), install (plugin.js install), everyMs (how long planOn(true) keeps what it found of the plugin),
+ * reviewEveryMs (REVIEW_EVERY_MS), retryFirstMs (RETRY_FIRST_MS), now.
  */
 const fs = require('fs');
 const os = require('os');
@@ -68,6 +72,13 @@ const REPLY_IMAGES = 'agentTower.chat.replyImages';
 const UNLOADED_MARKER = 'unloaded-by-token-mode';
 /* How often agy is asked again whether it loads the plugin, as the row above the plan is read. */
 const REVIEW_EVERY_MS = 60000;
+/* When a pass whose install failed runs again: a minute after the first failure, twice as long after each further one,
+   at most half an hour apart. */
+const RETRY_FIRST_MS = 60000;
+const RETRY_MOST_MS = 30 * 60000;
+/* The warning of an install that failed, once in the window. */
+const installWarning = (dir, why) => `Agent Tower couldn’t update the work plan plugin for Antigravity in ${dir}: ${why}. `
+  + 'Antigravity conversations keep using the copy already there, and Agent Tower will try again automatically.';
 const OPEN_AGY = 'Open Antigravity CLI';
 const REVIEW_NOTICE = Object.freeze({
   title: 'Work plan plugin off in Antigravity',
@@ -83,8 +94,8 @@ const buildText = (b) => [b && b.version ? b.version : 'no version', b && b.inst
   ...(b && b.id ? [`build ${b.id}`] : [])].join(', ');
 
 function createAntigravityWorkPlan({ vscode, storage, log = () => {}, zone = () => '', env = process.env, userHome = os.homedir(),
-  platform = process.platform, launcher = nodeLauncher.launcherPath({ home: userHome, platform }), agy, everyMs, engine = () => null, engines = () => [],
-  reviewEveryMs = REVIEW_EVERY_MS, now = Date.now } = {}) {
+  platform = process.platform, launcher = nodeLauncher.launcherPath({ home: userHome, platform }), agy, install = plugin.install, everyMs, engine = () => null, engines = () => [],
+  reviewEveryMs = REVIEW_EVERY_MS, retryFirstMs = RETRY_FIRST_MS, now = Date.now } = {}) {
   const subs = [];
   const home = plugin.homeIn(env, userHome);
   const state = planOnState.createAntigravityPlanOn({ home: () => home, ...(everyMs !== undefined ? { everyMs } : {}) });
@@ -126,6 +137,23 @@ function createAntigravityWorkPlan({ vscode, storage, log = () => {}, zone = () 
 
   const marker = () => path.join(plugin.planDir(home), UNLOADED_MARKER);
   const agyOpts = agy ? { agy } : {};
+  /* The next pass after an install that failed, and the wait before the one after it. */
+  let retryTimer = null;
+  let retryWait = retryFirstMs;
+  let warnedInstall = false;
+  function installFailed(e) {
+    const why = String((e && e.message) || e);
+    const dir = plugin.pluginDir(home);
+    if (!retryTimer && !disposed) {
+      retryTimer = setTimeout(() => { retryTimer = null; sync(); }, retryWait);
+      if (typeof retryTimer.unref === 'function') retryTimer.unref();
+    }
+    log(`Antigravity work plan: the plugin could not be put in ${dir}: ${why}; tried again in ${Math.round(retryWait / 1000)} s`);
+    retryWait = Math.min(retryWait * 2, RETRY_MOST_MS);
+    if (warnedInstall || disposed) return;
+    warnedInstall = true;
+    Promise.resolve(noticeTime.warning(vscode, installWarning(dir, why))).catch((err) => log(`Antigravity work plan: ${(err && err.message) || err}`));
+  }
 
   /* One pass; a pass already running is waited for rather than run twice. */
   function sync() {
@@ -143,19 +171,26 @@ function createAntigravityWorkPlan({ vscode, storage, log = () => {}, zone = () 
           log('Antigravity work plan: turned off for the token mode Interface features');
         }
       } else if (v.enabled || plugin.status({ home }).ours) {
-        r = await plugin.install({ home, launcher, platform, ...agyOpts });
-        if (r.skipped) tellOnce('foreign', `Antigravity work plan: ${r.path} is another plugin of the same name, so the work plan plugin was not installed`);
-        else if (r.changed) log(`Antigravity work plan: the plugin ${r.version} is in ${r.path} (${r.launcher})${r.fromPython ? ', in place of the copy fitted to Python, whose .py files stay while a conversation agy started before may run them' : ''}`);
-        else if (r.newer) tellOnce(`newer ${buildText(r.newer)}`, `Antigravity work plan: the copy a newer build of Agent Tower put in ${r.path} (${buildText(r.newer)}) is left in place`);
-        else if (r.tied) {
-          tellOnce(`tied ${buildText(r.tied)}`, `Antigravity work plan: the copy another build of Agent Tower put in ${r.path} (${buildText(r.tied)}) is left in place: `
-            + 'neither build is newer than the other, and the window that put it there is still running');
-        }
-        if (r.legacy === 'removed') log(`Antigravity work plan: the Python files left in ${r.path} for conversations started before it moved to Node are removed, none of those running now`);
-        if (!r.skipped && fs.existsSync(marker())) {
-          plugin.setLoaded({ home, enabled: true });
-          fs.rmSync(marker(), { force: true });
-          log('Antigravity work plan: turned on again, as the token mode does not keep it off');
+        let failed = null;
+        try { r = await install({ home, launcher, platform, ...agyOpts }); } catch (e) { failed = e; }
+        if (failed) installFailed(failed);
+        else {
+          retryWait = retryFirstMs;
+          if (r.skipped) tellOnce('foreign', `Antigravity work plan: ${r.path} is another plugin of the same name, so the work plan plugin was not installed`);
+          else if (r.changed) {
+            log(`Antigravity work plan: the plugin ${r.version} is in ${r.path} (${r.launcher})${r.fromPython ? ', in place of the copy fitted to Python, whose .py files stay while a conversation agy started before may run them' : ''}`
+              + `${r.inPlace ? ', written over the copy there file by file, as a process holds its folder' : ''}`);
+          } else if (r.newer) tellOnce(`newer ${buildText(r.newer)}`, `Antigravity work plan: the copy a newer build of Agent Tower put in ${r.path} (${buildText(r.newer)}) is left in place`);
+          else if (r.tied) {
+            tellOnce(`tied ${buildText(r.tied)}`, `Antigravity work plan: the copy another build of Agent Tower put in ${r.path} (${buildText(r.tied)}) is left in place: `
+              + 'neither build is newer than the other, and the window that put it there is still running');
+          }
+          if (r.legacy === 'removed') log(`Antigravity work plan: the Python files left in ${r.path} for conversations started before it moved to Node are removed, none of those running now`);
+          if (!r.skipped && fs.existsSync(marker())) {
+            plugin.setLoaded({ home, enabled: true });
+            fs.rmSync(marker(), { force: true });
+            log('Antigravity work plan: turned on again, as the token mode does not keep it off');
+          }
         }
       }
       writeSettings();
@@ -284,9 +319,10 @@ function createAntigravityWorkPlan({ vscode, storage, log = () => {}, zone = () 
     onDidChange: changed.event,
     dispose() {
       disposed = true;
+      if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
       for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
     },
   };
 }
 
-module.exports = { createAntigravityWorkPlan, KEYS, OWN_SWITCHES, UNLOADED_MARKER, REVIEW_EVERY_MS };
+module.exports = { createAntigravityWorkPlan, KEYS, OWN_SWITCHES, UNLOADED_MARKER, REVIEW_EVERY_MS, RETRY_FIRST_MS };

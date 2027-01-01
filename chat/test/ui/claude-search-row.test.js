@@ -118,7 +118,7 @@ test('the page marks each call\'s row with its tool and splits a search\'s words
   assert.match(PAGE, /const parts = where && !search && said\.startsWith\(where\) \? \{ \.\.\.P\.pathParts\(where\), rest: said\.slice\(where\.length\) \} : null;/,
     "a search's folder is not taken for a file's");
   assert.match(PAGE, /if \(SR\) SR\.paint\(entry\.summary, search \? SR\.patternParts\(said, item\.input\) : null, document\);/);
-  const put = PAGE.indexOf('put(entry.summary, parts ? parts.name + parts.rest : said);');
+  const put = PAGE.indexOf('put(entry.summary, (ccShell ? commandShown : String)(parts ? parts.name + parts.rest : said));');
   const paint = PAGE.indexOf('SR.paint(entry.summary');
   assert.ok(put > 0 && paint > put, 'after the words are put, so that the same words leave the parts as they are');
   assert.ok(at('claude-search-row.js') > 0 && at('claude-search-row.js') < at('chat.js'), 'the page loads the file before chat.js');

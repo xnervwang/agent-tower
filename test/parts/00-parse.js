@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -11,6 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const LICENSE = require('../lib/license-header');
 
 function jsFiles(root) {
   const out = ['extension.js'];
@@ -26,7 +27,7 @@ function jsFiles(root) {
   return out.sort();
 }
 
-module.exports = async ({ ok, bad, eq, root }) => {
+module.exports = async ({ ok, bad, eq, tmp, root }) => {
   const files = jsFiles(root);
   const body = (text) => (text.startsWith('#!') ? text.slice(text.indexOf('\n') + 1) : text);
   const broken = [];
@@ -44,8 +45,23 @@ module.exports = async ({ ok, bad, eq, root }) => {
     catch (e) { if (/has already been declared/.test(e.message)) twice.push(`${f}: ${e.message}`); }
   }
   eq(twice, [], 'no file declares a name twice at its top level, where the later function would replace the earlier one');
-  const header = '// BSD 3-Clause License\n// Copyright (c) 2026, Xnerv Wang\n// All rights reserved.\n';
-  eq(files.filter((f) => !body(fs.readFileSync(path.join(root, f), 'utf8')).startsWith(header)), [], 'every source file carries the license header, after a #! line if it has one');
+  /* The files of `list` under `dir` whose text, after a #! line, does not start with the license header of a year up to
+     `latest` (test/lib/license-header.js): one year, or the year a file was made and a later one it was changed in. */
+  const headerless = (dir, list, latest) => list.filter((f) => !LICENSE.read(body(fs.readFileSync(path.join(dir, f), 'utf8')), latest));
+  eq(headerless(root, files, LICENSE.latestYear()), [], 'every source file carries the license header, after a #! line if it has one');
+  {
+    const dir = tmp('license-headers');
+    const made = { a: '2026', b: '2027', c: '2026-2027', d: '2026 - 2027', e: '2025', f: '2028', g: '2026-2026', h: '2026-2028', i: '2027-2026' };
+    for (const [name, y] of Object.entries(made)) fs.writeFileSync(path.join(dir, `${name}.js`), `${LICENSE.header(y)}\n'use strict';\n`);
+    fs.writeFileSync(path.join(dir, 'j.js'), `#!/usr/bin/env node\n${LICENSE.header('2026-2027')}`);
+    fs.writeFileSync(path.join(dir, 'k.js'), LICENSE.header('2027').replace('Xnerv Wang', 'Someone Else'));
+    fs.writeFileSync(path.join(dir, 'l.js'), `\n${LICENSE.header('2027')}`);
+    const all = Object.keys(made).map((n) => `${n}.js`).concat(['j.js', 'k.js', 'l.js']);
+    eq([headerless(dir, all, 2027), headerless(dir, all, 2026)], [['d.js', 'e.js', 'f.js', 'g.js', 'h.js', 'i.js', 'k.js', 'l.js'], ['b.js', 'c.js', 'd.js', 'e.js', 'f.js', 'g.js', 'h.js', 'i.js', 'j.js', 'k.js', 'l.js']],
+      'a header\'s years are one year from 2026 to this one, or two joined by a hyphen, the first before the second and the second no later than this year; the rest is as written');
+    eq([LICENSE.years(2027, 2027), LICENSE.years(2026, 2027), LICENSE.latestYear(Date.UTC(2026, 11, 31, 10, 0)), LICENSE.latestYear(Date.UTC(2026, 11, 31, 9, 59))], ['2027', '2026-2027', 2027, 2026],
+      'a file made this year gets this year, one made earlier the year it was made and this one; this year is the one the clock farthest east already shows');
+  }
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const sources = require(path.join(root, 'src', 'sources.js'));
   eq([pkg.agentTower.protocol, pkg.agentTower.accepts], [sources.PROTOCOL, sources.ACCEPTS], 'package.json states the protocol and accepted majors the code uses');

@@ -147,7 +147,7 @@ test('a declined call looks as on the other pages: Declined in a pill and a ring
 });
 
 test('a command the user declined is named without its shell\'s wrapper; a command declined by an automatic review keeps it', () => {
-  assert.match(TLJS, /const line = declinedCommand\(item\) && item\.outcome !== 'declined' \? rawCommand\(inputOf\(item\.input\)\) : shellCommand\(item\.input\);/);
+  assert.match(TLJS, /const ran = declinedCommand\(item\) && item\.outcome !== 'declined' \? rawCommand\(inputOf\(item\.input\)\) : shellCommand\(item\.input\);/);
 });
 
 /* The row runReview leaves once a review has started in a conversation of its own. */

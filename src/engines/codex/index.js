@@ -54,6 +54,7 @@ const { createPausedQueues } = require('./paused-queues');
 const { createHeldSettings } = require('./held-settings');
 const { mergeOnce, profileStorageDirs } = require('../data-dir');
 const { createMissingCwd, gone: folderGone } = require('./missing-cwd');
+const { notAsked } = require('../../list-wanted');
 const { realPath } = require('../../folders');
 const noFolder = require('./no-folder');
 const { configSettings, readPicks, menuOf } = require('./permission-picks');
@@ -1903,7 +1904,8 @@ function createEngine(ctx = {}) {
     /* The conversations of the window's folders opts.folders, read by the session list's part of the engine
        (src/engines/codex/session-list.js), each with the fields the other parts add and the channel it last ran on. */
     /* opts.background: a listing for the conversation host's own parts, which starts no app-server (with none
-       running, the rows the last listing gave) and does not keep one running (SERVER_IDLE_MS). */
+       running, the rows the last listing gave, marked as not asked of Codex, src/list-wanted.js NOT_ASKED: none
+       before the first listing, and those of other folders after one) and does not keep one running (SERVER_IDLE_MS). */
     /* opts.hostPid: the extension host of the window asking, whose Codex panel a conversation held there is in
        (holders.js forWindow); the listing itself is shared by every window. */
     listSessions(opts = {}) {
@@ -1919,7 +1921,7 @@ function createEngine(ctx = {}) {
           return listShared(o, listNow).then(mine);
         });
       }
-      if (!entry) return Promise.resolve(mine(marked(lastListed(o))));
+      if (!entry) return Promise.resolve(notAsked(mine(marked(lastListed(o)))));
       return quietly(() => listShared(o, listNow)).then(mine);
     },
     /* The app-servers running, as the idle sweep sees them (stopIdle): [{ channel, pid, usedAt }], `usedAt` the time
@@ -2087,6 +2089,12 @@ function createEngine(ctx = {}) {
           return again();
         });
       } catch (e) {
+        /* No record of it where every channel keeps its conversations: Codex has none of that id (contract.js
+           `absent`). A channel of another CODEX_HOME may keep it, and then that cannot be told. */
+        if (!kept && NO_RECORD.test(String((e && e.message) || '')) && e && typeof e === 'object') {
+          const home = homeOfChannel(channel);
+          if (channelsOf().every((c) => homeOfChannel(c) === home)) { try { e.absent = true; } catch (_) { /* a frozen error stays as it is */ } }
+        }
         if (!kept || !NO_RECORD.test(String((e && e.message) || ''))) throw e;
         unsent.drop(id);
         throw Object.assign(new EngineError('notKept', 'Codex keeps a conversation only once its first message is sent, and this one had none'), { engine: ID, temporary: kept.temporary });

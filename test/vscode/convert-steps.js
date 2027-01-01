@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -480,7 +480,7 @@ function convert(dir = HERE, { base: given = '', theirs: givenTheirs = '', dryRu
     if (m.drop) continue;
     const order = m.fresh ? orders[s.name] : kept[s.name].order;
     const fields = m.update || asFields(s);
-    writes.set(`steps/${s.name}.js`, C.stepFile({ comment: fields.comment, order, window: fields.window, needs: C.needsOf(fields.body), body: fields.body }));
+    writes.set(`steps/${s.name}.js`, C.stepFile({ comment: fields.comment, order, window: fields.window, needs: C.needsOf(fields.body), body: fields.body, was: m.fresh ? '' : kept[s.name].text }));
     if (m.fresh) said.moved.push(s.name); else said.updated.push(`${s.name} (from its step in ui.js)`);
   }
 

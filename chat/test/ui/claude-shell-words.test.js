@@ -126,7 +126,7 @@ test('chat.js paints a shell call\'s command with ClaudeShellWords on every page
   /* On a Codex page codex-timeline.js also shows the command without its shell's wrapper and paints it with
      ClaudeShellWords, so the marks stay. */
   const timeline = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
-  assert.match(timeline, /entry\.inShown = line;\n\s*const words = typeof window !== 'undefined' \? window\.ClaudeShellWords : null;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(words\) words\.paint\(entry\.inPre, line, line === shellCommand\(item\.input\) \? commandDialect\(item\.input\) !== 'powershell' : true\);\n\s*else entry\.inPre\.textContent = line;/);
+  assert.match(timeline, /entry\.inShown = line;\n\s*const words = typeof window !== 'undefined' \? window\.ClaudeShellWords : null;\n(?:\s*\/\*[\s\S]*?\*\/\n)?\s*if \(words\) words\.paint\(entry\.inPre, line, ran === shellCommand\(item\.input\) \? commandDialect\(item\.input\) !== 'powershell' : true\);\n\s*else entry\.inPre\.textContent = line;/);
   assert.doesNotMatch(timeline, /entry\.inShown = line; entry\.inPre\.textContent = line;/);
 });
 

@@ -69,6 +69,7 @@ function createEngine(ctx = {}) {
       try { const found = ag.programFound(); return (found && found.path) || ''; } catch (_) { return ''; }
     },
     owns: (id) => ag.owns(id),
+    absent: async (id) => (typeof ag.absent === 'function' ? (await ag.absent(id)) === true : false),
     listSessions: (opts = {}) => ag.listSessions({ cwd: opts.cwd, limit: opts.limit, background: opts.background === true }),
     session: (id, o) => ag.openSession(id, o),
   });

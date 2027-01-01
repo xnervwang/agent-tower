@@ -18,9 +18,11 @@
  * or icon is left out or cut only when there is no room for it, at every width, as these rows carry a label besides
  * Needs input that a middle width has no room for; a title is not cut short beside blank; each kind of icon at the rows' end stands in one column down the
  * rows whose end shows the same thing; and at the narrowest the long title is cut short. The side bar's width, the
- * theme and the list are as they were at the end.
+ * theme and the list are as they were at the end, and the side bar shown or closed as the step found it
+ * (lib/editor-room.js sideLeftAsFound).
  */
 const RL = require('../../lib/row-layout');
+const { sideLeftAsFound } = require('./editor-room');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
 const T = { alarm: 'Held, alarm and a question', window: 'Another window, unread, waiting', term: 'In a terminal, two processes',
@@ -87,10 +89,11 @@ async function run(t) {
     }
     return widthNow();
   };
-  const width0 = await widthNow();
   await call('return vscode.commands.executeCommand("agentTower.chat.showHistory");').catch(() => {});
   const hf = await inView('.hl-root:not([hidden])', 15000);
   if (!check(!!hf, 'Session History opens the history list over the side bar')) return;
+  /* Read once the side bar is shown: one the step found closed has no width before. */
+  const width0 = await widthNow();
   const titles = Object.values(T);
   /* The rows handed to the page as the host hands them, until it draws them all. */
   const hand = async () => {
@@ -141,4 +144,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, rowsOf, T };
+module.exports = { run: sideLeftAsFound(run), rowsOf, T };

@@ -144,6 +144,31 @@ module.exports = async ({ eq, root }) => {
     eq(checks.map((c) => [c.cond, c.data]), [[false, { found: 'closed', now: 'shown' }]], 'sideLeftAsFound: a side bar that will not close fails the check, saying how it was found and how it is');
   }
 
+  // sideBarAwayFor
+  {
+    const { w, t, checks } = fakeWindow({ side: true });
+    const seen = [];
+    const got = await room.sideBarAwayFor(async () => { seen.push(w.side); return 'ran'; })(t);
+    eq([got, seen, w.side, w.commands], ['ran', [false], true, ['workbench.action.closeAuxiliaryBar', 'workbench.action.toggleAuxiliaryBar']],
+      'sideBarAwayFor: a side bar a step before left shown is closed while the step runs and shown again after it');
+    eq(checks.map((c) => c.cond), [true, true], 'sideBarAwayFor: and checks that it closed and that it is left as found');
+  }
+  {
+    const { w, t, checks } = fakeWindow({ side: false });
+    const seen = [];
+    await room.sideBarAwayFor(async () => { seen.push(w.side); })(t);
+    eq([seen, w.side, w.commands, checks.map((c) => c.cond)], [[false], false, [], [true]], 'sideBarAwayFor: with the side bar closed it runs the step and no command');
+  }
+  {
+    const { w, t, checks } = fakeWindow({ side: true });
+    const err = await room.sideBarAwayFor(async () => { throw new Error('the step failed'); })(t).then(() => '', (e) => e.message);
+    eq([err, w.side, checks.map((c) => c.cond)], ['the step failed', true, [true, true]], 'sideBarAwayFor: a step that fails still finds the side bar shown again after it');
+  }
+  /* The steps that lay a page in a tab out to a width the side bar would leave no room for. */
+  const AWAY = ['float-cover', 'claude-page-steady', 'claude-long-words', 'cx-queue-dock'];
+  const libText = (n) => fs.readFileSync(path.join(root, 'test', 'vscode', 'chat', 'lib', `${n}.js`), 'utf8');
+  eq(AWAY.filter((n) => !/\bsideBarAwayFor\(run\w*\)/.test(libText(n))), [], 'the steps that lay a page out to a width an open side bar leaves no room for run with it closed (sideBarAwayFor)');
+
   // widthTo and laidOut
   {
     const { w, frame, t } = fakeWindow({ rebuild: true });
@@ -191,8 +216,9 @@ module.exports = async ({ eq, root }) => {
 
   // The step files.
   const files = stepFiles(root);
-  /* Where a step opens the chat's side bar view or a conversation in it: the commands, or a focus of the view. */
-  const OPENS = /newConversationInSidebar|agentTower\.chat\.openSidebar|viewId\}?\.focus|viewId \+ "\.focus"|arg \+ "\.focus"|sidebarSecondary\.focus|\$\{VIEW\}\.focus/g;
+  /* Where a step opens the chat's side bar view or a conversation in it: the commands, or a focus of the view. Session
+     History opens the view to show its list over it, and a TODO comment's link starts its conversation there. */
+  const OPENS = /newConversationInSidebar|agentTower\.chat\.openSidebar|viewId\}?\.focus|viewId \+ "\.focus"|arg \+ "\.focus"|sidebarSecondary\.focus|\$\{VIEW\}\.focus|agentTower\.chat\.showHistory|agentTower\.chat\.implementTodo/g;
   const lastOpen = (s) => { let at = -1; for (const m of s.matchAll(OPENS)) at = m.index; return at; };
   /* A step that opens the view in its own window (t.open()) or starts its own VS Code (t.instance()) closes it. */
   const ownWindow = (s) => /await t\.(?:open\(\)|instance\()/.test(s) && !/newConversationInSidebar/.test(s.replace(/w\.call\([^\n]*/g, ''));

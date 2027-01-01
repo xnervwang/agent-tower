@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -15,6 +15,8 @@
  *                      in, as offsets of the { of that block (-1 at the top of the file).
  *   stepFile(), readStepFile()   a step's file as convert-steps.js writes it, and read back: its comment, order, window,
  *                      needs and body, the lines between the line that opens its run() and the one that closes it.
+ *                      stepFile() heads the file with the license header of this year (test/lib/license-header.js), or,
+ *                      given `was`, the text of the file it writes again, of the year that file was made and this one.
  *   contexts(src)      the names ui.js gives the steps of each window: those of its stepContext, and of a blockContext
  *                      over it for a window of a block of its own.
  *   blobId(text)       the id git gives a file of this text, to say which ui.js the steps were split from.
@@ -22,8 +24,8 @@
 const crypto = require('crypto');
 const path = require('path');
 const S = require('../chat/lib/step-source');
+const LICENSE = require('../../lib/license-header');
 
-const HEADER = '// BSD 3-Clause License\n// Copyright (c) 2026, Xnerv Wang\n// All rights reserved.\n';
 const RUN_OPEN = "  run: (context) => { with (context) return (async () => { 'use strict';";
 const RUN_CLOSE = '  })(); },';
 /* The names Node gives a module of its own, which a step's file would otherwise take for ui.js's. */
@@ -145,8 +147,10 @@ const list = (xs) => `[${xs.map(q).join(', ')}]`;
 
 /* A step's file: the comment above its step in ui.js (at the left edge, or ''), and its body, the lines of its async
    function, at four spaces. */
-function stepFile({ comment = '', order, window, needs, body }) {
-  const lines = [HEADER];
+function stepFile({ comment = '', order, window, needs, body, was = '' }) {
+  const year = LICENSE.thisYear();
+  const had = was ? LICENSE.read(was.replace(/\r\n/g, '\n')) : null;
+  const lines = [LICENSE.header(LICENSE.years(had ? had.made : year, year))];
   if (comment) lines.push(comment.replace(/\n+$/, ''));
   lines.push('module.exports = {', `  order: ${order},`, `  window: ${q(window)},`, `  needs: ${list(needs)},`, RUN_OPEN, body, RUN_CLOSE, '};', '');
   return lines.join('\n');
@@ -216,4 +220,4 @@ function contexts(src) {
 /* The id git gives a file of `text` (git hash-object). */
 const blobId = (text) => crypto.createHash('sha1').update(`blob ${Buffer.byteLength(text)}\0`).update(text).digest('hex');
 
-module.exports = { HEADER, RUN_OPEN, RUN_CLOSE, MODULE_NAMES, freeNames, bodyNames, declarations, patternNames, stepFile, readStepFile, needsOf, contexts, blobId };
+module.exports = { RUN_OPEN, RUN_CLOSE, MODULE_NAMES, freeNames, bodyNames, declarations, patternNames, stepFile, readStepFile, needsOf, contexts, blobId };

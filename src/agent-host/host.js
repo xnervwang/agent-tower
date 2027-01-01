@@ -1713,7 +1713,8 @@ function createHost(deps) {
   /* `folders` are the opening window's: where a conversation whose own folder is gone goes on (the Codex engine's
      src/engines/codex/missing-cwd.js). One open here already is offered them while its folder is gone. */
   /* `only`, an engine id: the conversation is opened with that engine alone. One the router would give another engine
-     (its default, for an id no engine says is its own) is not opened, and the caller hears notFound. */
+     (its default, for an id no engine says is its own) is not opened, and the caller hears notFound; so does one that
+     engine says it has no conversation of (src/engines/contract.js absent()), with `absent` true. */
   async function openRecord(id, cwd, folders, only = '') {
     const sid = String(id || '');
     const given = Array.isArray(folders) ? folders.map(String).filter(Boolean) : null;
@@ -1736,6 +1737,14 @@ function createHost(deps) {
     const p = (async () => {
       const b = backendOrThrow();
       const engine = String((typeof b.ownerOf === 'function' ? await b.ownerOf(sid) : b.engineOf(sid)) || '');
+      /* One that engine knows it has no conversation of (contract.js absent()), whichever engine the router gives it: as
+         the router's default it would be started as a new conversation of that id. */
+      if (only) {
+        const own = typeof b.engine === 'function' ? b.engine(only) : null;
+        let none = false;
+        try { none = !!own && typeof own.absent === 'function' && (await own.absent(sid)) === true; } catch (_) { none = false; }
+        if (none) throw Object.assign(notOnly(engine === only ? '' : engine), { absent: true });
+      }
       if (only && engine !== only) throw notOnly(engine);
       /* No engine to open it with: none is loaded here, or none says it is its own. */
       if (!engine) {
@@ -1964,16 +1973,17 @@ function createHost(deps) {
      engine finds it open in that host's program, run by another host than this one, which it names as a place it is
      open in elsewhere (`elsewhere` kind 'other', "the Agent Tower background process", or 'vscode', "another VS Code
      window", src/engines/claude/sessions.js placeOf()); those places are left out, so that the session list does not
-     show it as open elsewhere. An agent's own panel (`official`) and the other kinds of place stay. */
+     show it as open elsewhere. An agent's own panel (`official`) and the other kinds of place stay. The rows keep the
+     engines whose whole list they hold (src/list-wanted.js LISTED). */
   function relayedRows(rows) {
     if (!Array.isArray(rows) || ![...records.values()].some((r) => r.relay)) return rows;
-    return rows.map((r) => {
+    return require('../list-wanted').carryListed(rows, rows.map((r) => {
       if (!r || typeof r !== 'object' || !r.id || !Array.isArray(r.elsewhere) || !r.elsewhere.length) return r;
       const rec = records.get(keyOf(String(r.engine || ''), String(r.id)));
       if (!rec || !rec.relay) return r;
       const kept = r.elsewhere.filter((e) => !e || e.official || (e.kind !== 'other' && e.kind !== 'vscode'));
       return kept.length === r.elsewhere.length ? r : { ...r, elsewhere: kept };
-    });
+    }));
   }
   /* The record of conversation `id` while the earlier host still has it, else null. */
   const relayedOf = (id) => {

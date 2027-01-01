@@ -432,9 +432,26 @@ async function run(t) {
               'cx-modelstart: home: once Codex answers, the home page\'s model button shows config.toml\'s unlisted model under its own name, at the default model\'s default effort, not Custom', now);
             check(!!r && r.nameWidth <= 200 && r.nameFull > r.nameWidth && r.overflow === 'ellipsis' && r.effortIn && r.inBox && Math.abs(r.width - r.copyWidth) <= 1,
               'cx-modelstart: home: the long name is cut short at 200px with an ellipsis and followed by the effort, the button sits inside the message box, and the row keeps room for it', now);
-            await home.evaluate(() => { const b = document.getElementById('homeModel'); if (b) b.dispatchEvent(new MouseEvent('mouseenter')); }).catch(() => {});
+            /* The pointer off the side bar first: left over the box's buttons, by a step before or where the side bar
+               needed no dragging, a button that moves under it as the page lays out has a mouseleave, which ends the
+               hover's delay (codex-home.js hover). Onto the window's left edge, as for the picture of the held message;
+               the page then draws two frames, so that what the pointer leaving it gives the page comes before the hover. */
+            await page.mouse.move(2, 450);
+            await home.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))).catch(() => {});
+            /* The document the pointer comes onto is marked, so that a page drawn again meanwhile is told apart. */
+            const mark = `hover-${Date.now()}`;
+            await home.evaluate((m) => { window.__cxHoverMark = m; const b = document.getElementById('homeModel'); if (b) b.dispatchEvent(new MouseEvent('mouseenter')); }, mark).catch(() => {});
             const tip = await until(async () => { const x = await home.evaluate(readHome).catch(() => null); return x && x.tip ? x.tip : null; }, 5000);
-            check(!!tip && tip.startsWith(LONG) && /Select (model|effort)/.test(tip), 'cx-modelstart: home: the button\'s hover starts with the whole name, followed by Codex\'s words', tip);
+            /* With no hover: whether the page is still the one marked, and whether its hover was drawn at all (codex-home.js
+               showTip leaves data-home-tip-id on the button once it has drawn one). */
+            const noTip = tip ? null : await home.evaluate((m) => {
+              const b = document.getElementById('homeModel');
+              const a = document.activeElement;
+              return { sameDocument: window.__cxHoverMark === m, tipDrawn: !!b && b.dataset.homeTipId !== undefined, describedBy: b ? b.getAttribute('aria-describedby') || '' : null,
+                hidden: !b || b.hidden, rects: b ? b.getClientRects().length : 0, visibility: document.visibilityState, focused: document.hasFocus(),
+                active: a ? a.id || a.tagName.toLowerCase() : '', hovered: [...document.querySelectorAll(':hover')].map((e) => e.id || e.tagName.toLowerCase()).slice(-3) };
+            }, mark).catch((e) => ({ error: String(e && e.message).slice(0, 160) }));
+            check(!!tip && tip.startsWith(LONG) && /Select (model|effort)/.test(tip), 'cx-modelstart: home: the button\'s hover starts with the whole name, followed by Codex\'s words', tip || noTip);
             await shot('cx-modelstart-3-home', { features: ['codex new chat model'], part: AUX, settle: 0,
               expect: `The secondary side bar shows Agent Tower Chat's home page, its Codex message box at the bottom with the placeholder "Do anything". On the box's toolbar the model button reads the start of "${LONG}" cut short with an ellipsis, then "Light" right after it, inside the box, not overlapping the buttons beside it or the round send button. Over or under the button a hover box gives the whole name, "${LONG}" (on one line, or broken after a hyphen), above Codex's "Select model" or "Select effort" with its key Ctrl+Shift+M.` });
             await home.evaluate(() => { const b = document.getElementById('homeModel'); if (b) b.dispatchEvent(new MouseEvent('mouseleave')); }).catch(() => {});
