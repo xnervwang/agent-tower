@@ -4,7 +4,7 @@
 
 ### Changes
 
-- With `agentTower.chat.resumeInterruptedTurns` on, Agent Tower now asks conversations your supervisor leads to continue if an Agent Tower update or a machine restart interrupts them, then tells your supervisor which conversations it resumed and which your supervisor still needs to resume, with a reason for each failure. Previously, Agent Tower left those conversations to your supervisor; if the same event stopped your supervisor, they waited until it was opened again and ran a turn. See [**Resume stopped turns**](docs/background.md#resume-stopped-turns).
+- With `agentTower.chat.resumeInterruptedTurns` on, Agent Tower now sends resume requests to the conversations your supervisor leads if an Agent Tower update or a machine restart interrupts them, then tells your supervisor which conversations continued and which to resume, with a reason for each failure. Previously, Agent Tower sent no notice to those conversations and left them for your supervisor to resume; if the same event also stopped the supervisor, the conversations stayed stopped until the supervisor was opened again and ran a turn. See [**Resume stopped turns**](docs/background.md#resume-stopped-turns).
 
 ### Fixes
 

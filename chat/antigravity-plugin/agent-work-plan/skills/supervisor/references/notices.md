@@ -67,17 +67,18 @@ restart or close the conversation because of this notice.
 ### Conversations Agent Tower resumed after an update or restart
 
 If Agent Tower tried to resume conversations you lead, you get one notice for that update or restart. It begins
-"Supervisor notice from Agent Tower, not a message from the user:". For an update, it gives both versions when known and
-the UTC time the new background process asked the earlier one to stop. For a machine restart, it gives the UTC time the
-machine started again.
+"Supervisor notice from Agent Tower, not a message from the user:". An update notice gives both versions when known and
+the UTC time the new background process asked the earlier one to stop. After a machine restart, the UTC time in the
+notice is when the machine started again.
 
 The notice gives the name from your list and the key for each conversation Agent Tower resumed. Do not resume those
-conversations. For each conversation Agent Tower could not resume, the notice says why: Agent Tower could not open it in
-the background process, the conversation did not take its notice, or the turn for its notice had not started 60 seconds
-after Agent Tower sent it. Check and resume those conversations as directed under "Each message from the user".
+conversations. For each conversation Agent Tower could not resume, the notice gives the reason: the background process
+could not open it, the conversation did not accept the notice, or the turn the notice was meant to start had not begun
+60 seconds after Agent Tower sent it. Check and resume those conversations as directed under
+"Each message from the user".
 
-If the notice lists no conversation for you to resume, read a conversation only if you need its latest reply. If
-nothing needs the user, reply with a single dash.
+When the notice leaves you nothing to resume, read a conversation only to get its latest reply. If nothing needs the
+user, reply with a single dash.
 
 ### A turn that ended with an error
 

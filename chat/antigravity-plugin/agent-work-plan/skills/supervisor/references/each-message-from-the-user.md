@@ -169,11 +169,11 @@ left of `->` is the state then. Send only to conversations that were working, we
 work running in that list. A work plan row in progress does not count on its own here. The user often pauses a
 conversation on purpose with a row still in progress, and a message would start it again.
 
-With `agentTower.chat.resumeInterruptedTurns` on, Agent Tower asks interrupted conversations you lead to continue. When
-you get the supervisor notice for that update or restart, resume only the conversations it says Agent Tower could not
-resume (see "Conversations Agent Tower resumed after an update or restart").
+With `agentTower.chat.resumeInterruptedTurns` on, Agent Tower contacts each interrupted conversation you lead and asks
+it to continue. When you get the supervisor notice for that update or restart, resume only the conversations it says
+Agent Tower could not resume (see "Conversations Agent Tower resumed after an update or restart").
 
-With the setting off, resume interrupted conversations yourself from your last list. Use that list too if you see
+If the setting is off, use your last list to resume the interrupted conversations yourself. Use that list too if you see
 "Agent Tower moved to a newer build" or "This machine restarted at" before the supervisor notice arrives. If your
 message reaches the conversation first, Agent Tower skips it.
 
