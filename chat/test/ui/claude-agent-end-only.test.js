@@ -32,9 +32,9 @@ const pageLine = (start) => { const line = PAGE.split('\n').find((l) => l.starts
 /* chat.js's childEnded and childLastShown, and its childBox and fillChild with the words it writes for a subagent's
    state, on a Claude Code page. */
 const P = new Function(`${slice('  function childEnded(', '\n  /* For each step of')}\n${slice('  function childLastShown(', '\n  const FOLD_LINES')}\nreturn { childEnded, childLastShown };`)();
-const BOX = new Function('el', 'P', 'AGENT', 'TOOL_STATE_WORDS', 'stamp', 'clock',
+const BOX = new Function('el', 'P', 'AGENT', 'TOOL_STATE_WORDS', 'stamp', 'clock', 'stepShown',
   `${pageLine('  const CHILD_STATE_WORDS = ')}\n${slice('  function childBox() {', '\n  /* The submitted values as one line')}\nreturn { childBox, fillChild, CHILD_STATE_WORDS };`)(
-  el, P, 'Claude Code', {}, (t) => `t${t}`, (t) => `c${t}`);
+  el, P, 'Claude Code', {}, (t) => `t${t}`, (t) => `c${t}`, (step, text) => text);
 
 /* An open Agent row as chat.js makes one, with the subagent's box at its end. */
 function row() {

@@ -84,7 +84,7 @@ test('on a Claude Code page a character that turns the direction of the text is 
 });
 
 test('chat.js writes a file\'s untidy path whole, and escapes, on a Claude Code page only', () => {
-  const at = PAGE.indexOf("if (entry.summary.title !== (item.summary || '')) entry.summary.title = item.summary || '';");
+  const at = PAGE.indexOf("const tip = (ccShell ? commandShown : String)(item.summary || '');\n        if (entry.summary.title !== tip) entry.summary.title = tip;");
   const mine = PAGE.indexOf("const fileWords = hook('fileRowWords');", at);
   assert.ok(at > 0 && mine > at && mine - at < 600, 'right after the row writes its words and folder as they are');
   assert.equal(pageHook({ AGENT: 'OpenCode' })('fileRowWords'), null, 'a Claude Code page alone');
