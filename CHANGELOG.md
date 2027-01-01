@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- On Codex conversation pages, screen readers now announce Agent Tower's hover text as the description for buttons named only by their titles. For example, they read `More actions` for the **…** button on a reply. Controls such as the **Speed** row in the model list keep their existing descriptions. Agent Tower adds the hover text to those descriptions only while the text is visible. When the log is redrawn, the hover text disappears if the button is gone or hidden. Previously, screen readers did not connect the hover text to its button, and a redraw could leave the box on screen, for example after you clicked **Auto-review stats**. See [**The header and reply menu**](docs/codex.md#the-header-and-reply-menu).
+
 ## 2.30.3 - 2027-01-01
 
 ### Changes
