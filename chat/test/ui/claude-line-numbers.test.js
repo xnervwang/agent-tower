@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -43,8 +43,14 @@ function topLevel(text) {
   return cur.trim() ? [...out, cur.trim()] : out;
 }
 /* The rules of sheet `css` in order: { at, selector, decl } for each selector of each rule, `at` the conditions of the
-   @media and @supports blocks it is in ('' for none), `decl` its declarations by property. */
+   @media and @supports blocks it is in ('' for none), `decl` its declarations by property. Each sheet is read once and
+   its rules are shared, frozen, by every caller: cascade() asks for every sheet on each of its few hundred calls. */
+const RULES = new Map();
 function rulesOf(css) {
+  if (!RULES.has(css)) RULES.set(css, Object.freeze(readRules(css).map((r) => Object.freeze({ ...r, decl: Object.freeze(r.decl) }))));
+  return RULES.get(css);
+}
+function readRules(css) {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const out = [];
   const walk = (body, conds) => {

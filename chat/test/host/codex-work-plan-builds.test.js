@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -17,6 +17,20 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+
+/* The start times of the codex programs running, for each look at Codex's cache (codex-work-plan.js lookAtOldCaches,
+   and the engine's install after it installs): none, as in this test's world, where the stand-in app-server runs as
+   Node. No check here is about that look, so none depends on what it finds; without this each look would read every
+   process of this machine in /proc and take what runs there. The windows get it as cacheStarts. The engine's
+   installPlugin hands install() no cacheStarts, so codex-starts.js gives it too, set before anything loads
+   plugin-strays.js or plugin-python.js, which take codexStarts from it as they load. */
+let startsAsked = 0;
+const NO_CODEX = async () => { startsAsked++; return []; };
+require('../../../src/engines/codex/codex-starts').codexStarts = NO_CODEX;
+let procReads = 0;
+const readdirSync = fs.readdirSync;
+fs.readdirSync = function (dir, ...rest) { if (dir === '/proc') procReads++; return readdirSync.call(this, dir, ...rest); };
+
 const fake = require('./fake-vscode');
 const { createCodexWorkPlan, localOpener, olderInstalled, COMMANDS } = require('../../src/host/codex-work-plan');
 const plugin = require('../../../src/engines/codex/plugin');
@@ -57,7 +71,7 @@ function room() {
 }
 
 /* A window of `build` carrying `tree`. `tree` and `build` go to every engine method, as each build would have its own
-   engine. Passes run only when the test calls sync(), in place of the watch on config.toml; the watch and the
+   engine, and NO_CODEX to the window and to every engine method for the look at Codex's cache. Passes run only when the test calls sync(), in place of the watch on config.toml; the watch and the
    ten-minute pass are set an hour out. */
 function windowOf(r, { tree = plugin.SOURCE, build, backOffMs, olderBuilds, editor, mode } = {}) {
   const { vscode, control } = fake.create();
@@ -65,10 +79,10 @@ function windowOf(r, { tree = plugin.SOURCE, build, backOffMs, olderBuilds, edit
   if (mode) control.state.config['agentTower.tokenMode'] = mode;
   const lines = [];
   const base = localOpener({ channels: r.channels, env: process.env, storage: r.storage, home: r.home });
-  const open = (fn) => base((e) => fn(Object.fromEntries(Object.entries(e).map(([k, m]) => [k, (o = {}) => m({ ...o, source: tree, build })]))));
+  const open = (fn) => base((e) => fn(Object.fromEntries(Object.entries(e).map(([k, m]) => [k, (o = {}) => m({ ...o, source: tree, build, cacheStarts: NO_CODEX })]))));
   const plan = createCodexWorkPlan({ vscode, storage: r.storage, home: r.home, find: async () => PY, env: { ...process.env, CODEX_HOME: r.codexHome },
     zone: () => 'America/Los_Angeles', channels: r.channels, open, source: tree, build, log: (l) => lines.push(l), watchMs: 3600e3, everyMs: 3600e3,
-    ...(backOffMs ? { backOffMs } : {}), ...(olderBuilds ? { olderBuilds } : {}) });
+    cacheStarts: NO_CODEX, ...(backOffMs ? { backOffMs } : {}), ...(olderBuilds ? { olderBuilds } : {}) });
   return { plan, control, lines, installs: () => lines.filter((l) => / installed the plugin /.test(l)).length,
     waits: () => lines.filter((l) => /put its copy of the plugin back/.test(l)),
     told: () => control.state.said.filter((x) => /older (build of )?Agent Tower/.test(x.message)) };
@@ -385,4 +399,8 @@ test('two packages of one version, which differ only in their build ids, cannot 
     b.lines.join('\n'));
   b.plan.dispose();
   a.plan.dispose();
+});
+
+test('the windows above looked at Codex\'s cache with the start times the test gave, and none read this machine\'s processes', () => {
+  assert.deepEqual([procReads, startsAsked > 0], [0, true], `/proc read ${procReads} times, the test's start times asked ${startsAsked} times`);
 });
