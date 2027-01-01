@@ -72,9 +72,11 @@ async function run(t) {
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', ID).catch(() => {});
     const f = await frameWith(page, '#input', 30000, ID);
     if (!check(!!f, 'cx-held-left: the conversation opens a Codex tab')) return;
-    const held = await until(async () => { const b = await f.evaluate(readHeld).catch(() => null); return b && b.shown && b.inert ? b : null; }, 60000);
+    /* What the tab shows now, read from its page's frame found anew: the page is built again once the conversation opens. */
+    const tabNow = async () => { const g = await frameWith(page, '#input', 3000, ID).catch(() => null); return g ? g.evaluate(readHeld).catch(() => null) : null; };
+    const held = await until(async () => { const b = await tabNow(); return b && b.shown && b.inert ? b : null; }, 60000);
     check(!!held, 'cx-held-left: Codex refuses it as held, and the tab shows the banner in place of the message box, out of use',
-      { bar: held || await f.evaluate(readHeld).catch(() => null), resumes: resumes() });
+      { bar: held || await tabNow(), resumes: resumes() });
     if (!held) return;
     await page.mouse.move(2, 450);
     await shot('cx-held-left-1-held', { features: ['codex held left'], part: EDITOR,
@@ -82,16 +84,16 @@ async function run(t) {
 
     // L2. While the process runs, the tab stays so and asks no more.
     await sleep(HELD_FOR_MS);
-    const still = await f.evaluate(readHeld).catch(() => null);
+    const still = await tabNow();
     check(!!still && still.shown && still.inert,
       `cx-held-left: while the process keeps the lock file open, the tab stays under the banner over ${HELD_FOR_MS / 1000} s`, { bar: still, resumes: resumes() });
 
     // L3. The process is killed and leaves the lock file: the tab opens the conversation by itself.
     await end();
     check(fs.existsSync(lockFile), 'cx-held-left: killed, the process leaves the lock file where it was', lockFile);
-    const open = await until(async () => { const b = await f.evaluate(readHeld).catch(() => null); return b && !b.shown && !b.inert ? b : null; }, OPEN_MS);
+    const open = await until(async () => { const b = await tabNow(); return b && !b.shown && !b.inert ? b : null; }, OPEN_MS);
     check(!!open, `cx-held-left: once no process has the lock file open, the tab opens the conversation by itself within ${OPEN_MS / 1000} s`,
-      { bar: open || await f.evaluate(readHeld).catch(() => null), resumes: resumes(), file: fs.existsSync(lockFile) });
+      { bar: open || await tabNow(), resumes: resumes(), file: fs.existsSync(lockFile) });
     if (open) {
       await page.mouse.move(2, 450);
       await shot('cx-held-left-2-opened', { features: ['codex held left'], part: EDITOR,
