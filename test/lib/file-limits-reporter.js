@@ -15,7 +15,14 @@
  *   #   what kept its event loop going: from the file's process (test/lib/file-limits-preload.js), or that it did not
  *   #     answer, which a main thread stuck in a synchronous call does not
  *   #   its main thread: the system call it is in and where the kernel has it waiting (Linux)
+ *   #   its pid: how it was found: said by the preload, which then had run, or found by its command line, and whether
+ *   #     that was still node --test's own, a process forked that had not yet started node on the file
+ *   #   its threads: each thread's name and the system call it is in, those alike counted together (Linux)
+ *   #   their native stacks: each thread's innermost calls, from eu-stack or gdb where one of them is on PATH (Linux)
  *   #   the processes it started: those ended with it
+ *
+ * A file that never ran a test, its main thread in futex, can be stuck in its own code or in node before it ran any: the
+ * threads and the stacks tell them apart, as node starts its threads for V8 and libuv before it runs JavaScript.
  *
  * What a file's tests do reaches the reporter only as `node --test` hands it on: in the order the files were given,
  * each file's once the files before it have ended, and none at all from a main thread stuck in a synchronous call,
@@ -45,9 +52,11 @@ function runningOf(running, finished, ahead) {
   return `${running.map((r) => JSON.stringify(r.name)).join(chain ? ' > ' : ', ')}${held}`;
 }
 
-/* What keeps a file's event loop going, from its report, or why there is none. */
-function keptBy(report, pid) {
+/* What keeps a file's event loop going, from its report, or why there is none. `said` is whether the preload in the
+   file's process said its pid: one that did not is not there to write a report either. */
+function keptBy(report, pid, said) {
   if (!pid) return 'not asked: its process did not say its pid';
+  if (!said) return 'not asked: its preload had not said its pid, so it was not there to answer';
   if (!report) return `no report within ${limits.secs(limits.REPORT_WAIT_MS)} of the limit: its main thread ran no timer, so it is stuck in a synchronous call or had not started`;
   const kinds = report.resources.map(([k, n]) => (n > 1 ? `${n} ${k}` : k));
   const parts = [kinds.length ? kinds.join(', ') : 'nothing process.getActiveResourcesInfo() lists'];
@@ -55,17 +64,35 @@ function keptBy(report, pid) {
   return parts.join('; ');
 }
 
-/* Ends the file of `st` once its limit is up, and returns the lines that say what it was doing. `ahead` as above. */
+/* Whether this run loads the preload into the processes of its files. */
+const PRELOADED = [...process.execArgv, ...String(process.env.NODE_OPTIONS || '').split(/\s+/)].some((a) => /file-limits-preload(?:\.js)?$/.test(a));
+
+/* How the pid of a file's process was found: from its preload (`said`), or from `found`, what childFor() gave. */
+function howFound(said, found) {
+  if (said) return 'said by its preload (test/lib/file-limits-preload.js), so it had begun running JavaScript';
+  if (found.copy) {
+    const one = found.copies > 1 ? `, one of ${found.copies} such processes under it` : '';
+    return `from its command line, which was still that of node --test itself${one}: node --test had forked it and it had not yet started node on the file`;
+  }
+  if (PRELOADED) return 'from its command line, as its preload had not said it: the process had not got as far as its preload';
+  return 'from its command line: this run does not load test/lib/file-limits-preload.js, which would have said it';
+}
+
+/* Ends the file of `st` once its limit is up, and returns the lines that say what it was doing. `ahead` as above. What
+   its threads are in and their native stacks are read before the process is ended. */
 async function endFile(st, ahead) {
   const slot = limits.slotOf(limits.meetingDir(process.pid), st.key);
-  const said = Number(readText(`${slot}.pid`));
-  const pid = said > 0 ? said : limits.childFor(st.file);
+  const said = Number(readText(`${slot}.pid`)) > 0;
+  const found = said ? null : limits.childFor(st.file);
+  const pid = said ? Number(readText(`${slot}.pid`)) : found && found.pid;
   let report = null;
-  for (const until = Date.now() + limits.REPORT_WAIT_MS; pid && Date.now() < until; await sleep(POLL_MS)) {
+  for (const until = Date.now() + limits.REPORT_WAIT_MS; said && Date.now() < until; await sleep(POLL_MS)) {
     const text = readText(`${slot}.report.json`);
     if (text) { try { report = JSON.parse(text); } catch (_) { report = null; } break; }
   }
   const thread = pid ? limits.mainThread(pid) : '';
+  const threads = pid ? limits.threadsOf(pid) : [];
+  const stacks = pid ? await limits.stacksOf(pid) : null;
   const under = pid ? limits.descendants(pid) : [];
   if (pid) limits.endTree(pid, under);
   const lines = [
@@ -73,9 +100,12 @@ async function endFile(st, ahead) {
       + `${pid ? `; its process ${pid} and the processes under it were ended` : '; its process could not be found: test/lib/file-limits-preload.js was not loaded with --require, or the process never ran JavaScript'}`,
     `  tests started and not finished: ${runningOf(st.running, st.finished, ahead)}`,
     `  its last output: ${st.output.length ? st.output.join(' / ') : 'none'}`,
-    `  what kept its event loop going: ${keptBy(report, pid)}`,
+    `  what kept its event loop going: ${keptBy(report, pid, said)}`,
   ];
   if (thread) lines.push(`  its main thread: ${thread}`);
+  if (pid) lines.push(`  its pid: ${howFound(said, found)}`);
+  if (threads.length) lines.push(`  its threads: ${limits.describeThreads(threads, pid)}`);
+  if (stacks) lines.push(...limits.describeStacks(stacks, threads, pid).map((l) => `  ${l}`));
   if (under.length) lines.push(`  the processes it started: ${under.map((p) => `${p.pid} ${p.command}`).join(', ')}`);
   return lines.map((l) => `# ${l}\n`).join('');
 }

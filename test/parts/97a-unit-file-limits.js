@@ -20,6 +20,12 @@
  * reporter has made the folder they meet in still says its pid and writes its report there, and 97-chat gives the
  * reporter as a file: URL, which node --test can load on Windows too. Each stand-in that does not end ends itself
  * after a minute, so a runner without the limits still comes back.
+ *
+ * What a file that ran out of its limit was stuck in is said thread by thread: how its pid was found (said by its
+ * preload, or found by its command line, which for a process node --test forked and had not yet turned into the file's
+ * is node --test's own), on Linux each thread's name and call, and the native stacks from eu-stack or gdb where one of
+ * them is on PATH. A file stuck before its preload ran is told apart from one stuck in its own code, with no wait for a
+ * report it cannot write.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -49,6 +55,57 @@ module.exports = async ({ eq, tmp, root }) => {
   const elsewhere = path.join(tmp('unit-limits-record'), 'times.json');
   fs.writeFileSync(elsewhere, JSON.stringify({ ...kept, machine: `${os.hostname()}-another` }));
   eq(limits.readRecord(elsewhere), null, 'a record written on another machine counts as none');
+
+  /* Stacks as eu-stack and gdb print them: a main thread stuck as node starts its platform threads, the thread of its
+     delayed tasks, one in code V8 compiled, and gdb's frames with arguments, inlined calls and calls with no name. */
+  const euStack = `PID 4242 - process
+TID 4242:
+#0  0x00007f9b9fdd6377 pthread_cond_wait@@GLIBC_2.3.2
+#1  0x0000000001e85f19 uv_cond_wait
+#2  0x000000000107fe24 node::WorkerThreadsTaskRunner::WorkerThreadsTaskRunner(int, node::PlatformDebugLogLevel)
+#3  0x00000000010800c2 node::NodePlatform::NodePlatform(int, v8::TracingController*, v8::PageAllocator*)
+#4  0x0000000000f80aab node::InitializeOncePerProcessInternal(std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char> > > const&, node::ProcessInitializationFlags::Flags)
+#5  0x0000000000f8347c node::Start(int, char**)
+TID 4244:
+#0  0x00007f9b9fb0b6a0 epoll_pwait
+#1  0x0000000001e8c645 uv__io_poll
+#2  0x000000000108239a node::WorkerThreadsTaskRunner::DelayedTaskScheduler::Start()::{lambda(void*)#1}::_FUN(void*)
+TID 4245:
+#0  0x00007f417beaca36
+#1  0x000000000143c555 v8::internal::FutexEmulation::WaitJs32(v8::internal::Isolate*, v8::internal::FutexEmulation::WaitMode, v8::internal::Handle<v8::internal::JSArrayBuffer>, unsigned long, int, double)
+`;
+  const gdb = `[New LWP 4250]
+Thread 2 (Thread 0x7f418415c700 (LWP 4250)):
+#0  0x00007f41838a1a46 in do_futex_wait.constprop () from /lib64/libpthread.so.0
+#1  0x0000000001e85d62 in uv__sem_wait (sem=<optimized out>) at ../deps/uv/src/unix/thread.c:660
+#2  uv_sem_wait (sem=0x6f213c0 <node::inspector::(anonymous namespace)::start_io_thread_semaphore>) at ../deps/uv/src/unix/thread.c:716
+#3  0x00000000011b2dd5 in node::inspector::(anonymous namespace)::StartIoThreadMain(void*) ()
+#4  0x00007f417beaca36 in ?? ()
+Thread 1 (Thread 0x7f4184166740 (LWP 4249) "node"):
+#0  0x00007f418389f69e in pthread_cond_timedwait@@GLIBC_2.3.2 () from /lib64/libpthread.so.0
+`;
+  eq([limits.parseStacks(euStack), limits.parseStacks(gdb), limits.callName('std::unique_ptr<long unsigned int> node::WorkerThreadsTaskRunner::DelayedTaskScheduler::Start()')],
+    [[{ tid: 4242, calls: ['pthread_cond_wait', 'uv_cond_wait', 'node::WorkerThreadsTaskRunner::WorkerThreadsTaskRunner', 'node::NodePlatform::NodePlatform', 'node::InitializeOncePerProcessInternal', 'node::Start'] },
+      { tid: 4244, calls: ['epoll_pwait', 'uv__io_poll', 'node::WorkerThreadsTaskRunner::DelayedTaskScheduler::Start::{lambda#1}::_FUN'] },
+      { tid: 4245, calls: ['v8::internal::FutexEmulation::WaitJs32'] }],
+    [{ tid: 4250, calls: ['do_futex_wait.constprop', 'uv__sem_wait', 'uv_sem_wait', 'node::inspector::{anon}::StartIoThreadMain'] },
+      { tid: 4249, calls: ['pthread_cond_timedwait'] }],
+    'node::WorkerThreadsTaskRunner::DelayedTaskScheduler::Start'],
+  'the stacks eu-stack and gdb print are read thread by thread, each call by its name alone, a call with no name left out');
+  const stackLines = limits.describeStacks({ tool: 'eu-stack', threads: [{ tid: 7, calls: ['c'] }, { tid: 5, calls: ['a', 'b'] }, { tid: 8, calls: ['c'] }], error: '' },
+    [{ tid: 5, name: 'node' }, { tid: 7, name: 'libuv-worker' }, { tid: 8, name: 'libuv-worker' }], 5);
+  eq([stackLines, limits.describeStacks({ tool: '', threads: [], error: '' }, [], 5), limits.describeStacks({ tool: 'gdb', threads: [], error: 'ptrace: Operation not permitted.' }, [], 5)],
+    [['their native stacks, from eu-stack, the innermost call first:', '  the main thread: a < b', '  2 named libuv-worker: c'],
+      ['their native stacks: neither eu-stack nor gdb is on this machine\'s PATH'], ['their native stacks: gdb read none: ptrace: Operation not permitted.']],
+    'the stacks are said the main thread first and those alike counted together, or why there are none');
+  eq(limits.describeThreads([{ tid: 5, name: 'node', in: 'in futex, state S' }, { tid: 6, name: 'DelayedTaskSche', in: 'in epoll_pwait, state S' },
+    { tid: 7, name: 'node', in: 'in futex, state S' }, { tid: 8, name: 'node', in: 'in futex, state S' }], 5),
+  '4 in all; the main thread, as above; 1 named DelayedTaskSche: in epoll_pwait, state S; 2 named node: in futex, state S',
+  'the threads are counted by their name and what they are in, the main thread left to its own line');
+  const ps = ['  100     1 node --test a.test.js b.test.js', '  101   100 node /r/chat/test/a.test.js', '  102   100 node --test a.test.js b.test.js', '  103    99 node /r/chat/test/c.test.js'].join('\n');
+  eq([limits.pickChild(ps, 100, '/r/chat/test/a.test.js'), limits.pickChild(ps, 100, '/r/chat/test/b.test.js'), limits.pickChild(ps, 100, '/r/chat/test/c.test.js')],
+    [{ pid: 101, copy: false, copies: 0 }, { pid: 102, copy: true, copies: 1 }, null],
+    'a file\'s process is found by its command line under this process; one that still has node --test\'s own command line, forked and not yet the file\'s, is given only when none runs the file');
 
   const repo = tmp('unit-limits-repo');
   for (const d of ['test/parts', 'test/lib', 'chat/test', 'test/vscode/chat']) fs.mkdirSync(path.join(repo, d), { recursive: true });
@@ -110,6 +167,16 @@ test('is quick', () => {});
   eq([lines(blocks)[3], process.platform !== 'linux' || /^its main thread: in futex, state S/.test(lines(blocks)[4] || '')],
     [`what kept its event loop going: no report within ${limits.secs(limits.REPORT_WAIT_MS)} of the limit: its main thread ran no timer, so it is stuck in a synchronous call or had not started`, true],
     `a file whose main thread is stuck in a synchronous wait fails saying it did not answer, and on Linux the call it is in: ${blocks}`);
+  /* A stack tool this machine has, as the reporter looks for one. */
+  const tool = limits.STACK_TOOLS.map(([t]) => t).find((t) => !(cp.spawnSync(t, ['--version'], { stdio: 'ignore', timeout: 20000 }).error || {}).code) || '';
+  const at = (m, head) => lines(m).find((l) => l.startsWith(head)) || '';
+  const stackOfMain = at(blocks, 'the main thread: ');
+  const stacksHead = at(blocks, 'their native stacks');
+  eq([at(blocks, 'its pid: '), process.platform !== 'linux' || /^its threads: (\d+) in all; the main thread, as above; .+ in epoll_pwait2?, state S/.test(at(blocks, 'its threads: ')),
+    process.platform !== 'linux' ? !stacksHead : !tool ? stacksHead === 'their native stacks: neither eu-stack nor gdb is on this machine\'s PATH'
+      : stacksHead.startsWith(`their native stacks: ${tool} read none: `) || (stacksHead === `their native stacks, from ${tool}, the innermost call first:` && /FutexEmulation|AtomicsWait/.test(stackOfMain))],
+  ['its pid: said by its preload (test/lib/file-limits-preload.js), so it had begun running JavaScript', true, true],
+  `the file stuck in its own synchronous wait says its preload had run, and on Linux what each of its threads is in and their stacks, its main thread's in Atomics.wait (stack tool: ${tool || 'none'}): ${blocks}`);
   eq([child > 0, child > 0 && await stillRuns(child, 5000)], [true, false], 'the process the file that ran out of its limit started is ended with it');
   const times = limits.readRecord(record) || { files: {} };
   eq([Object.keys(times.files).sort(), (times.files['chat/test/c-quick.test.js'] || []).length], [['chat/test/c-quick.test.js'], 2],
@@ -123,6 +190,28 @@ test('is quick', () => {});
   eq([one.status, /^not ok \d+ - chat[\\/]+test[\\/]+a-waits\.test\.js$/m.test(one.stdout), /^# file limits: chat\/test\/a-waits\.test\.js did not end within its limit of 3 s/m.test(one.stderr),
     /^# {3}tests started and not finished: "waits for an answer"$/m.test(one.stderr)], [1, true, true, true],
   `a node --test of the one file fails it at its limit and says what it was doing: ${String(one.stderr).slice(0, 600)}`);
+
+  /* A file whose process is stuck before its preload runs, as one stuck while node starts would be: a preload given
+     ahead of it waits in the files' processes alone (node --test has no NODE_TEST_CONTEXT). Where the reporter cannot
+     find the process to end it (Windows has no ps), it ends itself, failing, after 15 s. */
+  fs.writeFileSync(path.join(repo, 'test', 'lib', 'stuck-first-preload.js'),
+    "'use strict';\nif (process.env.NODE_TEST_CONTEXT) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15000); process.exit(1); }\n");
+  fs.writeFileSync(path.join(repo, 'chat', 'test', 'd-early.test.js'), "require('node:test')('never runs', () => {});\n");
+  const t1 = Date.now();
+  const first = cp.spawnSync(process.execPath, ['--require', path.join(repo, 'test', 'lib', 'stuck-first-preload.js'), '--require', path.join(repo, 'test', 'lib', 'file-limits-preload.js'),
+    '--test', `--test-timeout=${limits.BACKSTOP_MS}`, '--test-reporter=tap', '--test-reporter-destination=stdout', `--test-reporter=${limits.reporterUrl(repo)}`, '--test-reporter-destination=stderr',
+    'chat/test/d-early.test.js'], { cwd: repo, encoding: 'utf8', timeout: 90000, killSignal: 'SIGKILL', env: { ...process.env, AGENT_TOWER_UNIT_FILE_SECONDS: '3' } });
+  const firstMs = Date.now() - t1;
+  const said1 = String(first.stderr);
+  /* Windows has no ps to find it by: its process is not found there, and nothing is asked of it. */
+  const win = process.platform === 'win32';
+  eq([first.status, /^# file limits: chat\/test\/d-early\.test\.js did not end within its limit of 3 s/m.test(said1),
+    new RegExp(`^# {3}what kept its event loop going: not asked: ${win ? 'its process did not say its pid' : 'its preload had not said its pid, so it was not there to answer'}$`, 'm').test(said1),
+    win ? /its process could not be found/.test(said1)
+      : /^# {3}its pid: from its command line, as its preload had not said it: the process had not got as far as its preload$/m.test(said1),
+    process.platform !== 'linux' || /^# {3}its main thread: in futex, state S$/m.test(said1)],
+  [1, true, true, true, true],
+  `a file stuck before its preload ran is found by its command line and said to be so, and no report is waited for, as it cannot write one (${firstMs} ms): ${said1.slice(0, 900)}`);
 
   /* A file's process that starts before the reporter has made the folder they meet in, as on a slow machine. */
   const meeting = limits.meetingDir(process.pid);
