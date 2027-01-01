@@ -157,7 +157,7 @@
   const clear = el('button', 'hl-clear');
   clear.type = 'button';
   clear.setAttribute('aria-label', 'Clear search');
-  clear.title = '';
+  clear.title = 'Clear search';
   clear.hidden = true;
   {
     const s = document.createElementNS(SVG, 'svg');
@@ -213,6 +213,9 @@
     filled: (r, row) => {
       r.setAttribute('role', 'option');
       r.title = row.hover || row.title || '';
+      /* Archive and Unarchive name themselves in their tip, which the page draws from the nearest title, else the
+         row's would show over them. */
+      for (const b of [r._p.archive, r._p.restore]) if (b && b.getAttribute('title') === null && b.getAttribute('data-tip') === null) b.title = b.getAttribute('aria-label') || '';
       r.classList.toggle('sl-current', !!list && !!list.self && row.id === list.self);
       const tag = L.labelOf(row, recent);
       /* Beside the place the time and Needs input share at the row's end, not in it (history-list.css .hl-tag). */

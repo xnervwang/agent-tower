@@ -8,7 +8,8 @@
  * channels as they are, and a later configure with other channels reaches the engine; its conversations have the
  * source id 'antigravity' in the host's modules, its state file and its checks; a copy of the host's files loads the
  * engine; the window's view of the host's engine has none of the calls only OpenCode answers, and through a host in this
- * process it gives Show Status agy's program and process lines (src/engine-status.js). Then real hosts, each a
+ * process it gives Show Status agy's program and process lines (src/engine-status.js) and Account & usage the quota
+ * `agy usage --json` reports (src/agent-host/remote.js accountView). Then real hosts, each a
  * process of its own, running the Antigravity engine on test/fake-agy.js through runners: one is killed while a turn
  * waits on a permission request and the next takes agy on, the request still open; the restart command leaves a turn
  * running, and a message sent after it joins that turn; agy is the same process throughout.
@@ -166,6 +167,16 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
       eq(await w.engine('antigravity').connect(), true, 'the window reaches the host');
       eq(await agyLines(), [`Antigravity program: ${exe}, version 1.5.32`, 'Antigravity agy acp: not running in this window'],
         "Show Status gives the program the host's engine runs and that no agy runs yet, from the window's view of that engine");
+      /* Account & usage through the host: the window's view asks the host's engine, which reads `agy usage --json`
+         and tells the window once it has, so that the view asks again. */
+      const view = w.engine('antigravity');
+      let heard = 0;
+      const sub = view.onDidChangeAccountInfo(() => { heard += 1; });
+      const first = view.accountInfo('');
+      const usage = await until(() => { const p = view.accountInfo(''); return p && Array.isArray(p.bars) && p.bars.length ? p : null; }, 20000, 50);
+      sub.dispose();
+      eq([first, usage && usage.bars.map((b) => [b.label, b.percent, b.level, b.resetsAt > Date.now()]), heard > 0], [null, [['Weekly Limit Remaining', 100, 'normal', true]], true],
+        "Account & usage through the host: nothing at first, then the window's view of the engine has the quota agy usage --json reports, and was told of it");
       const c = await w.createSession(base, { engine: 'antigravity' });
       await c.history();
       const info = router && router.engine('antigravity') ? router.engine('antigravity').info() : null;

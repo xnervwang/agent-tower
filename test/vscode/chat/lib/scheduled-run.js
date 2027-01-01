@@ -9,7 +9,8 @@
  * OpenCode conversation on the run's fake backend.
  *
  * - The row says how often the task runs, "Every day at 06:00 · 0 6 * * *", its hover text the whole cron line and the
- *   zone; its buttons (Run now, Pause, Show All Runs, Edit, Delete) show while the pointer is over it.
+ *   zone; its buttons (Run now, Pause, Show All Runs, Edit, Delete) show while the pointer is over it, and the pointer
+ *   resting on Run now has the page show its hover text, "Run now", off the button.
  * - Run now: the conversation host sends the prompt to the conversation, whose fake backend answers (the prompt's last
  *   line has it play a reply). Its record ends done with the reply as its summary; the row says Done with a count of one
  *   result not seen, and its arrow shows the run, which marks it seen. The task's next time is the one it had. On the
@@ -78,6 +79,13 @@ async function run(t) {
     const over = await k.hovered(f, task.id);
     check(!!still && !still.actsShown && !!over && over.actsShown && over.acts.map((b) => b.act).join() === 'run,pause,history,edit,remove' && over.acts.every((b) => !b.disabled),
       `${NAME}: Run now, Pause, Show All Runs, Edit and Delete show while the pointer is over the task's row, and not otherwise`, { still, over });
+    await k.toastsAway();
+    const tip = await k.tip(f, task.id, 'run');
+    check(!!tip && tip.text === 'Run now' && tip.inside && tip.off, `${NAME}: with the pointer on Run now, the page shows its hover text "Run now", inside the view and off the button`, tip);
+    await shot('scheduled-run-04-tip', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
+      expect: 'The bottom panel on its Scheduled tasks tab: the task "Run check" with its row\'s buttons shown at its right, and next to the Run now button, a triangle, a small box '
+        + 'in VS Code\'s hover colours with a thin border that says "Run now", on one line, inside the view and not covering the button. Nothing else covers the row.' });
+    await k.away();
 
     // R2. Run now.
     const dueBefore = (store.state(task.id) || {}).nextDueAt;
@@ -120,7 +128,9 @@ async function run(t) {
     const once = await k.makeTask({ name: ONCE, target: c.id, prompt: ONCE_PROMPT, preset: 'once', at: `${tomorrow}T23:00`, tz: 'UTC', whenClosed: false });
     if (!once) return;
     const onceListed = await k.until(f, (r) => { const x = k.row(r, once.id); return !!x && !!x.next; }, 30000);
-    check(!!onceListed && /^Once · [A-Z][a-z]{2} \d{1,2}, 23:00$/.test(k.row(onceListed, once.id).freq) && k.row(onceListed, once.id).freqTitle === `Once at ${tomorrow} 23:00 · Time zone: UTC`,
+    /* The row writes the year when tomorrow, in the task's zone (UTC), is in another year than now, as on December 31. */
+    const onceYear = tomorrow.slice(0, 4) === String(new Date().getUTCFullYear()) ? '' : `${tomorrow.slice(0, 4)}, `;
+    check(!!onceListed && new RegExp(`^Once · [A-Z][a-z]{2} \\d{1,2}, ${onceYear}23:00$`).test(k.row(onceListed, once.id).freq) && k.row(onceListed, once.id).freqTitle === `Once at ${tomorrow} 23:00 · Time zone: UTC`,
       `${NAME}: a one-time task's row says it runs once, and when`, onceListed && k.row(onceListed, once.id));
     await k.act(f, once.id, 'run');
     const onceRan = await until(() => { const r = store.runs(once.id).find((x) => x.outcome !== 'dispatched'); return r || null; }, 90000, 500);

@@ -51,7 +51,10 @@ module.exports = async ({ eq, tmp }) => {
   const kept = await F.fingerprintOf(files, { known: [{ real: big, stamp: e.stamp, sha256: 'f'.repeat(64) }] });
   eq([typeof e.stamp, ((kept || [])[0] || {}).sha256], ['string', 'f'.repeat(64)], 'a file whose identity is that of a known entry keeps the entry\'s hash, not read again');
   const fd = fs.openSync(big, 'r+');
-  fs.writeSync(fd, Buffer.from([0x41]), 0, 1, 777777);
+  const was = Buffer.alloc(1);
+  fs.readSync(fd, was, 0, 1, 777777);
+  // The file is random bytes: write the byte's complement, so that the byte surely changes.
+  fs.writeSync(fd, Buffer.from([was[0] ^ 0xff]), 0, 1, 777777);
   fs.closeSync(fd);
   const after = await F.fingerprintOf(files, { known: got || [] });
   eq([F.sameFingerprint(got, after), ((after || [])[0] || {}).sha256 === crypto.createHash('sha256').update(fs.readFileSync(big)).digest('hex')], [false, true],

@@ -47,6 +47,7 @@ const WORDS = Object.freeze({
     supervisorTip: 'Open the supervisor\'s conversation', projectTip: 'Show its project in the By project view',
     mapTip: 'Open the conversation in its agent map view', graphTip: 'Open the dependency graph on this conversation',
     viewTip: 'Group by the conversations\' folders, or by their supervisors', notOpenTip: 'Not open in any window',
+    collapse: 'Collapse', expand: 'Expand',
     ages: { s: 's', m: 'min', h: 'h', d: 'd' },
   }),
   zh: Object.freeze({
@@ -66,7 +67,7 @@ const WORDS = Object.freeze({
     openTip: '\u53cc\u51fb\u6216\u6309 Enter\uff0c\u5728\u5b83\u7684\u7a97\u53e3\u91cc\u6253\u5f00', supervisorTip: '\u6253\u5f00\u4e3b\u7ba1\u7684\u5bf9\u8bdd',
     projectTip: '\u5728\u6309\u5de5\u7a0b\u89c6\u56fe\u91cc\u770b\u5b83\u7684\u5de5\u7a0b', mapTip: '\u5728 agent map \u89c6\u56fe\u91cc\u6253\u5f00\u8fd9\u4e2a\u5bf9\u8bdd',
     graphTip: '\u6253\u5f00\u4f9d\u8d56\u56fe\uff0c\u628a\u8fd9\u4e2a\u5bf9\u8bdd\u653e\u5728\u6b63\u4e2d', viewTip: '\u6309\u5bf9\u8bdd\u7684\u5de5\u4f5c\u6587\u4ef6\u5939\u5206\u7ec4\uff0c\u6216\u6309\u4e3b\u7ba1\u5206\u7ec4',
-    notOpenTip: '\u6ca1\u6709\u5728\u4efb\u4f55\u7a97\u53e3\u91cc\u6253\u5f00', ages: { s: '\u79d2', m: '\u5206\u949f', h: '\u5c0f\u65f6', d: '\u5929' },
+    notOpenTip: '\u6ca1\u6709\u5728\u4efb\u4f55\u7a97\u53e3\u91cc\u6253\u5f00', collapse: '\u6298\u53e0', expand: '\u5c55\u5f00', ages: { s: '\u79d2', m: '\u5206\u949f', h: '\u5c0f\u65f6', d: '\u5929' },
   }),
 });
 
@@ -148,6 +149,9 @@ function createGlobalConversationsView(host) {
     const dir = vscode.Uri.joinPath(host.extensionUri, 'src', 'page');
     const [js, css] = PAGE_FILES.map((f) => String(pageUri(webview, vscode.Uri.joinPath(dir, f))));
     const palette = String(pageUri(webview, vscode.Uri.joinPath(host.extensionUri, ...PALETTE)));
+    /* The tip the page draws for anything with a title, as the dependency graph's tab does (chat/media/claude-page-tip.js),
+       since the browser does not show a webview's title in every VS Code. */
+    const media = (f) => String(pageUri(webview, vscode.Uri.joinPath(host.extensionUri, 'chat', 'media', f)));
     const nonce = crypto.randomBytes(16).toString('hex');
     const words = JSON.stringify(wordsFor(vscode.env.language)).replace(/</g, '\\u003c');
     return `<!DOCTYPE html>
@@ -157,12 +161,14 @@ function createGlobalConversationsView(host) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}'; img-src ${webview.cspSource} data:;">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="${palette}">
+<link rel="stylesheet" href="${media('claude-page-tip.css')}">
 <link rel="stylesheet" href="${css}">
 </head>
 <body data-look="panel">
 <header id="bar"><h1 id="heading"></h1><span id="counts"></span><span class="spacer"></span><span id="views" role="radiogroup"></span><span id="filters" role="radiogroup"></span></header>
 <main id="list" tabindex="0" role="listbox"></main>
 <script nonce="${nonce}" id="words" type="application/json">${words}</script>
+<script nonce="${nonce}" src="${media('claude-page-tip.js')}"></script>
 <script nonce="${nonce}" src="${js}"></script>
 </body>
 </html>`;

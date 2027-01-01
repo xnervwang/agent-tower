@@ -53,7 +53,10 @@ module.exports = async ({ eq, tmp }) => {
     'a file whose device, inode, size and times are those a known entry gives keeps that entry\'s hash, not read again');
   const st = fs.statSync(big);
   const fd = fs.openSync(big, 'r+');
-  fs.writeSync(fd, Buffer.from([0x41]), 0, 1, 1234567);
+  const was = Buffer.alloc(1);
+  fs.readSync(fd, was, 0, 1, 1234567);
+  // The file is random bytes: write the byte's complement, so that the byte surely changes.
+  fs.writeSync(fd, Buffer.from([was[0] ^ 0xff]), 0, 1, 1234567);
   fs.closeSync(fd);
   fs.utimesSync(big, st.atime, st.mtime);
   const after = await M.fingerprintOf([big], { platform: 'linux', known: got.fingerprint || [] });
