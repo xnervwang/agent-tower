@@ -256,3 +256,31 @@ test('with no engine yet nothing is said; once there is one, reading the row ask
     assert.ok(!!s.plan.planNotice());
   } finally { s.plan.dispose(); }
 });
+
+test('a plugin that could not be put in place is said once, with the reason, and tried again by itself until it is', async () => {
+  let calls = 0, fails = 2;
+  const install = async (o) => {
+    calls += 1;
+    if (fails > 0) {
+      fails -= 1;
+      const dir = plugin.pluginDir(o.home);
+      throw Object.assign(new Error(`EBUSY: resource busy or locked, rename '${dir}' -> '${dir}.1.made-up.old'`), { code: 'EBUSY' });
+    }
+    return plugin.install(o);
+  };
+  const s = setUp({ install, retryFirstMs: 20 });
+  const told = () => s.control.state.said.filter((x) => x.message.includes('work plan plugin') && x.message.includes('EBUSY'));
+  try {
+    await s.plan.start();
+    await settle();
+    const first = told();
+    assert.deepEqual([first.length, first.length && first[0].kind, plugin.status({ home: s.home }).installed], [1, 'warning', false], 'the first failure is said, as a warning');
+    assert.ok(first[0].message.includes(plugin.pluginDir(s.home)), `it names the folder: ${first[0].message}`);
+    assert.ok(fs.existsSync(path.join(plugin.planDir(s.home), 'config.json')), 'the rest of the pass is done all the same: the hooks\' settings are written');
+    for (let i = 0; i < 200 && !plugin.status({ home: s.home }).current; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual([calls, told().length, plugin.status({ home: s.home }).current], [3, 1, true], 'tried again by itself, said no more, and in place once a try succeeds');
+    assert.ok(s.lines.some((l) => /tried again in/.test(l) && l.includes('EBUSY')), s.lines.join('\n'));
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(calls, 3, 'nothing is tried again once it is in place');
+  } finally { s.plan.dispose(); }
+});
