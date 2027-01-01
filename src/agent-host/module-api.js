@@ -25,6 +25,11 @@
  *                          read again in the background once it is LIST_MS old, so a call never waits, as a background
  *                          listing (listSessions opts.background): one that starts no engine program and keeps none
  *                          running, so that a host no window is attached to can end.
+ *   relist()               Promise of that list read again now (the one under way, when one is)
+ *   wholeList(engine)      whether the session table holds all of `engine`'s conversations: false until the first
+ *                          listing has ended, as while the host has just started, and while the latest listing did not
+ *                          read that engine's own list (the engine's listing failed, or its program was not asked),
+ *                          when the table has only the conversations the host has open of it and rows kept from before
  *   hostKeyOf(sourceId, sessionId), sessionKeyOf(hostKey)
  *                          a conversation's key in the host (`<engine>:<id>`) and in the session table
  *   record(hostKey)        { key, id, engine, title, cwd, status, waitingKind, waitingTool, lastUserAt, state, attached,
@@ -187,6 +192,9 @@ function createModuleApi(inner) {
   let listed = [];
   let listedAt = 0;
   let listing = null;
+  /* The engines whose whole list the latest listing that did not fail read (src/list-wanted.js listedOf); null before
+     the first one has ended, and 'all', every engine, after one of a backend whose answer does not say. */
+  let whole = null;
 
   /* The channel conversation `id` of `engine` runs on, as the host's record of it or the engine's list names it, ''
      when neither does. */
@@ -234,11 +242,18 @@ function createModuleApi(inner) {
     if (!b || typeof b.listSessions !== 'function') return Promise.resolve();
     const list = typeof inner.listSessions === 'function' ? inner.listSessions : (opts) => b.listSessions(opts);
     listing = Promise.resolve().then(() => list({ background: true })).then((rows) => {
+      const named = require('../list-wanted').listedOf(rows);
       listed = (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.id === 'string' && r.id);
+      whole = named ? new Set(named) : 'all';
       listedAt = now();
     }, (e) => { listedAt = now(); log(`the session list for the host's modules: ${(e && e.message) || e}`); }).finally(() => { listing = null; });
     return listing;
   }
+  /* Whether the session table holds the whole list of `engine`'s conversations: its rows of the engines' list come
+     from a listing that read that engine's own list. Not before the host's first listing has ended, nor for an
+     engine whose listing failed or that answered without asking its program (src/list-wanted.js NOT_ASKED); then
+     the table has only the conversations the host has open of it, or rows kept from an earlier listing. */
+  const wholeList = (engine) => whole === 'all' || (!!whole && whole.has(String(engine || '')));
 
   /* As the engine names the wait (src/wait-reason.js KINDS); a permission otherwise. */
   function waitingFor(conv) {
@@ -602,6 +617,7 @@ function createModuleApi(inner) {
     events,
     windowAction,
     relist,
+    wholeList,
     canStopProcess,
     stopProcess,
     planOf: (engine, id) => planHere(String(engine || ''), String(id || '')),

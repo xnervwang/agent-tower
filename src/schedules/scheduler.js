@@ -52,7 +52,8 @@
  * from its expiresAt on. The same class of failure LIMITS.failuresToPause times in a row (the reason's first word for a
  * failure; timeout; waiting-approval) pauses it with pausedReason `failures: <class>`; a done run starts the count
  * again. A run whose reason starts with one of PAUSE_AT_ONCE pauses its task at once with that word, a one-time task as
- * well (the user has something to look at); so does a target conversation that targetGone() says is gone. A one-time
+ * well (the user has something to look at); so does the target conversation of a task that sends a prompt when
+ * targetGone() says it is gone. A one-time
  * task paused so is given its slot again when the user resumes it (the state's `retrySlot`): it runs at its time, or,
  * that time gone, is caught up or discarded as a slot missed while no host ran; one whose run went already is done.
  *
@@ -167,9 +168,11 @@
  * messageOf), the newest sent and the others merged into it; one not sent LIMITS.wakeExpiryMs after it was made is
  * given up once an attempt fails. A conversation in a turn, or waiting for the user, is tried again once its turn ends
  * (deps.onIdle(key, fn)); one another process has open, a host that cannot reach it, or a failure of the host's own, after
- * LIMITS.wakeRetryMs; one that needs a window when a window connects (wakeWindows()) as well. A target that is gone gives
- * up every wake of the task and pauses it; a mode wider than the task's, or a folder changed or not trusted, holds them and
- * pauses it. A wake to a new conversation starts one only to send it, and is held back, pending, while the
+ * LIMITS.wakeRetryMs; one that needs a window when a window connects (wakeWindows()) as well. A target that is gone, as
+ * targetGone() says just before a wake to an existing conversation is handed to the dispatch, or as the dispatch answers
+ * (target-gone), gives up every wake of the task, which goes on running its command at its times: whether the
+ * conversation is there is not looked at before a command runs. A mode wider than the task's, or a folder changed or not
+ * trusted, holds them and pauses it. A wake to a new conversation starts one only to send it, and is held back, pending, while the
  * conversation the task's latest wake started still runs (previous-running), tried again once that one's turn has ended;
  * the conversation it starts goes into the newest run's record (conversationKey) as a prompt task's run's does, and into
  * the task's state (state.wakeStarted, newest last, at most WAKE_STARTED_MAX), which still names it once its record has
@@ -841,9 +844,8 @@ function createScheduler(deps = {}) {
     const why = startWhy(task, store.state(id), q);
     if (why) { left('skipped', why); return; }
     let gone = null;
-    /* A command's conversation is looked for in the session table as it was last read, not read again for each run. */
+    /* A command runs whatever became of the conversation it wakes: that is looked at when a wake goes (sendWake). */
     if (!startsNew(task.target) && !isCommand(task)) { try { gone = await targetGone(task); } catch (_) { gone = null; } }
-    else if (wakesConversation(task)) { try { gone = await targetGone(task, { fresh: false }); } catch (_) { gone = null; } }
     if (gone === true) {
       left('skipped', 'target-gone: its target conversation is not among this machine\'s conversations');
       return;
@@ -1195,12 +1197,18 @@ function createScheduler(deps = {}) {
     const minutes = Math.min(MAX_RUN_MINUTES, Math.max(1, Math.floor(Number(task.maxRunMinutes)) || DEFAULT_RUN_MINUTES));
     let limit = null;
     say(`task ${id}: sending ${group.length === 1 ? 'the result of its run' : `the results of ${group.length} runs`} to ${key || 'a new conversation'}`);
+    /* An existing conversation targetGone() says is gone is not sent to; one it cannot tell of is. */
+    const goneNow = async () => {
+      if (fresh0) return false;
+      try { return (await targetGone(task)) === true; } catch (_) { return false; }
+    };
     new Promise((resolve) => {
       limit = timers.setTimeout(() => resolve({ outcome: 'timeout', reason: `timeout: the turn took longer than ${minutes} minutes`, late: true }), minutes * 60e3);
       if (limit && typeof limit.unref === 'function') limit.unref();
-      Promise.resolve()
-        .then(() => dispatch(view, { runId: newestId, slot: newest.slot, catchUp: false, manual: false, prompt: message, target: task.target, wake: true, onHanding, onSubmitted,
-          ...(fresh0 ? { previousKey, onConversation } : {}) }, deps.context))
+      Promise.resolve().then(goneNow)
+        .then((gone) => (gone ? { outcome: 'skipped', reason: 'target-gone: its target conversation is not among this machine\'s conversations' }
+          : dispatch(view, { runId: newestId, slot: newest.slot, catchUp: false, manual: false, prompt: message, target: task.target, wake: true, onHanding, onSubmitted,
+            ...(fresh0 ? { previousKey, onConversation } : {}) }, deps.context)))
         .then(resolve, (e) => resolve({ outcome: 'failed', reason: `dispatch-error: ${String((e && e.message) || e).slice(0, 200)}` }));
     }).then((res) => { timers.clearTimeout(limit); wakeEnded(task, group, w, newestId, res); })
       .catch((e) => { say(`the wake of task ${id}: ${(e && e.stack) || e}`); w.closed = true; if (waking.get(id) === w) waking.delete(id); reckon(); pump(); });
@@ -1247,8 +1255,8 @@ function createScheduler(deps = {}) {
         if (PAUSE_AT_ONCE.includes(word) && s.status === 'active') { s.status = 'paused'; s.pausedReason = word; }
       });
     } else if (word === 'target-gone') {
+      /* The command goes on running at its times; only its results, which have nowhere to go, are given up. */
       giveUp(task, openWakes(id), reason);
-      pauseFor(id, word);
     } else if (PAUSE_AT_ONCE.includes(word)) {
       hold(id, group, reason);
       pauseFor(id, word);

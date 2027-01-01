@@ -28,7 +28,8 @@
  *   2. Has the conversation open in the host, opened with the task's engine alone (host.js open() `engine`), so that an
  *      id the router would give another engine, its default among them, is not opened (open-failed): one temporary
  *      with its tab closed and its deletion counting down (closed-temps.js) is gone (skipped, target-gone, which pauses
- *      the task), and one archived in a window's session list is opened and sent to as any other; one another process
+ *      a task that sends a prompt and gives up a command's results), and one archived in a window's session list is
+ *      opened and sent to as any other; one another process
  *      has open (a terminal, Claude Code's own panel) is skipped, target-busy-elsewhere; with no engines it is failed,
  *      engines-not-loaded.
  *   3. Waits while a turn runs, and SETTLE_MS more once it ends, as a wake-up does (src/engines/codex/wakeup.js); one
