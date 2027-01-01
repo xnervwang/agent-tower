@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -21,7 +21,8 @@
  *       WATCH_MS. A main thread stuck in a synchronous call (a read that does not return, a wait with no end) runs no
  *       timer and no promise, so within() cannot end its check, and the process does not even collect its children,
  *       which stay as zombies. After WATCH_MS the thread writes to standard error what the main thread is stuck in, as
- *       Linux's /proc gives it (the system call, and the file or path it is on), and ends the process with SIGKILL.
+ *       Linux's /proc gives it (the system call, and the file or path it is on), and what the process's other threads
+ *       are in, and ends the process with SIGKILL.
  *       AT_TEST_WATCH_MS sets another WATCH_MS (the guard's own checks use a short one). On Windows a process that has
  *       started a worker thread does not end while an fs.watch, even an unref'd one, stays open on a folder that was
  *       removed before the event loop turned: a test closes what watches a folder before it removes the folder.
@@ -115,16 +116,36 @@ function stuckIn() {
   const wchan = read(task + '/wchan');
   return name + on + (state ? ', state ' + state : '') + (wchan && wchan !== '0' ? ', waiting in ' + wchan : '');
 }
+/* The process's other threads, this one among them, each by its name and the call it is in, those alike counted
+   together: what the main thread may be waiting for. */
+function others() {
+  let tids = [];
+  try { tids = fs.readdirSync('/proc/' + pid + '/task').filter((t) => Number(t) !== pid); } catch (_) { return ''; }
+  const count = new Map();
+  for (const t of tids) {
+    const d = '/proc/' + pid + '/task/' + t;
+    const stat = read(d + '/stat');
+    const word = read(d + '/syscall').split(' ')[0];
+    const call = !word ? '?' : word === 'running' ? 'running' : (CALLS[process.arch] || {})[Number(word)] || 'system call ' + word;
+    const k = read(d + '/comm') + ' in ' + call + (stat ? ' (state ' + stat.slice(stat.lastIndexOf(')') + 2).split(' ')[0] + ')' : '');
+    count.set(k, (count.get(k) || 0) + 1);
+  }
+  return [...count].map(([k, n]) => (n > 1 ? n + ' x ' : '') + k).join(', ');
+}
 for (;;) {
   Atomics.wait(nap, 0, 0, 1000);
   const still = Math.floor((Date.now() - t0) / 1000) - Atomics.load(beat, 0);
   if (still * 1000 < quiet) continue;
-  const where = process.platform === 'linux' ? stuckIn() : 'a call this system does not show';
+  const rest = process.platform === 'linux' ? others() : '';
+  const where = (process.platform === 'linux' ? stuckIn() : 'a call this system does not show') + (rest ? '; its other threads: ' + rest : '');
   try { fs.writeSync(2, '\\nhang-guard: the main thread of test process ' + pid + ' has not run for ' + still + ' s, so it is stuck in a synchronous call: ' + where + '. Ending the process.\\n'); } catch (_) {}
   process.kill(pid, 'SIGKILL');
 }
 `;
 
+/* The main thread never waits for the watching thread: new Worker() returns before the thread runs, and a thread that
+   could not be made (node throws ERR_WORKER_INIT_FAILED then) or that fails later leaves the tests to go on without the
+   guard, which says so on standard error. As the process ends node waits for the thread to end, as for any Worker. */
 let watching = null;
 function watch() {
   if (watching) return watching;
@@ -134,9 +155,18 @@ function watch() {
   const beat = new Int32Array(new SharedArrayBuffer(4));
   const tick = setInterval(() => Atomics.store(beat, 0, Math.floor((Date.now() - t0) / 1000)), 1000);
   tick.unref();
-  const worker = new Worker(WATCHER, { eval: true, workerData: { beat, t0, quiet, pid: process.pid } });
-  worker.unref();
-  worker.on('error', () => { /* the guard stops; the tests go on */ });
+  const unwatched = (e) => {
+    clearInterval(tick);
+    try { require('fs').writeSync(2, `\nhang-guard: the thread that watches this process's main thread ${e && e.code ? `failed (${e.code})` : 'failed'}: ${e && e.message}; the tests go on without it.\n`); } catch (_) { /* no stderr */ }
+  };
+  let worker = null;
+  try {
+    worker = new Worker(WATCHER, { eval: true, workerData: { beat, t0, quiet, pid: process.pid } });
+    worker.unref();
+    worker.on('error', unwatched);
+  } catch (e) {
+    unwatched(e);
+  }
   watching = { quiet, worker };
   return watching;
 }

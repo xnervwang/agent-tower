@@ -1,11 +1,12 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /* The chat tests' guards against waits that never end (hang-guard.js): within() ends an await that never settles with
    an error naming it, and then the test file that would otherwise never end, and watch() ends a process whose main
-   thread is stuck in a synchronous call, saying what it is stuck in, and leaves a process whose main thread runs alone. */
+   thread is stuck in a synchronous call, saying what it and the other threads are in, leaves a process whose main thread
+   runs alone, and leaves one whose watching thread cannot be made, or fails, to go on without it. */
 const test = require('node:test');
 const assert = require('node:assert');
 const cp = require('child_process');
@@ -104,7 +105,7 @@ test('waits for an answer that never comes', async () => {
   assert.strictEqual(await stillRuns(left), false, `the test file the stopped node --test ran (pid ${left}) is ended with it`);
 });
 
-test('watch() ends a process whose main thread is stuck in a synchronous wait, and says what it is stuck in; one whose main thread runs is left alone', async () => {
+test('watch() ends a process whose main thread is stuck in a synchronous wait, and says what it and the other threads are in; one whose main thread runs is left alone', async () => {
   fs.writeFileSync(path.join(dir, 'stuck.js'), `require(${JSON.stringify(GUARD)}).watch();
 setTimeout(() => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0); }, 200);
 `);
@@ -117,8 +118,30 @@ const t = setInterval(() => { if (++n === 8) { clearInterval(t); console.log('do
   assert.strictEqual(stuck.stopped, false, `the stuck process was ended by its guard: ${stuck.out}`);
   assertEndedByGuard(stuck);
   assert.match(stuck.out, /hang-guard: the main thread of test process \d+ has not run for \d+ s, so it is stuck in a synchronous call: /);
-  if (process.platform === 'linux') assert.match(stuck.out, /stuck in a synchronous call: futex/, 'Linux names the call: Atomics.wait waits in futex');
+  if (process.platform === 'linux') {
+    assert.match(stuck.out, /stuck in a synchronous call: futex/, 'Linux names the call: Atomics.wait waits in futex');
+    assert.match(stuck.out, /; its other threads: [^\n]*\S+ in \S+ \(state [A-Z]\)/, 'and what the other threads are in, the guard\'s own among them');
+  }
   assert.ok(stuck.ms < 30000, `in ${stuck.ms} ms`);
   const busy = await run(['busy.js'], { ms: 60000, env });
   assert.deepStrictEqual([busy.code, busy.signal, busy.out.trim()], [0, null, 'done'], 'four seconds of timers, twice the watch, and no word from the guard');
+});
+
+test('watch() in a process whose watching thread cannot be made, or fails once made, leaves the process to go on without it and says so', async () => {
+  /* new Worker() throws ERR_WORKER_INIT_FAILED when node cannot make the thread; a thread made can fail later. */
+  const stand = (kind) => `const wt = require('worker_threads');
+const { EventEmitter } = require('events');
+const failure = (code) => Object.assign(new Error('the stand-in thread failed'), { code });
+wt.Worker = ${kind === 'unmade' ? "class { constructor() { throw failure('ERR_WORKER_INIT_FAILED'); } }"
+    : "class extends EventEmitter { constructor() { super(); setImmediate(() => this.emit('error', failure('ERR_WORKER_OUT_OF_MEMORY'))); } unref() {} }"};
+require(${JSON.stringify(GUARD)}).watch();
+setTimeout(() => console.log('ran on'), 300);
+`;
+  fs.writeFileSync(path.join(dir, 'unmade.js'), stand('unmade'));
+  fs.writeFileSync(path.join(dir, 'failing.js'), stand('failing'));
+  for (const [file, code] of [['unmade.js', 'ERR_WORKER_INIT_FAILED'], ['failing.js', 'ERR_WORKER_OUT_OF_MEMORY']]) {
+    const r = await run([file], { ms: 30000 });
+    assert.deepStrictEqual([r.code, r.signal, r.stopped, /^ran on$/m.test(r.out)], [0, null, false, true], `${file}: the process runs on and ends by itself: ${r.out}`);
+    assert.match(r.out, new RegExp(`hang-guard: the thread that watches this process's main thread failed \\(${code}\\): the stand-in thread failed; the tests go on without it\\.`), `${file}: and says the guard stopped`);
+  }
 });

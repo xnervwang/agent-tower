@@ -161,10 +161,10 @@ const CALLS = {
 const ON_FD = new Set(['read', 'write', 'pread64']);
 const readText = (f) => { try { return fs.readFileSync(f, 'utf8').trim(); } catch (_) { return ''; } };
 
-/* What the main thread of process `pid` is in, from Linux's /proc, or '' elsewhere or when it has gone. */
-function mainThread(pid) {
-  if (process.platform !== 'linux') return '';
-  const task = `/proc/${pid}/task/${pid}`;
+/* What thread `tid` of process `pid` is in, from Linux's /proc: the system call, the file it reads or writes, its state
+   and where the kernel has it waiting; '' once it has gone. */
+function threadIn(pid, tid) {
+  const task = `/proc/${pid}/task/${tid}`;
   const stat = readText(`${task}/stat`);
   if (!stat) return '';
   const state = stat.slice(stat.lastIndexOf(')') + 2).split(' ')[0];
@@ -182,6 +182,114 @@ function mainThread(pid) {
     on = ` on ${target} (fd ${fd})`;
   }
   return `in ${name}${on}, ${tail}`;
+}
+
+/* What the main thread of process `pid` is in, from Linux's /proc, or '' elsewhere or when it has gone. */
+function mainThread(pid) {
+  return process.platform === 'linux' ? threadIn(pid, pid) : '';
+}
+
+/* Every thread of process `pid`, the main thread first, each { tid, name, in } with `in` as threadIn() has it, from
+   Linux's /proc; [] elsewhere or when it has gone. A process stuck before it ran any JavaScript shows here how far node
+   had started: its main thread alone, or without the threads node starts for V8 or libuv. */
+function threadsOf(pid) {
+  if (process.platform !== 'linux') return [];
+  let tids;
+  try { tids = fs.readdirSync(`/proc/${pid}/task`).map(Number).filter((t) => t > 0).sort((a, b) => (a === pid ? -1 : b === pid ? 1 : a - b)); } catch (_) { return []; }
+  return tids.map((tid) => ({ tid, name: readText(`/proc/${pid}/task/${tid}/comm`), in: threadIn(pid, tid) })).filter((t) => t.in);
+}
+
+/* `threads` (threadsOf()) in a line, the main thread left to its own line and the rest counted by their name and what
+   they are in. */
+function describeThreads(threads, pid) {
+  const groups = new Map();
+  for (const t of threads) {
+    if (t.tid === pid) continue;
+    const k = `${t.name}\n${t.in}`;
+    groups.set(k, (groups.get(k) || 0) + 1);
+  }
+  const rest = [...groups].map(([k, n]) => { const [name, where] = k.split('\n'); return `${n} named ${name || '(no name)'}: ${where}`; });
+  return [`${threads.length} in all`, ...(threads.some((t) => t.tid === pid) ? ['the main thread, as above'] : []), ...rest].join('; ');
+}
+
+/* The native stacks of a process, from the first of these on PATH: eu-stack (elfutils) or gdb. */
+const STACK_TOOLS = [
+  ['eu-stack', (pid) => ['-n', String(40), '-p', String(pid)]],
+  ['gdb', (pid) => ['-p', String(pid), '-batch', '-nx', '-ex', 'thread apply all bt 40']],
+];
+/* How long a tool has to read them, and how many calls of each thread are kept, the innermost first. */
+const STACK_WAIT_MS = 20000;
+const STACK_FRAMES = 8;
+
+/* A function's name as a stack tool prints it, without its parameters, template arguments, return type or the symbol
+   version glibc gives it: node::(anonymous namespace)::PlatformWorkerThread(void*) is node::{anon}::PlatformWorkerThread. */
+function callName(s) {
+  let name = String(s).trim().replace(/\(anonymous namespace\)/g, '{anon}').replace(/@@?[A-Za-z0-9_.]+$/, '');
+  for (let was = ''; was !== name;) { was = name; name = name.replace(/\([^()]*\)/g, '').replace(/<[^<>]*>/g, ''); }
+  name = name.trim();
+  return name.slice(name.lastIndexOf(' ') + 1);
+}
+
+/* The threads of what eu-stack or gdb printed, each { tid, calls }, `calls` the names of its innermost STACK_FRAMES
+   calls that have one (code V8 compiled at run time has none). */
+function parseStacks(text) {
+  const threads = [];
+  let cur = null;
+  for (const line of String(text).split(/\r?\n/)) {
+    const eu = /^TID (\d+):/.exec(line);
+    const gdb = /^Thread \d+ \(.*\(LWP (\d+)\)/.exec(line);
+    if (eu || gdb) { cur = { tid: Number((eu || gdb)[1]), calls: [] }; threads.push(cur); continue; }
+    const frame = /^#\d+\s+(.*)$/.exec(line);
+    if (!cur || !frame || cur.calls.length >= STACK_FRAMES) continue;
+    /* eu-stack: "0x<address> name"; gdb: "0x<address> in name (arguments) at file:line", or "... from library", and no
+       address for a call inlined into the one below it. The arguments' parentheses are the last ones. */
+    let s = frame[1].replace(/^0x[0-9a-f]+(?:\s+in\b)?\s*/i, '');
+    s = s.replace(/ (?:at|from) \S+$/, '');
+    if (s.endsWith(')') && / \(/.test(s)) {
+      let depth = 0;
+      for (let i = s.length - 1; i >= 0; i--) {
+        if (s[i] === ')') depth++;
+        else if (s[i] === '(' && --depth === 0) { if (s[i - 1] === ' ') s = s.slice(0, i - 1); break; }
+      }
+    }
+    const name = s && !/^\?\?/.test(s) ? callName(s) : '';
+    if (name) cur.calls.push(name);
+  }
+  return threads;
+}
+
+/* The native stacks of process `pid`, read with the first of STACK_TOOLS on PATH: { tool, threads, error }, `threads` as
+   parseStacks() gives them; `tool` '' when none is there. null off Linux. It resolves within STACK_WAIT_MS, as the tool
+   is ended then. */
+async function stacksOf(pid, { tools = STACK_TOOLS, waitMs = STACK_WAIT_MS } = {}) {
+  if (process.platform !== 'linux') return null;
+  for (const [tool, args] of tools) {
+    const r = await new Promise((resolve) => {
+      cp.execFile(tool, args(pid), { encoding: 'utf8', timeout: waitMs, killSignal: 'SIGKILL', maxBuffer: 16 * 1024 * 1024 },
+        (err, stdout, stderr) => resolve({ err, stdout: stdout || '', stderr: stderr || '' }));
+    });
+    if (r.err && r.err.code === 'ENOENT') continue;
+    const threads = parseStacks(r.stdout);
+    const why = (r.stderr.split(/\r?\n/).find((l) => l.trim()) || (r.err && (r.err.killed ? `it did not end within ${secs(waitMs)}` : r.err.message)) || 'it printed none').trim();
+    return { tool, threads, error: threads.length ? '' : why.slice(0, 300) };
+  }
+  return { tool: '', threads: [], error: '' };
+}
+
+/* Lines that say `stacks` (stacksOf()), the threads with the same name and calls counted together, the main thread of
+   process `pid` first; `threads` (threadsOf()) gives the names. */
+function describeStacks(stacks, threads, pid) {
+  if (!stacks.tool) return [`their native stacks: neither ${STACK_TOOLS.map(([t]) => t).join(' nor ')} is on this machine's PATH`];
+  if (!stacks.threads.length) return [`their native stacks: ${stacks.tool} read none: ${stacks.error}`];
+  const names = new Map(threads.map((t) => [t.tid, t.name]));
+  const groups = new Map();
+  for (const t of [...stacks.threads].sort((a, b) => (a.tid === pid ? -1 : b.tid === pid ? 1 : 0))) {
+    const who = t.tid === pid ? 'the main thread' : `named ${names.get(t.tid) || '(no name)'}`;
+    const k = `${who}\n${t.calls.join(' < ') || '(no call with a name)'}`;
+    groups.set(k, (groups.get(k) || 0) + 1);
+  }
+  return [`their native stacks, from ${stacks.tool}, the innermost call first:`,
+    ...[...groups].map(([k, n]) => { const [who, calls] = k.split('\n'); return `  ${who === 'the main thread' ? who : `${n} ${who}`}: ${calls}`; })];
 }
 
 /* The processes under `pid`, deepest last, each { pid, command }; [] where `ps` is not there (Windows). */
@@ -205,16 +313,34 @@ function descendants(pid) {
   return found;
 }
 
-/* The processes under this one whose command line names `file`, from `ps`: for a file whose process did not say its pid. */
+/* The process under process `self` whose command line names `file`, in `ps` output of pid, ppid and args: for a file
+   whose process did not say its pid. { pid, copy, copies }, or null. A process node --test has forked and that has not
+   yet started node on the file still has node --test's own command line, which names every file: such a `copy` is
+   given only when no process under `self` runs the file, with `copies` how many there are. */
+function pickChild(psText, self, file) {
+  const rows = [];
+  let own = null;
+  for (const line of String(psText).split('\n')) {
+    const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line);
+    if (!m) continue;
+    const row = { pid: Number(m[1]), ppid: Number(m[2]), args: m[3].trim() };
+    if (row.pid === self) own = row.args;
+    rows.push(row);
+  }
+  const names = (a) => a.includes(file) || a.includes(path.basename(file));
+  const under = rows.filter((r) => r.ppid === self && names(r.args));
+  const runs = under.find((r) => r.args !== own);
+  if (runs) return { pid: runs.pid, copy: false, copies: 0 };
+  const copies = under.filter((r) => r.args === own);
+  return copies.length ? { pid: copies[0].pid, copy: true, copies: copies.length } : null;
+}
+
+/* The process under this one that runs `file`, from `ps` (pickChild()); null where `ps` is not there (Windows). */
 function childFor(file) {
   if (process.platform === 'win32') return null;
   let out;
-  try { out = cp.execFileSync('ps', ['-A', '-o', 'pid=', '-o', 'ppid=', '-o', 'args='], { encoding: 'utf8', timeout: 10000, stdio: ['ignore', 'pipe', 'ignore'] }); } catch (_) { return null; }
-  for (const line of out.split('\n')) {
-    const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line);
-    if (m && Number(m[2]) === process.pid && (m[3].includes(file) || m[3].includes(path.basename(file)))) return Number(m[1]);
-  }
-  return null;
+  try { out = cp.execFileSync('ps', ['-A', '-ww', '-o', 'pid=', '-o', 'ppid=', '-o', 'args='], { encoding: 'utf8', timeout: 10000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }); } catch (_) { return null; }
+  return pickChild(out, process.pid, file);
 }
 
 /* Ends process `pid` and the processes under it: on Windows its tree with taskkill, elsewhere each with SIGKILL, the
@@ -231,5 +357,7 @@ function endTree(pid, under) {
 module.exports = {
   MULTIPLE, FLOOR_MS, DEFAULT_MS, KEEP, REPORT_LEAD_MS, REPORT_WAIT_MS, BACKSTOP_MS, KIND, ROOT,
   keyOf, recordFile, reporterUrl, readRecord, median, usualOf, limitOf, merged, writeRecord, secs, meetingDir, slotOf,
-  resources, handles, mainThread, descendants, childFor, endTree,
+  STACK_TOOLS, STACK_WAIT_MS, STACK_FRAMES,
+  resources, handles, mainThread, threadsOf, describeThreads, callName, parseStacks, stacksOf, describeStacks, descendants,
+  pickChild, childFor, endTree,
 };
