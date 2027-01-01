@@ -35,10 +35,11 @@ const CHANNEL = 'Codex left lock';
 const HELD_FOR_MS = 7000;
 /* How long the tab may take to open the conversation once the holder has gone: a few of those looks. */
 const OPEN_MS = 20000;
+const EDITOR = '#workbench\\.parts\\.editor';
 
-/* t: { page, call, check, until, sleep, frameWith, folder, root } */
+/* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
-  const { page, call, check, until, sleep, frameWith, folder, root } = t;
+  const { page, call, check, shot, until, sleep, frameWith, folder, root } = t;
   if (process.platform !== 'win32') {
     console.log('  note  cx-held-left: a lock file no process has open is told apart only on Windows; not run');
     return;
@@ -76,6 +77,9 @@ async function run(t) {
     check(!!held && resumes() === 1, 'cx-held-left: Codex refuses it as held, and the tab shows the banner in place of the message box, out of use',
       { bar: held || await f.evaluate(readHeld).catch(() => null), resumes: resumes() });
     if (!held) return;
+    await page.mouse.move(2, 450);
+    await shot('cx-held-left-1-held', { features: ['codex held left'], part: EDITOR,
+      expect: 'A Codex conversation tab: its log shows "Earlier question" and "Earlier answer", and at the bottom, in place of the message box, a box with round corners holding a lock and "This is open in another app" over "Close it there to continue here.", with Retry at its right.' });
 
     // L2. While the process runs, the tab stays so and asks no more.
     await sleep(HELD_FOR_MS);
@@ -89,6 +93,11 @@ async function run(t) {
     const open = await until(async () => { const b = await f.evaluate(readHeld).catch(() => null); return b && !b.shown && !b.inert ? b : null; }, OPEN_MS);
     check(!!open && resumes() === 2, `cx-held-left: once no process has the lock file open, the tab opens the conversation by itself within ${OPEN_MS / 1000} s, Codex asked again`,
       { bar: open || await f.evaluate(readHeld).catch(() => null), resumes: resumes(), file: fs.existsSync(lockFile) });
+    if (open) {
+      await page.mouse.move(2, 450);
+      await shot('cx-held-left-2-opened', { features: ['codex held left'], part: EDITOR,
+        expect: 'The same Codex conversation tab, "Earlier question" and "Earlier answer" in its log, with its message box back at the bottom where the box saying it is open in another app was; that box is gone.' });
+    }
   } finally {
     await end();
     await setting('agentTower.chat.codex.channels', was).catch(() => {});

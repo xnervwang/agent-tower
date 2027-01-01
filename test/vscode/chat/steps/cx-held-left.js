@@ -8,5 +8,5 @@ module.exports = {
   order: 1512,
   needs: [],
   runs: ['fake'],
-  run: ({ page, call, check, until, sleep, frameWith, p, root }) => require('../lib/cx-held-left').run({ page, call, check, until, sleep, frameWith, folder: p.folder, root }),
+  run: ({ page, call, check, shot, until, sleep, frameWith, p, root }) => require('../lib/cx-held-left').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root }),
 };

@@ -4,7 +4,10 @@
   "steps": [
     "cx-held-left"
   ],
-  "looks": [],
+  "looks": [
+    "cx-held-left-1-held",
+    "cx-held-left-2-opened"
+  ],
   "settings": [
     "agentTower.chat.codex.channels"
   ],
