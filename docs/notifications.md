@@ -227,7 +227,7 @@ Your VS Code windows share counts and notifications through the `~/.agent-work-p
 
 To bring another window to the front, Agent Tower runs VS Code's `code` command with that window's folder or saved workspace. It passes the window's user data folder with `--user-data-dir`, using the folder you gave at startup if you started VS Code with your own. Agent Tower runs the remote `code` command without that option in a Remote-SSH window. It cannot bring a window with no folder open or an untitled workspace to the front. See [Known limits](known-limits.md#bringing-another-window-to-the-front).
 
-Notifications are always in English. When you set VS Code's display language to Simplified or Traditional Chinese, the status bar entry and its hover, the hover for the panel's **Conversations** tab badge, and the pick list's placeholder are in Chinese.
+Notifications are always in English. When you set VS Code's display language to Simplified or Traditional Chinese, the status bar entry and the pick list's placeholder appear in Chinese. You also see Chinese text when you hover over the entry or the badge on the panel's **Conversations** tab.
 
 Agent Tower learns your time zone from the [**Answer** view](conversations-panel.md#answer-a-question) or an Agent Tower chat page. Until then, notifications use the clock of the machine running the extension and show the zone's name after the time, as in `[14:05 UTC]`.
 

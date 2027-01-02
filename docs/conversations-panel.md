@@ -200,7 +200,7 @@ Once you trust the workspace, you can use **Answer** without reloading the windo
 
 ## Limits
 
-The **Conversations** and **Answer** views follow VS Code's display language when it's Simplified Chinese (`zh-cn`, `zh-hans` or `zh-sg`) or Traditional Chinese (`zh-tw`, `zh-hk`, `zh-mo` or `zh-hant`), and use English otherwise. In every language, plan state names such as `doing` and `to do` appear without translation, as do the titles and questions from each conversation. In Chinese, the **Resources** view is named **资源** (**資源** in Traditional Chinese) and its buttons' tooltips are in Chinese, but its items and messages stay in English.
+The **Conversations** and **Answer** views follow VS Code's display language when it's Simplified Chinese (`zh-cn`, `zh-hans` or `zh-sg`) or Traditional Chinese (`zh-tw`, `zh-hk`, `zh-mo` or `zh-hant`), and use English otherwise. Plan state names such as `doing` and `to do` stay the same across display languages. Each conversation's titles and questions appear as written. The **Resources** view is called **资源** in Simplified Chinese and **資源** in Traditional Chinese. Its items and messages stay in English. Hover over a button in the view to see its tooltip in Chinese.
 
 A conversation added by another extension can have a brief and receive suggested answers from a supervisor. You get each feature only if that extension supports it. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
 
