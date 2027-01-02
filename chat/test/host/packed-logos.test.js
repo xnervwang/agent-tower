@@ -268,5 +268,9 @@ test("no drawing of Agent Tower's own for an agent is left among the chat pages'
   const all = code.join('\n');
   for (const f of files) assert.ok(all.includes(path.basename(f)), `${path.relative(ROOT, f)} is named by package.json or the chat pages' code`);
   const NOTICES = read(REPO, 'ThirdPartyNotices.txt');
-  assert.doesNotMatch(NOTICES, /chat\/images\/(icon|editor-title|marks)|packages\/identity/, 'the notices name no image that is gone or is Agent Tower\'s own');
+  assert.doesNotMatch(NOTICES, /chat\/images\/(icon|editor-title-(?:light|dark)\.svg|marks)|packages\/identity/, 'the notices name no image that is gone or is Agent Tower\'s own');
+  /* The editor title icons drawn from Codex's packed logo are under its notice. */
+  for (const f of ['editor-title-codex-light.svg', 'editor-title-codex-dark.svg', 'editor-title-codex-new-light.svg', 'editor-title-codex-new-dark.svg']) {
+    assert.ok(NOTICES.includes(`chat/images/${f}`), `the notices name chat/images/${f}, drawn from Codex's logo`);
+  }
 });
