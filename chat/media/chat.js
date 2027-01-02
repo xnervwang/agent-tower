@@ -13392,8 +13392,8 @@
     const focusing = view.focus && (subView === 'all' || subView === 'main');
     if (view.focus || focusMarked) {
       const items = focusing ? entries.map((e) => e.item) : null;
-      const hid = focusing ? P.focusHidden(items, { panel: LOOK === 'panel' }) : null;
-      const out = hid && FF ? FF.folded(items, hid) : hid;
+      const keeps = { panel: LOOK === 'panel' };
+      const out = focusing ? (FF ? FF.folded(items, P.focusHidden(items, keeps)) : P.focusHidden(items, keeps)) : null;
       /* A Codex page folds the turn's work as Codex's panel groups it (codex-timeline.js focusFold). */
       if (out && LOOK === 'codex' && window.CodexTimeline) window.CodexTimeline.focusFold(items, out);
       focusOut = out;
