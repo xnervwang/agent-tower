@@ -79,8 +79,8 @@ function rowsIn(sel) {
        letters (6em), or all of it when it is shorter. What it can give is what it has beyond that. */
     const titleW = title.getBoundingClientRect().width;
     const end = title.querySelector('.sl-title-end');
-    const natural = text === title ? title.scrollWidth : text.scrollWidth + (end ? end.getBoundingClientRect().width : 0);
-    const keeps = Math.min(6 * parseFloat(getComputedStyle(title).fontSize), natural);
+    const titleWords = text === title ? title.scrollWidth : text.scrollWidth + (end ? end.getBoundingClientRect().width : 0);
+    const keeps = Math.min(6 * parseFloat(getComputedStyle(title).fontSize), titleWords);
     const give = Math.max(0, titleW - keeps);
     /* Blank in the title's box after the title and the marks on its line, while the title is cut short. */
     const marksOn = [...r.querySelectorAll('.sl-marks > *')].filter((m) => shown(m) && on(m));

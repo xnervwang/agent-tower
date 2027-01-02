@@ -1,12 +1,12 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
  * A conversation Agent Tower's background process holds with no tab open and nothing running or waiting in it, the
  * process this window runs its conversations in (src/session-list.js `inHost`): its row ends in the background
- * process's icon, the terminal drawing, and its hover says it is open there with no tab, when it stops and what starts
+ * process's icon, the server-process codicon's drawing, and its hover says it is open there with no tab, when it stops and what starts
  * it again (rowView `held`, heldWords), whether it is in Recently closed or not. For each agent the chat pages run
  * there: Claude Code's at its program's own stop, the others' at the host's, as the registry says
  * (src/engines/registry.js stopsUnshownProgram). A row held there that runs a turn, background work or waits, one open
@@ -125,8 +125,8 @@ module.exports = async ({ eq, tmp, root }) => {
     painter.fillRow(r, held, 'ungrouped');
     const svg = r._p.away.children[0];
     eq([r._p.away.classList.contains('sl-hidden'), r._p.away.title, svg ? svg.children.map((x) => x.getAttribute('d')) : [], r.classList.contains('sl-elsewhere'), r._p.stripe.className],
-      [false, `Open in ${BG}`, Row.ICONS.terminal, false, 'sl-stripe s-none'],
-      'drawn, it ends in the terminal drawing named for the background process, and is neither dimmed nor striped as open somewhere else');
+      [false, `Open in ${BG}`, Row.ICONS['server-process'], false, 'sl-stripe s-none'],
+      'drawn, it ends in the server-process codicon\'s drawing named for the background process, and is neither dimmed nor striped as open somewhere else');
     eq(Row.rowName(Object.assign({}, held, { unread: false, time: '1d' })), `Open in ${BG}, Codex: Held, its tab closed, 1d`,
       'and its name for a screen reader, once its reply is read, says where it is open before its title');
   }

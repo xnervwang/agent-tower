@@ -4067,7 +4067,8 @@ function rowKinds(events, engine = 'opencode', byTurn = false) {
   };
   const ensureTurn = () => { if (!turn) { startTurn(); loose = false; } };
   const endTurn = (ev) => {
-    if (endsWithNotice(ev, e)) row('notice');
+    /* A notice, or the grey line after a reply its program's exit cut short (endTurn's cutWords). */
+    if (endsWithNotice(ev, e) || (ev.reason === 'error' && exitOf(ev.error, e))) row('notice');
     row('figures');
     turn = 0;
     last = null;

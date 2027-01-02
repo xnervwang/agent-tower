@@ -52,20 +52,31 @@ body.vscode-high-contrast-light { --sl-here: #1e40af; }
 .sl-dot.d-red { background: #ef4444; box-shadow: var(--sl-ring); }
 .sl-dot.d-green { background: #22c55e; box-shadow: var(--sl-ring); }
 .sl-dot.d-greenRing { border: 2px solid #22c55e; background: var(--sl-under); }
-/* In a narrow list the title keeps about six letters (--sl-title-fit): first the marks after it are left out, each one
-   whole rather than cut, from the last one back, and the title takes back their room; then the icons at the row's end
-   (.sl-meta); only then does the title get shorter. The count of processes after the marks stays whole, and is cut
-   only in a list too narrow for it beside that title. While the row is hovered, its buttons take its end and the title
-   gives way down to --sl-title-min, the marks still leaving first.
+/* In a narrow list the title keeps its room (--sl-name-min): about six letters, or all of it when it is shorter, with
+   the alarm clock before it. First the marks after it are left out, each one whole rather than cut, from the last one
+   back, and the title takes back their room; then the count of processes after them is cut short; then the icons at
+   the row's end go (.sl-meta). Only a row too narrow for that room beside its time or Needs input (--sl-end-w, which
+   session-row.js fitRows sets) and a count of processes at its shortest gives its title less, down to --sl-title-min.
+   While the row is hovered its buttons take its end, and the title gives way down to --sl-title-min at once, the marks
+   still leaving first.
    The title and its marks share a box that wraps, whose first line is as tall as the row: a mark that does not fit
    beside the shortest title wraps onto the second line, out of view. Space is taken from each item of the row in
    proportion to its shrink factor, and a count that lost even a fraction of a pixel would show its ellipsis, so the
    box's factor is large enough that the count loses less than the smallest step of the layout until the box is at its
    minimum. */
-.sl-name, .sl-meta { --sl-title-fit: min(var(--sl-title-keep), var(--sl-title-w, var(--sl-title-keep))); }
-.sl-row:hover > .sl-name, .sl-row.sl-hl > .sl-name { --sl-title-fit: var(--sl-title-min); }
+.sl-name, .sl-meta {
+  --sl-title-fit: min(var(--sl-title-keep), var(--sl-title-w, var(--sl-title-keep)));
+  --sl-name-lead: 0px; --sl-procs-gap: 0px;
+  --sl-name-min: min(calc(var(--sl-title-fit) + var(--sl-name-lead)),
+    max(calc(var(--sl-title-min) + var(--sl-name-lead)), calc(100% - 40px - var(--sl-end-w, 2.6em) - var(--sl-procs-gap))));
+}
+/* The alarm clock and the gap after it lead the title in its box; a count of processes at its shortest, with the gap
+   before it (3em of its .85em, 2.55em here), follows the box. */
+.sl-row:has(> .sl-name > .sl-alarm:not([hidden])) > :is(.sl-name, .sl-meta) { --sl-name-lead: 20px; }
+.sl-row:has(> .sl-procs:not(.sl-hidden):not(.sl-out)) > :is(.sl-name, .sl-meta) { --sl-procs-gap: calc(6px + 2.55em); }
+.sl-row:hover > .sl-name, .sl-row.sl-hl > .sl-name { min-width: calc(var(--sl-title-min) + var(--sl-name-lead)); }
 .sl-name {
-  flex: 0 1000000 auto; min-width: var(--sl-title-fit); align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start;
+  flex: 0 1000000 auto; min-width: var(--sl-name-min); align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start;
   overflow: visible clip; white-space: nowrap;
 }
 .sl-name::before { content: ''; height: 100%; }
@@ -80,13 +91,12 @@ body.vscode-high-contrast-light { --sl-here: #1e40af; }
 .sl-al-bell { fill: #f59e0b; }
 .sl-al-leg { fill: none; stroke: #dc2626; stroke-width: 1.6; stroke-linecap: round; }
 .sl-al-hand { fill: none; stroke: #1f2937; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
-.sl-title { flex: 1 1 var(--sl-title-keep); min-width: var(--sl-title-fit); max-width: max-content; overflow: hidden; text-overflow: ellipsis; }
+.sl-title { flex: 1 1 var(--sl-title-keep); min-width: var(--sl-title-min); max-width: max-content; overflow: hidden; text-overflow: ellipsis; }
 /* A fork's title is cut before the end its agent added, which stays whole after the ellipsis; at its narrowest the
    title keeps room for an end as long as " (fork #99)" and a letter or two before it. */
 .sl-name:has(> .sl-split) { min-width: 6.5em; }
-/* With the alarm clock before it, the box keeps room for the clock and the gap after it beside the title's room, so
-   that the title never wraps out of view under it. */
-.sl-name:has(> .sl-alarm:not([hidden])) { min-width: calc(var(--sl-title-fit) + 20px); }
+/* With the alarm clock before it, the box keeps room for the clock and the gap after it (--sl-name-lead), so that the
+   title never wraps out of view under it. */
 .sl-name:has(> .sl-alarm:not([hidden])):has(> .sl-split) { min-width: calc(6.5em + 20px); }
 .sl-title.sl-split { display: flex; flex-basis: 6.5em; min-width: 6.5em; }
 .sl-title-main { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -140,26 +150,23 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
 .sl-pinned svg.sl-icon path:nth-child(2) { fill: currentColor; }
 .sl-act[data-act="unpin"] { color: var(--vscode-charts-purple, #b180d7); }
 /* The row's end, laid out from the right: its buttons while it is hovered, the time or Needs input (.sl-end), the bell,
-   the pin, and the window or terminal icon. In a row too narrow for all of them beside the shortest title, the box
+   the pin, and the icon for where else it is open. In a row too narrow for all of them beside the title's room, the box
    wraps from its right, so those farthest from the time go first, each one whole, onto a second line out of view, as
    the marks after the title do, and the page then leaves them out (sl-out, session-row.js fitRows), so that the box is
    as wide as what it still shows and the title takes back the rest. The time or Needs input comes first and is as tall
    as the row, which sets the height of the first line; it never wraps.
    It does not shrink, which would leave an icon out at the first pixel the title could still have given; it is at
    most as wide as the row less what comes before it at its shortest: the stripe and its margin, the icon and three gaps
-   (40px), the title box at its narrowest (--sl-name-min, the title's room as .sl-name keeps it), and a count of
-   processes at its shortest with the gap before it (3em of its .85em, 2.55em here). While the row is hovered its
-   buttons take the end as before. */
+   (40px), the title box at its narrowest (--sl-name-min, as .sl-name keeps it), and a count of processes at its
+   shortest with the gap before it (--sl-procs-gap); and never narrower than its time or Needs input (--sl-end-w). While
+   the row is hovered its buttons take the end as before. */
 .sl-meta {
   display: flex; flex: none; flex-direction: row-reverse; flex-wrap: wrap; align-items: center; align-content: flex-start; align-self: stretch;
   overflow: visible clip; gap: 4px; margin-left: auto;
-  --sl-name-min: var(--sl-title-fit); --sl-procs-gap: 0px;
 }
-.sl-row:not(:hover):not(.sl-hl) > .sl-meta { max-width: calc(100% - 40px - var(--sl-name-min) - var(--sl-procs-gap)); }
-.sl-row:has(> .sl-name > .sl-alarm:not([hidden])) > .sl-meta { --sl-name-min: calc(var(--sl-title-fit) + 20px); }
+.sl-row:not(:hover):not(.sl-hl) > .sl-meta { max-width: max(var(--sl-end-w, 2.6em), calc(100% - 40px - var(--sl-name-min) - var(--sl-procs-gap))); }
 .sl-row:has(> .sl-name > .sl-split) > .sl-meta { --sl-name-min: 6.5em; }
 .sl-row:has(> .sl-name > .sl-alarm:not([hidden])):has(> .sl-name > .sl-split) > .sl-meta { --sl-name-min: calc(6.5em + 20px); }
-.sl-row:has(> .sl-procs:not(.sl-hidden):not(.sl-out)) > .sl-meta { --sl-procs-gap: calc(6px + 2.55em); }
 .sl-meta > .sl-actions { order: 0; }
 .sl-meta > .sl-end { order: 1; height: 100%; }
 .sl-meta > .sl-mail { order: 2; }
