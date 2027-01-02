@@ -96,7 +96,7 @@ A chat tab's icon is a large white letter on a rounded square that fills the ico
 
 The square is filled while the conversation's own program runs, whether or not a tab shows it, and an outline once it has stopped. A chat tab can stay open after its program stops. When a Claude Code conversation has been idle for a while, its program exits and the tab's icon changes to an outline. Your next message starts the program again, and the square fills in.
 
-In the **Conversations** sidebar, a row shows an outline with the letter in the agent's colour when the conversation's program isn't running. This icon also appears on a tab VS Code has restored but hasn't shown yet, and on a Codex tab whose conversation couldn't be resumed. The stripe at the start of a row in the sidebar (see [Read a row](conversations.md#read-a-row)), not the icon, says whether a tab is open.
+In the **Conversations** sidebar, a row shows an outline with the letter in the agent's colour when the conversation's program isn't running. This icon also appears, without a status dot, on a tab VS Code has restored but hasn't shown yet, even while its conversation runs or waits for you; the tab gets its icon and dot once you bring it up. It also appears on a Codex tab whose conversation couldn't be resumed. The stripe at the start of a row in the sidebar (see [Read a row](conversations.md#read-a-row)), not the icon, says whether a tab is open.
 
 In a light theme, Codex's green outline is a little thicker so that it stays visible. The **New** bar shows the outlined icon.
 
