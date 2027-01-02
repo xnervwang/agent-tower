@@ -50,7 +50,7 @@ This entry adds a channel named `Work` that starts its own program with the argu
 
 To open a new Codex conversation in the **Agent Tower Chat** view in the sidebar, pick **Codex** on the **New** bar in the **Conversations** sidebar and click **New in sidebar**. You can also press Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab (see [Start a Codex conversation](#start-a-codex-conversation)).
 
-If Codex has no credentials and its model provider requires an OpenAI sign-in, you see Codex's sign-in page in place of the new conversation. While that page is open in the sidebar, the title bar has no **Session History** or **New Session** button. If you open a new Codex conversation in an editor tab, the same sign-in page appears while the conversation has no messages, as it does in the Codex extension's own tab. Once you sign in, the tab shows the new conversation.
+If Codex has no credentials and its model provider requires an OpenAI sign-in, you see Codex's sign-in page in place of the new conversation. If you open a new Codex conversation in an editor tab, the same sign-in page appears while the conversation has no messages, as it does in the Codex extension's own tab. Once you sign in, the tab shows the new conversation.
 
 ![The sign-in page in the Agent Tower Chat sidebar: Sign in with ChatGPT, Use API Key and Use device code.](../images/shots/codex-signin.png)
 

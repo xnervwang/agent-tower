@@ -98,9 +98,6 @@ const AHEAD = 'agentTower.chat.sidebarAhead';
 /* 'open' while the history list is open on the view's page, else 'closed': its title bar then has Hide Session History
    in place of Session History, as Claude Code's sidebar has it. */
 const HISTORY = 'agentTower.chat.sidebarHistory';
-/* While the view shows Codex's sign-in page (the home page's homeInfo.signIn), its title bar has no Session History
-   and no New Session (package.json), as Codex's own view has none before a sign-in. */
-const SIGN_IN = 'agentTower.chat.sidebarSignIn';
 /* True while the view is narrower than NARROW_BELOW pixels, as its page measures itself: the title bar then drops its
    Close button (package.json; the command stays in the Command Palette), keeping only Session History and New Session,
    as the Claude Code panel's sidebar has, so that the view's name keeps its room there and nothing of the view's is
@@ -882,7 +879,6 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   };
   const flag = () => {
     lookChanged.fire();
-    markSignIn();
     const on = !!holder && !standing;
     if (on === flagged) return;
     flagged = on;
@@ -1095,15 +1091,6 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   /* What Codex's home page draws, as last told to the page, or null while it is another agent's. */
   let homeInfo = null;
   let homeSeq = 0;
-  /* The value last given to SIGN_IN: true while the view shows its home page (no conversation held) and that page is
-     Codex's sign-in page. */
-  let signInFlag = null;
-  function markSignIn() {
-    const on = !!view && !holder && !!homeInfo && homeInfo.signIn === true;
-    if (on === signInFlag) return;
-    signInFlag = on;
-    Promise.resolve(vscode.commands.executeCommand('setContext', SIGN_IN, on)).catch(() => { signInFlag = null; });
-  }
   /* The agent New Conversation starts, by its name, for another agent's home page ({ agent, ask }, {} where none is
      known): how far the page makes a large picture smaller is that agent's (media/composer.js imageFit), and the
      message box asks in the words of its conversation page (askWords), Codex's in its home page's own. */
@@ -1120,7 +1107,6 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     Promise.resolve().then(() => home()).catch((e) => { log(`the sidebar's home page: ${(e && e.message) || e}`); return null; }).then((info) => {
       if (n !== homeSeq || !view || view.webview !== w || holder) return;
       homeInfo = info && Array.isArray(info.modes) ? info : null;
-      markSignIn();
       const said = homeInfo ? { type: 'homeCodex', on: true, modes: homeInfo.modes, mode: homeInfo.mode, title: homeInfo.title, learn: !!homeInfo.learn,
         ...(homeInfo.model ? { model: homeInfo.model } : {}), ...(typeof homeInfo.ide === 'boolean' ? { ide: homeInfo.ide } : {}), ...(homeInfo.tools ? { tools: homeInfo.tools } : {}),
         ...(homeInfo.init === true ? { init: true } : {}), ...(['loading', 'failed'].includes(homeInfo.modelState) ? { modelState: homeInfo.modelState } : {}),

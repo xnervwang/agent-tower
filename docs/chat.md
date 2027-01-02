@@ -428,7 +428,7 @@ If you reopen a sketch from its thumbnail and make no changes, you can close it 
 
 A chat tab shows the conversation title in bold on the left of its header and **Bookmarks** on the right. To open another conversation, use the **Conversations** sidebar; to start one, use the **Conversations** sidebar or the buttons in the editor's title bar.
 
-In the sidebar, a Claude Code, Antigravity or OpenCode page shows the same title and **Bookmarks** at the top, once the conversation has a title; the history button and **New conversation** are in the view's title bar. A Codex page in the sidebar has its own header above the log, with **Chat actions**, **Recent chats**, **Settings** and **New chat**; see [Codex](codex.md#the-header-and-reply-menu).
+In the sidebar, a Claude Code, Antigravity or OpenCode page shows the same title and **Bookmarks** at the top, once the conversation has a title; the history button and **New conversation** are in the view's title bar. A Codex page in the sidebar has its own header above the log, with **Chat actions** and **Settings**; see [Codex](codex.md#the-header-and-reply-menu).
 
 In a Codex chat tab, the header has **Chat actions** and **Settings** before **Bookmarks**. See [Codex](codex.md).
 

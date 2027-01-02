@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -659,6 +659,9 @@ test('package.json: the commands, their menus, Ctrl+N and Ctrl+Shift+T, the sett
   const codex = ctrlN.find((k) => k.command === 'agentTower.chat.newCodexConversationInSidebar');
   assert.equal(codex.mac, 'cmd+n');
   assert.match(codex.when, /^isWorkspaceTrusted && agentTower\.chat\.codexComposerFocus && activeCustomEditorId == 'agentTower\.chat\.chat' && !sideBarFocus && !panelFocus && !auxiliaryBarFocus$/);
+  const sideCodex = ctrlN.filter((k) => k.command === 'agentTower.chat.newCodexConversationInSidebar' && k !== codex);
+  assert.deepEqual(sideCodex.map((k) => [k.mac, k.when]), [['cmd+n', 'isWorkspaceTrusted && agentTower.chat.sideBarActive && agentTower.chat.sidebarAhead && agentTower.chat.sidebarCodex && !editorFocus && !panelFocus']],
+    'in the chat view while it shows a Codex conversation, the key starts a new Codex conversation there, as Codex\'s New Chat key does in its own view');
   const fromPage = ctrlN.filter((k) => k.command === 'agentTower.chat.newConversationFromPage');
   assert.match(fromPage.find((k) => k.args.where === 'tab').when, / && !agentTower\.chat\.codexTabInFront$/);
   assert.match(fromPage.find((k) => k.args.where === 'sidebar').when, / && !agentTower\.chat\.sidebarCodex$/);

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -137,15 +137,13 @@ test('the chat page loads Codex\'s sign-in page, and chat.js gives it the sign-i
     'a conversation with no thread yet (standsBy) counts as waiting for its first message');
 });
 
-test('the view\'s title bar has no Session History and no New Session while it shows Codex\'s sign-in page', () => {
+test('the view\'s title bar keeps Session History and New Session while it shows Codex\'s sign-in page, as on every other page of the view', () => {
   const titled = PKG.contributes.menus['view/title'];
   for (const id of ['agentTower.chat.showHistory', 'agentTower.chat.sidebarNewSession']) {
     const it = titled.find((x) => x.command === id);
-    assert.ok(it && /&& !agentTower\.chat\.sidebarSignIn$/.test(it.when), id);
+    assert.ok(it && /view == agentTower\.chat\.sidebar\b/.test(it.when) && !/sidebarSignIn/.test(it.when), id);
   }
   const side = fs.readFileSync(path.join(ROOT, 'src', 'host', 'chat-sidebar.js'), 'utf8');
-  assert.match(side, /const SIGN_IN = 'agentTower\.chat\.sidebarSignIn';/);
-  assert.match(side, /const on = !!view && !holder && !!homeInfo && homeInfo\.signIn === true;/, 'only while the view shows the home page and it is the sign-in page');
-  assert.match(side, /homeInfo = info && Array\.isArray\(info\.modes\) \? info : null;\n\s*markSignIn\(\);/, 'set each time the home page is told what to show');
-  assert.match(side, /const flag = \(\) => \{\n\s*lookChanged\.fire\(\);\n\s*markSignIn\(\);/, 'and again as the view takes a conversation or lets it go');
+  assert.doesNotMatch(side, /sidebarSignIn|markSignIn/, 'no context key says the view shows the sign-in page');
+  assert.doesNotMatch(JSON.stringify(PKG), /sidebarSignIn/, 'and nothing in package.json reads one');
 });

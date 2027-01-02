@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -21,12 +21,8 @@ const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 
 const tick = () => new Promise((r) => setImmediate(r));
 
-test("the header's buttons hover and read out as Codex's: no hover on Chat actions, Chat history for Recent chats, no hover on the title", () => {
-  assert.deepEqual(CH.HEAD_WORDS.more, { tip: '', label: 'Chat actions' });
-  assert.deepEqual(CH.HEAD_WORDS.recent, { tip: 'Chat history', label: 'Recent chats' });
-  assert.equal(CH.recentLabel(0), 'Recent chats. 0 in progress');
-  assert.equal(CH.recentLabel(2), 'Recent chats. 2 in progress');
-  assert.deepEqual([0, 1, 3].map(CH.recentLive), ['No chats in progress', '1 chat in progress', '3 chats in progress']);
+test("the header's buttons hover and read out as Codex's: no hover on Chat actions, Settings for Settings, no hover on the title", () => {
+  assert.deepEqual(CH.HEAD_WORDS, { more: { tip: '', label: 'Chat actions' }, settings: { tip: 'Settings', label: 'Settings' } });
   assert.doesNotMatch(OWN, /tip\(titleBtn/, 'the title has no hover');
   assert.match(OWN, /const headBtn = \(name, words, act\) => \{[\s\S]*?b\.setAttribute\('aria-label', words\.label\);[\s\S]*?tip\(b, \(\) => \(b\.getAttribute\('aria-expanded'\) === 'true' \? \[\] : \[words\.tip\]\), \{ around: true \}\);/,
     'each button reads out its name and hovers its tip, and no tip while its menu is open');
@@ -38,19 +34,10 @@ test("the header's buttons hover and read out as Codex's: no hover on Chat actio
   assert.match(CSS, /\.cx-head\[hidden\] \{\n\s*display: none;/);
 });
 
-test('Recent chats turns and counts the Codex conversations in progress, this page by its own state', () => {
-  const list = { self: 'c1', rows: [{ id: 'c1', s: 'codex' }, { id: 'c2', s: 'codex', runs: true }, { id: 'c3', s: 'codex', needs: true },
-    { id: 'x', s: 'claude-code', runs: true }, { id: 'c4', s: 'codex' }] };
-  assert.equal(CH.runningCount(list, false), 2, 'one running and one waiting on its user, of Codex only');
-  assert.equal(CH.runningCount(list, true), 3);
-  const lag = { ...list, rows: list.rows.map((r) => (r.id === 'c1' ? { ...r, runs: true } : r)) };
-  assert.equal(CH.runningCount(lag, false), 2, "this page's own row counts by the page's state, not the list's");
-  assert.equal(CH.runningCount(null, true), 1);
-  assert.equal(CH.runningCount(null, false), 0);
-  assert.equal(CH.runningCount({ self: 'fresh', rows: [{ id: 'c2', s: 'codex', runs: true }, { id: 'o', s: 'opencode', runs: true }] }, false), 1,
-    "a page its list does not hold yet counts Codex's rows");
-  assert.match(INDEX, /history\.attach\(panel\.webview, \{[^}]*always: conv\.engine === 'codex'/, "a Codex page gets the list's rows while its list is closed too");
-  assert.match(OWN, /m\.type === 'historyRows' && m\.list && typeof m\.list === 'object'/, 'the page counts from the rows the history list gets');
+test("the title opens the history list's Recent chats; the header has no Recent chats or New chat button of its own", () => {
+  assert.match(INDEX, /history\.attach\(panel\.webview, \{[^}]*always: conv\.engine === 'codex'/, "a Codex page gets the list's rows while its list is closed too, so that it opens at once");
+  assert.match(OWN, /titleBtn\.addEventListener\('click', openRecent\);/);
+  assert.doesNotMatch(OWN, /headBtn\('history'|headBtn\('edit'|runningCount|recentLive/, 'no Recent chats button counting the conversations in progress, and no New chat button');
 });
 
 test("Settings lists how Codex is signed in above its two rows, then Log out where Codex's menu has it, except for Amazon Bedrock", () => {

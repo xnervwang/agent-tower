@@ -7,10 +7,10 @@
  * What a Codex conversation's page has around its log and message box, as Codex's own page has it:
  *
  *   the header     the conversation's title, which opens Recent chats (New chat, no button, before Codex names it), then
- *                  Chat actions (Rename, Copy › Copy deeplink / Copy as Markdown / Copy working directory, Archive),
- *                  Recent chats, which turns and reads out the count while any of Codex's conversations is in progress,
- *                  Settings (how Codex is signed in, Codex settings, Keyboard shortcuts, Log out) and New chat, each
- *                  with Codex's hover and name. A sub-agent's page whose parent names its agent path ('parent' message,
+ *                  Chat actions (Rename, Copy › Copy deeplink / Copy as Markdown / Copy working directory, Archive) and
+ *                  Settings (how Codex is signed in, Codex settings, Keyboard shortcuts, Log out), each with Codex's
+ *                  hover and name; the buttons Codex has for Recent chats and New chat are the view's or the list's
+ *                  (the header's part, below). A sub-agent's page whose parent names its agent path ('parent' message,
  *                  `parent.agentName`) is headed as Codex's is, in one line: a back arrow, the sub-agent's dot
  *                  (codex-dots.js) and that name, which open the conversation that started it; the line chat.js draws
  *                  over the log for it then stays hidden
@@ -334,33 +334,15 @@
 
   /*
    * The header's buttons as Codex's page words them: each one's hover (`tip`, none for Chat actions, which has none on
-   * Codex's page) and the name a screen reader reads (`label`). Recent chats reads out how many of Codex's conversations
-   * are in progress (recentLabel) and says it again in a live region inside the button as the count changes (recentLive).
+   * Codex's page) and the name a screen reader reads (`label`).
    */
   const HEAD_WORDS = Object.freeze({
     more: Object.freeze({ tip: '', label: 'Chat actions' }),
-    recent: Object.freeze({ tip: 'Chat history', label: 'Recent chats' }),
     settings: Object.freeze({ tip: 'Settings', label: 'Settings' }),
-    new: Object.freeze({ tip: 'New chat', label: 'New chat' }),
   });
   const countOf = (n) => Math.max(0, Math.floor(Number(n) || 0));
-  const recentLabel = (n) => `${HEAD_WORDS.recent.label}. ${countOf(n)} in progress`;
-  const recentLive = (n) => { const k = countOf(n); return k === 0 ? 'No chats in progress' : k === 1 ? '1 chat in progress' : `${k} chats in progress`; };
   /* The header's title: a conversation Codex has not named yet is New chat, as Codex's page heads one. */
   const titleWords = (title) => (String(title || '').trim() ? String(title) : 'New chat');
-  /*
-   * How many of Codex's conversations are in progress, as the header's Recent chats counts them to say so and to turn:
-   * those of the history list's rows (the session list's, src/session-history.js) of the page's own agent, Codex's when
-   * the page's own conversation is not listed yet, that run a turn or work left running or wait on their user; the page's
-   * own conversation counts by whether its own turn runs (`busy`), which the page knows before the list does.
-   */
-  function runningCount(list, busy) {
-    const rows = list && Array.isArray(list.rows) ? list.rows : [];
-    const self = list && typeof list.self === 'string' ? list.self : '';
-    const own = rows.find((r) => r && r.id === self);
-    const source = own && own.s ? own.s : 'codex';
-    return rows.filter((r) => r && r.s === source && r.id !== self && (r.runs || r.needs)).length + (busy ? 1 : 0);
-  }
 
   /*
    * The header's Settings menu, as Codex's profile menu has it on its VS Code page. `auth` is what the host sends
@@ -421,7 +403,7 @@
     if (cites) out.push({ id: 'memories', label: memoryWords(cites), icon: 'book' });
     return out;
   }
-  const HEADER_PARTS = { HEAD_WORDS, recentLabel, recentLive, titleWords, runningCount, AUTH_WORDS, UPGRADE_PLANS, settingsRows, authOf, COPIED_WORDS, copiedNote, LATEST_WORDS,
+  const HEADER_PARTS = { HEAD_WORDS, titleWords, AUTH_WORDS, UPGRADE_PLANS, settingsRows, authOf, COPIED_WORDS, copiedNote, LATEST_WORDS,
     memoryWords, reviewWords, replyMenuRows };
 
   /*
@@ -2266,7 +2248,9 @@
        panel has no counterpart of, go first among the header's buttons. Codex's Recent chats and New chat have no place
        there: the conversation list shows Codex's conversations, including those in progress, and can start a new one. A
        sub-agent's page has the back button before its title there, and the title is the sub-agent's mark and name.
-       Elsewhere (the sidebar) the page draws Codex's own header, with all four of its buttons. */
+       Elsewhere (the sidebar) the page draws Codex's own header with Chat actions and Settings. Recent chats and New
+       chat are not in it either: the view's title bar has Session History and New Session, as for the other agents,
+       and Ctrl+N there starts a new Codex conversation (package.json). */
     const shared = $('pageHead');
     const bar = el('div', 'cx-head');
     bar.id = 'cxHead';
@@ -2298,16 +2282,8 @@
     };
     const moreBtn = headBtn('ellipsis', HEAD_WORDS.more, 'actions');
     moreBtn.setAttribute('aria-haspopup', 'menu');
-    const recentBtn = headBtn('history', HEAD_WORDS.recent, 'recent');
-    recentBtn.setAttribute('aria-haspopup', 'dialog');
-    /* Says how many of Codex's conversations are in progress as the count changes, inside the button (recentLive). */
-    const recentSaid = el('span', 'cx-sr-only');
-    recentSaid.setAttribute('aria-live', 'polite');
-    recentSaid.setAttribute('aria-atomic', 'true');
-    recentBtn.append(recentSaid);
     const gearBtn = headBtn('settings-gear', HEAD_WORDS.settings, 'settings');
     gearBtn.setAttribute('aria-haspopup', 'menu');
-    const newBtn = headBtn('edit', HEAD_WORDS.new, 'new');
     /* A sub-agent's title in the shared header, in place of the conversation's (codex-chrome.css). */
     const childTitleEl = el('span', 'page-title cx-page-child');
     childTitleEl.hidden = true;
@@ -2319,7 +2295,7 @@
       shared.insertBefore(backBtn, sharedTitle || shared.firstChild);
       if (sharedTitle) sharedTitle.after(childTitleEl); else backBtn.after(childTitleEl);
     } else {
-      acts.append(moreBtn, recentBtn, gearBtn, newBtn);
+      acts.append(moreBtn, gearBtn);
       bar.append(backBtn, titleBtn, acts);
       const middle = $('middle');
       if (middle && middle.parentNode) middle.parentNode.insertBefore(bar, middle);
@@ -2327,24 +2303,6 @@
     /* A sub-agent's page (childHead), else null. */
     let child = null;
     tip(backBtn, () => ['Back'], { around: true });
-    /* The history list's rows as the host last sent them ('historyRows', which a Codex page gets while its list is
-       closed too), for Recent chats' count of the conversations in progress (runningCount). */
-    let historyRows = null;
-    function paintRecent() {
-      if (shared && sharedActs) return;
-      const h = deps.head();
-      const n = runningCount(historyRows, !!h && h.status !== 'idle');
-      if (recentBtn.getAttribute('aria-label') !== recentLabel(n)) recentBtn.setAttribute('aria-label', recentLabel(n));
-      if (recentSaid.textContent !== recentLive(n)) recentSaid.textContent = recentLive(n);
-      /* While any conversation is in progress, Recent chats turns into a spinner, as on Codex's page. */
-      const ic = recentBtn.querySelector('.codicon');
-      const cls = n > 0 ? 'codicon codicon-loading codicon-modifier-spin' : 'codicon codicon-history';
-      if (ic && ic.className !== cls) ic.className = cls;
-    }
-    window.addEventListener('message', (ev) => {
-      const m = ev && ev.data;
-      if (m && m.type === 'historyRows' && m.list && typeof m.list === 'object') { historyRows = m.list; paintRecent(); }
-    });
     const dotOf = () => {
       /* The sub-agent's dot, picked by this page's conversation, the sub-agent's thread. */
       const own = document.body.dataset.conversation || '';
@@ -2413,13 +2371,13 @@
     });
 
     const page = (name) => api.postMessage({ type: 'pageCommand', name });
-    /* The history list closes itself on a press outside it, before the click on the title or the button that would
-       open it again: whether it was open is read at the press, in a listener the list's own (media/history-list.js,
-       loaded after this file) comes after. */
+    /* The history list closes itself on a press outside it, before the click on the title that would open it again:
+       whether it was open is read at the press, in a listener the list's own (media/history-list.js, loaded after this
+       file) comes after. */
     let recentWasOpen = false;
     const listOpen = () => !!(window.ChatHistory && typeof window.ChatHistory.isOpen === 'function' && window.ChatHistory.isOpen());
     document.addEventListener('pointerdown', (e) => {
-      if (e.target && e.target.closest && e.target.closest('.cx-head-title, .cx-recent')) recentWasOpen = listOpen();
+      if (e.target && e.target.closest && e.target.closest('.cx-head-title')) recentWasOpen = listOpen();
     }, true);
     function openRecent(e) {
       closePop(false);
@@ -2436,7 +2394,6 @@
       closePop(false);
       if (child && child.open) api.postMessage({ type: 'openParent' });
     });
-    recentBtn.addEventListener('click', openRecent);
     /* Whether the conversation has begun: it has a title, or a message of the user's. */
     const begun = () => !!String((deps.head() && deps.head().title) || '').trim() || (typeof deps.items === 'function' ? deps.items() : []).some((it) => it && it.kind === 'user');
     moreBtn.addEventListener('click', () => {
@@ -2467,7 +2424,6 @@
       else if (r.id === 'upgrade') api.postMessage({ type: 'cxChromeUpgrade' });
       else if (r.id === 'logout') api.postMessage({ type: 'cxChromeLogOut' });
     }));
-    newBtn.addEventListener('click', () => page('new'));
 
     /* ---- the heading only a screen reader sees, first in the page's foot: its focus goes to the latest reply ---- */
     const bottom = $('bottom');
@@ -2709,7 +2665,6 @@
       paintRingShare();
       paintTitle();
       paintWhere();
-      paintRecent();
       if (turnExtras.size) paintReviewMarks();
       /* The stop is armed only for the running turn, as on Codex's page, so it is disarmed once no turn runs. */
       if (stopArmed && !escBusy()) disarm();

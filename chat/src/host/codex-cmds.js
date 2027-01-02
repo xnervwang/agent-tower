@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -20,11 +20,11 @@
  *                                           Tower: Open Codex Sidebar (tabBarSidebar), a name of the kind Claude
  *                                           Code gives its title bar buttons: Codex's extension has a button named Open
  *                                           Codex Sidebar on that bar
- *   Ctrl+N                                  in a Codex chat tab whose message box has the focus, a new Codex conversation
- *                                           in the sidebar, the tab staying as it is; elsewhere on a Codex tab, and in
- *                                           the sidebar while it shows a Codex conversation, the key is VS Code's. The
- *                                           context keys TAB_IN_FRONT, COMPOSER_FOCUS and SIDEBAR_CODEX say so to the
- *                                           key bindings
+ *   Ctrl+N                                  in a Codex chat tab whose message box has the focus, and in the sidebar while
+ *                                           it shows a Codex conversation, a new Codex conversation in the sidebar, the
+ *                                           tab staying as it is, as Codex's own key does in its view; elsewhere on a
+ *                                           Codex tab the key is VS Code's. The context keys TAB_IN_FRONT, COMPOSER_FOCUS
+ *                                           and SIDEBAR_CODEX say so to the key bindings
  *   Add File to Codex Chat                  a file tab's context menu: the whole file, as @-reference, in the chat in front
  *   Implement with Codex                    a CodeLens over each TODO comment of a file of any length, for the agent
  *                                           agentTower.chat.commentCodeLens picks (LENS_AGENTS; Codex unless it is set,
