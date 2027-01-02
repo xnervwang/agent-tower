@@ -293,7 +293,7 @@ Agent Tower groups other changes that call for a notice. If the supervisor recei
 
 ### Notices on the supervisor's page
 
-On its page, you see each notice as a single line under Agent Tower's icon and name. Click it to open the whole notice in its place, and click the arrow in the notice's top right corner to fold it again.
+On its page, you see each notice as a single line under Agent Tower's icon and name. Click it to open the whole notice in its place, and click the arrow in the notice's top right corner to fold it again. A long notice about other conversations opens with one line for each of them; click **Show all** below those lines to see the rest of the notice, and **Show less** to hide it again.
 
 When a supervisor answers Agent Tower's notices with only a dash or `[[quiet]]`, turn after turn, its page folds those turns into one line: Agent Tower's mark and "N updates", where N is the number of turns. The line sits where the first of those notices was, so the conversation stays readable when many notices needed nothing from you. Click the line to open it in place: each notice is shown as it would be on its own, and the quiet replies stay hidden. Click it again to fold the notices back.
 
