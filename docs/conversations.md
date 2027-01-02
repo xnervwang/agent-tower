@@ -89,7 +89,7 @@ Your choice applies in every VS Code window, including windows already open, and
 
 At first, **New in tab** uses your theme's primary button colour. Once you use the split button, the half you used last has the primary colour and the other has the secondary colour.
 
-A half is disabled if the agent can't start a conversation there. The tooltips of **New in tab** and **New in sidebar** read `Start a conversation in a new editor tab` and `Start a conversation in the sidebar`, or name a temporary conversation while the [hourglass](temporary-conversations.md#start-a-temporary-conversation) beside the bar is on.
+A half is disabled if the agent can't start a conversation there. The tooltips of **New in tab** and **New in sidebar** read `Start a conversation in a new editor tab` and `Start a conversation in the sidebar`. When the [hourglass](temporary-conversations.md#start-a-temporary-conversation) beside the bar is on, they read `Start a temporary conversation in a new editor tab` and `Start a temporary conversation in the sidebar`.
 
 If a conversation doesn't start, you'll see `No new conversation: <reason>`.
 
