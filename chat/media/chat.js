@@ -1130,8 +1130,8 @@
   const thoughtSaid = (it) => !!it && it.kind === 'reasoning' && !!String(it.text || '').trim();
   /* Whether `it` is a turn's change card, the files the turn changed (Codex's turn/diff/updated with files). */
   const changeCard = (it) => !!it && it.kind === 'other' && it.otherKind === 'turn/diff/updated' && Array.isArray(it.files) && it.files.length > 0;
-  function focusHidden(items) {
-    const also = focusKept(items);
+  function focusHidden(items, opts = {}) {
+    const also = focusKept(items, opts);
     const narration = new Map();
     const answered = new Set();
     for (const it of items || []) {
@@ -1175,15 +1175,19 @@
      agent's; the line that a hook blocked a message, without which the message would look sent and unanswered; the
      calls of the conversation's own that the panel keeps in view whatever came with them (focusCall); and the
      conversation's latest todo list that has items and did not fail (a Claude Code TodoWrite of its
-     own, not a subagent's), out of its run's line, after it. */
-  function focusKept(items) {
+     own, not a subagent's), out of its run's line, after it. With `panel`, for a page of the panel's look whose Focus
+     view is the panel's on every agent, a todowrite (OpenCode's todo list call) is that list too; a Codex page folds
+     its plan update (a todowrite as well) as Codex's panel does. */
+  const TODO_CALL = /^todo_?write$/i;
+  function focusKept(items, { panel = false } = {}) {
     const out = new Set();
     let todos = null;
+    const listCall = (it) => (panel ? TODO_CALL.test(String(it.name || '')) : it.name === 'TodoWrite');
     for (const it of items || []) {
       if (!it) continue;
       if (it.kind === 'other' && (it.otherKind === 'localCommand' || it.otherKind === 'promptBlocked')) out.add(it.id);
       if (it.kind === 'tool' && !it.subagent && focusCall(it)) out.add(it.id);
-      if (it.kind === 'tool' && it.name === 'TodoWrite' && !it.subagent && it.state !== 'error' && Array.isArray(it.todos) && it.todos.length) todos = it.id;
+      if (it.kind === 'tool' && listCall(it) && !it.subagent && it.state !== 'error' && Array.isArray(it.todos) && it.todos.length) todos = it.id;
     }
     if (todos != null) out.add(todos);
     return out;
@@ -13464,7 +13468,8 @@
     const focusing = view.focus && (subView === 'all' || subView === 'main');
     if (view.focus || focusMarked) {
       const items = focusing ? entries.map((e) => e.item) : null;
-      const out = focusing ? (FF ? FF.folded(items, P.focusHidden(items)) : P.focusHidden(items)) : null;
+      const keeps = { panel: LOOK === 'panel' };
+      const out = focusing ? (FF ? FF.folded(items, P.focusHidden(items, keeps)) : P.focusHidden(items, keeps)) : null;
       /* A Codex page folds the turn's work as Codex's panel groups it (codex-timeline.js focusFold). */
       if (out && LOOK === 'codex' && window.CodexTimeline) window.CodexTimeline.focusFold(items, out);
       focusOut = out;
