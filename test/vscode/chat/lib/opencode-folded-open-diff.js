@@ -127,7 +127,7 @@ async function run(t) {
       { type: 'permission', requestId: 'fd-ask-e', toolId: 'fd-e', request: { kind: 'edit', tool: 'edit', summary: `Edit ${LEVELS.file}`, path: levels, diff: { path: levels, before: LEVELS.before, after: made } } },
       { type: 'toolResult', id: 'fd-e', content: 'Edit applied successfully.', isError: false },
       { type: 'toolCall', id: 'fd-w', name: 'write', input: { filePath: newPath, content: NEW.content } },
-      { type: 'permission', requestId: 'fd-ask-w', toolId: 'fd-w', request: { kind: 'edit', tool: 'write', summary: `Write ${NEW.file}`, path: newPath, diff: { path: newPath, before: '', after: NEW.content } } },
+      { type: 'permission', requestId: 'fd-ask-w', toolId: 'fd-w', request: { kind: 'write', tool: 'write', summary: `Write ${NEW.file}`, path: newPath, diff: { path: newPath, before: '', after: NEW.content } } },
       { type: 'toolResult', id: 'fd-w', content: 'Wrote file successfully.', isError: false },
     ], DONE, 'Raise the level and add the second file.');
     const edit = await card();
