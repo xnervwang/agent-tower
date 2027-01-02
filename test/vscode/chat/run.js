@@ -1775,20 +1775,20 @@ async function main() {
         check(!quiet.button && !!subShown && subShown.folded.every((x) => x.card && x.child) && subShown.hidden.every(Boolean)
           && !!menuRows && menuRows.map((r) => r.view).join() === `all,main,${SUB.childId},ses_childfake11111111111111` && menuRows[0].current
           && menuRows[2].text === 'Look around' && menuRows[3].text === 'Second helper'
-          && !!subHidden && subHidden.text === 'Main' && subHidden.folded.length === 1 && subHidden.folded.every((x) => x.card && !x.child)
+          && !!subHidden && subHidden.text === 'Show: Main' && subHidden.folded.length === 1 && subHidden.folded.every((x) => x.card && !x.child)
           && subHidden.hidden.length === 2 && subHidden.hidden.every((x) => !x) && subHidden.waiting.length === 1 && subHidden.waiting.every(Boolean),
         "the subagent filter shows only once a subagent did something; its menu lists All, Main and each subagent; Main hides the subagents' boxes, calls and answered requests, folds the call that started each subagent, and leaves a subagent's request that still waits",
           { quiet, subShown, menuRows, subHidden });
         await chat.evaluate(() => { const t = document.querySelector('#log [data-id="zz1"]'), l = document.getElementById('log'); if (t) l.scrollTop += t.getBoundingClientRect().top - l.getBoundingClientRect().top - 8; });
         await shot('04t-subagents-hidden', { features: ['subagent filter'],
-          expect: 'In the row of buttons under the message box a lit pill "Main". In the log, a task row "Look around the repository" with no Subagent box under it, then, right above the message box, the open permission box for "rm -rf build" tagged "#from subagent Look around" with its numbered Allow once, Allow in this project and Deny rows; no bash row and no "Second helper" box. The conversation\'s own edit_file row stays.',
+          expect: 'In the row of buttons under the message box a lit pill "Show: Main". In the log, a task row "Look around the repository" with no Subagent box under it, then, right above the message box, the open permission box for "rm -rf build" tagged "#from subagent Look around" with its numbered Allow once, Allow in this project and Deny rows; no bash row and no "Second helper" box. The conversation\'s own edit_file row stays.',
           part: '#workbench\\.parts\\.editor' });
         /* One subagent's entry: only that subagent's card, and the other one's request that still waits. */
         await pickSubView(chat, 'ses_childfake11111111111111');
         const subOne = await until(() => chat.evaluate(() => {
           const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && !!e.getClientRects().length;
           const b = document.getElementById('subBtn');
-          if (b.textContent !== 'Second helper') return null;
+          if (b.textContent !== 'Show: Second helper') return null;
           return { ids: [...document.querySelectorAll('#log [data-id]')].filter(shown).map((e) => e.dataset.id), users: [...document.querySelectorAll('#log .msg.user')].filter(shown).length };
         }), 5000);
         check(!!subOne && subOne.ids.includes('zz5') && subOne.ids.includes('zz4') && !subOne.ids.includes('zz1') && !subOne.ids.includes('zz2') && subOne.users === 0,
@@ -2172,7 +2172,7 @@ async function main() {
             const subOn = await subagentView(chat);
             await pickSubView(chat, 'main').catch(() => {});
             const subOff = await until(async () => { const v = await subagentView(chat); return v.pressed === 'true' ? v : null; }, 5000);
-            check(subOn.button && subOn.folded.length + subOn.cards.length > 0 && !!subOff && subOff.text === 'Main'
+            check(subOn.button && subOn.folded.length + subOn.cards.length > 0 && !!subOff && subOff.text === 'Show: Main'
               && subOff.folded.every((x) => x.card && !x.child) && subOff.cards.every((x) => !x) && subOff.hidden.every((x) => !x),
             "the filter's Main hides what the subagent did and folds the row of the call that started it, which stays", { subOn, subOff });
             const hiddenLines = await chat.evaluate(() => {
@@ -2219,7 +2219,7 @@ async function main() {
               "below a folded subagent call's box the next reply's dot and another row's are as far down as below an open call's box", foldGaps);
             await chat.evaluate(() => { const t = document.querySelector('#log .tool.sub-fold') || document.querySelector('#log .tool'), l = document.getElementById('log'); if (t) l.scrollTop += t.getBoundingClientRect().top - l.getBoundingClientRect().top - 8; });
             await shot('04f3-subagents-hidden', { features: ['subagent filter'],
-              expect: 'Under the message box a lit pill "Main". The log scrolled up toward the subagent\'s task row, as far as it goes: the row keeps its framed IN and OUT box, with no times, "Finished" line or steps under it; the subagent\'s shell row and its permission row are gone; the parent\'s own messages, replies and notice are there.',
+              expect: 'Under the message box a lit pill "Show: Main". The log scrolled up toward the subagent\'s task row, as far as it goes: the row keeps its framed IN and OUT box, with no times, "Finished" line or steps under it; the subagent\'s shell row and its permission row are gone; the parent\'s own messages, replies and notice are there.',
               part: '#workbench\\.parts\\.editor' });
             await pickSubView(chat, 'all').catch(() => {});
             const subAgain = await until(async () => { const v = await subagentView(chat); return v.pressed === 'false' && v.folded.every((x) => x.child) && v.hidden.every(Boolean) ? v : null; }, 5000);
