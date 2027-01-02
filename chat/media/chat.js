@@ -15045,7 +15045,10 @@
     + 'in its own process and writes its output wherever the command that started it sent it. Stop ends one, and what it runs, with SIGTERM.';
   const BG_NOTE = 'Sessions this conversation started with claude --bg. Each runs in its own process; click one for its result and the '
     + 'commands that reach it from a terminal. Stop ends one that still runs, with claude stop, which keeps its conversation.';
-  const SCHEDULED_NOTE = 'The interval is a floor on the wait, not a timetable: the prompt is delivered at the first idle moment after it comes '
+  /* Claude Code's own scheduled prompts, which the Scheduled tasks view does not list: said so, as they sit over the
+     section of Agent Tower's scheduled tasks. */
+  const SCHEDULED_NOTE = 'Prompts Claude Code scheduled for this conversation itself, with its cron tools or /loop; the Scheduled tasks view '
+    + 'does not list them. The interval is a floor on the wait, not a timetable: the prompt is delivered at the first idle moment after it comes '
     + 'due, so a conversation that stays busy pushes it back indefinitely. Click one to read it.';
   const SUB_REPORT_NOTE = 'Click to read its report.';
   const WORKER_STATE = { busy: 'running', shell: 'running a command', idle: 'idle' };

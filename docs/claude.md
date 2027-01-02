@@ -366,7 +366,7 @@ Press Ctrl+F (Cmd+F on macOS) in the plan tab to open **Find in plan**. To open 
 
 ## Model and effort
 
-The model pill under the message box shows `<model> · <effort>`. Click it to open the `Model` list, where a check marks the model in use. In the bottom row, click an effort level or click `Effort (<level>)` to move to the next level.
+The model pill under the message box shows the model, then the effort in a lighter colour, such as `Opus 5.5 (1M) High`. It shows `Auto` as the effort while no effort level is set, so Claude Code uses its own default. Click it to open the `Model` list, where a check marks the model in use. In the bottom row, click an effort level or click `Effort (<level>)` to move to the next level.
 
 Type `/model` to open the same list, or `/effort` for the list with the effort options underneath. If you type more words after either command, Agent Tower sends the whole command to Claude Code.
 
