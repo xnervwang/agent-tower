@@ -14681,6 +14681,9 @@
      panel's Send all now on the last of them. A button pressed says what it does until the agent has answered: Send
      all now on every message it sends, as the Claude Code panel marks them. */
   const HELD_BUSY = Object.freeze({ remove: 'Removing…', edit: 'Moving…', send: 'Sending…', sendAll: 'Sending…' });
+  /* What a Claude Code page says once Edit put a queued message's words back in the message box ('compose' putBack),
+     as the panel says it: to a screen reader, or, while a request's card is open in the box's place, as a note. */
+  const PUT_BACK = Object.freeze({ moved: 'Message moved to the message box.', behindCard: 'Moved to the message box. Answer first, then edit it.' });
   const heldBusy = new Map();
   /* The ids of the held messages Send all now sends, as heldRows last drew them. */
   let heldSendable = [];
@@ -14755,8 +14758,9 @@
     };
     const who = AGENT === 'Claude Code' ? 'Claude' : AGENT;
     acts.append(act('remove', 'trash', 'Remove from queue', 'Remove from queue'));
-    /* On a Claude Code page a queued row has only Remove from queue and Send now, as in the Claude Code panel. */
-    if (it.typed && AGENT !== 'Claude Code') acts.append(act('edit', 'edit', 'Edit', 'Edit'));
+    /* A message you typed has Edit between them, as in the Claude Code panel; a supervisor's, another conversation's or
+       a notice has none. */
+    if (it.typed) acts.append(act('edit', 'edit', 'Edit', 'Edit'));
     if (one) acts.append(act('send', 'arrow-up', 'Send now', answering ? 'Answer first, then send.' : `${one === 'this' ? 'Send now, only this message' : 'Send now'}. ${who} may stop what it’s doing.`, answering));
     if (all) acts.append(act('sendAll', sendAllGlyph, 'Send all now', answering ? 'Answer first, then send.' : `Send all now, in the order queued. ${who} may stop what it’s doing.`, answering));
     state.after(acts);
@@ -22190,8 +22194,13 @@
         const r = C.insertRefs(text, at, inline);
         text = r.text;
       }
-      if (typeof m.draft === 'string' && m.draft) text = C.appendDraft(text, m.draft);
+      /* Edit's words on a Claude Code page go before what the box holds, as the panel puts them back (C.putBack). */
+      if (typeof m.draft === 'string' && m.draft) text = m.putBack ? C.putBack(text, m.draft) : C.appendDraft(text, m.draft);
       input.value = text;
+      if (m.putBack && m.draft) {
+        if (window.ClaudeCardStates && bottom.hasAttribute(window.ClaudeCardStates.COVERED)) showNote(PUT_BACK.behindCard);
+        else sayToReader(PUT_BACK.moved);
+      }
       /* The Pasted text cards a restored tab's draft held, for the page of the tab that replaced it. */
       if (Array.isArray(m.pastes) && m.pastes.length) restorePastes(m.pastes);
       saveDraft();

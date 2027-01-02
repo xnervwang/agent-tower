@@ -1561,8 +1561,42 @@ function queuedEditRow({ words, tower, mark = '' }) {
     if (b) b.setAttribute('data-qe-press', '');
   }
   const state = row.querySelector(tower ? '.queued-state' : '[data-queued-line] > span');
-  return { found: true, state: state ? state.textContent.trim() : '',
-    buttons: acts.map((b) => ({ action: b.dataset.action || '', label: b.getAttribute('aria-label') || '', title: b.title || '', disabled: b.getAttribute('aria-disabled') === 'true' })) };
+  /* Drawn: not hidden, nor faded out, by the row's own style or a part around the button. */
+  const drawn = (b) => {
+    for (let e = b; e && e !== row.parentElement; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) < 0.5) return false;
+    }
+    return b.getClientRects().length > 0;
+  };
+  return { found: true, state: state ? state.textContent.trim() : '', pointed: row.matches(':hover'),
+    buttons: acts.map((b) => ({ action: b.dataset.action || '', label: b.getAttribute('aria-label') || '', title: b.title || '', disabled: b.getAttribute('aria-disabled') === 'true', drawn: drawn(b) })) };
+}
+
+/* In the page: whether the keyboard's focus is in the message box, and whether its caret is at the end of its words. */
+function queuedEditBox({ tower }) {
+  const box = tower ? document.getElementById('input') : document.querySelector('[data-qe-box]');
+  if (!box) return { found: false };
+  const a = document.activeElement;
+  const focused = document.hasFocus() && !!a && (a === box || box.contains(a));
+  if (tower) return { found: true, focused, atEnd: box.selectionStart === box.value.length && box.selectionEnd === box.value.length };
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount || !box.contains(sel.focusNode)) return { found: true, focused, atEnd: null };
+  const before = document.createRange();
+  before.selectNodeContents(box);
+  before.setEnd(sel.focusNode, sel.focusOffset);
+  const all = document.createRange();
+  all.selectNodeContents(box);
+  return { found: true, focused, atEnd: sel.isCollapsed && before.toString().length === all.toString().length };
+}
+
+/* The pointer over the part of page `P.frame` that `sel` finds, moved there by the window's own pointer. */
+async function pointAt(P, sel) {
+  const h = await P.frame.$(sel).catch(() => null);
+  const b = h ? await h.boundingBox().catch(() => null) : null;
+  if (!b) return { error: `no ${sel}` };
+  await P.t.page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 });
+  return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) };
 }
 
 /* queuededit: the long conversation's turn thinks until the probe lets it end; a message typed in the message box and
@@ -1584,10 +1618,10 @@ async function queuedEditRun(P) {
     await P.send(QUEUED_EDIT);
     out.queued = await until(async () => { const r = await read(); return r.found && r.buttons.length ? r : null; }, 15000, 300) || await read();
     save();
-    await P.frame.hover('[data-qe-row]').catch(() => {});
     await read('edit');
-    await P.frame.hover('[data-qe-row]').catch(() => {});
+    out.pointer = await pointAt(P, '[data-qe-row]');
     await P.settle(1000);
+    out.hovered = await read('edit');
     await P.snap('queued-hover');
     if (tower) await P.frame.fill('#input', EDIT_DRAFT).catch(() => {});
     else {
@@ -1605,12 +1639,13 @@ async function queuedEditRun(P) {
     out.hasEdit = hasEdit;
     if (hasEdit) {
       await read('edit');
-      await P.frame.hover('[data-qe-row]').catch(() => {});
+      await pointAt(P, '[data-qe-row]');
       await P.frame.click('[data-qe-press]', { timeout: 5000 }).catch((e) => { out.clickError = e.message; });
       const gone = await until(async () => ((await read()).found ? null : true), 10000, 200);
       out.rowGone = !!gone;
       await P.settle(1000);
       out.box = await boxText(P);
+      out.after = await P.frame.evaluate(queuedEditBox, { tower }).catch((e) => ({ error: e.message }));
       await P.snap('edited');
     }
     save();
@@ -1625,16 +1660,18 @@ async function queuedEditRun(P) {
       return (document.body.innerText.split(w).length - 1) - inBoxes;
     }, QUEUED_EDIT).catch((e) => e.message);
     save();
-    P.note('queued edit', { buttons: out.queued.buttons.map((b) => b.action), hasEdit, rowGone: out.rowGone, box: out.box, sentAfter: out.sentAfter });
+    P.note('queued edit', { buttons: out.queued.buttons.map((b) => b.action), hasEdit, pointed: out.hovered && out.hovered.pointed,
+      drawn: out.hovered ? out.hovered.buttons.map((b) => b.drawn) : null, rowGone: out.rowGone, box: out.box, after: out.after, sentAfter: out.sentAfter });
     if (!tower) { queuedEditSeen.set(P.dir, out); return; }
     const seen = queuedEditSeen.get(P.dir);
     if (!P.t.check(!!seen, `cc-probe ${path.basename(P.dir)}: Claude Code's panel was read first`, null)) return;
     P.t.check(JSON.stringify(out.queued.buttons.map((b) => b.action)) === JSON.stringify(seen.queued.buttons.map((b) => b.action)),
       `cc-probe ${path.basename(P.dir)}: a queued message you typed has the buttons it has on Claude Code's panel`, { tower: out.queued.buttons, official: seen.queued.buttons });
     if (seen.hasEdit) {
-      P.t.check(out.rowGone === seen.rowGone && out.box === seen.box && out.sentAfter === seen.sentAfter,
-        `cc-probe ${path.basename(P.dir)}: Edit on it does what it does on Claude Code's panel: the row goes, the message box holds its words before the draft, and it is not sent`,
-        { tower: { rowGone: out.rowGone, box: out.box, sentAfter: out.sentAfter }, official: { rowGone: seen.rowGone, box: seen.box, sentAfter: seen.sentAfter } });
+      const did = (o) => ({ rowGone: o.rowGone, box: o.box, focused: o.after ? o.after.focused : null, atEnd: o.after ? o.after.atEnd : null, sentAfter: o.sentAfter });
+      P.t.check(JSON.stringify(did(out)) === JSON.stringify(did(seen)),
+        `cc-probe ${path.basename(P.dir)}: Edit on it does what it does on Claude Code's panel: the row goes, the message box holds its words before the draft, with the focus and the caret where the panel leaves them, and it is not sent`,
+        { tower: did(out), official: did(seen) });
     }
   } finally {
     if (!released) P.gate(TURNS.THINKHOLD.gate);

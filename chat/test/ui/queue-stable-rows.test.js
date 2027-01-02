@@ -215,6 +215,25 @@ test('where the agent sends one held message alone, each has Send now, which say
   assert.deepEqual(rowOf(page, 'u1').querySelectorAll('.queued-act').map((b) => b.dataset.action), ['remove', 'edit', 'send'], 'one alone has no Send all now');
 });
 
+test('on a Claude Code page a message you typed has Edit between Remove from queue and the send button, as on Claude Code\'s panel; a supervisor\'s has none', () => {
+  const page = queuePage({ agent: 'Claude Code' });
+  page.paintQueued(held(['u1', 'u2', 'u3']));
+  assert.deepEqual(['u1', 'u2', 'u3'].map((id) => rowOf(page, id).querySelectorAll('.queued-act').map((b) => b.dataset.action)),
+    [['remove', 'edit'], ['remove', 'edit'], ['remove', 'edit', 'sendAll']], 'Claude Code sends them all at once: no Send now of one, Send all now on the last');
+  assert.deepEqual([actOf(page, 'u2', 'edit').getAttribute('aria-label'), actOf(page, 'u2', 'edit').title], ['Edit', 'Edit']);
+  actOf(page, 'u2', 'edit').click();
+  assert.deepEqual(page.posted.filter((m) => m.type === 'heldAction').map((m) => `${m.action}:${m.id}`), ['edit:u2'], 'Edit acts on its own row');
+  assert.deepEqual(['u1', 'u2', 'u3'].map((id) => rowOf(page, id).dataset.busy || ''), ['', 'edit', ''], 'only that row says Moving…');
+  assert.equal(rowOf(page, 'u2').querySelector('.queued-state').textContent, 'Moving…');
+  const one = held(['u1']);
+  page.paintQueued(one);
+  assert.deepEqual(rowOf(page, 'u1').querySelectorAll('.queued-act').map((b) => b.dataset.action), ['remove', 'edit', 'send'], 'one alone: Remove from queue, Edit and Send now, in the panel\'s order');
+  const theirs = held(['u4']);
+  theirs.held[0].typed = false;
+  page.paintQueued(theirs);
+  assert.deepEqual(rowOf(page, 'u4').querySelectorAll('.queued-act').map((b) => b.dataset.action), ['remove', 'send'], 'a message you did not type has no Edit');
+});
+
 /* paintAgentQueue on a page in `look`, as in codex-queue-dock.test.js. */
 function codexQueue(look) {
   const doc = new Doc();

@@ -19,7 +19,8 @@
  *                them. Stop ends the turn.
  *   Claude Code  on the stand-in claude program, a turn that holds and three messages its program keeps queued: only
  *                the last has a send button, Send all now, since the program sends every queued message once asked
- *                to send one now. The turn is let go and the three are answered.
+ *                to send one now; each, typed, has Edit, as in the panel. The turn is let go and the three are
+ *                answered.
  *   Antigravity  on the stand-in agy, a message sent while a turn runs goes into that turn: no row of the queue and
  *                no queue button.
  * A picture of each page with its queue (QO, QX, QC, QA) goes to the shots. The settings and tabs are put back.
@@ -208,10 +209,10 @@ async function run(t) {
         await until(async () => ((await rows(f)).length === n + 1 ? true : null), 10000);
       }
       const held = await until(async () => { const r = await rows(f); return r.length === 3 && r[2].acts.length ? r : null; }, 10000);
-      check(!!held && JSON.stringify(held.map((r) => r.acts.map((a) => a[0]))) === JSON.stringify([['remove'], ['remove'], ['remove', 'sendAll']]) && held[2].mark
-        && held[2].acts[1][2] === 'Send all now, in the order queued. Claude may stop what it’s doing.',
-      'Claude Code: the program sends every queued message once asked to send one now, so only the last row has a send button, Send all now', held);
-      await picture('qc-claude-queue', 'A Claude Code conversation with a turn running ("Holding until the test lets go."). At the end of the conversation three queued messages "[turn:echo] queued one", "… two" and "… three"; the pointer is over the last, whose top right shows a bin and two small triangles pointing up, one over the other (Send all now); no up arrow, no pencil.', f, '[turn:echo] queued three');
+      check(!!held && JSON.stringify(held.map((r) => r.acts.map((a) => a[0]))) === JSON.stringify([['remove', 'edit'], ['remove', 'edit'], ['remove', 'edit', 'sendAll']]) && held[2].mark
+        && held[2].acts[2][2] === 'Send all now, in the order queued. Claude may stop what it’s doing.',
+      'Claude Code: the program sends every queued message once asked to send one now, so only the last row has a send button, Send all now; each message typed has Edit, as in the panel', held);
+      await picture('qc-claude-queue', 'A Claude Code conversation with a turn running ("Holding until the test lets go."). At the end of the conversation three queued messages "[turn:echo] queued one", "… two" and "… three"; the pointer is over the last, whose top right shows a bin, a pencil (Edit) and two small triangles pointing up, one over the other (Send all now); no single up arrow.', f, '[turn:echo] queued three');
       fs.writeFileSync(release, '');
       const done = await until(() => f.evaluate(() => (document.body.dataset.status === 'idle' && !document.querySelector('#queued .queued-msg')) || null).catch(() => null), 60000);
       check(!!done, 'Claude Code: let go, the turn ends and the three queued messages go', await rows(f));

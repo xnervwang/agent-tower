@@ -4937,11 +4937,12 @@ ${files.scripts}
     });
   }
 
-  /* `remove` takes held message `id` back; `edit` takes it back and puts its words into the message box, after what
-     the box holds; `send` has the agent stop what it does and start on it alone, where the agent can (sendOne()), and
-     on all of them where it cannot, which is then the last of them; `sendAll` has it start on all of them, in the
-     order sent (sendNow()). The page is told when the agent would not. The row goes with the agent's
-     userMessageWithdrawn, or turns into the message once a turn takes it up. */
+  /* `remove` takes held message `id` back; `edit` takes it back and puts its words into the message box: on a Claude
+     Code page before what the box holds, on the next line, as Claude Code's panel puts them back (the page's 'compose'
+     putBack), on an OpenCode page after it; `send` has the agent stop what it does and start on it alone, where the
+     agent can (sendOne()), and on all of them where it cannot, which is then the last of them; `sendAll` has it start
+     on all of them, in the order sent (sendNow()). The page is told when the agent would not. The row goes with the
+     agent's userMessageWithdrawn, or turns into the message once a turn takes it up. */
   async heldAction(action, id) {
     const c = this.conversation;
     if (!this.takesBack() || !id || !HELD_NOTES[action]) return;
@@ -4955,7 +4956,7 @@ ${files.scripts}
       done = one ? await c.sendOne(id) : action === 'send' || action === 'sendAll' ? typeof c.sendNow === 'function' && await c.sendNow(id) : await c.takeBack(id);
     } finally { this.post({ type: 'heldSettled', id }); }
     if (!done) this.post({ type: 'note', text: HELD_NOTES[action](this.agentName()) });
-    if (done && action === 'edit' && row && row.full) this.post({ type: 'compose', refs: [], draft: row.full });
+    if (done && action === 'edit' && row && row.full) this.post({ type: 'compose', refs: [], draft: row.full, ...(c.engine === 'claude' ? { putBack: true } : {}) });
   }
 
   /* Whether the conversation keeps its follow-ups in its agent's own queue (Codex's queued()). */

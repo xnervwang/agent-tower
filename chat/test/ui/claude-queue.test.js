@@ -194,8 +194,9 @@ test('the panel offers the buttons by the queue events and takes them to the age
     panel.fromPage({ type: 'heldAction', action: 'edit', id: 'u1' });
     await settle(40);
     assert.deepEqual(conversation.calls, [['takeBack', 'u1']]);
-    const { type, refs, draft } = posted(panel, 'compose').pop();
-    assert.deepEqual({ type, refs, draft }, { type: 'compose', refs: [], draft: long }, 'Edit puts all its words into the message box');
+    const { type, refs, draft, putBack } = posted(panel, 'compose').pop();
+    assert.deepEqual({ type, refs, draft, putBack }, { type: 'compose', refs: [], draft: long, putBack: true },
+      'Edit puts all its words into the message box, before what it holds, as Claude Code\'s panel puts them back');
     assert.equal(posted(panel, 'heldSettled').pop().id, 'u1');
     assert.deepEqual(lastHead(panel).held.map((x) => x.messageId), ['u2'], 'the row goes with the agent\'s withdrawal');
     panel.fromPage({ type: 'heldAction', action: 'remove', id: 'u9' });
@@ -216,6 +217,32 @@ test('the panel offers the buttons by the queue events and takes them to the age
     const h = lastHead(panel);
     assert.deepEqual(h.held, []);
     assert.equal(chat.state.items.filter((it) => it.kind === 'user' && it.messageId === 'u2').length, 1, 'taken up, it is one item of the log');
+  } finally { chat.dispose(); }
+});
+
+test('Edit puts a Claude Code queued message\'s words back as Claude Code\'s panel does: they go first, what the box held on the next line', () => {
+  const C = require('../../media/composer.js');
+  assert.equal(C.putBack('', 'Rename the parser.'), 'Rename the parser.');
+  assert.equal(C.putBack('  \n', 'Rename the parser.'), 'Rename the parser.', 'a box of spaces is empty');
+  assert.equal(C.putBack(' Rename the parser. ', 'Rename the parser.'), 'Rename the parser.', 'a box that holds the same words gets them once');
+  assert.equal(C.putBack('A draft.', 'Rename the parser.'), 'Rename the parser.\nA draft.');
+  assert.equal(C.putBack('A draft.\n', 'Rename the parser.'), 'Rename the parser.\nA draft.\n', 'what the box held stays as it was');
+  assert.equal(C.appendDraft('A draft.', 'Rename the parser.'), 'A draft.\n\nRename the parser.', 'an OpenCode page\'s Edit still adds them after it');
+});
+
+test('on an OpenCode page Edit adds the words after what the box holds', async () => {
+  const conversation = holding('opencode');
+  const { panel, chat } = setup(conversation);
+  try {
+    await settle();
+    conversation.emit({ type: 'turnStart', turnId: 't1', at: 1 });
+    conversation.emit({ type: 'userMessage', messageId: 'u1', ownId: true, text: 'first', at: 2, held: true });
+    conversation.emit({ type: 'queue', messageIds: ['u1'] });
+    await settle(40);
+    panel.fromPage({ type: 'heldAction', action: 'edit', id: 'u1' });
+    await settle(40);
+    const { draft, putBack } = posted(panel, 'compose').pop();
+    assert.deepEqual({ draft, putBack }, { draft: 'first', putBack: undefined });
   } finally { chat.dispose(); }
 });
 
@@ -384,7 +411,10 @@ test('the page draws each held message as your message\'s box with Queued, and i
     "`Send all now, in the order queued. ${who} may stop what it’s doing.`", "const who = AGENT === 'Claude Code' ? 'Claude' : AGENT;",
     "remove: 'Removing…', edit: 'Moving…', send: 'Sending…', sendAll: 'Sending…'", 'const row = queuedBox(it);',
     "if (busy) { row.dataset.busy = busy; state.textContent = HELD_BUSY[busy]; } else row.dataset.canChange = '';",
-    "api.postMessage({ type: 'heldAction', action, id: it.messageId })", "if (it.typed && AGENT !== 'Claude Code') acts.append(act('edit', 'edit', 'Edit', 'Edit'));",
+    "api.postMessage({ type: 'heldAction', action, id: it.messageId })", "if (it.typed) acts.append(act('edit', 'edit', 'Edit', 'Edit'));",
+    "text = m.putBack ? C.putBack(text, m.draft) : C.appendDraft(text, m.draft);",
+    "const PUT_BACK = Object.freeze({ moved: 'Message moved to the message box.', behindCard: 'Moved to the message box. Answer first, then edit it.' });",
+    'if (window.ClaudeCardStates && bottom.hasAttribute(window.ClaudeCardStates.COVERED)) showNote(PUT_BACK.behindCard);', 'else sayToReader(PUT_BACK.moved);',
     "const one = can && (alone || changeable.length === 1) ? (changeable.length > 1 ? 'this' : 'only') : false;", 'const all = can && changeable.length > 1 && it === changeable[changeable.length - 1];',
     "const alone = sends && h.heldActions.sendOne === true;", "m.type === 'heldSettled'",
     'const rows = [...heldRows({ ...h, held }), ...queued.map((q) => ({ key: queuedRowKey(\'queued\', q, q.at ? stamp(q.at) : \'\'), said: true, draw: () => queuedBox(q) }))];',
