@@ -496,6 +496,35 @@ test("a command that has ended and whose output shows whole keeps it in the same
   assert.deepEqual([row.outBox.classList.contains('cx-live'), row.outPre.scrollTop], [false, 0], 'not in the box once the user pressed its count');
 });
 
+test("a command's box painted before the page lays it out goes to its last line once it is laid out, as a log drawn at once has its rows laid out a frame later", () => {
+  const printed = ['step one', 'step two', 'error: the build stopped'].map((l) => `${l} ${'x'.repeat(120)}`).join('\n');
+  const evs = [{ type: 'userMessage', text: 'Build.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 },
+    shell('c1', "/bin/bash -lc 'sh fail-rows.sh'", [{ type: 'unknown', command: 'sh fail-rows.sh' }], 2),
+    { type: 'toolResult', id: 'c1', content: printed, isError: true, at: 3, display: { exitCode: 1 } }];
+  const f = fakeLog(() => itemsOf(evs), { now: () => 50 });
+  f.entries();
+  const card = shellCard(f);
+  const { row } = card;
+  let measure = null;
+  const observed = [];
+  row.outPre.ownerDocument = { defaultView: { ResizeObserver: class { constructor(fn) { measure = fn; } observe(target) { observed.push(target); } } } };
+  /* Not laid out yet: no height to scroll. */
+  Object.assign(row.outPre, { scrollHeight: 0, clientHeight: 0 });
+  card.paint();
+  assert.deepEqual([row.outBox.classList.contains('cx-live'), row.outPre.scrollTop], [true, 0], 'in the box, with nothing to scroll yet');
+  assert.ok(measure && observed.includes(row.outPre), 'the box is watched for its size');
+  /* Laid out: the observer reports it, and the box goes to its last line. */
+  Object.assign(row.outPre, { scrollHeight: 400, clientHeight: 144 });
+  measure([{ target: row.outPre }]);
+  assert.equal(row.outPre.scrollTop, 400 - 144, 'at its last line once laid out');
+  assert.deepEqual([row.outBox.classList.contains('cx-fade-top'), row.outBox.classList.contains('cx-fade-bottom')], [true, false], 'its top fading');
+  /* Scrolled up by the user, a later change of size leaves it there. */
+  card.scrolled(40);
+  Object.assign(row.outPre, { clientHeight: 120 });
+  measure([{ target: row.outPre }]);
+  assert.equal(row.outPre.scrollTop, 40, 'where the user scrolled to');
+});
+
 test("while an MCP server's form waits, the call that asked for it is drawn, as the Claude Code panel shows it", () => {
   const schema = { type: 'object', properties: { currency: { type: 'string', enum: ['USD', 'EUR'] } }, required: ['currency'] };
   const call = { type: 'toolCall', id: 'm1', name: 'ledger_import_statement', input: { file: 'march.csv' }, at: 2,

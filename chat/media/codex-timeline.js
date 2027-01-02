@@ -1313,9 +1313,20 @@
       const pre = entry.outPre;
       const win = pre && pre.ownerDocument && pre.ownerDocument.defaultView;
       if (!win || typeof win.ResizeObserver !== 'function' || barButtons.get(pre) === entry.cxCopyOut) return;
-      if (!barWatch) barWatch = new win.ResizeObserver((list) => { for (const r of list) { const b = barButtons.get(r.target); if (b) offBar(r.target, b); } });
+      if (!barWatch) barWatch = new win.ResizeObserver((list) => { for (const r of list) { const b = barButtons.get(r.target); if (b) offBar(r.target, b); keepLast(r.target); } });
       barButtons.set(pre, entry.cxCopyOut);
       barWatch.observe(pre);
+    }
+    /* The box of a command's output that keeps to its last line (paintLiveOutput) is brought there again whenever its
+       size changes, the first time it is laid out among them: a log drawn at once lays out its rows a frame after they
+       are written (chat-log.css, data-drawn), so the box has no height to scroll yet when it is painted. Its entry by
+       its <pre>, while the box is in that look. */
+    const livePres = new WeakMap();
+    function keepLast(pre) {
+      const entry = livePres.get(pre);
+      if (!entry || !entry.cxLive || !entry.cxPinned) return;
+      pre.scrollTop = scrollEnd(pre);
+      liveFade(entry);
     }
     /* The Copy output button over a command's output (`entry.outBox`), shown while the pointer is over the output or the
        button has the focus, which copies what the command printed, without the line the engine adds after it (its exit
@@ -1411,6 +1422,7 @@
       /* A box first drawn running, or opened again, starts at its last line. */
       if (!entry.cxLive) entry.cxPinned = true;
       entry.cxLive = true;
+      livePres.set(pre, entry);
       box.classList.add('cx-live');
       if (running) {
         if (entry.outMore) entry.outMore.hidden = true;
