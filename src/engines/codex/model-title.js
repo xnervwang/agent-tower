@@ -12,7 +12,9 @@
  * timeoutMs (the turn is then interrupted) gives ''.
  *
  * The model is Codex's own title model where the channel's catalog lists it, else the catalog's default that takes low
- * effort and is for no special work, else the first such, else the conversation's model (titleModel).
+ * effort and is for no special work, else the first such, else the conversation's model (titleModel). When the thread
+ * on that model cannot start or its turn fails, as on a Bedrock account throttled on the catalog's default (HTTP 429 at
+ * once, every time), the title is asked once more on the conversation's own model, at low effort where it takes it.
  *
  * Everything the temporary thread sends is this module's: the engine hands each notification to take() before
  * anything else sees it, and take() keeps those of the threads it started, and their thread/started, which can come
@@ -130,10 +132,9 @@ function createTitles({ log = () => {}, timeoutMs = TIMEOUT_MS, setTimeout: late
     return true;
   }
 
-  async function ask(s, { cwd = '', words = '', models = [], model = '', config = null } = {}) {
-    const prompt = promptOf(words);
-    if (!prompt || !s || typeof s.request !== 'function') return '';
-    const pick = titleModel(models, model);
+  /* One temporary thread on `pick` ({ model, low }): { title, failed }, `failed` when the thread could not start or its
+     turn failed (not when it timed out, or ended with no title). */
+  async function once(s, { cwd, prompt, pick, config }) {
     let threadId = '';
     let timer = null;
     const w = { text: '', turnId: '', end: () => {} };
@@ -143,7 +144,7 @@ function createTitles({ log = () => {}, timeoutMs = TIMEOUT_MS, setTimeout: late
       let r;
       try { r = await s.request('thread/start', threadParams({ cwd, model: pick.model, low: pick.low, config })); } finally { starting -= 1; }
       threadId = String((r && r.thread && r.thread.id) || '');
-      if (!threadId) return '';
+      if (!threadId) return { title: '', failed: true };
       early.delete(threadId);
       waiting.set(threadId, w);
       const out = new Promise((resolve) => { timer = later(() => resolve({ status: 'timedOut' }), timeoutMs); });
@@ -153,15 +154,18 @@ function createTitles({ log = () => {}, timeoutMs = TIMEOUT_MS, setTimeout: late
       if (end.status === 'timedOut') {
         say(`no title came for the conversation in ${Math.round(timeoutMs / 1000)} seconds`);
         if (w.turnId) s.request('turn/interrupt', { threadId, turnId: w.turnId }).catch(() => {});
-        return '';
+        return { title: '', failed: false };
       }
-      if (end.status !== 'completed') { say(`the turn that names the conversation ended ${end.status || 'without a status'}${end.error && end.error.message ? `: ${end.error.message}` : ''}`); return ''; }
+      if (end.status !== 'completed') {
+        say(`the turn that names the conversation on ${pick.model || 'the default model'} ended ${end.status || 'without a status'}${end.error && end.error.message ? `: ${end.error.message}` : ''}`);
+        return { title: '', failed: true };
+      }
       const title = titleIn(w.text);
       if (!title) say('the turn that names the conversation gave no title');
-      return title;
+      return { title, failed: false };
     } catch (e) {
       say(`asking for the conversation's title failed: ${(e && e.message) || e}`);
-      return '';
+      return { title: '', failed: true };
     } finally {
       if (timer !== null) { try { cancel(timer); } catch (_) { /* gone */ } }
       if (threadId) {
@@ -171,6 +175,19 @@ function createTitles({ log = () => {}, timeoutMs = TIMEOUT_MS, setTimeout: late
         s.request('thread/unsubscribe', { threadId }).catch(() => {});
       }
     }
+  }
+
+  async function ask(s, { cwd = '', words = '', models = [], model = '', config = null } = {}) {
+    const prompt = promptOf(words);
+    if (!prompt || !s || typeof s.request !== 'function') return '';
+    const pick = titleModel(models, model);
+    const first = await once(s, { cwd, prompt, pick, config });
+    const own = String(model || '');
+    if (first.title || !first.failed || !own || pick.model === own) return first.title;
+    /* The catalog's model can be one the account may not use (a provider that answers 429 on it at once): the
+       conversation's own model is one it does use. */
+    const mine = (Array.isArray(models) ? models : []).find((m) => nameOf(m) === own);
+    return (await once(s, { cwd, prompt, pick: { model: own, low: takesLow(mine) }, config })).title;
   }
 
   return { ask, take };

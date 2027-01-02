@@ -12,8 +12,10 @@
  *   off) is asked for { title } in a turn with a schema; the title it gives, cleaned and cut at a word, becomes the
  *   conversation's name, and the temporary thread is let go;
  * - nothing of that thread reaches the conversation or the list;
- * - no title (a failed turn, words that are no JSON) leaves the first name; a rename before the title comes keeps the
- *   rename; a name given before the conversation had a thread asks no model;
+ * - no title (a failed turn, words that are no JSON) leaves the first name; a turn that failed on a model other than the
+ *   conversation's, as on a catalog's default the account is throttled on, is asked once more on the conversation's
+ *   model; a rename before the title comes keeps the rename; a name given before the conversation had a thread asks
+ *   no model;
  * - a title that does not come within the time allowed is given up: its turn is interrupted, its thread let go.
  */
 const fs = require('fs');
@@ -134,9 +136,23 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         await conv.send(LONG);
         await until(() => own().some((r) => r.method === 'thread/unsubscribe'));
         eq([named(), conv.title], [[FIRST], FIRST], `a ${mode === 'fail' ? 'failed turn' : 'reply that is no JSON'} gives no title, and the first name stays`);
+        eq(own().filter((r) => r.method === 'thread/start').length, 1, `on the conversation's own model, a ${mode === 'fail' ? 'failed turn' : 'reply that is no JSON'} is not asked again`);
         conv.dispose();
       } finally { await engine.dispose(); }
     }
+  });
+
+  await section('a title model the account cannot use gives way to the conversation\'s own model', async () => {
+    const engine = engineWith({ FAKE_TITLE: 'Add budget check', FAKE_TITLE_FAIL_MODEL: 'gpt-test' });
+    try {
+      const conv = await engine.createSession('/w', { model: 'codex/gpt-mini' });
+      await conv.send(LONG);
+      await until(() => named().length >= 2 || own().filter((r) => r.method === 'thread/unsubscribe').length >= 2);
+      const starts = own().filter((r) => r.method === 'thread/start').map((r) => [r.params.model, (r.params.config || {}).model_reasoning_effort]);
+      eq(starts, [['gpt-test', 'low'], ['gpt-mini', 'low']], 'the catalog\'s model first; its turn failed, so once more on the conversation\'s model, at low effort');
+      eq(named(), [FIRST, 'Add budget check'], 'and that one\'s title names the conversation');
+      conv.dispose();
+    } finally { await engine.dispose(); }
   });
 
   await section('a rename before the title comes keeps the rename', async () => {

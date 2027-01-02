@@ -16,6 +16,8 @@
  *   thread/name/set                the name kept on the thread, which thread/read then gives, and thread/name/updated
  *                                  sent, as Codex sends it
  *   config/read                    with FAKE_TITLE_MCP set, config.toml names an MCP server, work_plan
+ *   FAKE_TITLE_FAIL_MODEL          a model whose temporary turns fail at once, as a model the account is throttled on
+ *                                  does (429 Too Many Requests)
  *
  * Each request on a temporary thread, and each thread/name/set, goes as a JSON line { method, params } into the file
  * FAKE_TITLE_LOG names.
@@ -25,7 +27,8 @@ const fs = require('fs');
 const logFile = process.env.FAKE_TITLE_LOG || '';
 const note = (method, params) => { if (logFile) fs.appendFileSync(logFile, `${JSON.stringify({ method, params })}\n`); };
 const mode = process.env.FAKE_TITLE_MODE || 'json';
-const ephemeral = new Set();
+/* Temporary thread id -> the model thread/start asked for. */
+const ephemeral = new Map();
 let seq = 0;
 
 /* Runs `fn` once the file FAKE_TITLE_GATE names exists, at once without one. */
@@ -40,7 +43,7 @@ function handle(method, params, fake) {
   if (method === 'thread/start' && p.ephemeral === true) {
     note(method, p);
     const t = { ...fake.thread(fake.uuid(), p.cwd || '/w'), ephemeral: true, preview: '' };
-    ephemeral.add(t.id);
+    ephemeral.set(t.id, String(p.model || ''));
     fake.send({ method: 'thread/started', params: { thread: t } });
     fake.reply({ thread: t, model: p.model || 'gpt-test', modelProvider: 'openai', reasoningEffort: 'low', approvalPolicy: 'never', sandbox: { type: 'readOnly', networkAccess: false } });
     return true;
@@ -50,6 +53,15 @@ function handle(method, params, fake) {
     const turnId = `title-turn-${++seq}`;
     const n = (m, x) => fake.send({ method: m, params: { threadId: p.threadId, turnId, ...x } });
     fake.reply({ turn: { id: turnId, items: [], status: 'inProgress', error: null } });
+    const failModel = process.env.FAKE_TITLE_FAIL_MODEL || '';
+    if (failModel && ephemeral.get(p.threadId) === failModel) {
+      setImmediate(() => {
+        n('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } });
+        n('turn/completed', { turn: { id: turnId, items: [], status: 'failed', error: { message: 'exceeded retry limit, last status: 429 Too Many Requests',
+          codexErrorInfo: { responseTooManyFailedAttempts: { httpStatusCode: 429 } } } } });
+      });
+      return true;
+    }
     if (mode === 'hold') return true;
     afterGate(() => {
       n('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } });
