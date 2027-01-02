@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 module.exports = {
@@ -22,10 +22,12 @@ module.exports = {
       return pickRows();
     };
     const rows = await open();
-    const heading = await page.evaluate(() => { const i = document.querySelector('.quick-input-widget .quick-input-box input'); return i ? i.getAttribute('placeholder') || '' : ''; });
+    const boxWords = () => page.evaluate(() => { const i = document.querySelector('.quick-input-widget .quick-input-box input'); return i ? i.getAttribute('placeholder') || '' : ''; });
+    const heading = await boxWords();
     const row = (rows || []).find((r) => r.text.includes(made));
-    check(!!row && /dir · 4 KB · made by this conversation/.test(row.text) && heading === 'You can’t undo this. Checked items go with it.',
-      'Delete... on a conversation that registered a folder confirms in a list naming the folder, its kind, size and whose it is', { rows, heading });
+    check(!!row && /dir · 4 KB · made by this conversation/.test(row.text) && heading === 'You can’t undo this. Unchecked items stay; the conversation goes.'
+      && !!rows[0] && rows[0].text.includes(`“${SLT.ccStop}”`) && rows[0].text.includes('conversation · Claude Code'),
+    'Delete... on a conversation that registered a folder confirms in a list: a row for the conversation, then the folder with its kind, size and whose it is', { rows, heading });
     /* Where the box's words end, as its font draws them, and where the count of what is ticked starts over its right end. */
     const fit = await page.evaluate(() => {
       const i = document.querySelector('.quick-input-widget .quick-input-box input');
@@ -38,7 +40,7 @@ module.exports = {
       return { end: Math.round(end), count: Math.round(b.getBoundingClientRect().left), badge: b.textContent.trim() };
     });
     check(!!fit && fit.end <= fit.count, 'and the box\'s words end before the count of what is ticked begins', fit);
-    await look('sessions-delete-resources', { expect: 'A VS Code quick pick titled Delete “Claude Code, stopped”? whose box says "You can’t undo this. Checked items go with it." in full, ending before the "1 Selected" at its right end, listing a folder under the temporary folder, ticked, described as "dir · 4 KB · made by this conversation", with a Delete button in its title bar.' },
+    await look('sessions-delete-resources', { expect: 'A VS Code quick pick titled Delete “Claude Code, stopped”? whose box says "You can’t undo this. Unchecked items stay; the conversation goes." in full, ending before the "2 Selected" at its right end; its first row, ticked, is “Claude Code, stopped” described as "conversation · Claude Code", and under it a folder under the temporary folder, ticked, described as "dir · 4 KB · made by this conversation"; a Delete button in its title bar.' },
       page.locator('.quick-input-widget'));
     await page.keyboard.press('Escape');
     await sleep(500);
@@ -54,6 +56,54 @@ module.exports = {
       await slWait((r) => !!slFind(r, SLT.ccStop));
     };
     await restore();
+
+    /* Three conversations selected, of three agents, one of them archived, and only one with a registered folder: the
+       list has a row for each conversation, the one with the folder followed by it, and its box says that an item left
+       unticked stays while the conversations go. Then the two with nothing registered: the dialog, with a line for
+       each. Escape and Cancel delete nothing. */
+    const made3 = fs.mkdtempSync(path.join(os.tmpdir(), 'tower-res-'));
+    fs.writeFileSync(path.join(made3, 'data.bin'), Buffer.alloc(4096));
+    const file3 = registerResources('claude-code', 'cc-2', [[made3, 'dir']]);
+    const agents3 = ['claude-code', 'codex', 'opencode'];
+    const earlier3 = [];
+    for (const id of agents3) earlier3.push(((await calls(id)) || []).length);
+    const deletedAny = async () => {
+      for (const [i, id] of agents3.entries()) if (((await calls(id)) || []).slice(earlier3[i]).some((c) => c[0] === 'delete')) return true;
+      return false;
+    };
+    await slOpen('Archived sessions');
+    const several = [SLT.ccStop, SLT.quiet, SLT.ocOld];
+    for (const t of several) await slRowLoc(t).click({ modifiers: ['ControlOrMeta'] });
+    await slRowLoc(SLT.ccStop).click({ button: 'right' });
+    await slMenu();
+    await slItem('Delete...').click();
+    const rows3 = await pickRows();
+    const words3 = await boxWords();
+    const title3 = await page.evaluate(() => { const t = document.querySelector('.quick-input-widget .quick-input-title'); return t ? t.textContent.trim() : ''; });
+    const at3 = (needle) => (rows3 || []).findIndex((r) => r.text.includes(needle));
+    check(title3 === 'Delete 3 conversations?' && several.every((t) => at3(`“${t}”`) >= 0) && at3(made3) === at3(`“${SLT.ccStop}”`) + 1
+      && words3 === 'You can’t undo this. Unchecked items stay; the conversations go.',
+    'Delete... on three conversations, one with a registered folder: a row for each conversation, the folder under its own, and the box saying that unticked items stay', { title3, rows3, words3 });
+    await look('sessions-delete-several-resources', { expect: 'A VS Code quick pick titled Delete 3 conversations? whose box says "You can’t undo this. Unchecked items stay; the conversations go." in full; a ticked row for each of “Claude Code, stopped”, “Nothing going on” and “Archived long ago”, each described as "conversation · " and its agent (Claude Code, Codex with ": its stand-in record", OpenCode), and right under “Claude Code, stopped” a ticked folder row described as "dir · 4 KB · made by this conversation"; a Delete button in its title bar.' },
+      page.locator('.quick-input-widget'));
+    await page.keyboard.press('Escape');
+    await sleep(500);
+    check(fs.existsSync(made3) && fs.existsSync(file3) && !await deletedAny(), 'closing the list deletes none of them');
+    await slRowLoc(SLT.ccStop).click({ modifiers: ['ControlOrMeta'] });
+    await slRowLoc(SLT.quiet).click({ button: 'right' });
+    await slMenu();
+    await slItem('Delete...').click();
+    const d4 = await until(dialog, 8000, 200);
+    check(!!d4 && d4.message === 'Delete 2 conversations?' && !!d4.detail && d4.detail.includes(`“${SLT.quiet}” (Codex): its stand-in record`) && d4.detail.includes(`“${SLT.ocOld}” (OpenCode)`)
+      && d4.detail.startsWith('This removes them from this computer. You can’t undo this. Files that Codex and OpenCode changed stay as they are.'),
+    'Delete... on two conversations with nothing registered confirms in the dialog, with a line for each', d4);
+    await look('sessions-delete-several', { expect: 'A VS Code confirmation dialog titled Delete 2 conversations? with the line "This removes them from this computer. You can’t undo this. Files that Codex and OpenCode changed stay as they are.", then a line for each conversation: “Nothing going on” (Codex): its stand-in record, and “Archived long ago” (OpenCode); Delete and Cancel buttons.' },
+      page.locator('.monaco-dialog-box').first());
+    await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Cancel$/ }).first().click();
+    await sleep(500);
+    check(!await deletedAny() && !!slFind(await slRows(), SLT.quiet) && !!slFind(await slRows(), SLT.ocOld), 'and Cancel deletes neither');
+    for (const t of [SLT.quiet, SLT.ocOld]) await slRowLoc(t).click({ modifiers: ['ControlOrMeta'] });
+    check(!!await until(() => sl.evaluate(() => !document.querySelector('.sl-row.sl-selected')), 5000, 200), 'and the selection is cleared for what follows');
 
     /* Two registered worktrees of a repository with a remote: one whose branch was squash-merged into main, one whose
        branch was not. Each worktree is followed by its branch; the merged one is ticked, and once the deletion is
