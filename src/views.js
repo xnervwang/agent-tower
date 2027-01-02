@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -392,8 +392,8 @@ function create(host, opts = {}) {
        gets the same lines as plain text rather than the Markdown source VS Code would read
        out. */
     give('tooltip', count ? [mdText(t.statusWho(count)), ...groups.map(([head, ...lines]) => [`**${mdText(head)}**`, ...lines.map(mdText)].join('  \n'))].join('\n\n')
-      : mdText(t.statusTip), (v) => { statusEntry.tooltip = new vscode.MarkdownString(v); });
-    give('label', `${said}, ${count ? [t.statusWho(count), ...groups.flat()].join('\n') : t.statusTip}`,
+      : mdText(t.statusTip(live.size)), (v) => { statusEntry.tooltip = new vscode.MarkdownString(v); });
+    give('label', `${said}, ${count ? [t.statusWho(count), ...groups.flat()].join('\n') : t.statusTip(live.size)}`,
       (v) => { statusEntry.accessibilityInformation = { label: v }; });
     /* While a conversation needs the user the entry's icon and words are in Agent Tower's own colour, on the status
        bar's background; otherwise the entry keeps the bar's colours. The colour (package.json contributes.colors) is
