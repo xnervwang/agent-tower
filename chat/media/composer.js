@@ -1454,15 +1454,29 @@
     return c;
   }
 
+  /* When a prompt scheduled to fire once (recurring false) fires: its next time `nextMs` written by `stamp(ms)`, where
+     both are known, else the month, day, hour and minute its cron expression pins, as MM/DD HH:MM; '' when neither
+     says. */
+  function onceAt(t, stamp) {
+    const at = t.nextMs > 0 && typeof stamp === 'function' ? stamp(t.nextMs) : '';
+    if (at) return at;
+    const m = /^(\d{1,2}) (\d{1,2}) (\d{1,2}) (\d{1,2}) \*$/.exec(String(t.cron || '').trim());
+    const two = (n) => String(Number(n)).padStart(2, '0');
+    return m ? `${two(m[4])}/${two(m[3])} ${two(m[2])}:${two(m[1])}` : '';
+  }
+
   /* The parts of the second line of a scheduled prompt's card: its schedule, then when it last fired, with `ago(ms)`
      writing how long ago ("5m"); and, for one that will not be delivered now (armed false), that it will not be, as the
      Agent map view's card says, or, for one of its session only, which the conversation's next process takes up, that
-     it waits for a turn, as a wake-up does (wakeupMeta). */
-  function scheduledMeta(x, ago = (ms) => String(ms)) {
+     it waits for a turn, as a wake-up does (wakeupMeta). The schedule of one that fires once is when it fires ("once at
+     01/01 11:06", with `stamp(ms)` writing its next time), as the Claude Code panel's row for the call that scheduled it
+     says, rather than the cron expression that pins that time. */
+  function scheduledMeta(x, ago = (ms) => String(ms), stamp = null) {
     const t = x && typeof x === 'object' ? x : {};
     const fired = t.firedMs > 0 ? ago(t.firedMs) : '';
     const off = t.armed === false ? (t.durable ? 'will not be delivered' : 'paused until a turn starts') : '';
-    return [cronText(t.cron) || 'one-shot', !fired ? 'never fired' : fired === 'now' ? 'fired just now' : `last fired ${fired} ago`, off].filter(Boolean);
+    const once = t.recurring === false ? onceAt(t, stamp) : '';
+    return [once ? `once at ${once}` : cronText(t.cron) || 'one-shot', !fired ? 'never fired' : fired === 'now' ? 'fired just now' : `last fired ${fired} ago`, off].filter(Boolean);
   }
 
   /* A claude --bg session's state in words, and its dot: green while it runs, orange while it waits

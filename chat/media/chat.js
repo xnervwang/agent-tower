@@ -15793,10 +15793,11 @@
   }
   /* A prompt the conversation scheduled: orange while it will be delivered, grey with the reason when it will not. One
      of its session only is not delivered while no Claude Code process runs the conversation; the next process takes it
-     up again. */
+     up again. One that fires once says when, its time written as a wake-up's is (wakeupItem). */
   function scheduledItem(x) {
     const ago = (ms) => (KIT ? KIT.age(ms, hostNow()) : '');
-    const d = foldCard('scheduled', x.armed ? 'timer' : 'idle', cutTo(C.firstLine(x.prompt), CMD_SHOWN) || '(the prompt was not recorded)', () => C.scheduledMeta(x, ago), x.key,
+    const stamp = (ms) => (KIT ? KIT.stamp(ms, false) : '');
+    const d = foldCard('scheduled', x.armed ? 'timer' : 'idle', cutTo(C.firstLine(x.prompt), CMD_SHOWN) || '(the prompt was not recorded)', () => C.scheduledMeta(x, ago, stamp), x.key,
       String(x.prompt || ''));
     const card = d.querySelector('.map-card');
     /* Its hover text stays as written here while its second line ticks (tipAgain): why it will not be delivered, where
