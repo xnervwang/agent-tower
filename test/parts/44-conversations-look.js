@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -60,9 +60,16 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
       const said = (tree) => tree.getChildren().map((e) => tree.getTreeItem(e)).map((it) => [it.label, it.description || '']);
       const groupKid = (tree) => tree.getTreeItem(tree.getChildren(tree.getChildren().find((e) => e.kind === 'stopped'))[0]).description;
       eq([said(order), groupKid(order)],
-        [[['T asks', '1 question · 2 open · needs you'], ['T bare', 'working · no work plan'], ['1 not running, with open rows', '']], '1 open · idle'],
-        'a narrow view cuts a row from its end, so the questions and open rows come first, then the state, then a missing work plan; '
+        [[['T asks', '1 question · 2 open · needs you'], ['T bare', 'working'], ['1 not running, with open rows', '']], '1 open · idle'],
+        'a narrow view cuts a row from its end, so the questions and open rows come first, then the state; '
           + 'the Not running group starts with its count');
+      const bare = order.getChildren().map((e) => order.getTreeItem(e)).find((it) => it.label === 'T bare');
+      eq([String(bare.tooltip).split('\n').includes('no work plan'), String(order.getTreeItem(order.getChildren()[0]).tooltip).includes('no work plan')], [true, false],
+        'that a conversation keeps no work plan is in its hover, not on its row, where it read as a warning');
+      const text = require(path.join(root, 'src', 'conversations-text.js'));
+      eq([text.textFor('en').answerEmpty, text.textFor('zh-cn').answerEmpty],
+        ['When a conversation\'s work plan asks you a question, click it on the left to answer it here.', '对话的工作计划问你问题时，点左边的问题，在这里回答。'],
+        'the Answer view with nothing in it says when it has something to answer, true with no question on the left too');
       order.set(order.data, '', 'zh-cn');
       eq([said(order)[2][0], groupKid(order)], ['1 个对话没在运行，计划还没做完', '1 项未完成 · 空闲'], 'and so in Chinese');
     }
