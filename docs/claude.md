@@ -441,7 +441,7 @@ For supported commands and subagents, **Run in background** appears while the ca
 
 ### Work left running
 
-When a call leaves a command running in the background, the call's dot is a coloured hollow ring and its row shows `Running` until the command ends. You see this, for example, when a `Bash` call uses `run_in_background`. The dot turns red when the row changes to `Failed`. If the command is cancelled, the row reads `Stopped` and the dot becomes a grey ring. You see a separate line saying how it ended only when you reopen the conversation. If there's no record of the outcome, the dot is grey and there's no label at the right of the row.
+When a call leaves a command running in the background, the call's dot is a coloured hollow ring and its row shows `Running` until the command ends. You see this, for example, when a `Bash` call uses `run_in_background`. Once the command ends, its row shows `Failed` with a red dot for a failure or `Stopped` with a grey ring for a cancellation. You see a separate line saying how it ended only when you reopen the conversation. If the conversation you reopen doesn't record how the command ended, its dot is grey and the row shows no word.
 
 A `claude --bg` session stays in the map after it ends. Click the session's card to see its task and the `claude attach` and `claude logs` commands. If the session is waiting, the card shows what it is waiting for, and after it ends, its result. When a background subagent returns its report, you can still click its card in the map to read it.
 
