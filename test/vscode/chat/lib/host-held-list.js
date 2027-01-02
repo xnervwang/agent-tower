@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -27,7 +27,8 @@ const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const SCHEME = 'agenttowerchat-session:/';
 const EDITOR = '#workbench\\.parts\\.editor';
 const BUSY_TEXT = 'Wait 40 seconds, then reply with only the word listlate.';
-const RUNS_THERE = 'Running in the Agent Tower background process';
+/* The banner's words for a turn running there (src/host/host-let-go.js). */
+const RUNS_THERE = require(path.join(ROOT, 'chat', 'src', 'host', 'host-let-go.js')).WORDS.working;
 const REFUSED = /Close it there first|another VS Code window/;
 
 /* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatHome, chatUris, front, root } */
@@ -133,7 +134,7 @@ async function run(t) {
     check(!said.length, 'no notice says to close it there first, or that it is open in another VS Code window', said);
     await page.mouse.move(2, 450);
     await shot('hl1-list-held-running', { part: EDITOR, features: ['background conversations', 'runs in the background process', 'session list'],
-      expect: `The chat tab "Listed busy" in front, opened from the session list. Above its log a banner with a lock icon: "${RUNS_THERE}, from when agentTower.chat.runInBackground was on. This tab opens it here once it is done there." and a Try again button at its right. Under it the conversation so far: "Reply with only the word listfirst.", the reply "listfirst", then "${BUSY_TEXT}" and under it a "Working…" row. The message box below says "Queue another message…" and is in use (not dimmed). No notice says "Close it there first" or "another VS Code window".` });
+      expect: `The chat tab "Listed busy" in front, opened from the session list. Above its log a banner with a lock icon: "${RUNS_THERE}" and a Try again button at its right. Under it the conversation so far: "Reply with only the word listfirst.", the reply "listfirst", then "${BUSY_TEXT}" and under it a "Working…" row. The message box below says "Queue another message…" and is in use (not dimmed). No notice says "Close it there first" or "another VS Code window".` });
     /* The tab has shown the turn running in the host; what follows needs it over. */
     try { fs.writeFileSync(releaseFile, '1'); } catch (_) { /* the turn waits all its seconds */ }
 
