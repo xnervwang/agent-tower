@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -223,7 +223,7 @@ module.exports = async ({ eq, tmp, root, claudeData }) => {
     const skill = (agent) => render(fs.readFileSync(path.join(shared, 'skills', 'supervisor', 'SKILL.md'), 'utf8'),
       fs.readFileSync(path.join(shared, agent, 'supervisor-skill.txt'), 'utf8'));
     eq(['claude', 'codex', 'opencode'].map((a) => { const s = skill(a); return [s.includes('## Conversations added by the New conversations switch'),
-      s.includes('--transfer <target session id> --auto'), s.includes('when a conversation joins your list through New conversations')]; }),
+      s.includes('--transfer <target session id or key> --auto'), s.includes('when a conversation joins your list through New conversations')]; }),
     [[true, true, true], [true, false, true], [true, false, true]],
     'every supervisor skill has the New conversations section; only Claude Code\'s moves a conversation itself, with --transfer --auto');
   }

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -516,17 +516,17 @@ module.exports = async ({ eq, tmp, root }) => {
     const all = await relay(world(), LEAD, ['--transfer', T], { input: `${M}\n${M}\n`, answer });
     const none = await relay(d, LEAD, ['--transfer', T], { input: '' });
     const bad = await Promise.all([
-      relay(d, LEAD, ['--transfer', 'opencode-plus:ses_1', M]), relay(d, LEAD, ['--transfer', LEAD, M]),
+      relay(d, LEAD, ['--transfer', 'gemini-cli:ses_1', M]), relay(d, LEAD, ['--transfer', LEAD, M]),
       relay(d, LEAD, ['--transfer', T, M, '--said-at', 'yesterday']), relay(d, LEAD, ['--transfer', T, T])]);
     eq([all.code, all.asked.map((x) => [x.ids, x.saidAt]), none.code, none.out.trim(),
       bad.map((x) => [x.code, x.out.trim().split('\n')[0], x.asked.length])],
     [0, [[[M], 0]], 1, 'Not done: no conversation was named.', [
-      [1, 'Not done: opencode-plus:ses_1 is not a Claude Code session id; only a Claude Code conversation can be a supervisor.', 0],
+      [1, 'Not done: a gemini-cli conversation cannot be a supervisor.', 0],
       [1, 'Not done: the target is this supervisor itself.', 0],
       [2, 'Not done: --said-at takes a time as steward-peek.js --said prints it, such as "2026-01-15 09:30:00 UTC".', 0],
       [1, `Not moved: ${T}: it is the target.`, 0]]],
     '--transfer takes the conversations from a here-document once each, leaves the user\'s message to the window without '
-      + '--said-at, and refuses another agent\'s conversation as the target, the supervisor itself, a time it cannot read and '
+      + '--said-at, and refuses a conversation of a source no supervisor can be as the target, the supervisor itself, a time it cannot read and '
       + 'the target among the conversations');
   }
 

@@ -87,7 +87,8 @@ test('activate registers, and starts nothing', async () => {
   assert.deepStrictEqual(api.test.source.features, ['shows', 'shownIn', 'openHere', 'onScreen', 'brief', 'prefill', 'messages', 'supervise', 'setModel', 'sessions', 'sessionImport', 'sessionSeen', 'sessionsNotice', 'accountInfo']);
   control.setConfig('agentTower.tokenMode', 'interface');
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(home, 'plans', 'config.json'), 'utf8')).enabled, false);
-  assert.deepStrictEqual(api.test.source.features, ['shows', 'shownIn', 'openHere', 'onScreen', 'prefill', 'messages', 'supervise', 'setModel', 'sessions', 'sessionImport', 'sessionSeen', 'sessionsNotice', 'accountInfo']);
+  /* Nor can an OpenCode conversation be a supervisor then: its plugin gives it no supervise_* tool. */
+  assert.deepStrictEqual(api.test.source.features, ['shows', 'shownIn', 'openHere', 'onScreen', 'prefill', 'messages', 'setModel', 'sessions', 'sessionImport', 'sessionSeen', 'sessionsNotice', 'accountInfo']);
   control.setConfig('agentTower.tokenMode', 'all');
 });
 
