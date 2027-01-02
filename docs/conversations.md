@@ -307,7 +307,7 @@ Bring the chat sidebar forward or click into it to put its conversation in front
 
 ## See who waits on whom
 
-You can open the dependency graph in an editor tab with **Agent Tower: Show Conversation Dependencies**, the hierarchy icon in the Conversations list's title bar, also in the **...** menu of every editor's title bar. Each window has one graph tab, and the command brings it to the front. **Dependencies** at the right of a conversation's [Agent map](chat.md#agent-map) opens the graph too, with that conversation's card selected in the middle of the view.
+You can open the dependency graph in an editor tab with **Agent Tower: Show Conversation Dependencies**, the hierarchy icon in the title bars of the Conversations list and every editor. Each window has one graph tab, and the command brings it to the front. **Dependencies** at the right of a conversation's [Agent map](chat.md#agent-map) opens the graph too, with that conversation's card selected in the middle of the view.
 
 ![The Conversation dependencies tab in columns: this window's two conversations in the middle, the two that wait on them on the left, one of them their supervisor, and on the right the conversations they wait on and a box counting 4 more, with yellow badges for plan rows waiting on you and two red lines between two conversations that wait on each other](../images/shots/conversations-dependencies.png)
 
@@ -324,7 +324,7 @@ You can open the dependency graph in an editor tab with **Agent Tower: Show Conv
 
 ## See every conversation on this machine
 
-Use **Agent Tower: Show Global Conversations** to see what conversations across your VS Code windows are doing now. The list icon in the **Conversations** list's title bar runs the same command, and so does the command in the **...** menu of every editor's title bar, after the dependency graph's. Each window has one **Global Conversations** tab, and the command brings it to the front.
+Use **Agent Tower: Show Global Conversations** to see what conversations across your VS Code windows are doing now. The list icon runs the same command from the **Conversations** list's title bar and from every editor's title bar, where it follows the dependency graph's hierarchy icon. Each window has one **Global Conversations** tab, and the command brings it to the front.
 
 The tab includes conversations open in any VS Code window on this machine, conversations Agent Tower's background process runs, and stopped conversations with a reply you haven't read. In the header, you see counts such as `2 windows · 9 conversations · 2 need you` and can switch between **By project** and **By supervisor**. The tab remembers your view when you close and reopen it.
 

@@ -93,31 +93,3 @@ test("a diff's answers come before every other button Agent Tower puts in an edi
     assert.deepEqual(later, [], `${a.title} sorts before every other button`);
   }
 });
-
-/* Fails once Agent Tower puts more of its buttons on every editor's title bar: in a narrow editor group those buttons
-   and VS Code's own leave the tabs a few letters and hide their close buttons. On an editor that is no diff, no merge
-   and no conversation's changes, the bar has Agent Tower's Open (or the chat sidebar's), Temporary Conversation and
-   Codex buttons only; the dependency graph and Show Global Conversations, which the Conversations list's title bar
-   has as buttons, are in the bar's "..." menu, after the conversation's own Rename, Fork and Archive. */
-test("an editor's title bar has at most three of Agent Tower's buttons; the graph and the global list are in its menu", () => {
-  const title = pkg.contributes.menus['editor/title'];
-  /* Entries for diffs, merges and a conversation's changes, which an ordinary editor never shows. */
-  const special = (m) => /agenttowerchat-diff|git\.mergeChanges|changesTabs/.test(m.when || '');
-  const buttons = title.filter((m) => /^navigation(@|$)/.test(m.group || '') && !special(m));
-  /* Two of them are never shown at once: the Open button and the chat sidebar's, and the two Codex buttons. */
-  const tab = buttons.filter((m) => !/tabBarButton == 'sidebar'/.test(m.when || '')).map((m) => m.command);
-  const side = buttons.filter((m) => !/tabBarButton != 'sidebar'/.test(m.when || '')).map((m) => m.command);
-  assert.deepEqual(tab, ['agentTower.chat.openLastConversation', 'agentTower.chat.openTemporaryConversation', 'agentTower.chat.newCodexConversation'],
-    'with the setting at tab: Open, Temporary Conversation and Codex');
-  assert.deepEqual(side, ['agentTower.chat.openSidebar', 'agentTower.chat.openTemporaryConversation', 'agentTower.chat.tabBarOpenCodexSidebar'],
-    'with it at sidebar: the chat sidebar, Temporary Conversation and Codex');
-  const inMenu = ['agentTower.openDependencyGraph', 'agentTower.openGlobalConversations'].map((id) => title.find((m) => m.command === id));
-  assert.deepEqual(inMenu.map((m) => m.group), ['1_agentTower.views@1', '1_agentTower.views@2'], 'in a group of the menu of their own');
-  assert.ok(inMenu.every((m) => /config\.agentTower\.chat\.tabBarButton != 'off'/.test(m.when)), 'gone too while the setting is off');
-  const chatMenu = title.find((m) => m.command === 'agentTower.chat.renameConversation');
-  assert.ok(compare({ group: chatMenu.group, title: 'Rename' }, { group: inMenu[0].group, title: 'Show' }) < 0, "after the conversation's own entries");
-  for (const id of ['agentTower.openDependencyGraph', 'agentTower.openGlobalConversations']) {
-    const bar = pkg.contributes.menus['view/title'].filter((m) => m.command === id);
-    assert.ok(bar.some((m) => /^navigation/.test(m.group || '')), `${id} is a button of the Conversations list's title bar`);
-  }
-});

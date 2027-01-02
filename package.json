@@ -1755,12 +1755,12 @@
         {
           "command": "agentTower.openDependencyGraph",
           "when": "isWorkspaceTrusted && config.agentTower.chat.tabBarButton != 'off'",
-          "group": "1_agentTower.views@1"
+          "group": "navigation@0.7"
         },
         {
           "command": "agentTower.openGlobalConversations",
           "when": "isWorkspaceTrusted && config.agentTower.chat.tabBarButton != 'off'",
-          "group": "1_agentTower.views@2"
+          "group": "navigation@0.75"
         }
       ],
       "webview/context": [
