@@ -54,13 +54,15 @@ body.outline-open .user-actions {
 }
 .edit-actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   justify-content: flex-end;
   gap: 8px;
 }
 /* What sending the edit removes, and its info button, at the start of the row of Cancel and Send; a box too narrow
    for all three puts it on a line of its own over them. */
+.edit-box .edit-actions {
+  flex-wrap: wrap;
+  align-items: center;
+}
 .edit-warn {
   display: flex;
   align-items: center;

@@ -12159,9 +12159,7 @@
       if (caps.forkFrom) rewinds.push({ act: 'fork-code', label: 'Fork session and rewind code' });
     }
     const first = userEntries[0] === entry && !(head && head.earlier === true);
-    if (caps.rewind && idle && modes.includes('conversation') && !first && !(NEW_LOOK && C.holdsWork(agentMap, head))) {
-      rewinds.push({ act: 'rewind-session', label: 'Rewind session to here', title: 'Takes the conversation back to before this message without asking: your message goes back into the message box, and the files stay as they are.' });
-    }
+    if (caps.rewind && idle && modes.includes('conversation') && !first && !(NEW_LOOK && C.holdsWork(agentMap, head))) rewinds.push({ act: 'rewind-session', label: 'Rewind session to here', title: 'Takes the conversation back to before this message without asking: your message goes back into the message box, and the files stay as they are.' });
     /* An agent whose rewind takes back the files and the conversation at once and has no Rewind code to here
        (OpenCode's) has that one first, as OpenCode lists its Revert before Revert (keep files); so does one with no
        other rewind. */

@@ -129,7 +129,8 @@ test('Edit message\'s box says, as Codex\'s own inline editor does, what sending
     'clicking it shows them under the box\'s buttons, as Codex opens its tooltip on a click');
   assert.match(fn, /row\.append\(warn, cancel, send\);/, 'the warning before Cancel and Send, in their row');
   assert.match(fn, /box\.append\(area, note, row, more\);/);
-  assert.match(CSS, /\.edit-actions \{[^}]*flex-wrap: wrap;[^}]*\}/, 'a narrow box puts the warning on a line of its own over the buttons');
+  assert.match(CSS, /\.edit-box \.edit-actions \{[^}]*flex-wrap: wrap;[^}]*\}/, 'a narrow box puts the warning on a line of its own over the buttons');
+  assert.match(CSS, /\n\.edit-actions \{\n\s*display: flex;\n\s*justify-content: flex-end;\n\s*gap: 8px;\n\}/, 'the other dialogs that use the row keep it as it was');
   assert.match(CSS, /\.edit-warn \{[^}]*margin-right: auto;[^}]*\}/, 'the warning at the row\'s start, the buttons at its end');
   assert.match(CSS, /\.edit-warn \{[^}]*color: var\(--vscode-descriptionForeground\);[^}]*\}/, 'in the secondary colour, as Codex draws it');
 });
