@@ -335,6 +335,46 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const page = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
     eq([view.sent.map((m) => m.type), /r\._row = Object\.assign\(\{\}, r\._row, \{ title \}\); r\._sig = '';/.test(page)], [['model'], true],
       'a refused rename sends the model again at once and a done one does not, and the page drops the row\'s signature as it edits the title');
+    /* A name being edited in place when VS Code drops the hidden page: renamed with what the page told last. */
+    {
+      const renames = () => asked.filter((a) => a[0] === 'rename' || a[0] === 'renameGroup');
+      const out = [];
+      asked.length = 0;
+      list.rename = rec('rename');
+      await say({ kind: 'renaming', key: 'k1', title: 'Typ' });
+      await say({ kind: 'renaming', key: 'k1', title: 'Typed' });
+      view.hide();
+      await wait(0);
+      out.push(renames());
+      view.show();
+      asked.length = 0;
+      await say({ kind: 'renaming', key: 'k1', title: 'Gone' });
+      await say({ kind: 'renaming', key: 'k1', title: '' });
+      view.hide();
+      await wait(0);
+      view.show();
+      out.push(renames());
+      await say({ kind: 'renaming', key: 'k1', title: 'Entered' });
+      await say({ kind: 'rename', key: 'k1', title: 'Entered' });
+      view.hide();
+      await wait(0);
+      view.show();
+      out.push(renames());
+      asked.length = 0;
+      await say({ kind: 'renaming', groupId: 'g1', title: 'Team' });
+      view.hide();
+      await wait(0);
+      view.show();
+      await say({ kind: 'renaming', key: 'k2', title: 'Reloaded' });
+      await say({ kind: 'ready' });
+      await say({ kind: 'renaming', key: 7, title: 'Not a key' });
+      view.hide();
+      await wait(0);
+      view.show();
+      out.push(renames());
+      eq(out, [[['rename', 'k1', 'Typed']], [], [['rename', 'k1', 'Entered']], [['renameGroup', 'g1', 'Team'], ['rename', 'k2', 'Reloaded']]],
+        'a name being edited when the page is hidden is renamed with the words the page told last, once; none once the page said it was over or renamed it itself; a group\'s too, and one a page loaded again leaves');
+    }
     /* The rows inside the page's view go to the list, and none once the view is hidden or gone. */
     {
       const got = [];

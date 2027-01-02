@@ -21,6 +21,11 @@
  * VS Code's own boxes' items in their groups, Undo and Redo, Cut, Copy and Paste, and Select All, and Select All, Paste,
  * Undo and Redo picked there act in the box, a name or a title being edited staying open meanwhile. The box's words and
  * the clipboard are read back after each. A row's right-click still opens the list's own menu.
+ *
+ * The page keeps one history of edits for all its boxes, so two more: with words typed in the message box, Undo and
+ * Redo in the title just opened, by their keys and from its menu, leave those words as they are, the title open and
+ * with the keyboard; and a name being edited in the list when the activity bar's Explorer is clicked, which drops the
+ * list's page, is the conversation's name once the list is back, Enter never pressed.
  */
 const { keysOf, pressRaw } = require('./box-edit-keys');
 const opencode = require('./opencode-turns');
@@ -32,10 +37,17 @@ const KEYS = keysOf(process.platform);
    Find bar. */
 const WORDS = 'alpha beta';
 const TYPED = 'gamma';
+/* Words typed in the message box before the title is opened; the name typed in the list before the side bar is
+   switched away. */
+const DRAFT = 'a draft';
+const AWAY = 'renamed away';
 const MENU = '.context-view .monaco-menu';
 /* The groups of VS Code's own boxes' right-click menu (src/vs/workbench/browser/actions/textInputActions.ts). */
 const OWN_MENU = Object.freeze([['Undo', 'Redo'], ['Cut', 'Copy', 'Paste'], ['Select All']]);
 const SIDEBAR = '#workbench\\.parts\\.sidebar';
+/* The activity bar's Explorer, and the title of the view container the side bar shows. */
+const EXPLORER = '#workbench\\.parts\\.activitybar li.action-item:has(.codicon-explorer-view-icon)';
+const SIDEBAR_TITLE = '#workbench\\.parts\\.sidebar .composite.title h2';
 const EDITOR = '#workbench\\.parts\\.editor';
 
 /* In the workbench: for each group of the shown menu, the words of its items in order. */
@@ -143,6 +155,33 @@ async function run(t) {
     await page.waitForFunction(() => ![...document.querySelectorAll('.context-view .monaco-menu, .context-view-block')].some((e) => e.getClientRects().length > 0),
       null, { timeout: 5000 }).catch(() => {});
   };
+  /* Opens the menu by a right click in box `sel` of page `f`, waits for `item` in it and gives its groups. A right click
+     that opens no menu at all is tried once more, as a menu closes as it opens when the window loses the focus
+     meanwhile. */
+  const menuIn = async (f, sel, item) => {
+    for (let i = 0; i < 2; i++) {
+      const clicked = await f.locator(sel).click({ button: 'right', timeout: 5000 }).then(() => true, () => false);
+      if (!clicked) return [];
+      const shown = await page.locator(`${MENU} .action-label`, { hasText: item }).first().waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
+      if (shown || i) break;
+      await closeMenu();
+    }
+    return page.locator(`${MENU} .actions-container > li`).evaluateAll(groupsOf).catch(() => []);
+  };
+  /* Picks `item` from the open menu with the keyboard: Down until the item is the one marked, then Enter. VS Code's
+     menu takes a mouse click only once it has been open 100 ms (base/browser/ui/menu/menu.ts, "Add mouse up listener
+     later"), which nothing on the page shows, and Enter from the start. Whether it was picked. */
+  const marked = () => page.evaluate((m) => {
+    const a = document.querySelector(`${m} .action-item.focused .action-label, ${m} .focused > .action-menu-item .action-label`);
+    return a ? (a.innerText || a.getAttribute('aria-label') || '').trim() : '';
+  }, MENU).catch(() => '');
+  const pick = async (item) => {
+    for (let i = 0; i < 16; i++) {
+      if ((await marked()) === item) { await page.keyboard.press('Enter'); return true; }
+      await page.keyboard.press('ArrowDown');
+    }
+    return false;
+  };
 
   /* The keys, then the menu, in box `sel` of page `f`, box `name`, which holds `words` and has the keyboard; `open()`
      tells whether a name or a title is still being edited. */
@@ -188,32 +227,7 @@ async function run(t) {
     await expect('and paste puts it back', KEYS.paste, (r) => r.text === twice);
 
     // The right-click menu.
-    /* Opens the menu by a right click in the box, waits for `item` in it and gives its groups. A right click that opens
-       no menu at all is tried once more, as a menu closes as it opens when the window loses the focus meanwhile. */
-    const menuOn = async (item) => {
-      for (let i = 0; i < 2; i++) {
-        const clicked = await f.locator(sel).click({ button: 'right', timeout: 5000 }).then(() => true, () => false);
-        if (!clicked) return [];
-        const shown = await page.locator(`${MENU} .action-label`, { hasText: item }).first().waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
-        if (shown || i) break;
-        await closeMenu();
-      }
-      return page.locator(`${MENU} .actions-container > li`).evaluateAll(groupsOf).catch(() => []);
-    };
-    /* Picks `item` from the open menu with the keyboard: Down until the item is the one marked, then Enter. VS Code's
-       menu takes a mouse click only once it has been open 100 ms (base/browser/ui/menu/menu.ts, "Add mouse up listener
-       later"), which nothing on the page shows, and Enter from the start. Whether it was picked. */
-    const marked = () => page.evaluate((m) => {
-      const a = document.querySelector(`${m} .action-item.focused .action-label, ${m} .focused > .action-menu-item .action-label`);
-      return a ? (a.innerText || a.getAttribute('aria-label') || '').trim() : '';
-    }, MENU).catch(() => '');
-    const pick = async (item) => {
-      for (let i = 0; i < 16; i++) {
-        if ((await marked()) === item) { await page.keyboard.press('Enter'); return true; }
-        await page.keyboard.press('ArrowDown');
-      }
-      return false;
-    };
+    const menuOn = (item) => menuIn(f, sel, item);
     const still = async (what) => { if (open) check(await open(), `${name}: ${what}, the box is still being edited`); };
     /* For a failure's evidence: the items the page was sent from the menu, and whether VS Code has the commands. */
     await f.evaluate(() => {
@@ -295,6 +309,25 @@ async function run(t) {
       });
       if (await editing()) await page.keyboard.press('Escape');
 
+      /* A name being edited when the side bar is switched away, by a click on the activity bar's Explorer: the name typed
+         is kept, as VS Code's own Explorer keeps a name being edited once the focus leaves it, though the list's page is
+         dropped with the side bar. */
+      await part('the name in the list, the side bar switched away', async () => {
+        await h.act(oc.id, 'rename');
+        if (!check(!!await until(async () => (await editing()) || null, 5000), 'the side bar switched away: Rename puts the name in a box')) return;
+        await page.keyboard.type(AWAY, { delay: 10 });
+        const typed = await h.sl.evaluate(boxNow, NAME).catch((e) => ({ error: e.message }));
+        if (!check(!!typed && typed.text === AWAY && typed.editing, `the side bar switched away: "${AWAY}" typed in the name`, typed)) return;
+        await page.locator(EXPLORER).first().click();
+        const shown = () => page.evaluate((s) => { const x = document.querySelector(s); return x ? x.textContent.trim() : ''; }, SIDEBAR_TITLE).catch(() => '');
+        check(!!await until(async () => ((await shown()) === 'Explorer' ? true : null), 5000), 'a click on the activity bar\'s Explorer shows the Explorer in the side bar', await shown());
+        if (!check(!!await h.show(), 'the Conversations list opens again')) return;
+        const back = await h.wait((r) => (h.find(r, oc.id) || {}).title === AWAY, 10000);
+        check(!!back, `once the list is back, the conversation is named "${AWAY}", the words typed, with Enter never pressed`, (h.find(await h.rows().catch(() => []), oc.id) || null));
+        await ext('return api.test.source.runSessionAction("rename", [arg[0]], { title: arg[1] });', [oc.id, WORDS]);
+        check(!!await h.wait((r) => (h.find(r, oc.id) || {}).title === WORDS, 10000), `the conversation is named "${WORDS}" again for the parts after`);
+      });
+
       // The list's search box.
       await call('return vscode.commands.executeCommand("agentTower.searchSessions");');
       const SEARCH = '.sl-search input';
@@ -327,6 +360,45 @@ async function run(t) {
           check(!!await until(async () => (!(await titled()) ? true : null), 5000), 'Escape leaves the title as it was');
         }
       }
+
+      /* The page keeps one history of edits for all its boxes. Undo and Redo in the title just opened, which has no edit
+         of its own yet, change nothing: the words last typed in the message box stay, and the title keeps the keyboard
+         and stays open. */
+      await part('Undo in the title just opened', async () => {
+        const MSG = '#input';
+        const said = () => oc.f.evaluate((s) => { const x = document.querySelector(s); return x ? x.value : null; }, MSG).catch(() => null);
+        await oc.f.click(MSG);
+        await page.keyboard.type(DRAFT, { delay: 10 });
+        if (!check(!!await until(async () => ((await said()) === DRAFT ? true : null), 3000), `words typed in the message box: "${DRAFT}"`, await said())) return;
+        await head.click();
+        if (!check(!!await until(async () => (await titled()) || null, 5000), 'a click on the title puts it in a box again')) return;
+        const stays = async (what) => {
+          const now = { message: await said(), open: await titled(), keys: await oc.f.evaluate(hasKeys, TITLE).catch(() => false) };
+          check(now.message === DRAFT && now.open && now.keys, `the title just opened: ${what} leaves the message box's words as they were, the title open and with the keyboard`, now);
+        };
+        await press(KEYS.undo);
+        await stays(`Undo (${KEYS.undo})`);
+        await press(KEYS.redo);
+        await stays(`Redo (${KEYS.redo})`);
+        /* The items the page hears from the menu, by a listener added after the page's own, which has carried an item out
+           by the time this one hears it. */
+        await oc.f.evaluate(() => {
+          window.__fekItems = [];
+          if (!window.__fekItemsOn) window.addEventListener('message', (e) => { if (e.data && e.data.type === 'agentTowerEditCommand') window.__fekItems.push(e.data.command); });
+          window.__fekItemsOn = true;
+        }).catch(() => {});
+        for (const [item, command] of [['Undo', 'undo'], ['Redo', 'redo']]) {
+          await menuIn(oc.f, TITLE, item);
+          const picked = await viaUi(`agentTower.edit${item}`, () => pick(item));
+          const heard = await until(() => oc.f.evaluate((c) => (window.__fekItems || []).includes(c), command).catch(() => false), 5000);
+          check(picked && !!heard, `the title just opened: ${item} is picked from its menu and reaches the page`, { picked, heard });
+          await stays(`${item} from its menu`);
+        }
+        await closeMenu();
+        await page.keyboard.press('Escape');
+        check(!!await until(async () => (!(await titled()) ? true : null), 5000), 'the title just opened: Escape closes it');
+        await oc.f.evaluate(wordsIn, [MSG, '']).catch(() => {});
+      });
     }
 
     // The Find bar of the tab.

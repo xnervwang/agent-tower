@@ -1292,7 +1292,16 @@ function noteParts(text) {
   const openRow = (r) => { if (r && r._row) send({ kind: 'open', key: r._row.key }); };
 
   /* ── renaming in place ── */
-  function editText(span, was, done) {
+  /* Edits the words of `span` in place, from `was`; `done(words)` gets what Enter or leaving the name renames it to ('' for
+     nothing), and `tell(words)` the same as they change and '' once it is over, which the page sends to the view: VS
+     Code drops a hidden page of the view, and the view renames it then with what the page told it last
+     (src/session-list-view.js keepRenaming). */
+  function editText(span, was, done, tell = () => {}) {
+    /* Undo takes back only what is typed from now on (chat/media/edit-keys.js history): the browser drops the steps a
+       name edited in place before left in the page's history once the name is out of the page, so it is taken out and
+       put back where it was. */
+    const up = span.parentNode;
+    if (up) { const next = span.nextSibling; span.remove(); up.insertBefore(span, next); }
     span.textContent = was;
     span._drawn = '';
     span.classList.remove('sl-split');
@@ -1305,17 +1314,21 @@ function noteParts(text) {
     sel.removeAllRanges();
     sel.addRange(range);
     let over = false;
+    const words = () => { const text = span.textContent.replace(/\s+/g, ' ').trim(); return text && text !== was ? text : ''; };
     const finish = (commit) => {
       if (over) return;
       over = true;
       span.removeEventListener('keydown', onKey);
       span.removeEventListener('blur', onBlur);
-      const text = span.textContent.replace(/\s+/g, ' ').trim();
+      span.removeEventListener('input', onInput);
+      const text = words();
       span.contentEditable = 'false';
       span.classList.remove('sl-editing');
       span.scrollLeft = 0;
-      done(commit && text && text !== was ? text : '');
+      tell('');
+      done(commit ? text : '');
     };
+    const onInput = () => { if (!over) tell(words()); };
     const onKey = (e) => {
       if (e.key === 'Enter') { e.preventDefault(); finish(true); root.focus(); }
       else if (e.key === 'Escape') { e.preventDefault(); finish(false); root.focus(); }
@@ -1326,6 +1339,7 @@ function noteParts(text) {
     const onBlur = () => { if (!(EK && EK.menuHolds(span))) finish(true); };
     span.addEventListener('keydown', onKey);
     span.addEventListener('blur', onBlur);
+    span.addEventListener('input', onInput);
   }
   function rowFor(k) {
     if (ctxRow && ctxRow.isConnected && ctxRow._row.key === k) return ctxRow;
@@ -1345,7 +1359,7 @@ function noteParts(text) {
       /* The row is drawn again from the next model even when that model has it as before, as after a refused rename. */
       if (title) { r._row = Object.assign({}, r._row, { title }); r._sig = ''; send({ kind: 'rename', key: k, title }); }
       markTitle(r);
-    });
+    }, (title) => send({ kind: 'renaming', key: k, title }));
   }
   function startRenameGroup(groupId) {
     const se = sectionEls.get(`group:${groupId}`);
@@ -1357,7 +1371,7 @@ function noteParts(text) {
     editText(se._p.name, se._s.label, (name) => {
       se._p.name.textContent = name || se._s.label;
       if (name) send({ kind: 'renameGroup', groupId, name });
-    });
+    }, (title) => send({ kind: 'renaming', groupId, title }));
   }
   function expand(r) {
     const s = r.closest('.sl-section');
