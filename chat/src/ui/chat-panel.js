@@ -74,6 +74,10 @@
  *   modelPicked(id), effortPicked(value)   told of each model and effort the user picks on the page, once set
  *   setNewDefault()   the model menu's Set as default for new conversations ('setNewDefault'), which it offers
  *              (caps.newDefault) when given
+ *   newFixed()   what the settings of the agent's new conversations fix (chat/src/host/new-settings.js fixedOf),
+ *              which the model menu says in a row over Set as default for new conversations (caps.newFixed);
+ *              newSettingsChanged() sends it again
+ *   openNewFixed()   opens those settings, the page's 'openNewFixed' from that row
  *   composer   () => { ctrlEnter, ctrlJ, attachFile, attachSelection, replyStreaming }, the settings of the message box,
  *              and how a reply being written is drawn: 'paragraphs' (by default), 'lines' or 'asItArrives';
  *              settingsChanged() sends them again
@@ -1245,6 +1249,10 @@ class ChatPanel {
     /* The model menu's Set as default for new conversations: the conversation's model and effort become the settings of
        its agent's new conversations (chat/index.js setNewDefault). */
     this.setNewDefault = typeof opts.setNewDefault === 'function' ? opts.setNewDefault : null;
+    /* What the settings of the agent's new conversations fix, and opening them, for the model menu's row that says so
+       (chat/src/host/new-settings.js fixedOf, openFixed). */
+    this.newFixed = typeof opts.newFixed === 'function' ? opts.newFixed : null;
+    this.openNewFixed = typeof opts.openNewFixed === 'function' ? opts.openNewFixed : null;
     /* An OpenCode page's Export session (src/host/session-export.js): the page messages it takes. */
     this.sessionExport = opts.sessionExport && typeof opts.sessionExport.onMessage === 'function' ? opts.sessionExport : null;
     /* The conversation's whole history read at once without loading it, for an engine that pages it from its end and
@@ -2895,6 +2903,24 @@ ${files.scripts}
       typingDelay: c.typingDelay !== false, typingDelayLogAbove: keyTiming.thresholdOf(c.typingDelayLogAbove), replyStreaming: ['lines', 'asItArrives'].includes(c.replyStreaming) ? c.replyStreaming : 'paragraphs', hideOnboarding: c.hideOnboarding === true, ...(this.takesQueue() ? { followUp: this.followUpMode() } : {}) });
   }
 
+  /* Called when a setting of the agent's new conversations changes: sends the page what they fix now (caps.newFixed). */
+  newSettingsChanged() {
+    if (!this.ready || this.disposed) return;
+    this.postCaps();
+  }
+
+  /* What the settings of the agent's new conversations fix, as the page takes it: { model, modelId, effort, keys }, or
+     null while neither is set. */
+  newFixedNow() {
+    let f = null;
+    try { f = this.newFixed ? this.newFixed() : null; } catch (_) { f = null; }
+    if (!f || typeof f !== 'object') return null;
+    const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+    const keys = Array.isArray(f.keys) ? f.keys.filter((k) => typeof k === 'string' && k).slice(0, 2).map((k) => k.slice(0, 120)) : [];
+    const out = { model: str(f.model, 200), modelId: str(f.modelId, 240), effort: str(f.effort, 40), keys };
+    return (out.model || out.effort) && keys.length ? out : null;
+  }
+
   /* Called when a message box setting changes: sends the page the new settings and selection. */
   settingsChanged() {
     if (!this.ready || this.disposed) return;
@@ -3272,7 +3298,7 @@ ${files.scripts}
     return { images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
       pdf: a.pdf === true, text: a.text === true, anyFile: a.anyFile === true, attachBytes: Number(a.maxBytes) > 0 ? Number(a.maxBytes) : 0,
       rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
-      newDefault: !!this.setNewDefault,
+      newDefault: !!this.setNewDefault, newFixed: this.newFixedNow(),
       rewindModes: this.rewind ? this.rewindModes.slice() : [],
       /* Where putting back the code alone is offered in a message's menu, as Claude Code's Rewind code to here. Codex's
          panel has it as Undo on a turn's change card instead (chat/media/codex-undo.js), not in the menu. */
@@ -4653,6 +4679,9 @@ ${files.scripts}
         break;
       case 'setNewDefault':
         if (this.setNewDefault) Promise.resolve().then(() => this.setNewDefault()).catch((err) => this.showError(err));
+        break;
+      case 'openNewFixed':
+        if (this.openNewFixed) Promise.resolve().then(() => this.openNewFixed()).catch((err) => this.showError(err));
         break;
       case 'pageCommand': {
         const name = String(msg.name || '');

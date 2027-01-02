@@ -17891,14 +17891,33 @@
   modelMenu.appendChild(switchBox);
   /* Set as default for new conversations, last in the menu: the model in use and its effort become what new
      conversations of the page's agent start with (chat-panel.js 'setNewDefault'), when the host offers it
-     (caps.newDefault). */
+     (caps.newDefault). Over it, while the settings of the agent's new conversations fix the model or the effort
+     (caps.newFixed), a row that says what they fix, and that a pick here is for this conversation alone; picked, it
+     opens those settings (chat-panel.js 'openNewFixed'). */
   const newDefaultBox = el('div', 'model-new-default');
   newDefaultBox.hidden = true;
   modelMenu.appendChild(newDefaultBox);
+  /* The levels of the conversation's effort, which name a fixed effort in that row. */
+  const effortValues = () => { const e = effortNow(); return e && Array.isArray(e.values) ? e.values : []; };
   function renderNewDefault() {
-    newDefaultBox.hidden = !caps.newDefault;
-    newDefaultBox.replaceChildren(...(caps.newDefault ? [modelRow('model-action', 'Set as default for new conversations', '', { action: 'newDefault' }, false)] : []));
+    const fixedRow = C.newFixedRow(caps.newFixed, { list: models.list, efforts: effortValues(), agent: AGENT });
+    const rows = [];
+    if (fixedRow) {
+      const row = modelRow('model-new-fixed', fixedRow.name, fixedRow.desc, { action: 'newFixed' }, false);
+      row.title = fixedRow.title;
+      rows.push(row);
+    }
+    if (caps.newDefault) rows.push(modelRow('model-action', 'Set as default for new conversations', '', { action: 'newDefault' }, false));
+    newDefaultBox.hidden = !rows.length;
+    newDefaultBox.replaceChildren(...rows);
   }
+  /* The host's caps.newFixed as the page keeps it: { model, modelId, effort, keys }, or null. */
+  const fixedOf = (f) => {
+    if (!f || typeof f !== 'object') return null;
+    const str = (v) => (typeof v === 'string' ? v : '');
+    const keys = Array.isArray(f.keys) ? f.keys.filter((k) => typeof k === 'string' && k) : [];
+    return (str(f.model) || str(f.effort)) && keys.length ? { model: str(f.model), modelId: str(f.modelId), effort: str(f.effort), keys } : null;
+  };
   function switchesNow() {
     return (lastOptions || []).filter((o) => o && SWITCH_IDS.includes(o.id) && Array.isArray(o.values)
       && o.values.some((v) => v && v.value === 'on') && o.values.some((v) => v && v.value === 'off'));
@@ -18343,6 +18362,8 @@
       api.postMessage({ type: 'connectProvider' });
     } else if (row.dataset.action === 'newDefault') {
       api.postMessage({ type: 'setNewDefault' });
+    } else if (row.dataset.action === 'newFixed') {
+      api.postMessage({ type: 'openNewFixed' });
     } else if (CH) {
       /* A row of Codex's list, picked as on Codex's page (codex-chrome.js pickRow). */
       CH.pickRow({ action: row.dataset.action || '', modelId: row.dataset.modelId || '', current: row.classList.contains('current') });
@@ -22103,7 +22124,7 @@
       const imagesWere = caps.replyImages;
       const osWas = caps.hostOs;
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, pdf: m.pdf === true, text: m.text === true, anyFile: m.anyFile === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
-        connect: m.connect === true, newDefault: m.newDefault === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
+        connect: m.connect === true, newDefault: m.newDefault === true, newFixed: fixedOf(m.newFixed), forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
         acpRequests: m.acpRequests === true, acpCommands: m.acpCommands === true,
         rewindModes: Array.isArray(m.rewindModes) ? m.rewindModes.filter((x) => typeof x === 'string') : [], codeRewind: m.codeRewind === 'menu' ? 'menu' : '',
         denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true, goal: m.goal === true, contextUsage: m.contextUsage === true };
