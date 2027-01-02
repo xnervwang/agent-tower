@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -17,8 +17,8 @@
  * extension, asking first before it replaces a file; the page's note says how that went.
  *
  * deps: vscode, post(message) to the page, folder() the conversation's folder ('' for none), title() its title,
- * wholeItems() Promise of { items, whole }, the view's items from every turn of the conversation, note(text) a line in
- * the page's note, log(line).
+ * wholeItems() Promise of { items, whole }, the view's items from every turn of the conversation, note(text, level) a
+ * line in the page's note, level 'success' for a conversation saved, log(line).
  */
 const os = require('os');
 const path = require('path');
@@ -40,7 +40,7 @@ function fileNameOf(title) {
 function createSessionExport(deps) {
   const { vscode } = deps;
   const post = (m) => { try { deps.post(m); } catch (_) { /* the page is gone */ } };
-  const note = (t) => { try { deps.note(t); } catch (_) { /* the page is gone */ } };
+  const note = (t, level) => { try { deps.note(t, level); } catch (_) { /* the page is gone */ } };
   const log = (l) => { try { if (deps.log) deps.log(l); } catch (_) { /* no log */ } };
   const folder = () => { try { return String(deps.folder() || ''); } catch (_) { return ''; } };
 
@@ -70,13 +70,13 @@ function createSessionExport(deps) {
       const target = await typedTarget(str(msg.name, NAME_MAX));
       if (!target) return { cancelled: true };
       await write(target, text);
-      note(`Saved this conversation to ${target}.`);
+      note(`Saved this conversation to ${target}.`, 'success');
       return {};
     }
     const target = await pickTarget();
     if (!target) return { cancelled: true };
     await write(target, text);
-    note(`Saved this conversation to ${target}.`);
+    note(`Saved this conversation to ${target}.`, 'success');
     return {};
   }
   function answer(op, msg) {

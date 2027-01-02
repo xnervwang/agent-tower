@@ -18938,10 +18938,15 @@
   }
 
   /* Codex's page says these in its notifications at the top of the page, where its prompts are, each at a level
-     (`level`, or else the one its words take) as Codex's page draws its toasts (codex-mcp-reauth.js notify). */
+     (`level`, or else the one its words take) as Codex's page draws its toasts (codex-mcp-reauth.js notify). Another
+     page says them in the line over the message box, in the warning colour unless `level` says it tells of something
+     done ('success') or of nothing there ('info') (chat-composer.css #note). */
+  const QUIET_NOTES = ['info', 'success'];
   function showNote(text, level) {
     if (AGENT === 'Codex' && window.CodexMcpReauth) { window.CodexMcpReauth.notify({ el, icon }, text, level); return; }
     noteEl.textContent = text;
+    if (QUIET_NOTES.includes(level)) noteEl.dataset.level = level;
+    else delete noteEl.dataset.level;
     noteEl.hidden = !text;
     clearTimeout(noteTimer);
     if (text) noteTimer = setTimeout(() => { noteEl.hidden = true; }, 8000);
