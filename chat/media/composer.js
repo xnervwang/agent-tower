@@ -1455,11 +1455,14 @@
   }
 
   /* The parts of the second line of a scheduled prompt's card: its schedule, then when it last fired, with `ago(ms)`
-     writing how long ago ("5m"). */
+     writing how long ago ("5m"); and, for one that will not be delivered now (armed false), that it will not be, as the
+     Agent map view's card says, or, for one of its session only, which the conversation's next process takes up, that
+     it waits for a turn, as a wake-up does (wakeupMeta). */
   function scheduledMeta(x, ago = (ms) => String(ms)) {
     const t = x && typeof x === 'object' ? x : {};
     const fired = t.firedMs > 0 ? ago(t.firedMs) : '';
-    return [cronText(t.cron) || 'one-shot', !fired ? 'never fired' : fired === 'now' ? 'fired just now' : `last fired ${fired} ago`];
+    const off = t.armed === false ? (t.durable ? 'will not be delivered' : 'paused until a turn starts') : '';
+    return [cronText(t.cron) || 'one-shot', !fired ? 'never fired' : fired === 'now' ? 'fired just now' : `last fired ${fired} ago`, off].filter(Boolean);
   }
 
   /* A claude --bg session's state in words, and its dot: green while it runs, orange while it waits

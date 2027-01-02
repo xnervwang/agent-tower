@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -33,5 +33,6 @@ module.exports = {
   },
   closedOn: '现在开着。',
   closedOff: '现在关着：定时任务只在 VS Code 开着时运行。',
+  closedBroken: '已允许，但现在没有生效：定时任务只在 VS Code 开着时运行，原因见这一行下面那条。',
   gap: '',
 };

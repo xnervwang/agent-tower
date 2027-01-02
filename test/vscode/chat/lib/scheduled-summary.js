@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -94,6 +94,7 @@ async function run(t) {
     const row = opened ? k.row(opened, task.id) : null;
     check(!!row && row.runs[0].what === 'Failed' && /^the turn ended in an error/.test(row.runs[0].why) && row.status === 'Ran once; finished',
       `${NAME}: it opens the view with the task's runs shown, the failed run with its reason`, row || (f && await k.read(f)));
+    check(!!row && row.statusTone === 'bad', `${NAME}: its state is in the colour of how its one run ended, red as the failed run, not green`, row && { status: row.status, tone: row.statusTone });
     const seen = f ? await k.until(f, (r) => { const x = k.row(r, task.id); return !!x && !x.unseen && !x.attention; }, 30000) : null;
     check(!!seen && store.runs(task.id).every((r) => r.seen === true), `${NAME}: and marks the run seen, so the task's count and its warning edge go`,
       seen ? k.row(seen, task.id) : store.runs(task.id));
@@ -102,7 +103,7 @@ async function run(t) {
     const rough = f ? await k.look(f) : ['no view'];
     check(rough.length === 0, `${NAME}: nothing of the row and its failed run is cut off, overlaps or reaches past its edge`, rough);
     await shot('scheduled-summary-01-shown', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
-      expect: 'The bottom panel on its Scheduled tasks tab, the view across it: under "ws" (this window) the task "Away check" with its arrow open, "Ran once; finished" in green, and its one run '
+      expect: 'The bottom panel on its Scheduled tasks tab, the view across it: under "ws" (this window) the task "Away check" with its arrow open, "Ran once; finished" in red, as its failed run is, and its one run '
         + 'behind a thin line: its time, "Failed" in red and "the turn ended in an error" with the backend\'s words. The words wrap inside the view; nothing is cut off or overlaps.' });
   } finally {
     if (b) await b.close().catch(() => {});

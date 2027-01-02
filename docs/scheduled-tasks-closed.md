@@ -24,7 +24,7 @@ The top row of the **Scheduled tasks** view has three buttons: **New Task**, **P
 
 Point at **Run While Closed** to see whether it is on and how your system starts the background process, as listed in [When each system runs tasks](#when-each-system-runs-tasks). In a narrow view, the button shows a clock icon in place of its label. Point at the icon to see the same hover text.
 
-A red line with **Try Again** appears under the top row only when a task needs the entry and the entry is not working.
+A red line with **Try Again** appears under the top row only when a task needs the entry and the entry is not working. While you see that line, **Run While Closed** stays pressed to show your choice, and its hover text ends with `Allowed, but not working now: tasks run only while VS Code is open, for the reason on the line under this row.`
 
 | What happened | The line says | To change it |
 | --- | --- | --- |

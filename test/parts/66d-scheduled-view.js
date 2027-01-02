@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -82,6 +82,22 @@ module.exports = async ({ eq, root }) => {
     eq(ro.active, 0, 'and none of them counts as active');
   }
 
+  /* ── A one-time task that has run ── */
+  {
+    const once = (id, name) => task(id, name, { schedule: { type: 'at', at: '2026-12-19T10:00' } });
+    const ran = V.model({ tasks: [
+      item(once('ddddddddddd1', 'Ran well'), { status: 'done', lastRun: { outcome: 'done' } }, [run(1, 'done')]),
+      item(once('ddddddddddd2', 'Ran and failed'), { status: 'done', lastRun: { outcome: 'failed' } }, [run(1, 'failed', { reason: 'credentials: token expired' })]),
+      item(once('ddddddddddd3', 'Ran and skipped'), { status: 'done', lastRun: { outcome: 'skipped' } }, [run(1, 'skipped', { reason: 'busy-slot' })]),
+      item(once('ddddddddddd4', 'Ran, no record'), { status: 'done' })] }, ctx());
+    const by = (n) => ran.groups.flatMap((g) => g.rows).find((r) => r.name === n);
+    eq(['Ran well', 'Ran and failed', 'Ran and skipped', 'Ran, no record'].map((n) => [by(n).status.text, by(n).status.tone]),
+      [['Ran once; finished', 'ok'], ['Ran once; finished', 'bad'], ['Ran once; finished', 'warn'], ['Ran once; finished', 'ok']],
+      'a one-time task that has run is drawn in the colour of how its one run ended, as its list of runs draws it: green only when it is done');
+    eq(/<span class="status bad">Ran once; finished<\/span>/.test(V.body(V.model({ tasks: [item(once('ddddddddddd2', 'Ran and failed'), { status: 'done', lastRun: { outcome: 'failed' } },
+      [run(1, 'failed')])] }, ctx()))), true, 'and the row draws it so');
+  }
+
   /* ── What the scheduler's list gives ── */
   {
     const given = V.model({ machine: 'm-list', tasks: [
@@ -98,8 +114,8 @@ module.exports = async ({ eq, root }) => {
 
   /* ── The page ── */
   const h = V.body(m);
-  eq([/<button class="primary" data-act="new" title="New Scheduled Task">New Task<\/button>/.test(h), /<button data-act="pauseAll" title="Pause every active task">Pause All<\/button>/.test(h)], [true, true],
-    'New Task and Pause All at the top');
+  eq([/<button class="primary" data-act="new" title="New Scheduled Task">New Task<\/button>/.test(h), /<button data-act="pauseAll" title="Pause every active task\. Resume each on its row to run it again\.">Pause All<\/button>/.test(h)], [true, true],
+    'New Task and Pause All at the top, whose hover text says how a paused task runs again');
   eq([/<span class="gname">budget<\/span><span class="here">this window<\/span><span class="count">2<\/span>/.test(h), /title="\/w\/other"><svg [^>]*>.*?<\/svg><span class="gname">other<\/span><span class="count">1<\/span>/.test(h)], [true, true],
     'each group with its folder\'s name, its path on hover and its count, this window\'s marked');
   eq([/<li class="task attention unseen" data-task="aaaaaaaaaaa1">/.test(h), /<span class="new" title="1 run result not seen yet">1<\/span>/.test(h),

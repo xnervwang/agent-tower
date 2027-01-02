@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -17,7 +17,7 @@
  * approval, as one a model asked for does, has Approve and Reject under it. A task's arrow shows its latest runs,
  * and showing them marks them seen. Runs nobody has seen yet are counted on the task, and a run that failed, was
  * skipped or whose end is not known, or a task the scheduler paused by itself, is drawn in the theme's warning or error
- * colour.
+ * colour; a one-time task that has run says so in the colour of how that run ended.
  *
  * Each folder's group folds. Its head is one button, the arrow of the Conversations list's sections before the folder's
  * name (src/page/session-list-page.js), which a click, Enter or Space turns: folded, the group's tasks are not drawn,
@@ -298,14 +298,16 @@ function entryLine(e, platform = process.platform) {
  * The toggle button Run While Closed in language `lang`: pressed while the user's answer (`consent`, else the entry's) is
  * yes. Pressed, a click is onlyOpen, which runs the tasks only while VS Code is open; not pressed, allowClosed, the
  * answer yes, the window's question asked the first time aside. Its hover text says how the system starts the host on
- * `platform` (any other than macOS and Windows as on Linux), and whether it is on.
+ * `platform` (any other than macOS and Windows as on Linux), and whether it is on: pressed while the entry is not working
+ * (entryLine), that it is allowed but not working, as the line under the row says.
  */
 function closedToggle(e, consent, platform = process.platform, lang = 'en') {
   const t = textFor(lang);
   const answer = typeof consent === 'boolean' ? consent : e && typeof e.consent === 'boolean' ? e.consent : null;
   const pressed = answer === true;
   const starts = t.closedStarts[platform] || t.closedStarts.linux;
-  return { pressed, act: pressed ? 'onlyOpen' : 'allowClosed', label: t.closedLabel, title: `${starts}${t.gap}${pressed ? t.closedOn : t.closedOff}` };
+  const state = !pressed ? t.closedOff : entryLine(e, platform) ? t.closedBroken : t.closedOn;
+  return { pressed, act: pressed ? 'onlyOpen' : 'allowClosed', label: t.closedLabel, title: `${starts}${t.gap}${state}` };
 }
 
 function model(list, ctx = {}) {
@@ -371,6 +373,9 @@ function model(list, ctx = {}) {
     /* Whether a command wakes a conversation, existing or new each time. */
     const wakes = !!command && (target.kind === 'conversation' || target.kind === 'new');
     const lastOut = last ? words.outcomeOf(last) : null;
+    /* A one-time task that has run is in the colour of how its one run ended, as its list of runs draws that run: green
+       only when it is done. */
+    const shownStatus = st === 'done' && lastOut && ['ok', 'warn', 'bad'].includes(lastOut.tone) ? { ...status, tone: lastOut.tone } : status;
     const unseen = unseenOf(item, runs);
     const due = dueOf(item, now);
     const attention = (unseen > 0 && runs.some((r) => r.seen === false && words.unsuccessful(r))) || status.auto;
@@ -395,7 +400,7 @@ function model(list, ctx = {}) {
       wake: command && wakes ? words.wakeRowText(item) : null,
       running: command && item.running === true ? { text: `Running for ${words.durationText(Math.max(60e3, now - (Number(item.runningSince) || now))).replace(/ \d+ s$/, '')}` } : null,
       log: logRun ? String(logRun.runId || '') : '',
-      status, unseen, attention, readOnly, can, off, open: open.has(task.id), due,
+      status: shownStatus, unseen, attention, readOnly, can, off, open: open.has(task.id), due,
       runs: runs.map((r) => runOf(r, task, now, command && target.kind === 'conversation' ? conversationName(target, named.title) : '')),
     };
     /* A group is named, and its head shows its folder, as the first of its tasks names that folder. */
@@ -491,6 +496,8 @@ const runHtml = (x, id) => `<li class="run${x.unseen ? ' unseen' : ''}"><span cl
   + `${(x.notes || []).map((n) => `<div class="note">${esc(n)}</div>`).join('')}</li>`;
 
 const PAUSE_COMMAND = 'Pause: a command already running goes on until it ends; Stop ends it';
+/* Pause All, at once with no question, as a task's Pause is; its hover text says how a task it paused runs again. */
+const PAUSE_ALL = 'Pause every active task. Resume each on its row to run it again.';
 /* Why Show All Runs cannot be used: only while no host answers, as it changes nothing. */
 const HISTORY_OFF = 'The background process does not answer, so the runs cannot be read now';
 
@@ -544,7 +551,7 @@ function body(m) {
   const toggle = c ? `<button class="toggle" data-act="${esc(c.act)}" aria-pressed="${c.pressed ? 'true' : 'false'}" aria-label="${esc(c.label)}" title="${esc(c.title)}"${m.trusted ? '' : ' disabled'}>`
     + `${CLOSED_ICON}<span class="label">${esc(c.label)}</span></button>` : '';
   const head = `<div class="top"><button class="primary" data-act="new"${m.trusted ? '' : ' disabled'} title="${esc(m.trusted ? 'New Scheduled Task' : lock)}">New Task</button>`
-    + `<button data-act="pauseAll"${m.active && !lock ? '' : ' disabled'} title="${esc(lock || (m.active ? 'Pause every active task' : 'No task is active'))}">Pause All</button>${toggle}</div>`
+    + `<button data-act="pauseAll"${m.active && !lock ? '' : ' disabled'} title="${esc(lock || (m.active ? PAUSE_ALL : 'No task is active'))}">Pause All</button>${toggle}</div>`
     + entryBanner(m);
   if (!m.loaded) {
     const wait = m.host.state === 'loading' ? '<p class="empty">Reading the scheduled tasks…</p>' : '';

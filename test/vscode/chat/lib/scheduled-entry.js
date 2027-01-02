@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -24,7 +24,8 @@
  * - In a narrow view (the panel moved to the right and dragged to about 240 pixels) the button shows its icon in place
  *   of its words, on the same row, nothing cut off or overlapping, its hover text as before.
  * - The entry failing (a folder where the launcher goes): pressed, the button has a line of its own right under the
- *   row that says the entry could not be written, with Try Again; the folder gone, Try Again writes it and the line goes.
+ *   row that says the entry could not be written, with Try Again, and its hover text says it is allowed but not
+ *   working; the folder gone, Try Again writes it and the line goes.
  * - The task deleted, the host takes the entry and the launcher away; the step takes them away itself as well (when it
  *   fails too), and checks that none of it is left, also after the window closed.
  */
@@ -155,6 +156,9 @@ async function run(t) {
     const failed = await k.until(f, (r) => !!r.toggle && r.toggle.pressed === 'true' && /^Tasks run only while VS Code is open: the entry that starts the background process could not be written \(.+\)\. Try Again$/.test(r.under), 45000);
     check(!!failed && failed.banners.length === 1 && failed.banners[0].tone === 'bad' && failed.banners[0].buttons.map((b) => b.act).join() === 'entryRetry',
       `${NAME}: the entry failing, the button is pressed and a line of its own right under the row says it could not be written, why, with Try Again`, failed || await k.read(f));
+    const brokenTitle = closedToggle({ state: 'failed', needed: true, consent: true, reason: 'failed: x' }, true, process.platform, 'en').title;
+    check(!!failed && failed.toggle.title === brokenTitle && !/On now\.$/.test(failed.toggle.title),
+      `${NAME}: and the pressed button's hover text says it is allowed but not working, not that it is on`, failed && failed.toggle);
     await k.toastsAway();
     await k.away();
     await shot('scheduled-entry-03-failed', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,

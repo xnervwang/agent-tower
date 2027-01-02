@@ -61,7 +61,7 @@ The row shows the task's state or the result of its last run. For a task that se
 | **Paused: its conversation asked to stop it** | Its conversation's model asked to delete it but did not create it, so the task waits for you to delete or keep it: [When the model deletes a task](scheduled-tasks-models.md#when-the-model-deletes-a-task) |
 | **Waiting for your approval** | A model made or changed it: [Tasks a model asks for](scheduled-tasks-models.md) |
 | **Waiting for your approval:** and a file that changed | The script of a command a model asked for, or a file it uses, changed since you approved it: [When the files or the task change](scheduled-tasks-models.md#when-the-files-or-the-task-change) |
-| **Ran once; finished** | A one-time task that has run, whether the run is done, failed, timed out or has an unknown result |
+| **Ran once; finished** | A one-time task that has run, whether the run is done, failed, timed out or has an unknown result. It has the colour of that result, as in [the run list](#read-a-tasks-runs) |
 | **Expired** | Its end date has passed: [Tasks a model asks for](scheduled-tasks-models.md) |
 | **Missed: too late to catch up** | A one-time task whose prompt was not sent: [Missed times](scheduled-tasks-runs.md#missed-times) |
 | **Cancelled** | You rejected it |
@@ -90,7 +90,7 @@ Point at a row or move focus to it to see the buttons that apply: **Run now**, *
 - For a repeating task, **Run now** adds one run and leaves the next scheduled time unchanged.
 - For a one-time task, including one you've paused, **Run now** uses up its only run. Its scheduled time does not start a second run, even if the first is still waiting or under way. When the run ends, the task shows **Ran once; finished**, or **Missed: too late to catch up** if the prompt was not sent. The wait before automatic deletion starts then.
 
-**Pause** stops new runs of a task until you choose **Resume**. On a task that runs a command, point at **Pause** to see `Pause: a command already running goes on until it ends; Stop ends it`. To pause every active task, choose **Pause All** at the top of the view. Agent Tower pauses the tasks without asking for confirmation, then shows you how many it paused.
+**Pause** stops new runs of a task until you choose **Resume**. On a task that runs a command, point at **Pause** to see `Pause: a command already running goes on until it ends; Stop ends it`. To pause every active task, choose **Pause All** at the top of the view. Agent Tower pauses the tasks without asking for confirmation, then shows you how many it paused. The message and the hover text for **Pause All** tell you to resume each task on its own row. Point at the row or move focus to it, then choose **Resume** to let the task run again.
 
 Choose **Edit** to open the form with the task's current values, then choose **Save** when you finish. If the task changed elsewhere while the form was open, the form tells you that nothing was saved. **Open It Again** reopens the task with its latest values. What you typed is not kept.
 
@@ -179,7 +179,7 @@ The card asks `Approve the scheduled task #<number> "<name>"?` and says who made
 
 The card shows the full prompt and the fields **When**, **Next runs**, **Sends to**, **Catch up**, **VS Code closed** and **Expires**. **Next runs** shows the times in both zones if yours differs from the task's. When you're viewing the destination conversation, its title appears under **Sends to**; otherwise the field uses the same wording as the **Approve…** dialog. You also see **Runs with** and **Allowed without asking** if the task starts new conversations. For other tasks, the card includes **Permission mode** only if Agent Tower recorded one. **Expires** shows the end date and time in the task's time zone, or `Never` if it has none.
 
-Choose **Approve** or **Reject** for the version shown on the card. See [Approve or reject a model's task](scheduled-tasks-models.md#approve-or-reject-a-models-task) for what each choice does. The card is separate from the conversation. If the conversation has its own approval, question or plan waiting, the card stays hidden until you answer, then reappears. Once the task no longer needs approval, the card disappears.
+Choose **Approve** or **Reject** for the version shown on the card, which takes up at most 60% of the page's height. If the warning, prompt and fields do not fit, you can scroll through them. The question and the sentence that says who made the task stay at the top, and the buttons stay at the bottom. See [Approve or reject a model's task](scheduled-tasks-models.md#approve-or-reject-a-models-task) for what each choice does. The card is separate from the conversation. If the conversation has its own approval, question or plan waiting, the card stays hidden until you answer, then reappears. Once the task no longer needs approval, the card disappears. If several scheduled tasks need your approval, you see only the first card over the message box. Below the sentence that says who made the task, you see how many more tasks are waiting for your approval. After you choose **Approve** or **Reject**, the next card appears as soon as the current one disappears.
 
 ## See also
 
