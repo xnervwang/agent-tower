@@ -128,16 +128,20 @@ async function run(t) {
       const rect = (x) => { const b = x ? x.getBoundingClientRect() : null; return b && b.height > 0 ? { top: b.top, bottom: b.bottom } : null; };
       const box = rect(c.querySelector('.task-ask')), title = rect(c.querySelector('.task-ask-title')), approve = rect(c.querySelector('.task-ask-approve'));
       const within = (x) => !!x && !!box && x.top >= box.top - 1 && x.bottom <= box.bottom + 1 && x.top >= -1 && x.bottom <= innerHeight + 1;
-      return { shown: shownNow.length, id: c.dataset.id, title: within(title), approve: within(approve), more: (c.querySelector('.task-ask-more') || {}).textContent || '' };
+      return { shown: shownNow.length, id: c.dataset.id, asks: (c.querySelector('.task-ask-title') || {}).textContent || '', title: within(title), approve: within(approve),
+        more: (c.querySelector('.task-ask-more') || {}).textContent || '' };
     }).catch(() => null);
     const MORE = '2 more scheduled tasks wait for your approval after this one.';
+    /* Which of the three is first depends on the order the page got them in; the one shown is one of them, and its
+       question names that task. */
+    const names = { [toB.id]: 'Notes for B', [fresh.id]: 'Fresh look', [temp.id]: 'Quick look' };
     const sight = await inSight();
-    check(!!sight && sight.shown === 1 && sight.id === toB.id && sight.title && sight.approve && sight.more === MORE,
-      `${NAME}: of the three waiting cards only the first shows, saying two more wait, its question and its Approve both in sight`, sight);
+    check(!!sight && sight.shown === 1 && !!names[sight.id] && sight.asks.includes(`"${names[sight.id]}"`) && sight.title && sight.approve && sight.more === MORE,
+      `${NAME}: of the three waiting cards only the first shows, naming its own task and saying two more wait, its question and its Approve both in sight`, sight);
     await k.toastsAway();
     await shot('scheduled-target-00-cards', { on: w.page, features: ['scheduled-target'], part: EDITOR,
-      expect: 'An OpenCode chat tab; over its message box one card like a permission request, "Approve the scheduled task #<n> "Notes for B"?", "This conversation\'s agent made it. It runs only once you approve it." and '
-        + `"${MORE}" under it, then its prompt and its facts: Sends to reads "${bTitle}" (OpenCode) and Expires the date and time it ends, about 45 days ahead; no warning box. `
+      expect: 'An OpenCode chat tab; over its message box one card like a permission request, "Approve the scheduled task #<n> "<Notes for B, Fresh look or Quick look>"?", "This conversation\'s agent made it. It runs only once you approve it." and '
+        + `"${MORE}" under it, then its prompt and its facts; for Fresh look or Quick look a box tinted with the theme's warning colour between who made it and the prompt. `
         + 'At the card\'s bottom, Approve (filled) and Reject, in sight together with its question; what lies between them scrolls inside the card if it does not fit. Nothing cut off or overlapping; a long folder path wraps inside the card.' });
     const laid = await widthTo({ ...T, page: w.page, call: w.call }, () => a.f, NARROW);
     check(!!laid.width, `${NAME}: A's page is laid out about a side bar wide`, laid);
