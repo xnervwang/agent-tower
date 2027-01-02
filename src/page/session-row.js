@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 /*
@@ -292,29 +292,43 @@
       if (typeof o.filled === 'function') o.filled(r, row);
     }
 
-    /* The title, with the search match highlighted; a fork's title in two parts, split at forkEnd().
-       `_drawn` says what the title element holds; the page clears it when it edits the title in place. */
+    /* The title, with the search match highlighted; a fork's title in two parts, split at forkEnd(). Each part holds
+       its words before the match, the match in a mark and its words after the match, the same three text nodes for as
+       long as the title is the same, of which only the text changes as the search is typed: the browser ends a run of
+       letters typed in the search box as one step of Undo's history when the page's nodes change, and not when only
+       their text does. `_drawn` says what the title element holds; the page clears it when it edits the title in
+       place. */
     function markTitle(r) {
       const title = r._row.title;
       const q = o.term();
       const at = q ? title.toLowerCase().indexOf(q.toLowerCase()) : -1;
       const t = r._p.title;
       const cut = forkEnd(title);
-      const sig = JSON.stringify([title, at, q.length]);
+      const sig = JSON.stringify([title, at, at < 0 ? 0 : q.length]);
       if (t._drawn === sig && t.textContent === title) return;
-      const piece = (from, to) => {
+      const parts = cut < title.length ? [[0, cut], [cut, title.length]] : [[0, title.length]];
+      const words = parts.flatMap(([from, to]) => {
         const a = Math.max(from, at), b = Math.min(to, at + q.length);
-        if (at < 0 || a >= b) return [title.slice(from, to)];
-        return [title.slice(from, a), el('mark', 'sl-mark', title.slice(a, b)), title.slice(b, to)].filter((x) => x !== '');
-      };
-      t.textContent = '';
-      t.classList.toggle('sl-split', cut < title.length);
-      if (cut < title.length) {
-        const main = el('span', 'sl-title-main'), end = el('span', 'sl-title-end');
-        main.append(...piece(0, cut));
-        end.append(...piece(cut, title.length));
-        t.append(main, end);
-      } else t.append(...piece(0, title.length));
+        return at < 0 || a >= b ? [title.slice(from, to), '', ''] : [title.slice(from, a), title.slice(a, b), title.slice(b, to)];
+      });
+      const held = t._words;
+      const kept = t._wordsOf === title && Array.isArray(held) && held.length === words.length
+        && held.every((n) => n && typeof n === 'object' && typeof n.data === 'string' && typeof t.contains === 'function' && t.contains(n));
+      if (kept) words.forEach((w, i) => { if (held[i].data !== w) held[i].data = w; });
+      else {
+        const nodes = words.map((w) => (o.doc && typeof o.doc.createTextNode === 'function' ? o.doc.createTextNode(w) : w));
+        const part = (i) => { const mark = el('mark', 'sl-mark'); mark.append(nodes[i + 1]); return [nodes[i], mark, nodes[i + 2]]; };
+        t.textContent = '';
+        t.classList.toggle('sl-split', parts.length > 1);
+        if (parts.length > 1) {
+          const main = el('span', 'sl-title-main'), end = el('span', 'sl-title-end');
+          main.append(...part(0));
+          end.append(...part(3));
+          t.append(main, end);
+        } else t.append(...part(0));
+        t._words = nodes;
+        t._wordsOf = title;
+      }
       t._drawn = sig;
     }
 

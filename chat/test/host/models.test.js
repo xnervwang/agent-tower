@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -57,7 +57,7 @@ test('the picker lists the models by provider; with no models the message says h
   s.control.state.pickAnswer = (list) => list.filter((i) => i.model)[1];
   assert.strictEqual(await s.m.pick(), KIMI);
   const listed = s.control.state.picks[0].list;
-  assert.deepStrictEqual(listed.map((i) => (i.model ? i.description : `# ${i.label}`)), ['# amazon-bedrock', 'amazon-bedrock/us.xai.grok-4.7', 'amazon-bedrock/moonshotai.kimi-k2.5'], 'these models carry no vendor, so the heading is the provider id');
+  assert.deepStrictEqual(listed.map((i) => (i.model ? i.description : `# ${i.label}`)), ['# OpenCode · amazon-bedrock', 'amazon-bedrock/us.xai.grok-4.7', 'amazon-bedrock/moonshotai.kimi-k2.5'], 'these models carry no vendor, so the heading names the provider by its id');
   assert.match(listed[1].detail, /256K context/);
   const none = setup({ models: [] });
   assert.strictEqual(await none.m.pick(), null);
@@ -147,5 +147,5 @@ test("Choose Model lists Claude Code's models first, then Codex's, then OpenCode
   await s.m.pick();
   const listed = s.control.state.picks[0].list;
   assert.deepStrictEqual(listed.map((i) => (i.model ? i.description : `# ${i.label}`)),
-    ['# Anthropic', 'claude/opus', '# openai', 'codex/gpt-5.5', '# Amazon Bedrock', 'amazon-bedrock/us.xai.grok-4.7']);
+    ['# Claude Code', 'claude/opus', '# Codex', 'codex/gpt-5.5', '# OpenCode · Amazon Bedrock', 'amazon-bedrock/us.xai.grok-4.7']);
 });

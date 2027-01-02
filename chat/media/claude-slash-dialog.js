@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -25,7 +25,7 @@
  *
  * The page loads it as window.ClaudeSlashDialog after claude-extras.js, whose words for a skill's state it uses, and
  * claude-signs.js, whose cross its close button draws; chat.js makes one with create() on a Claude Code page, and one
- * with `skills` false on an OpenCode page, whose /help opens it.
+ * with `skills` false on an OpenCode or Antigravity page, whose /help opens it.
  * skillOf(), dialogRows(), dialogGroups() and stateChoices() are the logic, for the tests.
  */
 (function (root, factory) {

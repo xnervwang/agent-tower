@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -274,7 +274,7 @@ async function run(t) {
   const after = (r, line, a, b) => r.lines[line].indexOf(a) >= 0 && r.lines[line].indexOf(a) < r.lines[line].indexOf(b);
   /* + first on the buttons' line, with / right after it while / is there; and the page's own buttons that went up are
      the leftmost ones: no button left on the buttons' line comes before one that went up. */
-  const OWN_BUTTONS = ['historyBtn', 'infoBtn', 'focusBtn', 'sound'];
+  const OWN_BUTTONS = ['infoBtn', 'focusBtn', 'sound'];
   const plusSlash = (r) => !!r && r.buttons >= 0 && r.lines[r.buttons][0] === 'attach' && (r.slashLine !== r.buttons || r.lines[r.buttons][1] === 'slashBtn');
   /* The row has no agent map button of its own, as the panel's has none: the pill under the box is the way to the map. */
   const ownOrdered = (r) => {
@@ -523,7 +523,7 @@ async function run(t) {
     return { shown: true, rows, above, closed: !!menu && menu.hidden, folded: [...document.querySelectorAll('#tools > [data-folded]')].map((e) => e.id) };
   });
   /* The names composer-fit.js gives the page's own buttons in the … button's menu. */
-  const MENU_NAMES = { historyBtn: 'Open another conversation', infoBtn: 'About this conversation', focusBtn: 'Focus view', sound: 'Chime when done' };
+  const MENU_NAMES = { infoBtn: 'About this conversation', focusBtn: 'Focus view', sound: 'Chime when done' };
   const menuRight = (x) => !!x && (!x.shown || (!!x.rows && x.above && x.closed && x.folded.every((id) => x.rows.includes(MENU_NAMES[id]))));
   await select();
   const r5 = (await rowRough((r) => smooth(r, true))) || await readRough();

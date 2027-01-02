@@ -28,7 +28,9 @@
  *       on the bar (moving with its top as the panel grows), and the last row of the queue shows whole.
  * The stand-in app-server can send the page a view of its own while the step's is up, which has no queue: a view not
  * drawn within its time is sent again, at most SENDS times, and how many it took is noted; so are the places read again
- * on a view sent again where the queue changed between two of their reads. Pictures: each width with one
+ * on a view sent again where the queue changed between two of their reads, and CQ6's second message, read again on the
+ * views sent again where the host sent a view of its own after the step's (an event the page counts, hostViews), never
+ * where the rows went with no view of the host's. Pictures: each width with one
  * message in the tall tab and four in the short one, with and without the approval. The layout is put back as it was.
  */
 const path = require('path');
@@ -129,6 +131,21 @@ async function readQueue(o) {
     box: laid(box) ? R(box) : null,
     where: laid(local) ? R(local) : null,
   };
+}
+/* In the page: which page this is (its document's time origin) and how many views (reset, update) its host has sent
+   since the counter was put in, told apart from the step's own, which the page posts to itself and whose event's source
+   is the page's own window; as one string, which changes when the host sends a view or the page is built anew. The
+   counter is put in on the first call. */
+function hostViews() {
+  if (!window.__cxQueueDockHost) {
+    const seen = { n: 0 };
+    window.__cxQueueDockHost = seen;
+    window.addEventListener('message', (e) => {
+      const type = e.data && e.data.type;
+      if (e.source !== window && (type === 'reset' || type === 'update')) seen.n++;
+    });
+  }
+  return `${performance.timeOrigin}:${window.__cxQueueDockHost.n}`;
 }
 /* In the page: scrolls the queue's panel to its end and reads how far it went and whether it could. */
 function scrollQueue() {
@@ -323,14 +340,29 @@ async function run(t) {
             // CQ6.
             if (queued === 1) {
               const more = `${at}, one more queued`;
-              if (check(await post('update', ask, 2, more), `cx queue dock, ${more}: the page draws the second message`, await read(null))) {
-                const r = await read(null);
+              /* The second message is read once the page has drawn it. Where the rows are gone by then and the host sent
+                 a view of its own after the step's (hostViews), that view took the queue away, as above: the step's
+                 view with one message and then with two are sent again and read again, at most SENDS times. Rows gone
+                 with no view of the host's in between are the page's own doing, and the check below says so. */
+              let drew = false, r = null, host = '';
+              for (let sent = 1; sent <= SENDS; sent++) {
+                if (sent > 1 && !(await post('reset', ask, 1, more))) break;
+                const before = await f.evaluate(hostViews).catch(() => '');
+                drew = await post('update', ask, 2, more);
+                if (!drew) break;
+                r = await read(null);
+                const after = await f.evaluate(hostViews).catch(() => '');
+                host = `${before} then ${after}`;
+                if ((r && r.rows.length === 2) || !before || after === before) break;
+                console.log(`  note  cx queue dock, ${more}: the host sent a view of its own after the step's (${before} then ${after}), and the queue showed ${r ? r.rows.length : '-'} rows; the step's view is sent again`);
+              }
+              if (check(drew, `cx queue dock, ${more}: the page draws the second message`, r || await read(null))) {
                 const last = r && r.rows[r.rows.length - 1];
                 const onBar = ask === 'none' || (!!r && !!r.card && Math.abs((r.card.b - end.card.b) - (r.bar.t - end.bar.t)) <= STILL && r.card.b <= r.queue.t + NEAR);
                 check(!!r && r.rows.length === 2 && r.queue.parent === 'dock' && r.queue.inLog === 0 && onBar && !!last
                   && last.t >= r.queue.t - NEAR && last.b <= r.queue.b + NEAR && roughRows(r).length === 0,
                 `cx queue dock, ${more}, CQ6: the new message joins the queue in the bar, the approval stays on the bar, and the last row shows whole`,
-                r && { before: end.card, card: r.card, barWas: end.bar.t, bar: r.bar.t, queue: r.queue, rows: r.rows.map(span), rough: roughRows(r) });
+                r && { before: end.card, card: r.card, barWas: end.bar.t, bar: r.bar.t, queue: r.queue, rows: r.rows.map(span), rough: roughRows(r), host });
               }
             }
           }

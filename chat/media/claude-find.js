@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -306,6 +306,16 @@
     const closeBtn = button('Close', 'close');
     const note = make('span', 'cf-note');
     note.hidden = true;
+    /* The count's and the note's words, each one text node of its own whose text alone changes after: the browser
+       ends a run of letters typed in the field as one step of Undo's history when the page's nodes change, and not
+       when only their text does. */
+    const wordsIn = (e) => {
+      const t = typeof doc.createTextNode === 'function' ? doc.createTextNode('') : null;
+      if (t) e.append(t);
+      return (words) => { if (t) { if (t.data !== words) t.data = words; } else if (e.textContent !== words) e.textContent = words; };
+    };
+    const countSays = wordsIn(count);
+    const noteSays = wordsIn(note);
     box.append(glyph('search'), field, count, prevBtn, nextBtn, closeBtn, note);
     bar.append(box);
     /* A row over the log's part of the page, as the panel's bar is a row over its conversation. */
@@ -433,7 +443,7 @@
     /* The count, the arrows, the line about older messages and the lit matches, the current one lit most. */
     function paint() {
       const words = field.value;
-      count.textContent = countWords(words, found.length, at);
+      countSays(countWords(words, found.length, at));
       count.setAttribute('aria-live', said ? 'polite' : 'off');
       for (const b of [prevBtn, nextBtn]) b.setAttribute('aria-disabled', String(!found.length));
       /* Older messages not read yet are not looked in, nor the steps of earlier turns the log left out: said, as the
@@ -443,7 +453,7 @@
       const steps = none && !earlier && rowsNow().some((r) => has(r, 'older-steps'));
       const leftOut = none && (!!earlier || steps);
       note.hidden = !leftOut;
-      note.textContent = !leftOut ? '' : earlier ? 'Older messages are not searched' : 'Older steps are not searched';
+      noteSays(!leftOut ? '' : earlier ? 'Older messages are not searched' : 'Older steps are not searched');
       if (leftOut) box.setAttribute('data-left-out', ''); else box.removeAttribute('data-left-out');
       const lights = win.CSS.highlights;
       if (!open || !found.length) { lights.delete('claude-found'); lights.delete('claude-found-now'); return; }

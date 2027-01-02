@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -326,7 +326,7 @@ test('the page\'s tool bar has no agent map button: the pill under the box and /
   assert.doesNotMatch(VIEW_CSS, /#mapBtn/, 'agent-map-view.css places and lights none');
   assert.doesNotMatch(chatText.style(), /#mapBtn/, 'nor does any of the page\'s style sheets');
   const fit = read('media', 'composer-fit.js');
-  assert.match(fit, /const OWN = Object\.freeze\(\['historyBtn', 'infoBtn', 'focusBtn', 'sound'\]\);/, 'the row\'s own buttons, which go up as it runs out of room, have none');
+  assert.match(fit, /const OWN = Object\.freeze\(\['infoBtn', 'focusBtn', 'sound'\]\);/, 'the row\'s own buttons, which go up as it runs out of room, have none');
   assert.doesNotMatch(fit, /mapBtn/, 'nor does the menu of the buttons with no room in the row');
   /* The pill turns the view on and off, the view's Back to conversation and Esc show the conversation again, and
      /tasks opens the map's dialog. */

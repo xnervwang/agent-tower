@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* The agent map's pill on a Claude Code page once the footer has dropped its words: under the 'agents' squeeze
@@ -18,7 +18,7 @@ body[data-agent="Claude Code"] #background > summary > .bg-mark {
   }
   /* Right after the model's name: what else went up (chat.css) comes after it. */
   body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"])[data-lowered~="readings"] :is(#ring, .cl-cache),
-  body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"])[data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound) {
+  body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"])[data-lowered~="menu"] :is(#slashBtn, #infoBtn, #focusBtn, #sound) {
     order: 4;
   }
   /* The extension's own buttons that went up one at a time come right after the model's name too (composer-fit.js,

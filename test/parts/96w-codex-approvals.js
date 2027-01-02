@@ -1,12 +1,12 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
  * Codex's approvals that come as MCP elicitations and what its automatic review says, against the stand-in app-server
  * with test/fake-codex/approvals.js: an MCP tool call's approval as a permission request with the answers Codex keeps
- * for the tool, a server's own form still a question, a server asking to open a page as an Action required card, the
+ * for the tool, a server's own form still a question, a server asking to open a page as the Claude Code panel asks it, the
  * suggestion of Approve for me after the third approval by hand in Codex's default mode and none in its Read only or
  * granular mode, a new suggestion after three more approvals once one is answered or withdrawn and none after Keep
  * manual approvals, a review's row in the words of Codex's panel, a denied action approved for a retry, and the answer

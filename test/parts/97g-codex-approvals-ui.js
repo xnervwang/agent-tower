@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -7,8 +7,8 @@
  * The chat pages' side of Codex's approvals, questions and stopping, against the Codex engine and the stand-in
  * app-server (test/fake-codex/approvals.js, approvals-page.js and stop.js, in the shapes of Codex 0.177.4), through the
  * window's conversation (chat/src/host/model-choice.js), the host's part (chat/src/host/codex-composer.js), the page's
- * model (chat/src/ui/view-model.js) and the page part's own reading of it (chat/media/codex-composer.js): Open link of a
- * server's Action required card; /approve and the approval of a denied action; the suggestion of Approve for me and its
+ * model (chat/src/ui/view-model.js) and the page part's own reading of it (chat/media/codex-composer.js): Open in
+ * browser on a server's request to open a link; /approve and the approval of a denied action; the suggestion of Approve for me and its
  * two buttons; automatic review's rows folded into Worked for; the banners of a cybersecurity stop and of a
  * precaution; and, with only background commands left, no turn to stop, and Stop all background terminals.
  */

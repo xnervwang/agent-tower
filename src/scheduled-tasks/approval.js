@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -16,7 +16,8 @@
  *
  *   factsOf(task, view, { platform })   { ready, error, origin, runs, shell, cwd, timeout, when, quiet, files, script,
  *                                        hidden, changes, notes, again }
- *   dialogLines(facts)                  the lines of the dialog's text for those
+ *   dialogParts(facts)                  { changes, runs, limits, files, notes }: the dialog's text for those in parts
+ *   dialogLines(facts)                  the lines of those parts, what changed first
  *   visibleOf(text)                     { text, hidden }
  *
  * No editor API here.
@@ -71,15 +72,25 @@ function factsOf(task, view, { platform = process.platform } = {}) {
   return Object.assign(base, { runs, files: (Array.isArray(v.files) ? v.files : []).map(fileLine), script: script.text, hidden: script.hidden, changes, notes });
 }
 
-function dialogLines(f) {
-  return [
+/* The dialog's text for those in parts, each a list of lines, empty where it has none: what changed since the user
+   approved the files (`changes`, under its heading); what runs and the folder it runs in (`runs`); its time limit and
+   when it wakes (`limits`); its files (`files`, under their heading); and the notes. */
+function dialogParts(f) {
+  return {
+    changes: f.changes.length ? ['Changed since you approved it:', ...f.changes.slice(0, 40).map((x) => `  ${x}`), ...(f.changes.length > 40 ? ['  …'] : [])] : [],
     /* Each part in double quotes, a quote in it escaped and its backslashes as they are, as a Windows path reads. */
-    f.shell ? 'Runs in a shell:' : 'Runs, each part as given, through no shell:', ...f.runs.map((r, i) => (f.shell ? `  ${r}` : `  ${i + 1}. "${String(r).replace(/"/g, '\\"')}"`)),
-    `In: ${f.cwd}`, `Time limit: ${f.timeout}`, `Wakes ${f.when}${f.quiet ? `. ${f.quiet}` : ''}`,
-    ...(f.files.length ? ['', 'Its files:', ...f.files.map((x) => `  ${x}`)] : []),
-    ...(f.changes.length ? ['', 'Changed since you approved it:', ...f.changes.slice(0, 40).map((x) => `  ${x}`), ...(f.changes.length > 40 ? ['  …'] : [])] : []),
-    '', ...f.notes,
-  ];
+    runs: [f.shell ? 'Runs in a shell:' : 'Runs, each part as given, through no shell:', ...f.runs.map((r, i) => (f.shell ? `  ${r}` : `  ${i + 1}. "${String(r).replace(/"/g, '\\"')}"`)),
+      `In: ${f.cwd}`],
+    limits: [`Time limit: ${f.timeout}`, `Wakes ${f.when}${f.quiet ? `. ${f.quiet}` : ''}`],
+    files: f.files.length ? ['Its files:', ...f.files.map((x) => `  ${x}`)] : [],
+    notes: f.notes,
+  };
 }
 
-module.exports = { factsOf, dialogLines, visibleOf, NOTES, QUIET };
+/* The lines of those parts, with what changed first: it is what a dialog that asks again asks about. */
+function dialogLines(f) {
+  const p = dialogParts(f);
+  return [...(p.changes.length ? [...p.changes, ''] : []), ...p.runs, ...p.limits, ...(p.files.length ? ['', ...p.files] : []), '', ...p.notes];
+}
+
+module.exports = { factsOf, dialogParts, dialogLines, visibleOf, NOTES, QUIET };

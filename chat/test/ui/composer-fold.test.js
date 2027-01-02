@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -132,21 +132,17 @@ test('the … button shows while its menu lists any button, the buttons in it ar
   assert.match(CSS, /\n#tools\[data-more\] > #toolsMore \{\n\s*display: inline-flex;\n\}/);
   assert.match(CSS, /\n#tools > \[data-folded\] \{\n\s*display: none;\n\}/);
   assert.match(CSS, /body\[data-agent\] #tools\[data-lowered\] > #toolsMore\[data-up\] \{\n\s*order: 3;\n\s*\}/);
-  /* The history and changes buttons, which give way where the row is narrow, say so to the script. */
+  /* The changes button, which gives way where the row is narrow, says so to the script. */
   assert.match(CSS, /@container tools \(max-width: 290px\) \{\n\s*body\[data-agent\] #tools \.cl-review \{\n\s*display: none;\n\s*--given-way: 1;/);
-  assert.match(CSS, /@container tools \(max-width: 250px\) \{\n\s*body\[data-agent\] #tools #historyBtn \{\n\s*display: none;\n\s*--given-way: 1;/);
   assert.match(CSS, /#subMenu, #toolsMenu \{/, 'its menu drawn as the subagent filter\'s');
-  /* Where the history button is hidden at every width, it has not given way, and the menu does not list it: on a page
-     with the header, over chat.css's narrow-row rule by its ids, and on a Codex page, by coming after it. */
-  assert.match(CSS, /\n#pageHead ~ #bottom #tools #historyBtn \{\n\s*display: none;\n\s*--given-way: 0;\n\}/);
   const CHROME = read('media', 'codex-chrome.css');
-  assert.match(CHROME, /\nbody\.cx-chrome #tools #historyBtn \{\n\s*display: none;\n\s*--given-way: 0;\n\}/);
+  assert.doesNotMatch(CSS + CHROME, /#historyBtn/, 'no history button in the row to hide or give way, on any page');
   const files = read('src', 'ui', 'page-files.js');
   assert.ok(files.indexOf("['media', 'codex-chrome.css']") > files.indexOf("['media', 'chat.css']"), 'codex-chrome.css after chat.css');
   const SCRIPT = read('media', 'composer-fit.js');
   assert.match(SCRIPT, /more\.id = 'toolsMore';[\s\S]*more\.setAttribute\('aria-haspopup', 'menu'\);/);
   assert.match(SCRIPT, /menu\.setAttribute\('role', 'menu'\);/);
-  assert.match(SCRIPT, /e\.hasAttribute\('data-folded'\) \|\| \(\(e\.id === 'historyBtn' \|\| e\.classList\.contains\('cl-review'\)\) && givenWay\(e\)\)/, 'it lists the folded buttons and those given way');
+  assert.match(SCRIPT, /e\.hasAttribute\('data-folded'\) \|\| \(e\.classList\.contains\('cl-review'\) && givenWay\(e\)\)/, 'it lists the folded buttons and those given way');
   /* Each name, with the check after it, fits the menu's least width of 160px at the chat's 13px: none as long as the
      button's own hover. */
   const names = /const NAMES = Object\.freeze\(\{([^}]*)\}\);/.exec(SCRIPT);

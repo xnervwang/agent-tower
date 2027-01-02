@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -158,7 +158,7 @@ const withPage = (opts, fn) => { const p = page(opts); try { return fn(p); } fin
 /* ---- the empty page and the toolbar ---- */
 
 test('a Codex page\'s toolbar has no button for the folder\'s other conversations', () => {
-  assert.match(rule('body.cx-chrome #tools #historyBtn'), /display: none;/, 'the header\'s history button is that list');
+  assert.doesNotMatch(CSS, /#historyBtn/, 'the header\'s history button is that list');
 });
 
 /* ---- the hovers ---- */

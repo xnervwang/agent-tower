@@ -28,7 +28,7 @@ For a project that no VS Code window on this machine has open, the count include
 
 ## See which conversations need you
 
-Hover over the status bar entry to see the list. Click it to focus the **Conversations** view in the panel. When no conversation needs you, the hover reads `Agent Tower: show the conversations of this workspace`.
+Hover over the status bar entry to see the list. Click it to focus the **Conversations** view in the panel. When no conversation needs you, the hover says how many conversations are running in this workspace, for example `Agent Tower: 2 conversations running in this workspace. Click to show its conversations.`
 
 The list starts with `N conversations need you:`. Each line in the `Waiting for your answer to a question in their plan:` group reads `<title> · N questions`.
 

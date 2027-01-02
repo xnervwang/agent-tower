@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -18,8 +18,9 @@
  *   the program the script's #! names first (cmd.exe on Windows), then the script and its arguments; its folder, time
  *   limit and files; where its result goes; Expires Never; the script whole; the notes on what an approval holds;
  *   Approve live once those were read. Pictures of the card.
- * - Approve… in the view shows a warning's dialog naming the task, with the warning first and what runs, its words kept
- *   to a few lines (src/long-dialog.js), and the buttons Approve, Show Script and Show Details; Show Details opens the
+ * - Approve… in the view shows a warning's dialog naming the task, with the warning first, what runs and where its result
+ *   goes, its words kept to a few lines (src/long-dialog.js) that end in no heading left over nothing, and the buttons
+ *   Approve, Show Script and Show Details; Show Details opens the
  *   whole of it (its folder and files, the notes and `Ends: never`) in an editor and the dialog comes back; Show Script
  *   opens the script whole in an editor, and the dialog comes back; Approve makes the task active, the host keeping the program by its real path, the files'
  *   fingerprint (the script by its SHA-256, the program as a file of the system) and the command's hash, and a copy of
@@ -28,7 +29,7 @@
  * - The script changed, Run now runs nothing: the run is skipped as the script changed, and the task waits for the
  *   approval again, its row saying which file changed. A's page shows the card again, saying the script changed, with the
  *   lines that changed. Approve… shows the dialog asking again, with the buttons Show Script, Show Changes and Show
- *   Details, whose whole text says what changed; Show Changes opens the changed lines, and Approve makes it active again with the new script's fingerprint.
+ *   Details, what changed right after its warning, and whose whole text says what changed; Show Changes opens the changed lines, and Approve makes it active again with the new script's fingerprint.
  *   Run now then runs the changed script, and B gets its new output.
  */
 const crypto = require('crypto');
@@ -157,10 +158,15 @@ async function run(t) {
     check(!!d1 && d1.message === `Approve the scheduled task ${label}?` && buttons(d1) === '["Approve","Show Details","Show Script"]'
       && lines[0] === WAKE_UNASKED_APPROVE && lines.includes('Runs, each part as given, through no shell:') && /^… and \d+ more lines$/.test(lines[lines.length - 1]),
     `${NAME}: Approve… shows a dialog naming the task, the warning first and what runs, each part as given, kept to a few lines, with Approve, Show Script and Show Details`, d1);
+    /* Kept to its first lines, it says where the result goes before the files, and its last line before the cut is no
+       heading over nothing ("Its files:"). */
+    check(!!d1 && lines.some((l) => l.startsWith('Its result goes to: ')) && !/:$/.test(lines[lines.length - 2] || ''),
+      `${NAME}: and before its cut where the result goes, no heading left with nothing under it`, lines);
     if (d1) {
       await shot('scheduled-model-command-02-dialog', { on: w.page, features: FEATURES,
         expect: `A modal dialog over the window with a warning icon: "Approve the scheduled task ${label}?", then "The conversation it wakes runs every tool without asking: ...", `
-          + '"Runs, each part as given, through no shell:" with the numbered parts in quotes, then the first lines of the rest and a last line "… and <n> more lines"; the buttons Approve, Show Script, Show Details and Cancel. Nothing cut off.' });
+          + '"Runs, each part as given, through no shell:" with the numbered parts in quotes, "In:" and the folder, "Its result goes to:" and B\'s title, then the next lines and a last line "… and <n> more lines"; '
+          + 'the buttons Approve, Show Script, Show Details and Cancel. Nothing cut off, and no heading such as "Its files:" right over the last line.' });
       await k.pressDialog('Show Details');
     }
     const whole = await until(async () => { const e = await editor(); return e && e.uri.startsWith('agent-tower-content:') ? e : null; }, 15000, 300);
@@ -228,10 +234,13 @@ async function run(t) {
     check(!!d3 && d3.message === `Approve the scheduled task ${label} again? Its script changed.` && buttons(d3) === '["Approve","Show Changes","Show Details","Show Script"]'
       && lines3[0] === WAKE_UNASKED_APPROVE && /^… and \d+ more lines$/.test(lines3[lines3.length - 1]),
     `${NAME}: Approve… asks again, kept to a few lines, with the buttons Show Script, Show Changes and Show Details`, d3);
+    /* What changed, which it asks about, comes right after the warning, within what the dialog keeps. */
+    check(!!d3 && lines3[2] === 'Changed since you approved it:' && lines3.includes(`  ${plus}`),
+      `${NAME}: and right after the warning what changed, with the line "${plus}"`, lines3);
     if (d3) {
       await shot('scheduled-model-command-04-again', { on: w.page, features: FEATURES,
-        expect: `A modal dialog over the window with a warning icon: "Approve the scheduled task ${label} again? Its script changed.", the warning, what runs and the first lines of the rest, `
-          + 'then a last line "… and <n> more lines"; the buttons Approve, Show Script, Show Changes, Show Details and Cancel. Nothing cut off.' });
+        expect: `A modal dialog over the window with a warning icon: "Approve the scheduled task ${label} again? Its script changed.", the warning, then "Changed since you approved it:" with the script's path `
+          + `and its changed lines, among them "${plus}", then the start of what runs and a last line "… and <n> more lines"; the buttons Approve, Show Script, Show Changes, Show Details and Cancel. Nothing cut off.` });
       await k.pressDialog('Show Details');
     }
     const whole3 = await until(async () => { const e = await editor(); return e && e.uri.startsWith('agent-tower-content:') && e.text.includes('Changed since you approved it:') ? e : null; }, 15000, 300);

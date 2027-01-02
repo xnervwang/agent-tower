@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -202,12 +202,20 @@ async function run(t) {
     const want = [['Update NOTES.md', '+2', '-1'], [`Add ${added}`, '+2', '-0'], ['Delete old.md', null, null]];
     const got = (files || []).map((f) => [f.name, f.add, f.del]);
     check(!!files && JSON.stringify(got) === JSON.stringify(want), "each file's row names it under the folder, then its lines added and removed; a deleted file's none, as Codex's page", files);
+    /* The row names each file the patch changes, the one it deletes too, and no one file's folder (view-model.js
+       patchFiles): it named the first alone. */
+    const patchHead = await chat.evaluate(() => {
+      const row = [...document.querySelectorAll('#log .tool')].find((r) => (r.querySelector('.tool-name') || {}).textContent === 'Edit');
+      const dir = row && row.querySelector('.tool-dir');
+      return row ? { summary: (row.querySelector('.tool-summary') || {}).textContent || '', dir: dir && !dir.hidden ? dir.textContent : '' } : null;
+    });
+    check(!!patchHead && patchHead.summary === 'NOTES.md, test_notes.py, old.md' && !patchHead.dir, "the change's row names the three files it changes, the deleted one too, and no folder after them", patchHead);
     const counts = files && files[0];
     check(!!counts && !!counts.addAt && !!counts.delAt && counts.delAt.left >= counts.addAt.right + 0.5 && Math.abs(counts.addAt.mid - counts.delAt.mid) <= 1,
       'the two counts are on one line, the removed count after the added one', counts);
     await cx.pointerAway(chat);
     await shot('cxs4-patch-files', { features: ['codex patch file rows'], part: EDITOR,
-      expect: `A Codex conversation: "Tidy the notes." and a row for a change to three files, open to show its lines. Inside it a row "Update NOTES.md" ending with a green "+2" and a red "-1", later "Add ${added}" ending with "+2" and "-0", and "Delete old.md" with no numbers after it. No row shows a whole path from the root of the disk.` });
+      expect: `A Codex conversation: "Tidy the notes." and a row "Edit NOTES.md, test_notes.py, old.md" for a change to three files, open to show its lines. Inside it a row "Update NOTES.md" ending with a green "+2" and a red "-1", later "Add ${added}" ending with "+2" and "-0", and "Delete old.md" with no numbers after it. No row shows a whole path from the root of the disk.` });
 
     /* The / menu's Goal row as Codex's composer titles it. */
     const rowsFor = async (text) => {
