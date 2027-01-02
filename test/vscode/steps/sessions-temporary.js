@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 module.exports = {
@@ -44,6 +44,11 @@ module.exports = {
       sl.locator('.sl-top'));
     await toggle.click();
     check(await toggle.getAttribute('aria-pressed') === 'true', 'clicking the toggle turns it on');
+    /* While the toggle is on, New in tab starts a temporary conversation, and its name says so. */
+    const TAB_TEMP = 'Start a temporary conversation in a new editor tab';
+    const TAB_PLAIN = 'Start a conversation in a new editor tab';
+    const tabName = () => inTab.getAttribute('aria-label');
+    check(await until(async () => (await tabName()) === TAB_TEMP, 5000, 200), `with the toggle on, New in tab is named "${TAB_TEMP}"`, await tabName());
     await slAway();
     const onDark = await toggleLook();
     check(reads(onDark, offDark), 'pressed, the toggle has the New bar\'s accent fill, a solid hourglass and a name that says it is on', { offDark, onDark });
@@ -59,6 +64,7 @@ module.exports = {
     await slAway();
     const offLight = await toggleLook();
     check(reads(onLight, offLight), 'in a light theme too, on and off differ in fill, hourglass and name', { onLight, offLight });
+    check(await until(async () => (await tabName()) === TAB_PLAIN, 5000, 200), `with the toggle off again, New in tab is named "${TAB_PLAIN}"`, await tabName());
     await look('sessions-temp-toggle-light-off', { expect: 'In a light theme, the same with the hourglass toggle not pressed: an outlined hourglass in a square with a thin border and no fill.' },
       sl.locator('.sl-top'));
     const hcRound = async (hc) => {
