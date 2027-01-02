@@ -380,12 +380,12 @@ test('a conversation that takes nothing back offers no buttons and takes none to
 });
 
 test('the page draws each held message as your message\'s box with Queued, and its buttons as Claude Code\'s own', () => {
-  for (const words of ["'Remove from queue'", "'Edit'", "'Send all now'", "'Send now'", "'Answer first, then send.'", "`Send now, only this message. ${who} may stop what it’s doing.`",
+  for (const words of ["'Remove from queue'", "'Edit'", "'Send all now'", "'Send now'", "'Answer first, then send.'", "`${one === 'this' ? 'Send now, only this message' : 'Send now'}. ${who} may stop what it’s doing.`",
     "`Send all now, in the order queued. ${who} may stop what it’s doing.`", "const who = AGENT === 'Claude Code' ? 'Claude' : AGENT;",
     "remove: 'Removing…', edit: 'Moving…', send: 'Sending…', sendAll: 'Sending…'", 'const row = queuedBox(it);',
     "if (busy) { row.dataset.busy = busy; state.textContent = HELD_BUSY[busy]; } else row.dataset.canChange = '';",
     "api.postMessage({ type: 'heldAction', action, id: it.messageId })", "if (it.typed && AGENT !== 'Claude Code') acts.append(act('edit', 'edit', 'Edit', 'Edit'));",
-    'const one = can && (alone || changeable.length === 1);', 'const all = can && changeable.length > 1 && it === changeable[changeable.length - 1];',
+    "const one = can && (alone || changeable.length === 1) ? (changeable.length > 1 ? 'this' : 'only') : false;", 'const all = can && changeable.length > 1 && it === changeable[changeable.length - 1];',
     "const alone = sends && h.heldActions.sendOne === true;", "m.type === 'heldSettled'",
     'const rows = [...heldRows({ ...h, held }), ...queued.map((q) => ({ key: queuedRowKey(\'queued\', q, q.at ? stamp(q.at) : \'\'), said: true, draw: () => queuedBox(q) }))];',
     "said.forEach((row, i) => { if (saidBelow(row.dataset.busy || '', i < said.length - 1 ? said[i + 1].dataset.busy || '' : null)) row.dataset.saidBelow = ''; else delete row.dataset.saidBelow; });",

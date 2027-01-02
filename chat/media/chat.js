@@ -14627,7 +14627,8 @@
     return held.map((it) => {
       const acts = ids.includes(it.messageId);
       const can = acts && sends && changeable.includes(it);
-      const one = can && (alone || changeable.length === 1);
+      /* Send now on one of several says it sends only that one ('this'), on the only one as the Claude Code panel says it ('only'). */
+      const one = can && (alone || changeable.length === 1) ? (changeable.length > 1 ? 'this' : 'only') : false;
       const all = can && changeable.length > 1 && it === changeable[changeable.length - 1];
       /* Its buttons by what they read besides the message: the one pressed, Send now, Send all now, and whether they
          wait for an answer. */
@@ -14686,7 +14687,7 @@
     acts.append(act('remove', 'trash', 'Remove from queue', 'Remove from queue'));
     /* On a Claude Code page a queued row has only Remove from queue and Send now, as in the Claude Code panel. */
     if (it.typed && AGENT !== 'Claude Code') acts.append(act('edit', 'edit', 'Edit', 'Edit'));
-    if (one) acts.append(act('send', 'arrow-up', 'Send now', answering ? 'Answer first, then send.' : `Send now, only this message. ${who} may stop what it’s doing.`, answering));
+    if (one) acts.append(act('send', 'arrow-up', 'Send now', answering ? 'Answer first, then send.' : `${one === 'this' ? 'Send now, only this message' : 'Send now'}. ${who} may stop what it’s doing.`, answering));
     if (all) acts.append(act('sendAll', sendAllGlyph, 'Send all now', answering ? 'Answer first, then send.' : `Send all now, in the order queued. ${who} may stop what it’s doing.`, answering));
     state.after(acts);
   }
