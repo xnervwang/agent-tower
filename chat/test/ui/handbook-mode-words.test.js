@@ -29,8 +29,8 @@ const section = (text, head) => {
 
 test('the OpenCode chapter names the mode under OpenCode\'s own rules as the mode menu does, and never as Claude Code\'s Bypass permissions', () => {
   const name = C.permissionModes(null, false, true).entries[0].name;
-  const part = section(doc('opencode.md'), 'Plan mode');
-  assert.ok(part.includes(`**${name}**`), `Plan mode names **${name}**`);
+  const part = section(doc('opencode.md'), 'Modes');
+  assert.ok(part.includes(`**${name}**`), `Modes names **${name}**`);
   assert.ok(!part.includes('**Bypass permissions**'), 'and not **Bypass permissions**');
 });
 

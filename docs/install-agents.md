@@ -2,7 +2,7 @@
 
 Agent Tower does not include the agents. It starts each agent's program on the machine where Agent Tower runs. In a Remote-SSH window, that's the remote machine. You can [let Agent Tower install it](#let-agent-tower-install-it) or follow the agent's section to install it yourself. If an install command fails, check the maker's install page linked in that section for the current command.
 
-After installation, start a conversation from the **New** bar in the **Conversations** sidebar ([Start a conversation](chat.md#start-a-conversation)). For Claude Code and Codex, you can sign in during your first conversation. Agent Tower checks for the program before each new conversation, so you don't need to reload the window.
+After installation, start a conversation from the **New** bar in the **Conversations** sidebar ([Start a conversation](chat.md#start-a-conversation)). For Claude Code and Codex, you can sign in during your first conversation. Agent Tower checks for the program before each new conversation, so you don't need to reload the window, unless the program is in a folder that its installer has only just added to `PATH` (see [If Agent Tower still can't find it](#if-agent-tower-still-cant-find-it)).
 
 ## Let Agent Tower install it
 

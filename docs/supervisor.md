@@ -82,7 +82,7 @@ The heading names the conversation; tick the rows you want it to manage. The fir
 
 A supervisor's own row reads `a supervisor` after its title. Its box is greyed out; hovering over it shows `This conversation is a supervisor, and a supervisor is not managed by another`.
 
-You can make an OpenCode conversation a supervisor in any [token mode](token-costs.md#choose-a-token-mode). In **Interface features**, its plugin adds nothing, not even the supervisor tools. For Claude Code, Codex or Antigravity, choose a token mode other than **Interface features**.
+You can make an OpenCode conversation a supervisor in any [token mode](token-costs.md#choose-a-token-mode). In **Interface features**, its plugin adds nothing, not even the supervisor tools. For Claude Code, Codex or Antigravity, choose a token mode other than **Interface features**; in that mode, the panel shows the message in [When the conversation in front can't be one](#when-the-conversation-in-front-cant-be-one) in place of the list.
 
 For Codex, you also need a trusted workspace with the work plan on. Codex must have loaded Agent Tower's own copy of the work plan plugin; check that there's no warning row above the plan and that this is the only copy keeping the conversation's plans. See [Codex conversations](codex.md).
 
@@ -195,7 +195,7 @@ When the process left running is not one Agent Tower runs, such as `claude` in a
 
 ## Ask a supervisor to act
 
-Ask a supervisor in its own conversation. In the table, Any means every supervisor, of any agent, that has its supervisor tools; a Claude Code or Antigravity supervisor uses `steward-relay.js`, a Codex or OpenCode one its `supervise_*` tools:
+Ask a supervisor in its own conversation, in your own words; the script and tool names below are what the supervisor calls, not something you run. In the table, Any means every supervisor, of any agent, that has its supervisor tools; a Claude Code or Antigravity supervisor uses `steward-relay.js`, a Codex or OpenCode one its `supervise_*` tools:
 
 | Request | Supervisors that can do it |
 | --- | --- |
@@ -226,7 +226,7 @@ Only the lead can send a conversation messages, rename it, close or resume it, c
 
 Before acting on a request, Agent Tower checks the supervisor conversation's own events for the call that made the request. It refuses the request if it finds no such call in the last 5 minutes. A Claude Code or Antigravity supervisor's call is read from the command it ran, so the command has to name `steward-relay.js` by its path rather than through a variable. Before the Node or Python program that runs the script, the command may set variables and use `env`, `exec`, `command`, `nice` and `timeout` with their options, and nothing else.
 
-You must have typed in the supervisor's conversation in the last 30 minutes for it to change its own list, move conversations, change a model, archive conversations or rename a conversation at your request. The latest message typed there must be yours. Agent Tower refuses the request if it typed that message on someone else's behalf within the last day, for example an answer from the **Answer** view, a message passed on from another conversation or supervisor, or a handoff, in which a conversation passes your words on to its lead because they belong elsewhere.
+You must have typed in the supervisor's conversation in the last 30 minutes for it to change its own list, move conversations, change a model, archive conversations or rename a conversation at your request. The latest message typed there must be yours. Agent Tower refuses the request if it typed that message on someone else's behalf within the last day, for example an answer from the **Answer** view, a message passed on from another conversation or supervisor, or your words that a conversation passed on to its lead because they belong elsewhere.
 
 When you ask to archive conversations, a conversation that's already in **Archived sessions** stays there, and the supervisor is told it's archived already.
 
@@ -278,6 +278,8 @@ If a window already shows the conversation, the reply to a resume request names 
 ## See when a conversation needs attention
 
 An open supervisor gets notices from a window that shows it or from the background process, whichever is handling its requests. Each notice begins `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:`.
+
+While a supervisor manages a conversation, VS Code doesn't show you the `"<title>" finished.` notification for its replies, though you're still notified when it waits for you (see [When you get no notification for a reply](notifications.md#when-you-get-no-notification-for-a-reply)).
 
 When a conversation starts waiting for your permission, your answer or your approval of its plan, its lead gets a notice at once. The lead also gets an immediate notice when Claude Code holds a message from another session for you to review, on a card over the message box that asks you to deliver or deny it (see [Claude Code's dialogs, cards and commands](claude.md#claude-codes-dialogs-cards-and-commands)).
 

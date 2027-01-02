@@ -16,7 +16,7 @@ Some commands and menu items keep the names Claude Code's panel gives them, such
 
 Until you pick an agent, the bar uses `agentTower.chat.engine`. The default, `auto`, uses the first agent whose program Agent Tower finds on your machine: Claude Code, then Codex, then Antigravity, then OpenCode. OpenCode is the fallback when Agent Tower finds none of the four programs. Setting `agentTower.chat.engine` to `claude`, `codex`, `antigravity` or `opencode` switches the bar to that agent. Switching back to `auto` keeps the current selection. The bar skips an agent you turn off in `agentTower.sessions.newConversationAgents`, and one whose program Agent Tower can't find; see [Choose which agents are offered](conversations.md#choose-which-agents-are-offered).
 
-A grey agent icon on the **New** bar means Agent Tower couldn't find that agent's program on your machine. If you try to start a conversation with that agent, a dialog says `<Agent> is not installed.` and shows the install command. **Install <Agent>** (for OpenCode, **Download OpenCode**) runs the command in a VS Code terminal named `Install <Agent>`.
+A grey agent icon on the **New** bar, the agent's letter in white on a grey square, means Agent Tower couldn't find that agent's program on your machine. If you try to start a conversation with that agent, a dialog says `<Agent> is not installed.` and shows the install command. **Install <Agent>** (for OpenCode, **Download OpenCode**) runs the command in a VS Code terminal named `Install <Agent>`.
 
 If you install it yourself, click **Installed, Check Again**. Agent Tower checks for the program again and starts the new conversation if it finds it. **How to Install** opens the agent's section of [Install the agents](install-agents.md#let-agent-tower-install-it). If the program is installed but still not found, see [If Agent Tower still can't find it](install-agents.md#if-agent-tower-still-cant-find-it).
 
@@ -430,13 +430,13 @@ If you reopen a sketch from its thumbnail and make no changes, you can close it 
 
 A chat tab shows the conversation title in bold on the left of its header and **Bookmarks** on the right. To open another conversation, use the **Conversations** sidebar; to start one, use the **Conversations** sidebar or the buttons in the editor's title bar.
 
-In the sidebar, a Claude Code, Antigravity or OpenCode page shows the same title and **Bookmarks** at the top, once the conversation has a title; the history button and **New conversation** are in the view's title bar. A Codex page in the sidebar has its own header above the log, with **Chat actions**, **Recent chats**, **Settings** and **New chat**; see [Codex](codex.md#the-header-and-reply-menu).
+In the sidebar, a Claude Code, Antigravity or OpenCode page shows the same title and **Bookmarks** at the top, once the conversation has a title; **Session History** and **New Session** (**+**) are in the view's title bar. A Codex page in the sidebar has its own header above the log, with **Chat actions**, **Recent chats**, **Settings** and **New chat**; see [Codex](codex.md#the-header-and-reply-menu).
 
 In a Codex chat tab, the header has **Chat actions** and **Settings** before **Bookmarks**. See [Codex](codex.md).
 
 #### The buttons under the message box
 
-Under the message box, **+**, **/**, the [context ring](#context-and-background-work), the [background pill](#context-and-background-work) while the conversation has started work and the model are on the left, and the information button (`ℹ`), **Focus** button, note button (`♪`, faded and struck through while chimes are off), mode and send button are on the right. The ring shows how full the context window is. Use the note button to turn on or off the sound that plays when a turn finishes or stops to wait for you. In Codex, the approval mode takes the place of the permission mode.
+Under the message box, **+**, **/**, the [context ring](#context-and-background-work), the [background pill](#context-and-background-work) while the conversation has started work and the model are on the left, and the information button (`ℹ`), [**Focus**](#tool-calls-and-thinking) button, note button (`♪`, faded and struck through while chimes are off), mode and send button are on the right. The ring shows how full the context window is. Use the note button to turn on or off the sound that plays when a turn finishes or stops to wait for you. In Codex, the approval mode takes the place of the permission mode.
 
 When the message box is narrow, the model moves to a line above the buttons, and the context ring follows it while that line has room. In Claude Code and OpenCode, the information, **Focus** and note buttons then follow one at a time. The **More actions** (**…**) menu lists buttons by name when they don't fit on either line. If the mode's name would still be cut short, the **/** button goes into that menu too.
 
@@ -580,7 +580,7 @@ If the page can't show part of a turn, that part displays `Something went wrong`
 
 #### Context and background work
 
-When Claude Code starts a turn on its own, the first line tells you what triggered it. It can be a background task that finished, a subagent that returned its report, a scheduled prompt or a message from another conversation. A scheduled prompt shows in a box headed `Scheduled task started`, or `Loop woke up` for a `/loop` wake-up, with the prompt under it. If Agent Tower can't find the prompt's text, only the `Scheduled task started` line shows.
+When Claude Code starts a turn on its own, the first line tells you what triggered it. It can be a background task that finished, a subagent that returned its report, a scheduled prompt or a message from another conversation. A prompt Claude Code scheduled with its own tools shows in a box headed `Scheduled task started`, or `Loop woke up` for a `/loop` wake-up, with the prompt under it; one from an Agent Tower [scheduled task](scheduled-tasks-runs.md#the-message-the-conversation-gets) is headed `Scheduled task "<name>"` instead. If Agent Tower can't find the prompt's text, only the `Scheduled task started` line shows.
 
 Hover over the context ring under the message box or move focus to it to see how full the context window is and how much is left before the agent automatically compacts the conversation. The box that opens at the ring closes as soon as focus moves on, and it does not open over an approval, question or plan that is waiting for your answer.
 
@@ -770,7 +770,7 @@ These settings apply to the chat pages of all four agents; for settings specific
 | `agentTower.chat.focusViewButton` | `true` | Shows the **Focus** button in the message box's toolbar; Ctrl+Alt+F works either way |
 | `agentTower.chat.viewFilter` | `true` | Shows the subagent filter in the message box's toolbar; off shows every row |
 | `agentTower.chat.conversationNavigation` | `true` | Shows the rail on the right edge that moves between your messages, and its list of them. Without it, `,` and `.` do not move between messages either |
-| `agentTower.chat.userMessageEdge` | `true` | Marks your own messages with a bar down their leading edge and a light fill in the page's colour: orange on a Claude Code page, green on a Codex page, blue on an OpenCode page |
+| `agentTower.chat.userMessageEdge` | `true` | Marks your own messages with a bar down their leading edge and a light fill in the page's colour: orange on a Claude Code page, green on a Codex page, blue on an OpenCode page, magenta on an Antigravity page |
 | `agentTower.chat.infoButton` | `true` | Shows the information button in the message box's toolbar, with the session ID, the process ID, the folder, and where the transcript is. In an OpenCode conversation it also shows the version of OpenCode running it, and **Copy all** copies every row at once |
 | `agentTower.chat.lowContextOutline` | `true` | Outlines the context ring once little of the context window is left |
 | `agentTower.chat.contextMeter` | `true` | Shows the context ring in the message box's toolbar, with its details on hover |

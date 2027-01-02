@@ -20,7 +20,7 @@ Choose **Allow** to add the entry, or **Only While VS Code Is Open** to leave it
 
 The top row of the **Scheduled tasks** view has four buttons: **New Task**, **Pause All**, **Resume All** and **Run While Closed** (**关闭时也运行** when VS Code's display language is Simplified Chinese). In a narrow view, the row can wrap onto a second line.
 
-**Run While Closed** is pressed when you allow your system to start Agent Tower's background process. If you dismiss the question, the button is not pressed. Turn the button on to add the entry, as **Allow** does, or off to remove it, as **Only While VS Code Is Open** does. The pressed button has highlighted colours and a check mark before its label.
+**Run While Closed** is for the whole machine, while each task's **Run while VS Code is closed** option says whether that task counts on it. **Run While Closed** is pressed when you allow your system to start Agent Tower's background process. If you dismiss the question, the button is not pressed. Turn the button on to add the entry, as **Allow** does, or off to remove it, as **Only While VS Code Is Open** does. The pressed button has highlighted colours and a check mark before its label.
 
 Point at **Run While Closed** to see whether it is on and how your system starts the background process, as listed in [When each system runs tasks](#when-each-system-runs-tasks). In a narrow view, the button shows an icon of a window with gears in place of its label. The check mark stays before the icon while the button is pressed. Point at the icon to see the same hover text.
 
