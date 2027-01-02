@@ -128,6 +128,8 @@ A chat tab can't run a Claude Code or Codex conversation while it's open in the 
 
 For Claude Code, the banner tells you where the conversation is open, for example: `Open in another VS Code window. This tab opens it here once it is closed there.` For Codex, the banner says `This is open in another app` and `Close it there to continue here.` To retry, click **Try again** in the banner (**Retry** for Codex) or pick the conversation again from a list or with **Open Conversation**.
 
+When your chat tab and another process have the same conversation open, you see a line at the top of the tab, above the conversation: `This conversation is open in 2 processes at once, and what is sent to it can reach any of them.` The number tells you how many processes have the conversation open. For Claude Code, this can happen if you resume the tab's conversation with `claude --resume` in a terminal or choose **Open here anyway** while `claude` still has it open in a terminal. The line has no button and stays visible for as long as the conversation's row in the **Conversations** sidebar shows the count in red, such as `· 2 processes`. It goes away when only one process has the conversation open. In the Supervisor panel, you can use [**Stop the old process**](supervisor.md#stop-the-old-process) to end one of those processes without ending the conversation.
+
 ### Chat tabs after you reopen a window
 
 When you reopen a window, VS Code restores its chat tabs only if Agent Tower was running there at the last tab save. VS Code saves tabs about once a minute and when it quits. Over Remote-SSH, a save while the connection is down drops the chat tabs.
@@ -556,7 +558,7 @@ If the agent's program quits during a turn on a Claude Code, OpenCode or Antigra
 
 **Details** shows the signal or exit code if known, as in `Details · SIGKILL`. Select **Details** to see the program's exit message, such as `OpenCode exited (SIGKILL)`. You can select **Show logs** from the box on all three pages. On a Claude Code page, **Troubleshooting** opens Claude Code's page on diagnosing problems.
 
-The box is the only sign of the interruption. No error row appears for the turn. The part of the reply the agent wrote stays visible, with no **Copy error** or **Try again** under it. The box closes when you send your next message. To close it sooner, select ×.
+Agent Tower adds a grey italic line at the end of the reply: `The reply was cut off because <agent> stopped unexpectedly.` or, if the agent hasn't shown any of its reply yet, `<agent> stopped unexpectedly before it replied.` If the program writes its own error message and exits with code 1, the line reads `The reply was cut off because the <agent> process exited with code 1.` or `The <agent> process exited with code 1 before it replied.` No error row appears for the turn. Any reply text the agent has shown stays above the grey line, with no **Copy error** or **Try again** below it. The box closes when you send your next message or select ×, but the grey line stays to show where the reply stopped.
 
 If the program writes its own error message and exits with code 1, the box says `Error: <agent> process exited with code 1.` The program's message appears below it. The box omits the prompt to continue and **Details**.
 

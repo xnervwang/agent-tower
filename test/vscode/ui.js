@@ -869,8 +869,8 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     marks: [...r.querySelectorAll('.sl-marks, .sl-procs')].map((x) => x.textContent).join(' ') })));
   /* For each row of an open section: whether each badge is whole on the row's line, left out (wrapped below the line,
      out of view) or cut; whether the count of processes is whole; whether the first mark left out is one that would
-     not fit beside the title at its narrowest; and the room left unused at the end of the line, after the title and
-     the marks on it. */
+     not fit beside the room the title keeps, about six of its letters or its whole width when shorter; and the room
+     left unused at the end of the line, after the title and the marks on it. */
   const slMarkStates = () => sl.evaluate(() => [...document.querySelectorAll('.sl-section.sl-open:not([data-key="closed"]) .sl-row')].filter((r) => r.offsetParent).map((r) => {
     const line = r.querySelector('.sl-name').getBoundingClientRect(), t = r.querySelector('.sl-title'), tb = t.getBoundingClientRect();
     const state = (m) => {
@@ -882,7 +882,9 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     const outer = (m) => m.getBoundingClientRect().width + parseFloat(getComputedStyle(m).marginLeft);
     const marks = [...r.querySelectorAll('.sl-marks > *')].map((m) => ({ m, s: state(m) }));
     const on = marks.filter((x) => x.s !== 'out'), out = marks.find((x) => x.s === 'out');
-    const min = parseFloat(getComputedStyle(t).minWidth), text = t.querySelector('.sl-title-main') || t;
+    const text = t.querySelector('.sl-title-main') || t, end = t.querySelector('.sl-title-end');
+    const words = text === t ? t.scrollWidth : text.scrollWidth + (end ? end.getBoundingClientRect().width : 0);
+    const min = Math.max(parseFloat(getComputedStyle(t).minWidth) || 0, Math.min(6 * parseFloat(getComputedStyle(t).fontSize), words));
     const p = r.querySelector('.sl-procs:not(.sl-hidden)');
     return { title: t.textContent, badges: [...r.querySelectorAll('.sl-badge')].map((b) => [b.textContent, state(b)]),
       procs: p ? { text: p.textContent, whole: p.getBoundingClientRect().width > 0 && p.scrollWidth <= p.clientWidth + 1 } : null,

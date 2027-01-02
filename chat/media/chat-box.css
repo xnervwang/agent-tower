@@ -1112,6 +1112,31 @@ body.vscode-high-contrast #log .msg.user.line-msg .user-box, body.vscode-high-co
 .held-retry {
   flex: none;
 }
+/* The line over the log while the conversation is open in more than one process at once (chat.js applyProcesses):
+   the banner's colours and spacing, a warning mark and the words, which wrap; no button. */
+.twice-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 16px 0;
+  padding: 4px 8px;
+  color: var(--vscode-inputValidation-warningForeground, var(--vscode-foreground));
+  background: var(--vscode-inputValidation-warningBackground, var(--pill));
+  border-left: 3px solid var(--vscode-inputValidation-warningBorder, var(--vscode-editorWarning-foreground));
+  border-radius: 6px;
+}
+.twice-bar[hidden] {
+  display: none;
+}
+.twice-bar > .codicon {
+  flex: none;
+  color: var(--vscode-editorWarning-foreground);
+}
+.twice-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 /* A Codex conversation that did not open: Codex's own page's red row, its title over Codex's words. */
 .held-bar.held-error {
   color: var(--vscode-inputValidation-errorForeground, var(--vscode-foreground));
