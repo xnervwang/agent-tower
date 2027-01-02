@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -78,6 +78,9 @@ const COPIED = Object.freeze([
   /* The Supervisor panel's question before it leads a conversation (src/supervisors/view.js), which keeps long text to
      what fits on the screen and opens the whole of it in a read-only tab, and the tab grouping that tab reads. */
   'src/long-dialog.js',
+  /* Undo, Redo and Select All of the right-click menu of a page's boxes, which chat/src/host/codex-settings-panel.js
+     requires. */
+  'src/edit-menu.js',
   'chat/src/host/open-content.js',
   'chat/src/host/diff-group.js',
   /* The overlap mark's icon and tip the Supervisor panel draws with the graph's (src/supervisors/view.js), and the
@@ -94,8 +97,10 @@ const COPIED = Object.freeze([
   /* What a conversation registered as its own, which the host removes with a scheduled task's temporary conversation
      (temp-delete.js). */
   'src/resources.js',
-  /* What the supervisors' relay requires to refuse a message for a temporary conversation whose tab closed. */
+  /* What the supervisors' relay requires to refuse a message for a temporary conversation whose tab closed, and the
+     words it names a conversation with no title by. */
   'src/temp-words.js',
+  'src/untitled-name.js',
   /* Whether the work plan runs in Codex, and in Antigravity, for those sources' 'supervise' (checks.js). */
   'src/codex-plan-on.js',
   'src/antigravity-plan-on.js',

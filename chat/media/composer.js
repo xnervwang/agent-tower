@@ -8,10 +8,10 @@
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
-  const api = factory(node ? () => require('./slash-match.js') : () => root.SlashMatch);
+  const api = factory(node ? () => require('./slash-match.js') : () => root.SlashMatch, node ? () => require('./edit-keys.js') : () => root.EditKeys);
   if (node) module.exports = api;
   else root.ChatComposer = api;
-}(typeof self !== 'undefined' ? self : this, (matchOf) => {
+}(typeof self !== 'undefined' ? self : this, (matchOf, editKeysOf) => {
   /* The most commands the slash menu lists for one query. */
   const COMMANDS_SHOWN = 300;
 
@@ -507,14 +507,12 @@
   }
 
   /* Whether keydown `e` is the platform's Select All: Cmd+A on a Mac (`mac`), Ctrl+A elsewhere, with no other
-     modifier. VS Code's webview sends every key on to the window, and Select All comes back from there as a select
-     all of the page's own a few milliseconds later; a key typed in that moment, as an @ typed at once into a box just
-     emptied, was selected by it and replaced by the next key. So the message box lets the browser select its words
-     and keeps this key from going further. */
+     modifier, as every box of the pages reads it (edit-keys.js selectAllKey). VS Code's webview sends every key on to
+     the window, and Select All comes back from there as a select all of the page's own a few milliseconds later; a key
+     typed in that moment, as an @ typed at once into a box just emptied, was selected by it and replaced by the next
+     key. So the message box lets the browser select its words and keeps this key from going further. */
   function selectAllKey(e, mac) {
-    if (!e || e.isComposing || e.keyCode === 229 || e.altKey || e.shiftKey) return false;
-    if (mac ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey) return false;
-    return String(e.key || '').toLowerCase() === 'a';
+    return editKeysOf().selectAllKey(e, mac);
   }
 
   /* Whether keydown `e` is the Undo that removes a Pasted text card just added, as Claude Code's panel reads it: Ctrl+Z
@@ -526,14 +524,10 @@
 
   /* What keydown `e` does to the box's own history, with VS Code's bindings: 'undo' for Cmd+Z on a Mac (`mac`) and
      Ctrl+Z elsewhere; 'redo' for the same with Shift, and for Ctrl+Y off a Mac. A Codex page (`codex`) also takes Cmd+Y
-     on a Mac for redo, as Codex's composer does. '' for any other key, and while an input method composes. */
+     on a Mac for redo, as Codex's composer does. '' for any other key, and while an input method composes. As every
+     box of the pages reads it (edit-keys.js historyKey). */
   function historyKey(e, mac, codex = false) {
-    if (!e || e.isComposing || e.keyCode === 229 || e.altKey) return '';
-    if (mac ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey) return '';
-    const k = e.keyCode === 90 ? 'z' : e.keyCode === 89 ? 'y' : String(e.key || '').toLowerCase();
-    if (k === 'z') return e.shiftKey ? 'redo' : 'undo';
-    if (k === 'y' && !e.shiftKey && (!mac || codex)) return 'redo';
-    return '';
+    return editKeysOf().historyKey(e, mac, codex);
   }
 
   /* The Pasted text cards that Undo can still take off: `marks` maps a card's id to the box's words just after the
@@ -693,8 +687,8 @@
   /* The permission modes the mode pill offers, from OpenCode's mode option ({ value, values }) or none, and whether
      edits are allowed without asking: { entries: [{ value, name, description }], value }. Build is offered twice, as
      Ask before edits (its own value) and Edit automatically (AUTO); plan and any other mode once each, with OpenCode's
-     value. With `bypass`, OpenCode runs without this extension's permission rules, so build is offered once, as Bypass
-     permissions (BYPASS). */
+     value. With `bypass`, OpenCode runs without this extension's permission rules, so build is offered once (BYPASS),
+     by the name OpenCode gives its build agent: its own rules may still ask, so it takes no Claude Code name. */
   const ASK = 'build';
   const AUTO = 'build:auto';
   const BYPASS = 'build:bypass';
@@ -703,7 +697,7 @@
     const current = modeOption && typeof modeOption.value === 'string' ? modeOption.value : '';
     const build = values.find((v) => v.value === 'build');
     const entries = bypass
-      ? [{ value: BYPASS, name: 'Bypass permissions', description: 'OpenCode\'s own permission rules apply; by default, its build agent runs tools without asking' }]
+      ? [{ value: BYPASS, name: 'Build', description: 'OpenCode\'s own permission rules apply; by default, its build agent runs tools without asking' }]
       : [
         { value: ASK, name: 'Ask before edits', description: 'Each file edit waits for your answer' },
         { value: AUTO, name: 'Edit automatically', description: 'Edits of files in this folder are allowed without asking; commands still ask' },
@@ -1297,9 +1291,10 @@
   }
 
   /* A Codex goal's status in words: on the background pill, and on the second line of its card. */
-  const GOAL_SHORT = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal blocked', usageLimited: 'goal: usage limit',
+  /* A goal Codex marks blocked is stalled, as the goal bar and Codex's own panel name it (goal-bar.js LABELS). */
+  const GOAL_SHORT = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal stalled', usageLimited: 'goal: usage limit',
     budgetLimited: 'goal: budget spent', complete: 'goal done' });
-  const GOAL_STATE = Object.freeze({ active: 'in progress', paused: 'paused', blocked: 'blocked', usageLimited: 'stopped at the usage limit',
+  const GOAL_STATE = Object.freeze({ active: 'in progress', paused: 'paused', blocked: 'stalled', usageLimited: 'stopped at the usage limit',
     budgetLimited: 'budget spent', complete: 'done' });
 
   /* An entry of the map that still runs: an ended subagent or claude --bg session does not, nor a Codex subagent whose

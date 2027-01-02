@@ -1,10 +1,10 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
- * The agent map's pill on a Codex conversation's page ("goal paused", "goal blocked"). In the narrow box, where the
+ * The agent map's pill on a Codex conversation's page ("goal paused", "goal stalled"). In the narrow box, where the
  * model's name has a line of its own over the buttons, the pill sits at the right end of a further line above the
  * model's, so that the buttons keep their room and their line stays at the box's foot as the pill comes and goes. In
  * a wider box it ends the row's left part, right before its spacer, when the row has room for it; otherwise it goes on
@@ -69,6 +69,17 @@ test('the pill\'s dot is grey when the map holds only a goal, blocked or paused'
     const map = { type: 'agentMap', shown: true, me: { title: 't', dot: 'stopped' }, goal: { status }, background: [], detached: [], runs: [], subagents: [], wakeups: [] };
     assert.equal(C.mapDot(map, 0, 0, 'Codex'), 'idle', status);
   }
-  assert.equal(C.mapSummary({ type: 'agentMap', shown: true, goal: { status: 'blocked' } }, 'Codex'), 'goal blocked');
+  assert.equal(C.mapSummary({ type: 'agentMap', shown: true, goal: { status: 'blocked' } }, 'Codex'), 'goal stalled');
   assert.equal(C.mapSummary({ type: 'agentMap', shown: true, goal: { status: 'paused' } }, 'Codex'), 'goal paused');
+});
+
+test('a goal Codex marks blocked is named in the pill and the map card by the goal bar\'s word for it, as Codex\'s own panel names it', () => {
+  const GB = require('../../media/goal-bar.js');
+  const word = GB.LABELS.blocked.split(' ').pop().toLowerCase();
+  assert.equal(word, 'stalled');
+  assert.equal(C.mapSummary({ type: 'agentMap', shown: true, goal: { status: 'blocked' } }, 'Codex'), `goal ${word}`);
+  assert.equal(C.goalMeta({ status: 'blocked', tokensUsed: 1 })[0], word);
+  for (const text of [C.mapSummary({ type: 'agentMap', shown: true, goal: { status: 'blocked' } }, 'Codex'), C.goalMeta({ status: 'blocked' })[0]]) {
+    assert.doesNotMatch(text, /blocked/, 'not the word of Codex\'s API');
+  }
 });

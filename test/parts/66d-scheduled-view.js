@@ -141,14 +141,27 @@ module.exports = async ({ eq, root }) => {
   eq(/<div class="banner warn"><b>Scheduled tasks do not run\.<\/b> Background running is off \(<code>agentTower\.chat\.runInBackground<\/code>\), and only the background process runs them\. <button data-act="openBackground">Open the Setting<\/button><\/div>/.test(banner({ background: false })),
     true, 'with background running off the whole view says that no task runs, with the setting');
   const gone = banner({ host: { state: 'gone' } });
-  eq([/The background process is not running, so no task runs and the list cannot be read\. It starts when a conversation opens\. <button data-act="retry">Try Again<\/button>/.test(gone),
-    /data-act="run" data-id="aaaaaaaaaaa1" title="Run now: The background process does not answer, so the task cannot be changed now"[^>]*disabled/.test(gone),
+  eq([/The background process is not running, so no task runs, and the list below is as it was last read\. It starts when a conversation opens\. <button data-act="retry">Try Again<\/button>/.test(gone),
+    /data-act="run" data-id="aaaaaaaaaaa1" title="Run now: The background process is not running, so the task cannot be changed now"[^>]*disabled/.test(gone),
     /<button data-act="pauseAll" disabled/.test(gone), /Morning triage/.test(gone)], [true, true, true, true],
   'with no host answering it says so; the tasks it read last stay with their buttons greyed out');
   eq([/The background conversations are stopped \(Stop Background Conversations\), so no task runs/.test(banner({ host: { state: 'stopped' } })),
     /runs an earlier build of Agent Tower, which has no scheduled tasks\. <button data-act="restartHost">Restart Background Process<\/button>/.test(banner({ host: { state: 'unsupported' } })),
     /<div class="banner bad">The scheduled tasks could not be read: disk full\. <button data-act="retry">Try Again<\/button><\/div>/.test(banner({ host: { state: 'failed', reason: 'disk full' } }))],
   [true, true, true], 'and why when it knows: the user stopped the background conversations, the host has no scheduler, the read failed');
+  /* A list read before the host went away stays shown: the banner says it is the one last read, not that none can be
+     read, and a greyed button gives the banner's reason. */
+  for (const state of ['stopped', 'gone']) {
+    const shown = banner({ host: { state } });
+    const empty = banner({ host: { state } }, null);
+    const reason = state === 'stopped' ? 'The background conversations are stopped' : 'The background process is not running';
+    eq([/Morning triage/.test(shown), /the list cannot be read/.test(shown), /the list below is as it was last read/.test(shown),
+      /the list cannot be read/.test(empty), /last read/.test(empty),
+      new RegExp(`data-act="edit" data-id="aaaaaaaaaaa1" title="Edit: ${reason}, so the task cannot be changed now"[^>]*disabled`).test(shown),
+      /does not answer/.test(shown)],
+    [true, false, true, true, false, true, false],
+    `${state}: with the tasks read before shown, the banner says they are as last read, with none read that none can be; a greyed button says the banner's reason`);
+  }
   const untrusted = banner({ trusted: false });
   eq([/This workspace is not trusted, so the tasks are shown but cannot be changed from this window\./.test(untrusted), /<button class="primary" data-act="new" disabled/.test(untrusted),
     /data-act="edit" data-id="aaaaaaaaaaa1" title="Edit: Trust this workspace to change scheduled tasks"[^>]*disabled/.test(untrusted)], [true, true, true],

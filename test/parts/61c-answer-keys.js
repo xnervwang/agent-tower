@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -55,10 +55,13 @@ module.exports = async ({ eq, root }) => {
   v.setLanguage('en');
   const html = v.html();
   const keysFile = fs.readFileSync(path.join(root, 'chat', 'media', 'enter-keys.js'), 'utf8');
+  const editFile = fs.readFileSync(path.join(root, 'chat', 'media', 'edit-keys.js'), 'utf8');
   const page = runPage(html);
-  eq([page.scripts.length, page.scripts[1] === keysFile.replace(/<\/script/gi, '<\\/script')], [2, true],
-    "the view's page embeds the chat pages' enter-keys.js after its own script, as the side bar's home page does");
+  eq([page.scripts.length, page.scripts[1] === keysFile.replace(/<\/script/gi, '<\\/script'), page.scripts[2] === editFile.replace(/<\/script/gi, '<\\/script'),
+    /^if \(window\.EditKeys\) window\.EditKeys\.install\(document, /.test(page.scripts[3])], [4, true, true, true],
+    "the view's page embeds the chat pages' enter-keys.js after its own script, as the side bar's home page does, then the pages' edit-keys.js and its install");
   eq(typeof (page.window.EnterKeys || {}).altEnterIn, 'function', 'and the page then has EnterKeys');
+  eq(typeof (page.window.EditKeys || {}).install, 'function', 'and EditKeys');
 
   page.post({ type: 'show', key: 'q1', can: true, busy: false, conversation: 'Task', row: 'Row 1', question: 'Main or hotfix?', draft: '', running: true, notRunning: '' });
   const box = page.els.text;

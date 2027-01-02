@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* What a Codex conversation's page draws as Codex's own panel does (media/codex-messages.js), over chat.css: only
@@ -485,8 +485,9 @@ body[data-look="codex"] #pinned:not(.peer) .pinned-text[data-time=""]::before {
   margin-right: 0;
 }
 /* Code in your words in the colour of the words, as Codex's panel draws it, rather than the colour VS Code gives code
-   in a web view. */
-body[data-look="codex"] .msg.user .bubble code {
+   in a web view, in the message and in its pinned copy (chat.js pinWords). */
+body[data-look="codex"] .msg.user .bubble code,
+body[data-look="codex"] #pinned .pinned-text code {
   color: inherit;
 }
 

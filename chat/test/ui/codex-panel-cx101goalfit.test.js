@@ -1,10 +1,10 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
- * The agent map's pill on a Codex page ("goal paused", "goal blocked") in the narrow box, where the model's name has a
+ * The agent map's pill on a Codex page ("goal paused", "goal stalled") in the narrow box, where the model's name has a
  * line of its own over the buttons. Once the other parts that go up to that line are there, the pill goes up last,
  * to the line's right end, if the line still has room for the whole pill. The row then keeps two lines, as Codex's
  * composer footer keeps its pill on a line with its other parts (media/composer-fit.js marks #tools data-map-up,
@@ -48,7 +48,7 @@ function pillBlock() {
 const PILL = '#background:not([hidden]):not(.solo)';
 
 test('the pill goes up only where the model\'s line has room for all of it', () => {
-  /* As a window reads the row with "GPT Test Medium" and "goal blocked" (90px with its margins, 2px between parts):
+  /* As a window reads the row with "GPT Test Medium" and "goal stalled" (90px with its margins, 2px between parts):
      the model's line 289px inside the row on a page 346 pixels wide, with the name and IDE context's icon (about 142px);
      326px on one 393 wide, IDE context with its words (about 210px); 205px on one 262 wide, the context ring gone up too
      (about 182px). */

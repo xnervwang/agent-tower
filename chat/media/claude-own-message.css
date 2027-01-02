@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* Your message on every agent's page, as the Claude Code panel's new look draws it: its box, a long one folded and
@@ -215,16 +215,19 @@ body:not(.vscode-high-contrast)[data-agent] .msg.user .fold-less {
 /* Code in your message in the strong ink, at nine tenths of the words' size with 3px either side, on the text colour
    at 7% in a light theme; a high contrast theme gives it the theme's own colours for code in text, which a light one
    draws white on dark blue. A Codex page keeps the code in its words' colour, as Codex's own page draws it
-   (codex-messages.css). */
-body[data-look="panel"] .msg.user .bubble code {
+   (codex-messages.css). Its pinned copy draws it the same (chat.js pinWords). */
+body[data-look="panel"] .msg.user .bubble code,
+body[data-look="panel"] #pinned .pinned-text code {
   font-size: 0.9em;
   padding: 1px 3px;
   color: var(--at-ink-strong);
 }
-body.vscode-light[data-look="panel"] .msg.user .bubble code {
+body.vscode-light[data-look="panel"] .msg.user .bubble code,
+body.vscode-light[data-look="panel"] #pinned .pinned-text code {
   background: color-mix(in srgb, var(--vscode-foreground) 7%, transparent);
 }
-body.vscode-high-contrast[data-look="panel"] .msg.user .bubble code {
+body.vscode-high-contrast[data-look="panel"] .msg.user .bubble code,
+body.vscode-high-contrast[data-look="panel"] #pinned .pinned-text code {
   color: var(--vscode-textPreformat-foreground, var(--at-ink-strong));
   background: var(--vscode-textPreformat-background, transparent);
 }

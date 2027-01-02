@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -50,6 +50,8 @@ const crypto = require('crypto');
 const brand = require('../brand');
 const longDialog = require('../../../src/long-dialog');
 const { pageUri } = require('../../../src/page-mark');
+/* Undo, Redo and Select All in the right-click menu of the page's boxes (media/edit-keys.js). */
+const editMenu = require('../../../src/edit-menu');
 const { HOOK_LAYERS } = require('../../media/codex-settings');
 
 const VIEW_TYPE = 'agentTower.codexSettings';
@@ -640,6 +642,7 @@ function createCodexSettings(deps) {
 <body data-look="codex">
 <nav id="nav" aria-label="Settings"></nav>
 <main id="main"></main>
+<script nonce="${nonce}" src="${media('edit-keys.js')}"></script>
 <script nonce="${nonce}" src="${media('codex-settings.js')}"></script>
 </body>
 </html>`;
@@ -671,6 +674,8 @@ function createCodexSettings(deps) {
       });
       panel.iconPath = new vscode.ThemeIcon('settings-gear');
       panel.webview.html = html(panel.webview);
+      const menu = editMenu.watch(panel.webview);
+      panel.onDidDispose(() => menu.dispose());
       panel.webview.onDidReceiveMessage((msg) => onMessage(msg).catch((err) => log(`Codex Settings: ${messageOf(err)}`)));
       /* General shows this extension's settings: a change made in VS Code's Settings shows here too. */
       const watch = vscode.workspace && typeof vscode.workspace.onDidChangeConfiguration === 'function'

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -16,6 +16,10 @@
  */
 (function () {
   const UNTITLED = 'Untitled';
+  /* The box's editing keys and right-click menu, as every box of the page has them (media/edit-keys.js, which the page
+     loads after this file). */
+  const edit = () => window.EditKeys || null;
+  const MAC = /Mac/.test(navigator.platform || '');
 
   function create({ head, rename }) {
     if (!head || !head.classList || !head.classList.contains('cc-head')) return null;
@@ -61,10 +65,12 @@
       box.addEventListener('keydown', (e) => {
         /* A key that ends an input method's word is the method's. */
         if (e.isComposing || e.keyCode === 229) return;
-        e.stopPropagation();
+        /* The page's keys are not the box's; the editing keys go on, to EditKeys and to VS Code. */
+        if (!(edit() && edit().goesOn(e, MAC))) e.stopPropagation();
         if (e.key === 'Enter') { e.preventDefault(); box.blur(); } else if (e.key === 'Escape') { e.preventDefault(); keep = false; box.blur(); }
       });
-      box.addEventListener('blur', () => close(keep));
+      /* The box stays open while its own right-click menu has the keyboard (EditKeys.menuHolds). */
+      box.addEventListener('blur', () => { if (!(edit() && edit().menuHolds(box))) close(keep); });
       group.classList.add('editing');
       if (width) group.style.width = `${width}px`;
       button.replaceWith(box);

@@ -138,7 +138,7 @@ Agent Tower also restarts OpenCode when a turn fails because OpenCode lost the c
 
 ## Plan mode
 
-Choose a mode under the message box: **Bypass permissions** or **Plan**. With `agentTower.chat.opencode.askPermissions` on (see [Settings](#settings)), **Ask before edits** and **Edit automatically** take the place of **Bypass permissions**. In **Plan**, OpenCode reads the code and plans the work without changing files.
+Choose a mode under the message box: **Build** or **Plan**. In **Build**, OpenCode asks before using a tool when the permission rules in your configuration say to. When `agentTower.chat.opencode.askPermissions` is on (see [Settings](#settings)), **Ask before edits** and **Edit automatically** replace **Build**. In **Plan**, OpenCode reads the code and plans the work without changing files.
 
 When a **Plan** turn ends with a reply, `Implement this plan?` appears above the message box with **Yes** and **No**. You won't see it after a turn you stopped or one that ended in an error.
 
@@ -211,7 +211,7 @@ Notices are available in the **All features** [token mode](token-costs.md#choose
 
 On an OpenCode chat page, you can find permission rules, MCP servers, skills and instructions in the same places as on a Claude Code page. Type `/` to find **MCP servers**, **Instructions** and **Permissions** under **Customize** and `/skills` with the other commands. Each one opens in VS Code's quick pick at the top of the window and reads what OpenCode keeps for the conversation's folder at that moment. **Permissions**, **MCP servers** and `/skills` need OpenCode 2.0.29 or later; with an earlier OpenCode 2 they say so.
 
-- **Permissions** (`/permissions`) lists the rules you saved with **Allow in this project** for the folder's project. The title shows the project name. Folders outside a Git repository share one set of rules. Select a rule's trash button and confirm to remove it. OpenCode then asks again before doing that, in conversations that are already open too.
+- **Permissions** (`/permissions`) lists the rules you saved with **Allow in this project** for the folder's project. The title shows the project's folder. Folders outside a Git repository share one set of rules. Select a rule's trash button and confirm to remove it. OpenCode then asks again before doing that, in conversations that are already open too.
 - **MCP servers** (`/mcp`) lists the servers configured for the folder in OpenCode. For each server, you can see its command or URL and the configuration file that defines it. Select a server to open that file. The list doesn't show whether a server is connected, because each conversation connects its servers itself. **Add server…** asks for a name, whether to keep the server in the folder's configuration file or in OpenCode's global one, and a command or a URL, then runs `opencode mcp add`.
 - `/skills` lists the skills OpenCode finds for the folder, grouped by where they come from. Select one to open its `SKILL.md`.
 - **Instructions** (`/instructions`) lists the instruction files OpenCode reads for the folder: the folder's `AGENTS.md`, the ones in the folders above it, and the global one in OpenCode's configuration folder. In a folder without an `AGENTS.md`, OpenCode 2.3.1 or later and OpenCode 1 read its `CLAUDE.md`, so that is the file listed; without a global `AGENTS.md`, they read `~/.claude/CLAUDE.md`. Select a file to open it. A file that doesn't exist yet opens in a new editor tab, and isn't created until you save it.

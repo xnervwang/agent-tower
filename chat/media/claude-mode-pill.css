@@ -1,10 +1,10 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* On a Claude Code or OpenCode page, the mode button at the end of the row under the message box, and on a Claude Code
    page the send and stop buttons after it while permissions are bypassed, as the Claude Code panel's new look draws
-   them. An OpenCode page's Bypass permissions, its build mode under OpenCode's own rules, keeps the page's own colours
+   them. An OpenCode page's Build under OpenCode's own rules (build:bypass) keeps the page's own colours
    (claude-chat.css --box-mode). After chat.css, claude-composer-footer.css and claude-plan-states.css, whose rules for
    these parts it replaces; a Codex page keeps Codex's (codex-chrome.css). */
 

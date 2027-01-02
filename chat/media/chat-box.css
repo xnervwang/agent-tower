@@ -701,7 +701,9 @@ details .code > .code-lang {
 details .code:has(> .code-lang) > pre {
   padding-top: 8px;
 }
-.msg.user .bubble code {
+/* Code in your words, in your message and in its pinned copy (chat.js pinWords). */
+.msg.user .bubble code,
+#pinned .pinned-text code {
   font-family: var(--mono);
   font-size: .92em;
   padding: 1px 4px;

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -30,6 +30,7 @@ const oldExtensions = require('./old-extensions');
 const switchover = require('./switchover');
 const sessionHistory = require('./session-history');
 const systemNotices = require('./system-notices');
+const editMenu = require('./edit-menu');
 
 const FAMILY = 'agent-tower';
 /*
@@ -62,6 +63,7 @@ const COMMANDS = ['refreshWorkPlan', 'openWorkPlanFile', 'showWorkPlanDetail', '
   'openConversation', 'showBrief', 'goToConversation', 'showStatus', 'restoreWebviewRequestLimit', 'chooseTokenMode', 'openAttention',
   'showAttention', 'showWorkPlanOf', 'answerQuestionOf', 'writeAboutRow', 'archiveClosedRows', 'searchSessions', 'filterSessions', 'newSessionGroup', 'newSession',
   'reopenClosedConversation', 'findConversation', 'newTemporaryConversation', 'openSettings', 'newScheduledTask', 'showScheduledTasks',
+  'editUndo', 'editRedo', 'editSelectAll',
   'pauseAllScheduledTasks', 'openDependencyGraph', 'openGlobalConversations', 'nextConversation', 'previousConversation'];
 
 /* The interface returned when start() threw: present, so a dependent extension can tell why it was not taken. */
@@ -971,6 +973,8 @@ function start(context, log, opts = {}) {
     if (name === 'showStatus') return status();
     if (name === 'restoreWebviewRequestLimit') return limit ? limit.putBack() : undefined;
     if (name === 'chooseTokenMode') return choice ? choice.choose() : undefined;
+    /* Undo, Redo and Select All of the right-click menu of a box on the pages, for the box it opened on. */
+    if (Object.prototype.hasOwnProperty.call(editMenu.COMMANDS, name)) return editMenu.run(name);
     /* The Settings editor showing this extension's settings, the chat pages' among them. */
     if (name === 'openSettings') return vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${PACKAGE.publisher}.${PACKAGE.name}`);
     const fn = views && views.commands[name];

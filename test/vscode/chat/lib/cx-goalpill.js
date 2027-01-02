@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -281,7 +281,8 @@ async function run(t) {
     for (const status of ['paused', 'blocked']) {
       await chat.fill('#input', `goal ${status}`);
       await chat.press('#input', 'Enter');
-      const word = `goal ${status}`;
+      /* Codex's blocked goal is stalled on the pill, as on the goal bar and Codex's own panel. */
+      const word = status === 'blocked' ? 'goal stalled' : `goal ${status}`;
       const up = await until(() => chat.evaluate((wd) => {
         const bg = document.getElementById('background');
         return bg && !bg.hidden && !bg.classList.contains('solo') && bg.querySelector('summary').textContent === wd && document.body.dataset.status === 'idle' ? true : null;
@@ -314,7 +315,7 @@ async function run(t) {
     await chat.evaluate(widen, 440);
     await page.mouse.move(2, 450);
     await shot('cxgp1-goal-blocked-440', { features: ['codex goal pill'], part: EDITOR,
-      expect: 'A Codex conversation tab whose goal bar over the message box says the goal is blocked; the page is 440px wide, at the tab\'s left edge. Inside the message box, under its field, two lines: the first holds +, /, the model\'s full name, IDE context with its words in full, then at the right the approval mode as its hand icon alone and the send button; the second holds the information, Focus view and sound buttons at its left, then right after them the round context ring with the share in use after it, such as "0%", and the "goal blocked" pill, its dot grey, no wide gap between them. No word is cut short and nothing runs past the box.' });
+      expect: 'A Codex conversation tab whose goal bar over the message box says Goal stalled; the page is 440px wide, at the tab\'s left edge. Inside the message box, under its field, two lines: the first holds +, /, the model\'s full name, IDE context with its words in full, then at the right the approval mode as its hand icon alone and the send button; the second holds the information, Focus view and sound buttons at its left, then right after them the round context ring with the share in use after it, such as "0%", and the "goal stalled" pill, its dot grey, no wide gap between them. No word is cut short and nothing runs past the box.' });
     await chat.evaluate(widen, 0);
     /* Work locally depends on the window's width, which its rule reads: the conversation's editor group is made as wide
        as each page, with an empty group beside it. */

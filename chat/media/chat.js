@@ -4039,6 +4039,12 @@
   let chordSecond = false;
   const chords = EK.chordWatch();
   document.addEventListener('keydown', (e) => { chordSecond = chords(e); }, true);
+  /* Select All, Undo and Redo in every box of the page but the message box, whose own keydown takes them, and the
+     right-click menu of every box, as VS Code's own boxes have them (media/edit-keys.js). Undo picked from the message
+     box's menu takes off a Pasted text card just added first, as its key does (undoPaste). */
+  const EDIT = window.EditKeys;
+  const EDIT_MAC = /Mac/.test(navigator.platform || '');
+  if (EDIT) EDIT.install(document, { mac: EDIT_MAC, codex: () => LOOK === 'codex', post: (m) => api.postMessage(m), own: (field, action) => field === input && action === 'undo' && undoPaste() });
   const P = window.ChatPage;
   const O = window.ChatOwn;
   const A = window.ChatAsks;
@@ -4875,8 +4881,8 @@
      shows their section, and a card over the message box for each a model made or changed (scheduled-tasks.js). */
   /* The name this page's mode menu gives mode option value `value`, for the permission mode a scheduled task keeps
      (src/schedules/permission.js optionOf), '' for none: Claude Code's in the panel's words; 'unasked', which only an
-     OpenCode task's gives, for OpenCode's prompts off, as the menu's Bypass permissions, which it lists only while they
-     are off; another agent's as its menu lists them. */
+     OpenCode task's gives, for OpenCode's prompts off, as the menu's Build under OpenCode's own rules, which it lists only
+     while they are off; another agent's as its menu lists them. */
   const modeName = (value) => {
     if (AGENT === 'Claude Code') { const m = C.claudeModes([{ value }])[0]; return (m && m.name) || ''; }
     if (value === 'unasked') return C.permissionModes(null, false, true).entries[0].name;
@@ -9330,7 +9336,8 @@
       save.addEventListener('click', go);
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) close(); });
       area.addEventListener('keydown', (e) => {
-        e.stopPropagation();
+        /* The page's keys are not the box's; the editing keys go on, to EditKeys and to VS Code. */
+        if (!(EDIT && EDIT.goesOn(e, EDIT_MAC, LOOK === 'codex'))) e.stopPropagation();
         if (e.key === 'Escape') { e.preventDefault(); close(); }
         else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); go(); }
       });
@@ -12134,7 +12141,8 @@
     cancel.addEventListener('click', (e) => { e.stopPropagation(); close(); });
     send.addEventListener('click', (e) => { e.stopPropagation(); go(); });
     area.addEventListener('keydown', (e) => {
-      e.stopPropagation();
+      /* The page's keys are not the box's; the editing keys go on, to EditKeys and to VS Code. */
+      if (!(EDIT && EDIT.goesOn(e, EDIT_MAC, LOOK === 'codex'))) e.stopPropagation();
       /* Alt+Enter (Option+Enter on a Mac) starts a new line, as in the editor Codex's page edits a message in. */
       if (EK.altEnterIn(e, area, document)) return;
       if (e.key === 'Escape') { e.preventDefault(); close(); }
@@ -13691,6 +13699,25 @@
     if (pinFrame) return;
     pinFrame = requestAnimationFrame(() => { pinFrame = 0; updatePin(); });
   }
+  /* The pin's words for user entry `entry`, drawn as its row draws them (fill, userWords): a supervisor's own sentences
+     marked, code in backquotes as code, a slash command's name in the command font, a file named with an @ as its
+     chip, as the Claude Code panel's pinned message is the message itself. They are a copy of the row's words, made
+     again only once the pin shows another message or the row's words have been drawn again, so a scroll step writes
+     nothing. Nothing in the copy takes the keyboard's focus or has a tip of its own: a click anywhere on the pin goes
+     back to the message. A Codex page's wake-up badge, which heads the row's words there, stays with the row. */
+  let pinCopied = null;
+  function pinWords(entry) {
+    const body = entry.body || null;
+    const from = { body, first: body && body.firstChild, last: body && body.lastChild, n: body ? body.childNodes.length : 0, text: entry.item.text };
+    const was = pinCopied;
+    if (was && was.body === from.body && was.first === from.first && was.last === from.last && was.n === from.n && was.text === from.text) return;
+    pinCopied = from;
+    if (!body) { pinText.textContent = String(entry.item.text || ''); return; }
+    const copy = body.cloneNode(true);
+    for (const n of copy.querySelectorAll('.wake-badge')) n.remove();
+    for (const n of copy.querySelectorAll('[tabindex], [role], [title]')) { n.removeAttribute('tabindex'); n.removeAttribute('role'); n.removeAttribute('title'); }
+    pinText.replaceChildren(...copy.childNodes);
+  }
   /* The pin placed now, in the frame the log moved in, as the Claude Code panel's sticky message moves with its rows:
      when the message box grows or shrinks and the log, following its end, moves with it in the same frame. */
   function placePinNow() {
@@ -13724,7 +13751,7 @@
     const fill = (e) => {
       const at = stamp(e.item.at);
       if (pinTime.textContent !== at) pinTime.textContent = at;
-      if (pinText.textContent !== e.item.text) pinText.textContent = e.item.text;
+      pinWords(e);
       /* A Claude Code or OpenCode page writes the time in the words' first line, which wrap under it (chat.css). */
       if (pinText.dataset.time !== at) pinText.dataset.time = at;
       pinEl.classList.toggle('open', pinOpen && e.item.id === pinnedId);
@@ -15136,7 +15163,10 @@
     + 'in its own process and writes its output wherever the command that started it sent it. Stop ends one, and what it runs, with SIGTERM.';
   const BG_NOTE = 'Sessions this conversation started with claude --bg. Each runs in its own process; click one for its result and the '
     + 'commands that reach it from a terminal. Stop ends one that still runs, with claude stop, which keeps its conversation.';
-  const SCHEDULED_NOTE = 'The interval is a floor on the wait, not a timetable: the prompt is delivered at the first idle moment after it comes '
+  /* Claude Code's own scheduled prompts, which the Scheduled tasks view does not list: said so, as they sit over the
+     section of Agent Tower's scheduled tasks. */
+  const SCHEDULED_NOTE = 'Prompts Claude Code scheduled for this conversation itself, with its cron tools or /loop; the Scheduled tasks view '
+    + 'does not list them. The interval is a floor on the wait, not a timetable: the prompt is delivered at the first idle moment after it comes '
     + 'due, so a conversation that stays busy pushes it back indefinitely. Click one to read it.';
   const SUB_REPORT_NOTE = 'Click to read its report.';
   const WORKER_STATE = { busy: 'running', shell: 'running a command', idle: 'idle' };

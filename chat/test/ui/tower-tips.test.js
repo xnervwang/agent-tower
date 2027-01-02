@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -167,6 +167,40 @@ test('each tip links to a heading that is in the handbook', () => {
   }
 });
 
+/* The titles of the Conversations sidebar's row and group menus (src/session-list.js menuItems) that no menu of VS Code
+   has (package.json's contributes.menus, the command palette left out): a tip that names one has to say where it is. */
+function sidebarOnlyItems() {
+  const src = fs.readFileSync(path.join(ROOT, '..', 'src', 'session-list.js'), 'utf8');
+  const at = src.indexOf('function menuItems()');
+  assert.ok(at >= 0, 'session-list.js has menuItems()');
+  const body = src.slice(at, src.indexOf('\n  }\n', at));
+  const titles = [...body.matchAll(/\btitle: '([^']+)'/g)].map((m) => m[1]);
+  assert.ok(titles.includes('Stop...'), 'the row menu has Stop...');
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
+  const nls = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.nls.json'), 'utf8'));
+  const titleOf = new Map(pkg.contributes.commands.map((c) => [c.command, String(c.title || '').replace(/^%(.+)%$/, (_, k) => nls[k] || '')]));
+  const inMenus = new Set(Object.entries(pkg.contributes.menus).filter(([m]) => m !== 'commandPalette')
+    .flatMap(([, items]) => items.map((i) => titleOf.get(i.command)).filter(Boolean)));
+  return titles.filter((x) => !inMenus.has(x));
+}
+
+test('a tip that names an item only the Conversations sidebar\'s menus have says it is in the Conversations sidebar', () => {
+  const only = sidebarOnlyItems();
+  assert.ok(only.includes('Stop...'), 'Stop... is in no menu of VS Code');
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const named = [];
+  for (const t of TT.TIPS) {
+    for (const lang of TT.LANGS) {
+      const words = plain(t, lang);
+      const item = only.find((x) => new RegExp(`(^|[^A-Za-z])${esc(x)}(?![A-Za-z])`).test(words));
+      if (!item) continue;
+      named.push(`${t.id} ${lang}`);
+      assert.match(words, /\bConversations\b/, `${t.id} ${lang} names ${item} but not the Conversations sidebar it is in: "${words}"`);
+    }
+  }
+  assert.ok(named.includes('stop en') && named.includes('stop zh') && named.includes('stop zh-tw'), `the stop tip names Stop... in each language: ${named.join(', ')}`);
+});
+
 test('a tip\'s features are those the host knows how to check', () => {
   const known = new Set(Object.keys(tipHost.NEEDS));
   for (const t of TT.TIPS) for (const n of t.needs) assert.ok(known.has(n), `${t.id} needs ${n}`);
@@ -253,7 +287,8 @@ test('paint draws the day\'s tip with its key caps and its link, and gives the l
   assert.ok(stopped, 'the page does not follow the link itself');
   assert.deepEqual(opened, [`${BASE}chat.md#finding-your-way-in-a-conversation`]);
   TT.paint({ p, doc, info: { ...info, lang: 'zh' }, now: day('pin') });
-  assert.equal(p.textContent, '把对话 Pin 住，它就不会被自动归档或删除。 了解更多');
+  assert.equal(p.textContent, `${plain(TT.TIPS.find((t) => t.id === 'pin'), 'zh')} 了解更多`);
+  assert.match(p.textContent, /[\u4e00-\u9fff]/, 'the Simplified Chinese words');
   TT.paint({ p, doc, info: { ...info, docs: '' }, now: day('pin') });
   assert.equal(p.children.filter((c) => c.tagName === 'A').length, 0, 'no link without the handbook\'s address');
   assert.equal(TT.paint({ p, doc, info: { ...info, on: false }, now: day('pin') }), false);

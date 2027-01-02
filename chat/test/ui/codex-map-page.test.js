@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -29,7 +29,7 @@ test("the pill counts codex exec runs and timers after the other work, and ends 
   assert.equal(C.mapSummary(map({ subagents: [{}], detached: [{}], background: [{}], codexExec: [{}], wakeups: [wake()], goal: goal({ status: 'paused' }) })),
     '1 subagent · 1 detached · 1 command · 1 codex exec · 1 timer · goal paused');
   assert.deepEqual(Object.keys(C.GOAL_SHORT).map((s) => C.mapSummary(map({ goal: goal({ status: s }) }))),
-    ['goal', 'goal paused', 'goal blocked', 'goal: usage limit', 'goal: budget spent', 'goal done']);
+    ['goal', 'goal paused', 'goal stalled', 'goal: usage limit', 'goal: budget spent', 'goal done']);
   assert.equal(C.mapSummary(map({ goal: goal({ status: 'brandNew' }) })), 'goal', 'a status Codex adds later');
   assert.equal(C.mapSummary(map({ subagents: [{}], background: [{}, {}] })), '1 subagent · 2 commands', "OpenCode's map reads as before");
 });
@@ -50,7 +50,7 @@ test("the second lines of the goal's and the wake-up's cards", () => {
   assert.deepEqual(C.goalMeta(goal()), ['in progress', '12,345 of 50,000 tokens']);
   assert.deepEqual(C.goalMeta(goal({ status: 'budgetLimited', tokenBudget: 0, tokensUsed: 7 })), ['budget spent', '7 tokens, no budget']);
   assert.deepEqual(Object.keys(C.GOAL_STATE).map((s) => C.goalMeta(goal({ status: s }))[0]),
-    ['in progress', 'paused', 'blocked', 'stopped at the usage limit', 'budget spent', 'done']);
+    ['in progress', 'paused', 'stalled', 'stopped at the usage limit', 'budget spent', 'done']);
   assert.deepEqual(C.goalMeta(null), ['goal', '0 tokens, no budget']);
   const stamp = (ms) => `t${ms}`;
   assert.deepEqual(C.wakeupMeta(wake(), stamp), ['every 10 min', 'next t1000', 'until t2000']);

@@ -441,8 +441,12 @@ const ACTS = { run: 'Run now', pause: 'Pause', resume: 'Resume', edit: 'Edit', r
 /* The buttons under a task that waits for approval, as words. */
 const DECIDE = { approve: 'Approve…', reject: 'Reject' };
 
+/* Why nothing can be changed or read while the host does not answer, as the view's banner says it (banners()): the user
+   stopped the background conversations, no host runs, or it does not answer. */
+const HOST_WHY = Object.freeze({ stopped: 'The background conversations are stopped', gone: 'The background process is not running' });
+const hostWhy = (m) => HOST_WHY[m.host.state] || 'The background process does not answer';
 const lockWhy = (m) => (!m.trusted ? 'Trust this workspace to change scheduled tasks'
-  : m.host.state === 'ok' ? '' : 'The background process does not answer, so the task cannot be changed now');
+  : m.host.state === 'ok' ? '' : `${hostWhy(m)}, so the task cannot be changed now`);
 /* Why Run now or Pause cannot be used on a task whose state is `status` (schedules state.status, paused for `reason`),
    when nothing else stops it: one paused by the scheduler is resumed first, and one that ended does not run again. */
 function offOf(status, reason) {
@@ -464,11 +468,13 @@ function banners(m) {
       + 'and only the background process runs them. <button data-act="openBackground">Open the Setting</button></div>');
   }
   const h = m.host;
+  /* The tasks read before the host went away stay shown (window.js keeps its last list), and the banner says so. */
+  const list = m.loaded ? 'no task runs, and the list below is as it was last read' : 'no task runs and the list cannot be read';
   if (h.state === 'stopped') {
-    out.push('<div class="banner warn">The background conversations are stopped (Stop Background Conversations), so no task runs and the list cannot be read. '
+    out.push(`<div class="banner warn">The background conversations are stopped (Stop Background Conversations), so ${list}. `
       + 'The background process starts again when you open a conversation.</div>');
   } else if (h.state === 'gone') {
-    out.push('<div class="banner warn">The background process is not running, so no task runs and the list cannot be read. It starts when a conversation opens. '
+    out.push(`<div class="banner warn">The background process is not running, so ${list}. It starts when a conversation opens. `
       + '<button data-act="retry">Try Again</button></div>');
   } else if (h.state === 'unsupported') {
     out.push('<div class="banner warn">The background process runs an earlier build of Agent Tower, which has no scheduled tasks. '
@@ -499,7 +505,7 @@ const PAUSE_COMMAND = 'Pause: a command already running goes on until it ends; S
 /* Pause All, at once with no question, as a task's Pause is; its hover text says how a task it paused runs again. */
 const PAUSE_ALL = 'Pause every active task. Resume each on its row to run it again.';
 /* Why Show All Runs cannot be used: only while no host answers, as it changes nothing. */
-const HISTORY_OFF = 'The background process does not answer, so the runs cannot be read now';
+const historyOff = (m) => `${hostWhy(m)}, so the runs cannot be read now`;
 
 function row(m, r) {
   const why = lockWhy(m) || r.readOnly;
@@ -507,7 +513,7 @@ function row(m, r) {
     const on = r.can[act];
     /* Pause leaves a command that runs now to end by itself, which its hover text says. */
     const title = on ? (act === 'pause' && r.command ? PAUSE_COMMAND : ACTS[act])
-      : `${ACTS[act]}: ${(act === 'history' ? HISTORY_OFF : why) || (r.off && r.off[act]) || 'not for this task now'}`;
+      : `${ACTS[act]}: ${(act === 'history' ? historyOff(m) : why) || (r.off && r.off[act]) || 'not for this task now'}`;
     return `<button class="icon" data-act="${act}" data-id="${esc(r.id)}" title="${esc(title)}" aria-label="${esc(title)}"${on ? '' : ' disabled'}>${icon(act)}</button>`;
   };
   const acts = [btn('run'), ...(r.can.stop ? [btn('stop')] : []), r.can.resume ? btn('resume') : btn('pause'), btn('history'),

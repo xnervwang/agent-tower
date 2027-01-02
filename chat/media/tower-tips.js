@@ -125,9 +125,9 @@
       zh: ['点 New in sidebar，在侧栏开对话，和编辑器并排。'],
       'zh-tw': ['點 New in sidebar，在側欄開對話，和編輯器並排。'] }),
     tip('pin', 'organize-conversations.md#pin-a-conversation', [], {
-      en: ['Pin a conversation to keep it from being archived on its own.'],
-      zh: ['把对话 Pin 住，它就不会被自动归档或删除。'],
-      'zh-tw': ['把對話 Pin 住，它就不會被自動封存或刪除。'] }),
+      en: ['Pin a row in Conversations so it is not archived on its own.'],
+      zh: ['在 Conversations 侧栏把对话 Pin 住，它就不会被自动归档或删除。'],
+      'zh-tw': ['在 Conversations 側欄把對話 Pin 住，它就不會被自動封存或刪除。'] }),
     tip('messages', 'messages.md#how-a-message-arrives', ['workPlan'], {
       en: ['A conversation can message another: just ask it to.'],
       zh: ['对话之间能互发消息：让一个对话去告诉另一个。'],
@@ -165,9 +165,9 @@
       zh: ['在 New 栏选 Antigravity，就能和 Google 的 agent 对话。'],
       'zh-tw': ['在 New 列選 Antigravity，就能和 Google 的 agent 對話。'] }),
     tip('antigravity-delete', 'antigravity.md#delete-an-antigravity-conversation', ['antigravityOffered'], {
-      en: ['From agy 1.5.19, Delete... removes Antigravity conversations.'],
-      zh: ['agy 1.5.19 起，Delete... 能删除 Antigravity 对话。'],
-      'zh-tw': ['agy 1.5.19 起，Delete... 能刪除 Antigravity 對話。'] }),
+      en: ['From agy 1.5.19, Conversations can Delete... Antigravity ones.'],
+      zh: ['agy 1.5.19 起，在 Conversations 侧栏用 Delete... 删 Antigravity 对话。'],
+      'zh-tw': ['agy 1.5.19 起，在 Conversations 側欄用 Delete... 刪 Antigravity 對話。'] }),
     tip('antigravity-usage', 'antigravity.md#account-and-usage', ['antigravityOffered'], {
       en: ['Account & usage shows Antigravity\'s quota from agy 1.5.22.'],
       zh: ['agy 1.5.22 起，可以在 Account & usage 里看到 Antigravity 的剩余额度。'],
@@ -273,9 +273,9 @@
       zh: ['主管能在没有窗口打开的文件夹里开新对话，在后台跑。'],
       'zh-tw': ['主管能在沒有視窗開著的資料夾裡開新對話，在背景執行。'] }),
     tip('stop', 'organize-conversations.md#stop-a-conversation', [], {
-      en: ['Right-click a running conversation, then Stop..., to end it.'],
-      zh: ['右键正在跑的对话选 Stop...，停掉这一轮和它的后台命令。'],
-      'zh-tw': ['在執行中的對話右鍵選 Stop...，停止這一輪和它的背景指令。'] }),
+      en: ['In the Conversations sidebar, right-click a running row, then Stop...'],
+      zh: ['在 Conversations 侧栏右键正在跑的对话，选 Stop... 停掉它。'],
+      'zh-tw': ['在 Conversations 側欄右鍵執行中的對話，選 Stop... 停止它。'] }),
     tip('archive-rows', 'work-plan.md#archive-closed-rows', ['workPlan'], {
       en: ['The Work plan\'s archive button moves closed rows out now.'],
       zh: ['工作计划视图标题栏的归档按钮，马上把已关闭的行移出计划。'],

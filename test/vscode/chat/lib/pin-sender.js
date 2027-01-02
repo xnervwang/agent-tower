@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -27,6 +27,9 @@
  *   PS6 open     a click on the name in the copy brings Release desk's tab to the front, as a click on the row's name
  *                does; and on the supervisor's name in the copy of the supervisor's message, the same as a click on
  *                the row's
+ *   PS7 words    the copy draws the words as the row does (chat.js pinWords): in the supervisor's message the sentence
+ *                the supervisor added of its own is marked, in the row's fill; in your first message the code in
+ *                backquotes is code, in the row's font and fill, with no backquote left
  *
  * Pictures of the pinned copy of Release desk's message in Dark Modern on each page, and in Light Modern on the
  * Claude Code page. The theme is put back and the tabs closed.
@@ -47,7 +50,13 @@ const LIGHT = 'Default Light Modern';
 const DESK = 'Release desk';
 const PEER = 'The release notes are drafted and the changelog is merged. Read the upgrade section before the review, since it changes how the old settings are carried over, and say whether the examples still match the screens. The rest can wait until tomorrow.';
 const HANDED = 'Sign off the build before 6 pm; the soak has been green for three hours.';
-const RELAYED = 'Run the nightly suite again before you merge.';
+/* The supervisor's message: your words, then a sentence of the supervisor's own, which its row marks (chat.js
+   supervisorParts). */
+const RELAYED = "Run the nightly suite again before you merge. Post the pass count in the thread (the supervisor's arrangement)";
+const SUP_OWN = "Post the pass count in the thread (the supervisor's arrangement)";
+/* Your first message, with code in backquotes, which its row draws as code. */
+const OWN_FIRST = 'Look over the `release-notes.md` draft with me.';
+const OWN_CODE = 'release-notes.md';
 /* Each message's reply: paragraphs enough to leave the turn taller than the log, so that its message is pinned over it. */
 const REPLY = (i) => Array.from({ length: 36 }, (_, k) => `Step ${k + 1} of reply ${i + 1}: the notes for this part are read and agree with the totals.`).join('\n\n');
 
@@ -56,7 +65,7 @@ function viewFor(engine, desk) {
   const t0 = Date.now() - 600000;
   const key = `${desk.source}:${desk.id}`;
   const messages = [
-    'Look over the release notes with me.',
+    OWN_FIRST,
     messageLine.compose({ title: desk.title, sourceId: desk.source, sessionId: desk.id, text: PEER }),
     `Handoff from "${desk.title}" (${key}), passed on by Agent Tower.\nWhat it wrote:\n${HANDED}`,
     `${supervisorLine.firstLine({ title: desk.title, key })}\n${RELAYED}`,
@@ -100,9 +109,17 @@ function readPin(i) {
   const rowMark = row && row.querySelector(':scope > .peer-mark');
   const rowTag = row && row.querySelector('.peer-tag');
   const rowRelay = row && row.querySelector('.relay-by');
+  /* The code and the supervisor's own sentences in words `n`, with the look of the first of each. */
+  const marks = (n) => {
+    const code = n && n.querySelector('code'), own = n && n.querySelector('.sup-own');
+    return { codes: n ? [...n.querySelectorAll('code')].map(text) : [], codeFont: css(code, 'fontFamily'), codeBg: css(code, 'backgroundColor'), codeInk: css(code, 'color'),
+      own: n ? [...n.querySelectorAll('.sup-own')].map(text) : [], ownBg: css(own, 'backgroundColor'), ownInk: css(own, 'color'),
+      ticks: text(n).includes('`'), focusable: n ? n.querySelectorAll('[tabindex], [role]').length : 0 };
+  };
   const out = {
     row: row ? { id: row.dataset.id || '', name: text(row.querySelector('a.peer-name')), tag: shown(rowTag) ? text(rowTag) : '', mark: text(rowMark),
-      markBg: css(rowMark, 'backgroundColor'), markInk: css(rowMark, 'color'), time: text(row.querySelector('.meta .time')), relay: shown(rowRelay) ? text(rowRelay) : '' } : null,
+      markBg: css(rowMark, 'backgroundColor'), markInk: css(rowMark, 'color'), time: text(row.querySelector('.meta .time')), relay: shown(rowRelay) ? text(rowRelay) : '',
+      marks: marks(row.querySelector('.bubble')) } : null,
     next: next ? Math.min(of(next).top, of(next.querySelector('.user-box') || next).top) : null,
     pin: null,
   };
@@ -121,6 +138,7 @@ function readPin(i) {
     timeBefore: shown(pin.querySelector(':scope > .time')), relay: shown(relay) ? text(relay) : '',
     over: shown(from) && of(from).bottom <= of(words).top + 1, markLeft: shown(mark) && mark.getBoundingClientRect().right <= words.getBoundingClientRect().left,
     lined: shown(mark) && Math.abs(of(from.querySelector('.peer-from')).left - of(words).left) < 1,
+    marks: marks(words),
   };
   return out;
 }
@@ -247,15 +265,26 @@ async function run(t) {
         const sup = await pinned(3);
         check(sup.ok && !!sup.pin && sup.pin.id === sup.row.id && !sup.pin.from && sup.row.relay === `Sent by ${DESK}` && sup.pin.relay === sup.row.relay,
           at("the copy of the supervisor's message has no line over its words and, under them, the words its row has under its box"), sup);
+        // PS7. The copy's words drawn as the row's: the supervisor's own sentence marked.
+        const none = 'rgba(0, 0, 0, 0)';
+        const sm = sup.pin && sup.pin.marks, sr = sup.row && sup.row.marks;
+        check(!!sm && !!sr && sr.own.length === 1 && sr.own[0] === SUP_OWN && sm.own.length === 1 && sm.own[0] === sr.own[0]
+          && !!sm.ownBg && sm.ownBg !== none && sm.ownBg === sr.ownBg && sm.ownInk === sr.ownInk && sm.focusable === 0,
+        at("the copy of the supervisor's message marks the supervisor's own sentence in the row's fill and ink"), { pin: sm, row: sr });
         if (p.engine === 'claude') {
           await away();
           await shot('pin-sender-03-claude-relay', { features: ['pin sender'], part: EDITOR,
-            expect: `A Claude Code chat tab in Dark Modern, scrolled past a message a supervisor passed on: its pinned copy, with a purple bar, shows "Run the nightly suite again before you merge." with its time, and under it in small grey "Sent by ${DESK}", "${DESK}" in the link colour. No round mark or name line over the words.` });
+            expect: `A Claude Code chat tab in Dark Modern, scrolled past a message a supervisor passed on: its pinned copy, with a purple bar, shows "Run the nightly suite again before you merge." with its time, then "${SUP_OWN}" on a purple fill, as the row marks it, the words cut at the end of the second line; under them in small grey "Sent by ${DESK}", "${DESK}" in the link colour. No round mark or name line over the words.` });
         }
 
         // PS4. Your message.
         const own = await pinned(0);
         check(own.ok && !!own.pin && own.pin.id === own.row.id && !own.pin.from && !own.pin.relay, at('the copy of your message has neither'), own);
+        // PS7. Its code drawn as code, in the row's font and fill, with no backquote left.
+        const om = own.pin && own.pin.marks, or = own.row && own.row.marks;
+        check(!!om && !!or && or.codes.length === 1 && or.codes[0] === OWN_CODE && om.codes.length === 1 && om.codes[0] === OWN_CODE && !om.ticks
+          && !!om.codeFont && om.codeFont === or.codeFont && om.codeBg === or.codeBg && om.codeInk === or.codeInk,
+        at('the copy of your message draws its code in backquotes as the row does, with no backquote left'), { pin: om, row: or });
 
         // PS5. Room under the copy, with its line, kept clear of the next message.
         const first = await pinned(1);

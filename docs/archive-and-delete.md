@@ -51,7 +51,7 @@ If none of the project's windows has focus, the next one to become active shows 
 
 When [`agentTower.sessions.hideBackground`](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) is on (the default), the **Conversations** list hides background runs, sub-agents and empty conversations. Background runs include `claude --bg` sessions and runs started with `claude -p`, `codex exec` or `opencode run`. They also include threads Codex starts on its own to check a pending approval request, compact a conversation or run a code review. The checks archive and delete hidden conversations by the same rules as conversations the list shows. With the setting off, the list shows these conversations and the notification names them by title like any other conversation.
 
-What the notification says depends on what the checks did. If it reports both archiving and deleting, archiving comes first. Each action lists at most three titles. The sentence with the titles names and counts only conversations the list shows.
+What the notification says depends on what the checks did. If it reports both archiving and deleting, archiving comes first. Each action lists at most three titles. If the **Conversations** list shows a conversation as `(untitled)`, the notification uses the agent's name in place of the conversation ID, as in `an untitled Codex conversation`. The sentence with the titles names and counts only conversations the list shows.
 
 For hidden conversations, the notification gives counts by agent and kind, such as `2 OpenCode sub-agents` or `1 empty OpenCode conversation`. For each action, the counts appear in one sentence after any titles. If only hidden conversations were archived, there's no sentence about unarchiving them.
 

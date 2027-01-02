@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -66,10 +66,20 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const ended = await parent.send('spawn');
     const kid = (pev.find((e) => e.type === 'subagent') || {}).childId;
     const cards = async () => (await parent.subagents()).map((c) => [c.title, c.dot]);
-    eq([ended.reason, await cards(), changes.includes(parent.id)], ['endTurn', [['Boyle', 'working']], true],
-      'a sub-agent still working after the turn is listed by the nickname Codex gave it, working, and the map is told');
+    eq([ended.reason, await cards(), changes.includes(parent.id)], ['endTurn', [['Verify totals', 'working']], true],
+      'a sub-agent still working after the turn is listed by the name Codex\'s background agents panel gives one with an agent path, made from that path, working, and the map is told');
     await parent._server.request('test/childWaits', { threadId: parent.id });
-    eq(await until(async () => JSON.stringify(await cards()) === JSON.stringify([['Boyle', 'waiting']])), true, 'one waiting for an approval is waiting');
+    eq(await until(async () => JSON.stringify(await cards()) === JSON.stringify([['Verify totals', 'waiting']])), true, 'one waiting for an approval is waiting');
+    /* Its request names it as the list does, so that the card, the panel and the @ menu agree. */
+    const asked = async (conv, evs) => {
+      await conv._server.request('test/childAsks', { threadId: conv.id });
+      await until(() => evs.some((e) => e.type === 'permission' && e.subagent));
+      const ev = evs.find((e) => e.type === 'permission' && e.subagent);
+      if (ev) conv.respondPermission(ev.requestId, 'deny');
+      return ev ? [ev.subagent.title, ev.request && ev.request.title] : null;
+    };
+    eq(await asked(parent, pev), ['Verify totals', 'Do you want Verify totals to run this command?'],
+      'a request of a sub-agent with an agent path names it as the list does');
     const before = pev.length;
     await parent._server.request('test/childDone', { threadId: parent.id });
     await until(() => pev.slice(before).some((e) => e.type === 'subagent' && e.status === 'done'));
@@ -79,8 +89,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const shown = page.items.find((it) => it.kind === 'subagent' || (it.kind === 'tool' && it.child));
     eq([vm.head(page).status, shown && (shown.child || shown).status], ['idle', 'done'], 'and the page shows it done, not running');
     const done = await parent.subagents();
-    eq([done.map((c) => [c.title, c.dot]), done[0].lastActiveMs >= 1797000300000], [[['Boyle', 'stopped']], true],
+    eq([done.map((c) => [c.title, c.dot]), done[0].lastActiveMs >= 1797000300000], [[['Verify totals', 'stopped']], true],
       'a finished sub-agent stays in the list, stopped, with when it was last active');
+
+    /* A sub-agent of the earlier kind has no agent path: the list and its requests name it by its nickname, not by the
+       first line of the prompt that spawned it. */
+    const older = await engine.createSession('/w', {});
+    const oev = [];
+    older.on((ev) => oev.push(ev));
+    await older.send('spawn v1');
+    eq((await older.subagents()).map((c) => c.title), ['Hume'], 'a sub-agent with no agent path is listed by its nickname');
+    eq(await asked(older, oev), ['Hume', 'Do you want Hume to run this command?'], 'and its request names it by that nickname');
     off.dispose();
   } finally {
     await engine.dispose();

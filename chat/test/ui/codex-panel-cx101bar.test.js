@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -77,7 +77,7 @@ const NARROW_BOX = '@container composer (max-width: 400px)';
  * The row of a Codex conversation in an editor tab, measured in a window with the model "GPT Test Medium". Widths:
  * +, /, the context ring and the information, Focus view and sound buttons 26px each; the model's name 106px; IDE
  * context 96px with its words and 28px as its icon alone; the approval mode 122px and 26px; Plan 60px and 28px; the
- * send button 30px; the agent map's pill ("goal blocked") 90px. Parts are 2px apart and the row is 45px narrower than
+ * send button 30px; the agent map's pill ("goal stalled") 90px. Parts are 2px apart and the row is 45px narrower than
  * the page. `fits(line, off)` answers rowLayout: once the words in `off` are given up, do the parts fit, all on one
  * line or, with `line`, the row's parts and the moved ones each on their own line? In a row no wider than 440px the
  * approval mode shows only its icon (codex-chrome.css).

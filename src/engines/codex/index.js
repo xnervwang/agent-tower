@@ -777,7 +777,10 @@ function createEngine(ctx = {}) {
     const conv = threadId && open.get(threadId);
     if (conv) return conv._onServerRequest(method, p, rpcId);
     const up = threadId ? parentOf(threadId) : null;
-    if (up) return up.conv._onServerRequest(method, p, rpcId, { childId: threadId, title: up.title });
+    /* Named as the sub-agent's card and Codex's background agents panel name it (subagents.js subagentName), else by
+       the name its events last gave it. */
+    const shown = features.find((f) => f && typeof f.subagentName === 'function');
+    if (up) return up.conv._onServerRequest(method, p, rpcId, { childId: threadId, title: (shown && shown.subagentName(threadId)) || up.title });
     throw { code: -32601, message: `${method} is for a thread that is not open in this window` };
   }
 

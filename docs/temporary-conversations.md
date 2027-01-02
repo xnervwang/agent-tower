@@ -71,6 +71,8 @@ If the agent cannot delete the conversation when the countdown ends or when you 
 
 If you choose any option on an old notification or list line for a conversation that has since been deleted, Agent Tower says so and makes no changes. Choosing **Keep** for a conversation you've already kept, or **Delete Now** while it's open again, also only shows a message.
 
+For a conversation with no title, which the **Conversations** list shows as `(untitled)`, these messages, the line above the list and the **Make Temporary...** dialog use the agent's name in place of `"<title>"`, as in `An untitled temporary Codex conversation was closed.` and `An untitled Codex conversation will be deleted in <n> minutes.`
+
 ### What is deleted
 
 Agent Tower deletes only items that belong to the conversation. For items it registered, it deletes only those ticked by default. Your other repository files and worktrees stay in place. Deleting it also stops the background commands and sub-agents the conversation left running. It doesn't delete Claude Code background sessions started with `claude --bg`.
