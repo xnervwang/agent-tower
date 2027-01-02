@@ -1,9 +1,10 @@
 {
   "id": "agent-map-view",
-  "what": "The agent map as a view in a conversation's place, one click from it by the pill under the message box, with no button of its own in the tool bar: compact cards in three columns around this conversation (who supervises, waits on or messages it; its rows under way; what it started, supervises and waits on), thin lines in lanes of their own, a List of everything it started and details beside the picture, Dependencies beside List opening the dependency graph on this conversation; the pill pressed while it shows, Back to conversation and Esc going back; the message box stays, a request waiting is counted with a way back to it; kept for each conversation as Focus view is; on a Claude Code, a Codex and an OpenCode page, in a dark and a light theme and about a side bar wide",
+  "what": "The agent map as a view in a conversation's place, one click from it by the pill under the message box, with no button of its own in the tool bar: compact cards in three columns around this conversation (who supervises, waits on or messages it; its rows under way; what it started, supervises and waits on), thin lines in lanes of their own, a List of everything it started and details beside the picture, Dependencies beside List opening the dependency graph on this conversation; the pill pressed while it shows, Back to conversation and Esc going back; the message box stays, a request waiting is counted with a way back to it; kept for each conversation as Focus view is; on a Claude Code, a Codex, an OpenCode and an Antigravity page, the pill opening this view on each as on the Claude Code page and the map's dialog only for a Claude Code page's /tasks and /workflows, in a dark and a light theme and about a side bar wide",
   "steps": [
     "agent-map-view",
-    "agent-map-hover"
+    "agent-map-hover",
+    "agent-map-pages"
   ],
   "looks": [
     "agent-map-view-01-claude-dark",
@@ -22,7 +23,11 @@
     "agent-map-hover-01-graph-tip",
     "agent-map-hover-02-table-tip",
     "agent-map-hover-03-graph-card",
-    "agent-map-hover-04-table-header"
+    "agent-map-hover-04-table-header",
+    "agent-map-view-pages-01-claude",
+    "agent-map-view-pages-02-codex",
+    "agent-map-view-pages-03-opencode",
+    "agent-map-view-pages-04-antigravity"
   ],
   "settings": [],
   "commands": [],
