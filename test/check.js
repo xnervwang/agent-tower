@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -22,8 +22,9 @@
  * A run of every part splits them by the time each took in the last such run, which it records in
  * test/.check-times.json (or the file --times names), each part at the longest first into the shard that ends soonest
  * (test/lib/shards.js); a part the record does not have counts at the median of those it has, and with no record they
- * are split by count. Each shard is a process of its own, which runs the parts it is given with --parts <name,...> and
- * leaves the record and the comparison of the real home folder to the run that started it. Each part's lines are
+ * are split by count. Each shard is a process of its own, with this process's Node flags and those of
+ * test/lib/v8-flags.js, which runs the parts it is given with --parts <name,...> and leaves the record and the
+ * comparison of the real home folder to the run that started it. Each part's lines are
  * printed together under its name once it ends; a part that ends its shard's process gets a FAIL line under it that
  * names the shard, how it ended and the parts it kept from running; a line per shard follows, and one summary line
  * counts every shard. Parts named on the command line run in this process, and with --shards <n> in n shards, and
@@ -53,6 +54,7 @@ const realHome = require('./lib/real-home');
 const { pack, median, about } = require('./lib/shards');
 const { descriptorOf, holdersOf } = require('./lib/pipe-holders');
 const reaper = require('./lib/reaper');
+const { withFlags } = require('./lib/v8-flags');
 
 /* A signal sent to pid 0 goes to the whole process group of the process sending it: a part that does so, with a pid
    it meant to fill in, ends this run, the other shards and what started them. Such a call throws in a part instead.
@@ -294,7 +296,7 @@ function runShard(shard, index, count, live) {
   const started = Date.now();
   /* Its standard input is a pipe from this process, which closes once this process has gone, however it went: the
      shard's watcher then ends the shard (test/lib/reaper.js). */
-  const child = cp.spawn(process.execPath, [...process.execArgv, __filename, '--parts', shard.ids.join(','), '--from-run'],
+  const child = cp.spawn(process.execPath, [...withFlags(process.execArgv), __filename, '--parts', shard.ids.join(','), '--from-run'],
     { env: startEnv, stdio: ['pipe', 'pipe', 'inherit'] });
   child.stdin.on('error', () => {});
   const state = { label, child, at: null, block: [], since: 0, summary: null, counted: { passed: 0, failed: 0, skipped: 0 }, times: {}, ran: [], failedIn: [],

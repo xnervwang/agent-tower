@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -13,8 +13,12 @@
  *              mode button, the mode pill is as wide as its mode's name and hugs the part before it, no room kept for
  *              a wider mode's name (chat/media/pick-room.js keeps that only for the channel picker); its right edge
  *              and the send button stay put, the parts before the row's spacer keep their edges, and those between
- *              the spacer and the pill move with the pill's left edge; and the picker's own width changes, so that
- *              the check means something; the mode the page started in is picked again at the end
+ *              the spacer and the pill move with the pill's left edge; and the pill's width changes by as much as its
+ *              words' width does, within a pixel: each mode's name measured in the words' font (in plan mode on the
+ *              Claude Code page the wider of its name and Auto's, as claude-mode-hold.js holds it, as the panel does),
+ *              so that a pill kept at one width fails however little the names differ. That is judged only where
+ *              two of the page's names differ by 2 pixels or more, and where none do the step fails saying the names
+ *              are of one width; the mode the page started in is picked again at the end
  *   timer      a turn the step holds 12.5 seconds (helper/stand-in-turns/claude-page-steady.js), read on every frame:
  *              the verb takes the width the line reserves for Claude Code's widest verb, whichever verb it shows
  *              (chat/media/working-room.js; the verb is picked at random, so which ones came is noted, not checked),
@@ -61,7 +65,9 @@ const START_MODE = 'claude.initialPermissionMode';
 
 /* In the page: the modes the picker offers, the one shown, and the boxes of the mode pill and the send button; the room
    kept beside the pill and its left margin; and `lead`, the part shown last before the send group, with the space
-   from its right edge to the pill's left edge, and the row's gap between parts. */
+   from its right edge to the pill's left edge, and the row's gap between parts; `wordsW`, the width the shown mode's
+   words take in the select's font, no wider than the select's max-width, and in plan mode on a Claude Code page no
+   narrower than "Auto" (claude-mode-hold.js). */
 function modeState() {
   const sel = document.getElementById('mode');
   const pick = sel && sel.closest('.mode-pick');
@@ -80,10 +86,21 @@ function modeState() {
     if (p) lead = { name: e.id || e.className, space: r2(p.left - b.right) };
     break;
   }
+  let wordsW = null;
+  const cx = sel && document.createElement('canvas').getContext('2d');
+  if (cx) {
+    const cs = getComputedStyle(sel);
+    cx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const name = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : '';
+    let w = cx.measureText(name).width;
+    if (document.body.dataset.agent === 'Claude Code' && document.body.dataset.clMode === 'plan') w = Math.max(w, cx.measureText('Auto').width);
+    const most = parseFloat(cs.maxWidth);
+    wordsW = r2(Number.isFinite(most) ? Math.min(w, most) : w);
+  }
   return { values: sel ? [...sel.options].filter((o) => !o.hidden && !o.disabled).map((o) => o.value) : [], value: sel ? sel.value : '',
     words: sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : '', pick: box(pick), select: box(sel), send: box(send) || box(stop),
     room: pick ? pick.style.getPropertyValue('--pick-room') : '', margin: pick ? parseFloat(getComputedStyle(pick).marginLeft) || 0 : 0,
-    lead, gap: tools ? parseFloat(getComputedStyle(tools).columnGap) || 0 : 0, px: 1 / (window.devicePixelRatio || 1) };
+    lead, gap: tools ? parseFloat(getComputedStyle(tools).columnGap) || 0 : 0, wordsW, px: 1 / (window.devicePixelRatio || 1) };
 }
 /* In the page: picks mode `v` the way the picker's menu does. */
 function pickMode(v) {
@@ -133,7 +150,7 @@ async function modes(t, f, what, start = '') {
     await f.evaluate(pickMode, v);
     const now = await read(v);
     if (!check(!!now, `${what}: picking the mode ${v} shows it`, await f.evaluate(modeState).catch(() => null))) return;
-    widths.push([now.m.words, now.m.select ? now.m.select.right - now.m.select.left : 0]);
+    widths.push({ name: now.m.words, pill: now.m.pick ? Math.round((now.m.pick.right - now.m.pick.left) * 100) / 100 : NaN, words: now.m.wordsW });
     const off = moved(left(first.row), left(now.row));
     check(!off.length, `${what}: with the mode "${now.m.words}" no part before the row's spacer moves (${off.join(', ') || 'none'})`, { before: first.row.parts, now: now.row.parts });
     const was = toPill(first.row, first.m), is = toPill(now.row, now.m);
@@ -143,8 +160,19 @@ async function modes(t, f, what, start = '') {
     check(!!now.m.pick && !!first.m.pick && Math.abs(now.m.pick.right - first.m.pick.right) <= tol && !!now.m.send && Math.abs(now.m.send.left - first.m.send.left) <= tol,
       `${what}: the mode pill's right edge and the send button stay put`, { first: first.m, now: now.m });
   }
-  const ws = widths.map(([, w]) => w);
-  check(ws.length > 1 && Math.max(...ws) - Math.min(...ws) > 4, `${what}: the picker's own width changes with the mode's name (${widths.map(([n, w]) => `${n} ${Math.round(w)}px`).join(', ')})`, widths);
+  /* The pill's width less its words' is the same for every mode where the pill is as wide as its words; a pill kept at
+     one width makes it differ by as much as the names do, which only shows where they differ by more than the
+     tolerance. */
+  const said = widths.map((x) => `${x.name} ${x.pill}px, its words ${x.words}px`).join('; ');
+  const spread = (xs) => (xs.length ? Math.round((Math.max(...xs) - Math.min(...xs)) * 100) / 100 : NaN);
+  const named = widths.map((x) => x.words).filter((w) => typeof w === 'number' && Number.isFinite(w));
+  const need = 2 * Math.max(1, first.m.px);
+  const words = spread(named);
+  if (!check(widths.length > 1 && named.length === widths.length && words >= need,
+    `${what}: two of the modes' names differ in width by ${need}px or more, without which a pill kept at one width could not be told from one as wide as its words (the names differ by ${words}px: ${said})${words < need ? '; the mode names on this page are of one width, not judged' : ''}`, widths)) return;
+  const rest = widths.map((x) => x.pill - x.words);
+  const off = spread(rest);
+  check(rest.every(Number.isFinite) && off <= tol, `${what}: the mode pill's width changes by as much as its mode's name does, within ${Math.round(tol * 100) / 100}px (the pill less its words differs by ${off}px across the modes: ${said})`, widths);
 }
 
 /* In the page: starts reading the working line on every frame (window.__statusSteady): the verb, and the time's left edge
@@ -478,7 +506,7 @@ async function steady(t) {
       fs.writeFileSync(file, Array.from({ length: 130 }, (_, i) => `line ${i + 1} of the selection's file`).join('\n') + '\n');
       await selection(t, c, file);
       await shot('claude-row-steady-01', { features: ['claude-row-steady'], part: EDITOR,
-        expect: 'A Claude Code chat tab as wide as the editor area after a short turn that replied STILL. Under the message box the row of buttons: at its right end the mode button and the send button, with some empty space left of the mode button, kept for a longer mode name; the information and sound buttons left of that, all on one line inside the box.' });
+        expect: 'A Claude Code chat tab as wide as the editor area after a short turn that replied STILL. Under the message box the row of buttons: at its right end the mode button, as wide as the name of its mode with no empty space kept beside it, and the send button; the information and sound buttons left of that, all on one line inside the box.' });
     } finally {
       await c.close();
       await sleep(300);

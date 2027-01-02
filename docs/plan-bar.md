@@ -68,7 +68,7 @@ If row 3 isn't in the plan, the line reads `waiting for row 3 (no such row)`. Cl
 
 Look for the capsule with a compass just before the arrow. It shows your conversation's [lead supervisor](supervisor.md#see-who-leads-a-conversation) as `Supervisor: <title>`, in the colour of the lead's agent: orange for Claude Code, green for Codex, blue for OpenCode and magenta for Antigravity. Click the label to go to the lead's conversation.
 
-The label adds `not open` in grey when no VS Code window shows the lead and its agent isn't running in Agent Tower's background process. If your conversation has only observing supervisors, the label reads `No lead supervisor`. Clicking the label when there's no lead shows the plan in the **Work plan** view.
+The label adds `not open` in grey when no VS Code window shows the lead and its agent isn't running in Agent Tower's background process. If your conversation has only observing supervisors, the label reads `No lead supervisor`. Clicking the label when there's no lead shows the plan in the **Work plan** view, if your conversation has a plan.
 
 Hover over the label to see `Supervisors of this conversation`, with the lead listed as `<title> (lead)` and each observer as `<title> (observing)`. If a supervisor isn't open, `, not open` follows its role, as in `<title> (observing, not open)`.
 

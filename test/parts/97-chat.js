@@ -11,12 +11,13 @@
  * machine (test/lib/file-limits.js), and one that runs out of it fails with the tests it had not finished, its last
  * output and what kept it going, and is ended with what it started. After LIMIT_MS the whole run is stopped, along
  * with every process it started. The temporary folders the tests make go into this suite's scratch folder, which is
- * removed when the suite ends.
+ * removed when the suite ends. Each file's process has the V8 flags of test/lib/v8-flags.js.
  */
 const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const limits = require('../lib/file-limits');
+const { FLAGS } = require('../lib/v8-flags');
 
 const LIMIT_MS = 600000;
 
@@ -78,7 +79,8 @@ module.exports = async ({ ok, bad, note, tmp, root }) => {
   const preload = path.join(root, 'test', 'lib', 'scan-here-preload.js');
   /* What the reporter of the files' time limits says of the files that ran out of them, one block of TAP comments each. */
   const limitsOut = path.join(temp, 'file-limits.txt');
-  const child = cp.spawn(process.execPath, ['--require', preload, '--require', path.join(root, 'test', 'lib', 'file-limits-preload.js'),
+  /* node --test passes its own flags on to each file's process: the V8 flags of test/lib/v8-flags.js, and the preloads. */
+  const child = cp.spawn(process.execPath, [...FLAGS, '--require', preload, '--require', path.join(root, 'test', 'lib', 'file-limits-preload.js'),
     '--test', `--test-timeout=${limits.BACKSTOP_MS}`, '--test-reporter=tap', '--test-reporter-destination=stdout',
     `--test-reporter=${limits.reporterUrl(root)}`, `--test-reporter-destination=${limitsOut}`, ...files], {
     cwd: root, env: (() => { const e = { ...process.env, TMPDIR: temp, TMP: temp, TEMP: temp, HOME: home, USERPROFILE: home }; for (const k of ['CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME']) delete e[k]; return e; })(), detached: process.platform !== 'win32', windowsHide: true,
