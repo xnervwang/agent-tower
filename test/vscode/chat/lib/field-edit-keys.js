@@ -194,10 +194,18 @@ async function run(t) {
     /* Picks `item` from the open menu; whether it was there. */
     const pick = (item) => page.locator(`${MENU} .action-label`).filter({ hasText: new RegExp(`^${item}$`) }).first().click({ timeout: 3000 }).then(() => true, () => false);
     const still = async (what) => { if (open) check(await open(), `${name}: ${what}, the box is still being edited`); };
+    /* For a failure's evidence: the items the page was sent from the menu, and whether VS Code has the commands. */
+    await f.evaluate(() => { window.__fekHeard = []; window.addEventListener('message', (e) => { if (e.data && e.data.type === 'agentTowerEditCommand') window.__fekHeard.push(e.data.command); }); }).catch(() => {});
+    const heard = () => f.evaluate(() => window.__fekHeard || null).catch((e) => e.message);
+    const known = await call('const c = await vscode.commands.getCommands(true); return ["agentTower.editUndo", "agentTower.editRedo", "agentTower.editSelectAll"].filter((x) => c.includes(x));').catch(() => null);
+    const byMenu = async (what, want) => {
+      const { r, held } = await settle(want);
+      return check(held, `${name}: ${what}`, { box: r, heard: await heard(), known });
+    };
     const groups = await menuOn('Select All');
     check(hasOwnMenu(groups), `${name}: a right click in the box opens a menu with VS Code's own boxes' items: Undo and Redo, Cut, Copy and Paste, Select All`, groups);
     await viaUi('agentTower.editSelectAll', () => pick('Select All'));
-    await expect('Select All picked from the menu selects the box\'s words', '', all(twice));
+    await byMenu('Select All picked from the menu selects the box\'s words', all(twice));
     await still('with the menu closed');
     await call('await vscode.env.clipboard.writeText(arg); return true;', words);
     await menuOn('Paste');
@@ -205,10 +213,10 @@ async function run(t) {
     await expect('Paste picked from the menu puts the clipboard\'s words in place of the selection', '', (r) => r.text === words);
     await menuOn('Undo');
     await viaUi('agentTower.editUndo', () => pick('Undo'));
-    await expect('Undo picked from the menu takes the paste back', '', (r) => r.text === twice);
+    await byMenu('Undo picked from the menu takes the paste back', (r) => r.text === twice);
     await menuOn('Redo');
     await viaUi('agentTower.editRedo', () => pick('Redo'));
-    await expect('Redo picked from the menu brings it back', '', (r) => r.text === words);
+    await byMenu('Redo picked from the menu brings it back', (r) => r.text === words);
     await still('after Undo and Redo from the menu');
     /* For a picture, the menu open again. */
     if (leaveOpen) await menuOn('Select All');
