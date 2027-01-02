@@ -582,7 +582,7 @@ If the page can't show part of a turn, that part displays `Something went wrong`
 
 #### Context and background work
 
-When Claude Code starts a turn on its own, the first line tells you what triggered it. It can be a background task that finished, a subagent that returned its report, a scheduled prompt or a message from another conversation. A prompt Claude Code scheduled with its own tools shows in a box headed `Scheduled task started`, or `Loop woke up` for a `/loop` wake-up, with the prompt under it; one from an Agent Tower [scheduled task](scheduled-tasks-runs.md#the-message-the-conversation-gets) is headed `Scheduled task "<name>"` instead. If Agent Tower can't find the prompt's text, only the `Scheduled task started` line shows.
+When Claude Code starts a turn on its own, the first line tells you what triggered it. It can be a background task that finished, a subagent that returned its report, a scheduled prompt or a message from another conversation. A prompt Claude Code scheduled with its own tools shows in a box headed `Scheduled task started`, or `Loop woke up` for a `/loop` wake-up, with the prompt under it; one from an Agent Tower [scheduled task](scheduled-tasks-runs.md#the-message-the-conversation-gets) is headed `Scheduled task "<name>"` instead. If Agent Tower can't find the prompt's text, only the heading shows.
 
 Hover over the context ring under the message box or move focus to it to see how full the context window is and how much is left before the agent automatically compacts the conversation. The box that opens at the ring closes as soon as focus moves on, and it does not open over an approval, question or plan that is waiting for your answer.
 
