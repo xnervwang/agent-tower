@@ -1199,7 +1199,7 @@ const WAIT_KINDS = new Set(['question', 'permission', 'dialog']);
 /*
  * The running turn's waits for the user, from the times of its requests (each one's `at`, and its `settledAt` once it
  * settled after waiting): { ms, since }, the time of the waits that are over, where two overlapped counted once, and
- * since when it waits now, null while it does not. A request it answers by itself (`blocking` false) is no wait. The
+ * since when it waits now, null while it does not. A question it answers by itself (`blocking` false) is a wait too, until it is settled. The
  * times are the events' own, so a page drawn again from the conversation's events, however much later, gets the same
  * figures; the working line counts the turn's time without them (media/chat.js turnWorked), as the Claude Code panel's
  * new look does.
@@ -1213,7 +1213,7 @@ function turnWaits(s) {
     const it = s.items[i];
     if (!it) continue;
     if (it.turn !== s.turn.id) { if (Number(it.at) < from) break; continue; }
-    if (!WAIT_KINDS.has(it.kind) || it.blocking === false || !(Number(it.at) > 0)) continue;
+    if (!WAIT_KINDS.has(it.kind) || !(Number(it.at) > 0)) continue;
     if (open.has(it.id)) spans.push([Number(it.at), Infinity]);
     else if (Number(it.settledAt) >= Number(it.at)) spans.push([Number(it.at), Number(it.settledAt)]);
   }
@@ -1234,9 +1234,10 @@ function statusOf(s) {
 }
 
 /* The items of the open requests the conversation waits on. A question the agent answers by itself when nobody does
-   (`blocking` false, as Codex asks some) is open and can be answered, but leaves the conversation working. */
+   (`blocking` false, as Codex asks some) waits on the user as any other until it is answered or the agent answers it,
+   as Codex's page says Waiting for your answer while any question is open. */
 function waitingIds(s) {
-  return Object.values(s.pending).filter((id) => (s.items[indexOf(id)] || {}).blocking !== false);
+  return Object.values(s.pending);
 }
 
 /* Questions an agent puts in its reply for the user's next message to answer: an `other` row of kind agentMessage, as
