@@ -194,7 +194,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **New Chat in ChatGPT Sidebar** | no | Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab | [Codex](codex.md#start-a-codex-conversation) |
 | **New Antigravity Conversation** | no | The **New** bar in the Conversations sidebar with Antigravity chosen; `/new` in an Antigravity conversation | [Chat pages](chat.md#commands) |
 | **New OpenCode Conversation** | no | The **New** bar in the Conversations sidebar with OpenCode chosen; `/new` in an OpenCode conversation | [Chat pages](chat.md#commands) |
-| **Open Codex** | no | The button with Codex's logo in an editor's title bar | [Codex](codex.md#start-a-codex-conversation) |
+| **Open Codex** | no |  | [Codex](codex.md#start-a-codex-conversation) |
 | **Open Codex Sidebar** | no | The button with Codex's logo in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar`, runs it as **Agent Tower: Open Codex Sidebar** | [Codex](codex.md#start-a-codex-conversation) |
 | **Agent Tower: Open Codex Sidebar** | no | The button with Codex's logo in an editor's title bar, once Codex's program has been found, with `agentTower.chat.tabBarButton` set to `sidebar`; it does what **Open Codex Sidebar** does | [Codex](codex.md#start-a-codex-conversation) |
 | **Add File to Codex Chat** | no | A file tab's right-click menu, while the chat page used last is a Codex conversation's | [Codex](codex.md#commands) |

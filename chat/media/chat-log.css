@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* The rules of chat.css for the conversation: the log and its rows, tool calls, requests, notices and compaction,
@@ -1688,6 +1688,16 @@ body.vscode-high-contrast .exit-code {
 }
 #log > .permission[data-cc-card-next]:not(.settled), #log > .question[data-cc-card-next]:not(.settled) {
   margin-bottom: 2px;
+}
+/* Of those waiting at once only one stays over the message box as the log scrolls, as the Claude Code panel holds one
+   request at a time over its box: the one the keys answer with the focus in no card, the first request, else the first
+   (media/claude-card-gap.js keyCard). The others (the script marks them) stay in the log's flow and are drawn after it,
+   so that however the log is scrolled, and however tall they are together, none is laid over another: away from the
+   log's end the one held stands over the box and the others are under it, out of view. */
+#log > .permission[data-cc-card-after]:not(.settled), #log > .question[data-cc-card-after]:not(.settled) {
+  order: 2;
+  position: relative;
+  bottom: auto;
 }
 /* The frame mixes the focus colour with the box's background, so it is paler than the focus colour, as in Claude Code. */
 .permission:not(.settled), .question:not(.settled) {

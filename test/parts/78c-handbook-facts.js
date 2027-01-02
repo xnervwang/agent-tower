@@ -10,8 +10,10 @@
  * supervisor's icon is in the Supervisor panel, where the chat page's scheduled task cards are and which buttons they
  * have, that a Commands table of commands left out of the Command Palette says so, which card the agent map's tables
  * leave out, how the 100 active conversations of a supervisor's list limit it, what the background pill says when a
- * Claude Code conversation's subagent failed, how a Claude Code command left running in the background looks once
- * it ends, and that a Claude Code conversation asks to sign in with its sign-in page, not a card.
+ * Claude Code conversation's subagent failed, and how a Claude Code command left running in the background looks once
+ * it ends; what the background pill says with only subagents that ended, that settings.md names no button for Open
+ * Codex, what the New bar's halves are named while the hourglass for a temporary conversation is on, and that a Claude
+ * Code conversation asks to sign in with its sign-in page, not a card.
  */
 const fs = require('fs');
 const path = require('path');
@@ -120,6 +122,30 @@ module.exports = async ({ eq, root }) => {
   const left = section(doc('claude.md'), 'Work left running');
   eq([/`Failed`/.test(left), /`Stopped`/.test(left), /doesn't record how the command ended, its dot is grey/.test(left)], [true, true, true],
     'claude.md says how a command left running looks once it fails, is stopped, or ended unrecorded');
+
+  /* With nothing running and only subagents that ended, the background pill reads "Agents" on a Claude Code or Codex
+     page and "Subagents" on the others (chat/media/composer.js mapSummary), as chat.md quotes it. */
+  const C = require(path.join(root, 'chat', 'media', 'composer.js'));
+  const endedWords = ['Claude Code', 'Codex', 'OpenCode', 'Antigravity'].map((a) => C.mapSummary({ shown: true, subagents: [{ id: 'sub-1', ended: true }] }, a));
+  eq(endedWords, ['Agents', 'Agents', 'Subagents', 'Subagents'], 'with only subagents that ended, the pill reads Agents or Subagents');
+  const background = section(doc('chat.md'), 'Context and background work');
+  eq([...new Set(endedWords)].filter((w) => !background.includes(`\`${w}\``)), [], 'chat.md says what the pill reads with only subagents that ended');
+
+  /* No button, menu or key runs Open Codex (chat/src/host/codex-cmds.js): the button with Codex's logo runs New Codex
+     Conversation in a Tab, or Agent Tower: Open Codex Sidebar with agentTower.chat.tabBarButton set to sidebar, where
+     Open Codex would start a new page. So its row in settings.md names no other place for it. */
+  const runsFrom = (id) => Object.entries(pkg.contributes.menus).some(([k, v]) => k !== 'commandPalette' && v.some((m) => m.command === id))
+    || (pkg.contributes.keybindings || []).some((b) => b.command === id);
+  const openCodexRow = (doc('settings.md').split('\n').find((l) => l.startsWith('| **Open Codex** |')) || '').split('|').map((x) => x.trim());
+  eq([runsFrom('agentTower.chat.openCodex'), openCodexRow.length > 4, openCodexRow[3]], [false, true, ''], 'settings.md names no place for Open Codex, which no button or key runs');
+
+  /* While the hourglass is on, the New bar's halves are named for a temporary conversation (src/page/session-list-page.js
+     drawTop), as temporary-conversations.md quotes them. */
+  const listPage = read('src/page/session-list-page.js');
+  const tempNames = ['Start a temporary conversation in a new editor tab', 'Start a temporary conversation in the sidebar'];
+  const startTemp = section(doc('temporary-conversations.md'), 'Start a temporary conversation');
+  eq([tempNames.filter((n) => !listPage.includes(`'${n}'`)), tempNames.filter((n) => !startTemp.includes(`\`${n}\``))], [[], []],
+    "the New bar's halves say they start a temporary conversation while the hourglass is on, as temporary-conversations.md quotes them");
 
   /* A Claude Code conversation with no sign-in, or one whose turn was refused for want of one, shows the sign-in page
      over the whole conversation, as Claude Code's panel does (chat/media/claude-signin.js cover); no card over the

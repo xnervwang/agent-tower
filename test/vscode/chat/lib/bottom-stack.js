@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -31,7 +31,13 @@
  *   BS6 two commands' approvals waiting at once, one message queued: at the log's end the two requests stand one over
  *       the other, neither over the other's part, the queued message over both. A page that shows one request at a
  *       time, as the Codex page holds the next one back (media/codex-timeline.js holdAsk), shows one, the message
- *       under it in the bar.
+ *       under it in the bar;
+ *   BS7 on an OpenCode and an Antigravity page, whose questions wait in the log with the requests, a question and then a
+ *       command's approval waiting at once: the approval is the one the keys answer, the one drawn lit and the one held
+ *       over the box, as the Claude Code panel shows one request at a time and its keys answer that one. At the log's
+ *       end it stands over the question, neither over the other's part; with the log scrolled to its top it stands over
+ *       the box, whole on the page; its first answer is lit; 1 with the focus on the question's Cancel answers no
+ *       request, and 1 from the message box answers the approval.
  * The extension sends a page its conversation's own head with each post of what changed (src/ui/chat-panel.js flush),
  * whatever view a step has put up; on a Codex page the engine's first look at what its idle conversation still waits
  * for brings one about ten seconds after the page opens (src/engines/codex/pending.js). That head has no queue, so the
@@ -100,6 +106,11 @@ function eventsOf(engine, ask, queued, now, more = 0) {
       ev.push({ type: 'toolCall', id: `bs-call-${k}`, name: bash, input: { command, description: `Run ${command}` }, at: at(t0 + 1) },
         { type: 'permission', requestId: `bs-req-${k}`, toolId: `bs-call-${k}`, at: at(t0 + 2), request: { kind: 'command', tool: bash, command, summary: `Run ${command}` } });
     }
+  } else if (ask === 'mixed') {
+    ev.push({ type: 'question', requestId: 'bs-ask', message: 'Which tests should run first?', at: at(t0 + 1),
+      schema: { type: 'object', properties: { first: { type: 'string', title: 'Which tests should run first?', enum: ['The parser tests', 'The checker tests'] } }, required: ['first'] } },
+    { type: 'toolCall', id: 'bs-call', name: bash, input: { command: 'npm test', description: 'Run the tests' }, at: at(t0 + 2) },
+    { type: 'permission', requestId: 'bs-req', toolId: 'bs-call', at: at(t0 + 3), request: { kind: 'command', tool: bash, command: 'npm test', summary: 'Run the tests' } });
   } else if (ask === 'plan') {
     ev.push({ type: 'permission', requestId: 'bs-plan', at: at(t0 + 1), request: { kind: 'other', tool: 'ExitPlanMode', summary: 'Accept this plan?', plan: PLAN } });
   } else if (ask !== 'none') {
@@ -135,6 +146,7 @@ async function readStack(o) {
   if (!log) return null;
   const max = () => log.scrollHeight - log.clientHeight;
   if (where === 'end') log.scrollTop = log.scrollHeight;
+  else if (where === 'top') log.scrollTop = 0;
   else if (where === 'middle') log.scrollTop = Math.round(max() / 2);
   else if (typeof where === 'number') log.scrollTop = Math.max(0, max() - where);
   for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(() => r()));
@@ -169,6 +181,19 @@ const moved = (a, b) => !a || !b ? Infinity : Math.max(Math.abs(a.t - b.t), Math
 const span = (x) => (x ? `${x.t}-${x.b}` : '-');
 /* What the parts over the message box stand over: the top of the plan bar, else the box, else Work locally. */
 const floorOf = (r) => Math.min(...[r.plan, r.box, r.where].filter(Boolean).map((x) => x.t), r.h);
+/* In the page: the question and the request waiting in the log, each with its place and whether it is answered (its
+   answers no longer take a press), and the request's first two answers' looks. */
+function readMixed() {
+  const q = document.querySelector('#log > .question:not(.settled)');
+  const p = document.querySelector('#log > .permission:not(.settled)');
+  const R = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
+  const look = (b) => { if (!b) return ''; const c = getComputedStyle(b); return `${c.backgroundColor} | ${c.boxShadow} | ${c.color}`; };
+  const answers = p ? [...p.querySelectorAll('.perm-actions > button[data-decision]')].filter((b) => !b.hidden) : [];
+  return { q: q ? R(q) : null, p: p ? R(p) : null, answered: !p || answers.every((b) => b.disabled), first: look(answers[0]), second: look(answers[1]),
+    log: R(document.getElementById('log')), bar: R(document.getElementById('bottom')), h: innerHeight,
+    scroll: (() => { const l = document.getElementById('log'); return { top: l.scrollTop, height: l.scrollHeight, client: l.clientHeight }; })() };
+}
+
 /* The parts that end the log at its end and show over the request: the queued messages (but on a page whose queue is in
    the bar, `docked`), the working line, and `rows`. */
 const tail = (r, rows = [], docked = false) => [...(docked ? [] : r.queued), ...(r.status ? [r.status] : []), ...rows];
@@ -370,6 +395,44 @@ async function run(t) {
               `${at6}, BS6: at the log's end ${cards6 === 2 ? 'the two requests stand one over the other, neither over the other\'s part, the queued message over both' : 'the request shown first stands alone, the next held back, the queued message under it in the bar'}`,
               { cards: r.cards, queued: r.queued, queuedIn: r.queuedIn, bar: r.bar.t, away: r.away });
           } else check(false, `${at6}, BS6: the page draws the view, ${cards6 === 2 ? 'both requests' : 'the request shown first'} and the queued message`, await read(null));
+          // BS7.
+          if (p.engine === 'opencode' || p.engine === 'antigravity') {
+            const at7 = `${p.agent}, ${vw}px wide, a question and then an approval waiting`;
+            const drawn7 = await post('mixed', 0, at7) && await until(() => f.evaluate(() => (document.querySelector('#log > .question:not(.settled)') && document.querySelector('#log > .permission:not(.settled)') ? true : null)).catch(() => null), 10000, 200);
+            if (check(!!drawn7, `${at7}, BS7: the page draws the question and the approval`, await f.evaluate(readMixed).catch(() => null))) {
+              const mixed = (where) => f.evaluate(async (w) => {
+                const log = document.getElementById('log');
+                log.scrollTop = w === 'top' ? 0 : log.scrollHeight;
+                for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(() => r()));
+                return true;
+              }, where).then(() => f.evaluate(readMixed)).catch(() => null);
+              const end7 = await mixed('end');
+              check(!!end7 && !!end7.p && !!end7.q && end7.p.b <= end7.q.t + NEAR,
+                `${at7}, BS7: at the log's end the approval, the one the keys answer, stands over the question, neither over the other's part`, end7);
+              const top7 = await mixed('top');
+              const scrolls7 = !!end7 && end7.scroll.height > end7.scroll.client + 1;
+              check(!scrolls7 || (!!top7 && !!top7.p && top7.p.t >= top7.log.t - NEAR && top7.p.b <= top7.bar.t + NEAR + 30 && top7.p.b <= top7.h && (!top7.q || top7.q.t >= top7.p.b - NEAR)),
+                `${at7}, BS7: with the log scrolled to its top the approval still stands over the box, whole on the page, the question not over it`, { scrolls: scrolls7, top: top7 });
+              await mixed('end');
+              check(!!end7 && end7.first !== '' && end7.first !== end7.second, `${at7}, BS7: the approval's first answer is drawn lit`, end7);
+              /* The keys: the page takes them with a click in its message box, as a person's would. */
+              await f.click('#input').catch(() => {});
+              await f.focus('#log > .question:not(.settled) button.q-cancel').catch(() => {});
+              const onQ = await f.evaluate(() => document.hasFocus() && !!document.activeElement && document.activeElement.classList.contains('q-cancel')).catch(() => false);
+              if (check(onQ, `${at7}, BS7: the focus on the question's Cancel`, onQ)) {
+                await page.keyboard.press('1');
+                await sleep(300);
+                const still = await f.evaluate(readMixed).catch(() => null);
+                check(!!still && !still.answered, `${at7}, BS7: 1 with the focus in the question answers no request, the approval still waiting`, still);
+              }
+              await f.click('#input').catch(() => {});
+              await f.evaluate(() => { const i = document.getElementById('input'); i.value = ''; i.dispatchEvent(new Event('input')); }).catch(() => {});
+              await sleep(1700);
+              await page.keyboard.press('1');
+              const answered = await until(async () => { const r = await f.evaluate(readMixed).catch(() => null); return r && r.answered ? r : null; }, 3000, 100);
+              check(!!answered, `${at7}, BS7: 1 from the message box answers the approval, the request held over the box and drawn lit`, answered || await f.evaluate(readMixed).catch(() => null));
+            }
+          }
         }
       } finally {
         await layout(0).catch(() => {});

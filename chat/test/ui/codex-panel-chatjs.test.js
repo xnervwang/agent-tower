@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -193,9 +193,9 @@ test('Enter answers a waiting request with its first answer from the empty messa
 test('the page wires Enter to the request: from the empty box before it is sent, on the card with the focus on it, its first answer that can be pressed', () => {
   assert.match(body('openPermission'), /if \(at && !\(e\.el && e\.el\.contains\(at\)\)\) continue;/, 'the request whose card holds the focus');
   assert.match(body('answerFirst'), /const first = \(entry\.decide \|\| \[\]\)\.find\(\(b\) => !b\.hidden && !b\.disabled\);\n\s*if \(!first\) return false;\n\s*answer\(entry, first\.dataset\.decision\);/);
-  assert.match(PAGE, /if \(e\.key === 'Enter' && !composing && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey && !attached\(\)\) \{\n\s*const waiting = openPermission\(\);\n\s*if \(waiting && P\.enterAnswers\(input, input, waiting\.el, !!\(menu && menu\.items\.length\)\) && answerFirst\(waiting\)\) \{ e\.preventDefault\(\); return; \}\n(?:[^\n]*\n){5}\s*\}\n\s*if \(!\(menu && menu\.items\.length\) && T\.reverseKey\(/,
+  assert.match(PAGE, /if \(e\.key === 'Enter' && !composing && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey && !attached\(\)\) \{\n\s*const waiting = keyRequest\(\);\n\s*if \(waiting && P\.enterAnswers\(input, input, waiting\.el, !!\(menu && menu\.items\.length\)\) && answerFirst\(waiting\)\) \{ e\.preventDefault\(\); return; \}\n(?:[^\n]*\n){5}\s*\}\n\s*if \(!\(menu && menu\.items\.length\) && T\.reverseKey\(/,
     'in the box, before Enter would send or queue');
-  assert.match(PAGE, /if \(e\.key === 'Enter' && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey && document\.activeElement !== input\) \{\n\s*const at = document\.activeElement;\n\s*const on = openPermission\(at === log \? undefined : at\);\n\s*if \(on && \(at === log \? !menu && !on\.el\.classList\.contains\('folded'\) : P\.enterAnswers\(at, input, on\.el, !!menu\)\) && answerFirst\(on\)\) \{ e\.preventDefault\(\); return; \}/,
+  assert.match(PAGE, /if \(e\.key === 'Enter' && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey && document\.activeElement !== input\) \{\n\s*const at = document\.activeElement;\n\s*const on = at === log \? keyRequest\(\) : openPermission\(at\);\n\s*if \(on && \(at === log \? !menu && !on\.el\.classList\.contains\('folded'\) : P\.enterAnswers\(at, input, on\.el, !!menu\)\) && answerFirst\(on\)\) \{ e\.preventDefault\(\); return; \}/,
     'on the card, or on the log as on Codex\'s panel');
   assert.match(PAGE, /entry\.el = el\('div', 'permission'\);\n(?:\s*\/\*[^\n]*\*\/\n)?\s*entry\.el\.tabIndex = -1;/, 'a permission request\'s card can take the focus');
   assert.match(PAGE, /entry\.el = el\('div', 'permission q-approval'\);\n\s*entry\.el\.tabIndex = -1;/, 'and an approval\'s');

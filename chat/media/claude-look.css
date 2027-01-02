@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* The Claude Code panel's new look for the cards, menus and dialogs of a Claude Code or OpenCode page, worked out from
@@ -483,6 +483,31 @@ body[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button[data
 body[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button.primary[data-esc="Esc"]::after {
   color: inherit;
 }
+/* Of requests waiting at once, the keys answer the one with the focus in it, else the first (chat.js openPermission()),
+   and only that one draws its lit answer: the others' answers, which the script marks (claude-card-gap.js IDLE), are all
+   drawn as their other answers are, so that none of them reads as where Enter or a number goes. */
+body[data-agent] .permission:not(.settled, .cx-link) .perm-actions[data-cc-idle] > button.primary[data-decision],
+body[data-agent] .permission:not(.settled, .cx-link) .perm-actions[data-cc-idle]:not([data-lit]) > button[data-decision]:first-child {
+  background: transparent;
+  color: var(--at-ink-read);
+  box-shadow: inset 0 0 0 1px transparent;
+}
+body[data-agent] .permission:not(.settled, .cx-link) .perm-actions[data-cc-idle] > button.primary[data-decision]:hover {
+  background: var(--at-fill-hover);
+}
+body[data-agent] .permission:not(.settled, .cx-link) .perm-actions[data-cc-idle] > button.primary[data-esc="Esc"]::after {
+  color: var(--cc-quiet);
+}
+body[data-look="panel"] .permission:not(.settled) .perm-actions[data-cc-idle] > button.primary[data-decision] .perm-words b {
+  color: var(--at-ink-strong);
+}
+/* In a high contrast theme with the others' ring, and no heavier words. */
+body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions[data-cc-idle] > button.primary[data-decision],
+body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions[data-cc-idle]:not([data-lit]) > button[data-decision]:first-child {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--at-hairline-strong);
+  -webkit-text-stroke-width: 0;
+}
 /* The second answer: what it allows in bold in the strong ink, the button's own colour once lit; the arrow that opens
    the places in a strip 25px wide at the button's right end, rounded with it, a little lit under the pointer. */
 body[data-look="panel"] .permission:not(.settled) .perm-actions > button[data-decision] .perm-words b {
@@ -662,6 +687,11 @@ body.vscode-high-contrast[data-look="panel"] .permission:not(.settled) .perm-den
    request and leaves the box's words to the message box (chat.js escapeFromDeny), on a Claude Code or OpenCode page. */
 body[data-look="panel"] .permission:not(.settled) .perm-actions:has(> .perm-deny-row:focus-within) > button[data-esc="Esc"]::after {
   content: "Esc to cancel";
+}
+/* On a plan request with comments, Esc there sends them, as No does (chat.js paintPlanNotes marks it), and No says so,
+   as the panel's new look words it then. */
+body[data-look="panel"] .permission:not(.settled) .perm-actions:has(> .perm-deny-row:focus-within) > button[data-esc="Esc"][data-sends-comments]::after {
+  content: "Esc to send comments";
 }
 body[data-look="panel"] .permission:not(.settled) .perm-deny-row .perm-deny {
   padding: 0;
