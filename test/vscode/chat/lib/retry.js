@@ -134,10 +134,11 @@ async function run(t) {
     });
     const unringed = await until(async () => ((await litRing()) === 'none' ? true : null), 3000, 100);
     check(!!unringed, 'its lit row has no ring round it even though the message was just sent with Enter, as when the model button opens the list', await litState());
-    /* Up: the row in use is the last model's row; Down would light the Effort row. The pointer leaves the menu first: it
-       is still where Switch model was, which the list opened over, and the lit row under the pointer has no ring, as on
-       the Claude Code panel, whose lit model row is ringed only while the pointer is not on it. */
-    await page.mouse.move(2, 450);
+    /* Up: the row in use is the last model's row; Down would light the Effort row. The pointer moves off the menu first,
+       onto the message box under it: it is still where Switch model was, which the list opened over, and the lit row
+       under the pointer has no ring, as on the Claude Code panel, whose lit model row is ringed only while the pointer
+       is not on it. A move out of the page would leave the row under the pointer as the page last saw it. */
+    await chat.hover('#input');
     await page.keyboard.press('ArrowUp');
     const ringed = await until(async () => ((await litRing()) === 'solid' ? true : null), 3000, 100);
     check(!!ringed, 'Up moves the lit row to the model before it and rings it', await litState());
