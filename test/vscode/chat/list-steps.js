@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -27,8 +27,9 @@ const READ = new Map();
 const RUN_GLOBALS = { process, Number, String, Boolean, Math, JSON, Object, Array, Date };
 
 /* `expr` evaluated with `scope`'s names; any other name the expression reads counts as true and is added to
-   `assumed`. */
+   `assumed`. The await in front of a step() in it goes: scope's step() answers at once. */
 function holds(expr, scope, assumed) {
+  expr = String(expr).replace(/\bawait\s+(?=step\s*\()/g, '');
   const proxy = new Proxy({}, {
     has: (_, k) => typeof k === 'string',
     get: (_, k) => {

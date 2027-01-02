@@ -467,11 +467,11 @@ user, reply with a single dash.
 
 ### A turn that ended with an error
 
-In "Conversations you manage changed:", a line can say that a conversation's "last turn ended with an error at <HH:MM>
-UTC" and that "no turn has started since", followed by the first line of the error in quotes and its plan rows still in
-progress. Agent Tower sends it only to you as the conversation's lead, once per failed turn, when 2 minutes have passed
-without a new turn and the plan has a row in progress. When the failed turn is the one your message started, the line
-after "finished its turn." says "It ended with an error:" instead, and this line does not follow.
+In "Conversations you manage changed:", a line can say that a conversation "ended its last turn with an error at
+<HH:MM> UTC" and that "no turn has started since", followed by the first line of the error in quotes and its plan rows
+still in progress. Agent Tower sends it only to you as the conversation's lead, once per failed turn, when 2 minutes
+have passed without a new turn and the plan has a row in progress. When the failed turn is the one your message
+started, the line after "finished its turn." says "It ended with an error:" instead, and this line does not follow.
 
 Read the error. If another try can get past it, such as a timeout, an overloaded or rate-limited model, or a dropped
 connection, send the conversation one message asking it to carry on with its task, and mark it as your own reminder as
@@ -480,8 +480,8 @@ limit or a program that is not installed, tell the user in your next report.
 
 ### Background work that ended without waking the conversation
 
-In the list headed "Conversations you manage changed:", a line says a conversation's "background work has ended and no
-turn has run since, so it has not seen how that work ended." The conversation started the work and left it running
+In the list headed "Conversations you manage changed:", a line says a conversation "has run no turn since its background
+work ended, so it has not seen how that work ended." The conversation started the work and left it running
 after its turn ended, such as a `claude -p` worker or a background command. Agent Tower sends the line only once the
 conversation has gone 5 minutes without starting a turn of its own; it usually starts one to look at the result, since
 Agent Tower tells it of the work's end while it runs, whether or not a tab shows it. So the line means that word did not

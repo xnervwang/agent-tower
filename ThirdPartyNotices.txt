@@ -45,11 +45,13 @@ is the ChangesPlusMinus icon of the same extension (anthropic.claude-code, versi
 
 Codicons
 
-node_modules/@vscode/codicons/dist/codicon.ttf and codicon.css are Codicons 0.0.45, the icons of Visual Studio Code,
-by Microsoft Corporation (https://github.com/microsoft/vscode-codicons). The chat pages use them for their buttons. The
-icons are licensed under the Creative Commons Attribution 4.0 International license
-(https://creativecommons.org/licenses/by/4.0/) and the style sheet under the MIT license; both texts are packed with
-them, as chat/licenses/codicons.txt and chat/licenses/codicons-code.txt.
+node_modules/@vscode/codicons/dist/codicon.ttf and codicon.css are Codicons 0.0.45, the icons of Visual Studio Code, by
+Microsoft Corporation (https://github.com/microsoft/vscode-codicons). The chat pages use them for their buttons. The
+drawing paths of the server-process and extensions icons were copied unchanged. src/page/session-row.js and
+src/page/session-list-page.js use these paths to draw the icons at the end of a session row. All the icons are licensed
+under the Creative Commons Attribution 4.0 International license (https://creativecommons.org/licenses/by/4.0/) and the
+style sheet under the MIT license; both texts are packed with them, as chat/licenses/codicons.txt and
+chat/licenses/codicons-code.txt.
 
 markdown-it
 
@@ -219,7 +221,12 @@ chat/images/logos/codex.svg is resources/blossom-black.svg from OpenAI's Codex e
 (openai.chatgpt, version 26.1212.32238), and chat/images/logos/codex-white.svg is resources/blossom-white.svg from
 version 26.1215.41732 of it, both copied unchanged. Agent Tower shows the first image beside Codex conversations; when
 "Open a New Codex Session in Terminal" starts Codex, the terminal tab uses the first image in a light theme and the
-second in a dark theme, as the Codex extension does for its own commands. Copyright OpenAI.
+second in a dark theme, as the Codex extension does for its own commands. chat/images/editor-title-codex-light.svg and
+chat/images/editor-title-codex-dark.svg draw the path of chat/images/logos/codex.svg in one colour, #424242 for a light
+theme and #c5c5c5 for a dark theme, as the icon of "Agent Tower: Open Codex Sidebar" in an editor's title bar.
+chat/images/editor-title-codex-new-light.svg and chat/images/editor-title-codex-new-dark.svg draw the same path in the
+same colours with a circle cut out of its lower right corner and a plus drawn in the circle, as the icon of "New Codex
+Conversation in a Tab" there. Copyright OpenAI.
 
 Claude logo
 

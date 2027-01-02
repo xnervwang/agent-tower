@@ -227,6 +227,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const kept = ['CI', 'Later'].map((t) => drawn.find((i) => i.label.endsWith('. ' + t))).map((i) => [i.iconPath.id, i.command.command]);
     eq(kept, [[LOOK.waiting.icon, 'agentTower.showWorkPlanDetail'], [LOOK.waiting.icon, 'agentTower.showWorkPlanDetail']],
       'other waiting rows keep the clock and open their description');
+    /* A row under discussion that asks the user is a question as the plan bar and the Conversations view count it. */
+    write(codexDir, X, { nodes: [row('Format', 'discussing', { waitingOn: 'user', question: 'CSV or JSON?' }), row('Naming', 'discussing')] });
+    view.provider.refresh();
+    const talked = view.provider.getChildren().map((e) => view.provider.getTreeItem(e));
+    const [asking, open] = ['Format', 'Naming'].map((t) => talked.find((i) => i.label.endsWith('. ' + t)));
+    eq([asking.iconPath.id, asking.command.command, asking.command.arguments[0], open.iconPath.id, open.command.command],
+      ['question', 'agentTower.answerQuestionOf', { sourceId: 'codex', sessionId: X, row: '1' }, LOOK.discussing.icon, 'agentTower.showWorkPlanDetail'],
+      'a discussing row that asks the user a question gets the question mark and opens it in the Answer view; one that asks nothing keeps its bubbles');
     write(codexDir, X, { nodes: [row('Refunds', 'waiting', { waitingOn: 'user', question: 'Skip negative amounts?' })] });
   }
   const answer = b.control.state.webviews['agentTower.answer'];

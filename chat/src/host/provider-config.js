@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -161,11 +161,13 @@ function createProviderConfig({ vscode, secrets, restart, log = () => {}, baseEn
     const bedrock = status.models || 0;
     if (status.state === 'listed') return { level: 'info', text: `${where} is connected: ${models.length} models, ${bedrock} of them on Amazon Bedrock.` };
     if (status.state === 'authFailed') return { level: 'error', text: `Amazon Bedrock refused the credentials${status.error ? `: ${status.error}` : ''}.`, detail: `${status.help}\n${OUR_WAY}` };
-    return { level: 'warning', text: `${where} lists ${models.length} models, none on Amazon Bedrock.`, detail: `${status.help}\n${OUR_WAY}` };
+    /* Models of other providers only: OpenCode is connected, which is no fault for someone who does not use Bedrock,
+       so the report is not a warning and its button sets up Bedrock rather than fixing something. */
+    return { level: 'info', text: `${where} is connected: ${models.length} models, none of them on Amazon Bedrock.`, detail: `${status.help}\n${OUR_WAY}`, button: 'Set Up Amazon Bedrock' };
   }
 
   async function show(d) {
-    const how = 'How to fix';
+    const how = d.button || 'How to fix';
     const say = d.level === 'error' ? vscode.window.showErrorMessage : d.level === 'warning' ? vscode.window.showWarningMessage : vscode.window.showInformationMessage;
     const pick = await say(d.text, ...(d.detail ? [how] : []));
     /* `d.text` can hold Amazon Bedrock's own error: the dialog keeps what fits on the screen (src/long-dialog.js). */

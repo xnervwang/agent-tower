@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -51,8 +51,13 @@ function readFolder(want) {
   const s = getComputedStyle(dir);
   const r = dir.getBoundingClientRect();
   const w = words.getBoundingClientRect();
+  /* The line under the folder of a file outside the conversation's folder, where it shows: its words and how far its
+     top is under the folder line's bottom. */
+  const out = card.querySelector('.cc-file-outside');
+  const outShown = !!out && out.getClientRects().length > 0;
   return { folder: dir.textContent, title: dir.title, label: dir.getAttribute('aria-label'), width: w.width, alone, height: r.height,
     wordsHeight: w.height, lineHeight: parseFloat(s.lineHeight), fontSize: parseFloat(s.fontSize), ink: rgba(s.color), quiet,
+    outside: outShown ? out.textContent : '', outsideGap: outShown ? out.getBoundingClientRect().top - line.getBoundingClientRect().bottom : null,
     theme: ['vscode-high-contrast', 'vscode-light', 'vscode-dark'].find((k) => document.body.classList.contains(k)) || '' };
 }
 
@@ -81,6 +86,7 @@ async function run(t) {
       check(!!x && near(x.width, x.alone) && near(x.wordsHeight, x.lineHeight) && near(x.height, x.lineHeight),
         `${name}: the folder on one line, its words as wide as ${want} on its own`, x && { width: x.width, alone: x.alone, height: x.height, wordsHeight: x.wordsHeight, lineHeight: x.lineHeight, fontSize: x.fontSize });
       check(!!x && same(x.ink, x.quiet), `${name}: the folder in the quiet ink, as the page's variable resolves it`, x && { ink: x.ink, quiet: x.quiet });
+      check(!!x && x.outside === '', `${name}: a file in the conversation's folder has no "Outside the … folder." line`, x && x.outside);
     };
     const answerYes = async (next) => {
       await c.f.locator('#log .permission:not(.settled) .perm-actions > button[data-decision="allowOnce"]').first().click();

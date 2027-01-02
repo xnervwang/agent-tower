@@ -104,6 +104,7 @@ const { createResets } = require('./src/host/reset-history');
 const { ChatEditorProvider, tabTitle } = require('./src/host/chat-editor');
 const { createHeldPage } = require('./src/host/held-page');
 const chatSidebar = require('./src/host/chat-sidebar');
+const homeStarts = require('./src/host/home-starts');
 const historyList = require('./src/host/history-list');
 const { createInterrupted } = require('./src/host/interrupted');
 const { logoFiles, tabIconSets, missingIconSets, stewardOf } = require('./src/host/logo');
@@ -294,7 +295,9 @@ const quietClose = new Set();
 /* Started by Agent Tower's activation, with `core` its agentTower interface (src/host.js). */
 function activate(context, { core = null } = {}) {
   const channel = vscode.window.createOutputChannel(`${brand.displayName} Chat`, { log: true });
-  const log = (line) => channel.info(String(line));
+  /* An agent's program not found is said whole once, then in a short line (src/host/install-said.js). */
+  const installSaid = require('./src/host/install-said').createInstallSaid();
+  const log = (line) => channel.info(installSaid(String(line)));
   context.subscriptions.push(channel);
   const gate = createTrustGate({ vscode, viewType: ap.VIEW_TYPE, views: chatSidebar.VIEWS, commands: COMMANDS, log });
   context.subscriptions.push(gate);
@@ -685,7 +688,7 @@ function start(context, log, gate, channel, core) {
   const reopensAfterDownload = (f) => (f.code === 'notFound' || f.code === 'tooOld') && (!f.engine || f.engine === 'opencode');
   /* Whether the path setting names the OpenCode to use, which a download does not take the place of. */
   const openCodeConfigured = () => !!String(vscode.workspace.getConfiguration(brand.prefix).get('opencode.path') || '').trim();
-  const models = createModels({ vscode, listModels: () => backend.listModels(), memo: context.globalState, kept: startKept, log });
+  const models = createModels({ vscode, listModels: () => backend.listModels(), startModels: () => backend.startModels({ cwd: folder() }), memo: context.globalState, kept: startKept, log });
   const locks = createLocks({ dir: path.join(paths.root(), 'locks'), window: windowToken(context.workspaceState, WINDOW_KEY), log });
   subs.push(locks);
   /* The chat pages' part of the record of the answers sent from Agent Tower's Answer view (src/answer-log.js): a page
@@ -1406,7 +1409,7 @@ function start(context, log, gate, channel, core) {
         if (!how) return false;
         if (how.id === 'copy') {
           await vscode.env.clipboard.writeText(md);
-          chat.post({ type: 'note', text: 'Copied this conversation to the clipboard.' });
+          chat.post({ type: 'note', text: 'Copied this conversation to the clipboard.', level: 'success' });
           return true;
         }
         const name = `${title.replace(/[\\/:*?"<>|\n\r]+/g, ' ').trim().slice(0, 80) || 'conversation'}.md`;
@@ -1417,7 +1420,7 @@ function start(context, log, gate, channel, core) {
       try {
         await vscode.workspace.fs.writeFile(vscode.Uri.file(target), Buffer.from(md, 'utf8'));
       } catch (e) { fail('The conversation could not be saved', e); return false; }
-      chat.post({ type: 'note', text: `Saved this conversation to ${target}.` });
+      chat.post({ type: 'note', text: `Saved this conversation to ${target}.`, level: 'success' });
       return true;
     };
     /* /instructions: the folder the conversation works in, else the window's first. */
@@ -1426,7 +1429,7 @@ function start(context, log, gate, channel, core) {
        page's do, with the text written from every turn (src/host/session-export.js). */
     const ocExport = conv.engine === 'opencode' ? require('./src/host/session-export').createSessionExport({ vscode,
       post: (m) => chat.post(m), folder: instructionsFolder, title: () => String(chat.state.title || '').trim(), wholeItems: () => chat.wholeItems(),
-      note: (text) => chat.post({ type: 'note', text }), log }) : null;
+      note: (text, level) => chat.post({ type: 'note', text, ...(level ? { level } : {}) }), log }) : null;
     const openInstructions = (file) => openInstructionsFile(vscode, file).catch((e) => fail('The instructions file could not be opened', e));
     /* Its model pill names the model /persistent puts it on at once (onModel), as after a pick in its model menu. */
     const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
@@ -1462,7 +1465,7 @@ function start(context, log, gate, channel, core) {
     /* An OpenCode page's /permissions, /mcp, /skills and /instructions, read from what OpenCode keeps on disk when one
        runs (src/host/opencode-store.js); the first three on OpenCode 2, which reads them in a private server. */
     const ocStore = conv.engine === 'opencode' ? require('./src/host/opencode-store').createOpenCodeStore({ vscode, backend, cwd: () => instructionsFolder(),
-      twoHere: () => backend.canRename(entry.id) === true, log, fail, note: (text) => chat.post({ type: 'note', text }) }) : null;
+      twoHere: () => backend.canRename(entry.id) === true, log, fail, note: (text, level) => chat.post({ type: 'note', text, ...(level ? { level } : {}) }) }) : null;
     /* An OpenCode page's Review changes, read only when the user opens them (src/host/opencode-changes.js). */
     const ocChanges = conv.engine === 'opencode' ? require('./src/host/opencode-changes').createOpenCodeChanges({ vscode, conversation: conv, id: entry.id,
       post: (m) => chat.post(m), title: () => chat.state.title, hasTurns: () => chat.hasRows(), log }) : null;
@@ -1543,6 +1546,8 @@ function start(context, log, gate, channel, core) {
         /* `args`: what is typed after /goal is the objective. */
         if (codex) list.push({ name: 'goal', description: 'Set a goal to keep pursuing', icon: 'target', args: true });
         if (engine === 'opencode' && !(ocStore && ocStore.runs('mcp'))) list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
+        /* Show MCP Servers is not in the Command Palette, so an Antigravity page reaches it through its own /mcp. */
+        if (engine === 'antigravity') list.push({ name: 'mcp', description: "List Antigravity's MCP servers", icon: 'server' });
         /* A new session of the agent's own program in a terminal, not this conversation (terminalHere); a Claude Code
            conversation's is its part's (src/host/claude-extras.js). Its description is the menu row's tooltip. */
         if (engine === 'opencode' || codex) list.push({ name: 'terminal', description: TERMINAL_HOVER[engine], icon: 'terminal' });
@@ -1728,7 +1733,8 @@ function start(context, log, gate, channel, core) {
     /* A tab VS Code brings back gets its page after the tab came forward: the context keys of the tab in front now know
        its page. */
     noteRename();
-    /* Why the settings' model or effort was passed over as it started (newConversationId), on its first page. */
+    /* Why the settings' model or effort, or the model used last, was passed over as it started (newConversationId), on
+       its first page. */
     const startSaid = startNotes.get(entry.id);
     if (startSaid) { startNotes.delete(entry.id); for (const t of startSaid) chat.noteLine(t); }
     /* A Codex page says so while a message to its conversation, the window's or one sent from its own box, waits for the
@@ -1751,6 +1757,10 @@ function start(context, log, gate, channel, core) {
     /* Every chat page shows the scheduled tasks that send their prompt to its conversation: whether its agent map has
        their section, and a card over the message box for each a model made or changed (src/host/scheduled-page.js). */
     panel.onDidDispose(scheduledPage.page(core && core.scheduledTasks, { key: taskKey, post: (m) => chat.post(m), webview: panel.webview }));
+    /* Every chat page says at its top while its conversation is open in more than one process at once, as its row in
+       the session list counts them (src/host/processes-line.js). */
+    panel.onDidDispose(require('./src/host/processes-line').page(core, { sourceId: engineRegistry.sourceIdOf(conv.engine), sessionId: entry.id,
+      post: (m) => chat.post(m), webview: panel.webview }));
     /* The menus' Undo and Redo are carried out on the page the focus is in (src/host/menu-undo.js). */
     panel.onDidDispose(menuUndo.page({ post: (m) => chat.post(m), panel }));
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
@@ -3105,8 +3115,8 @@ function start(context, log, gate, channel, core) {
     usedEngine(engine);
     if (!s || !s.id) { fail('A new conversation could not be started', 'OpenCode returned no session'); return ''; }
     noteVersion();
-    /* Why the model or effort set for new conversations was passed over (src/engines/start-choice.js notes): said on
-       its page once it opens, as a grey line. */
+    /* Why the model or effort set for new conversations, or the model used last, was passed over
+       (src/engines/start-choice.js notes): said on its page once it opens, as a grey line. */
     if (Array.isArray(s.startNotes) && s.startNotes.length) startNotes.set(s.id, s.startNotes.slice());
     if (!standby && !waiting) titleRecords.noteCreated(s.id);
     made.set(s.id, s);
@@ -3473,6 +3483,13 @@ function start(context, log, gate, channel, core) {
       return dressTitle(id, t);
     },
     iconFor,
+    /* How long after its close a temporary conversation is deleted, for the bar at the top of its page; 0 for one that
+       is not temporary. The minutes are the session list's (src/session-list-host.js tempMinutes). */
+    temporaryMinutes: (id) => {
+      if (!temporaries.is(id)) return 0;
+      const v = Number(vscode.workspace.getConfiguration('agentTower.temporaryConversations').get('deleteAfterMinutes', 10));
+      return Number.isFinite(v) ? Math.max(1, Math.min(1440, Math.floor(v))) : 10;
+    },
     /* While no turn runs, a change to the conversation's plan brings no event of the conversation; the plan bar's
        summary of it does, so the tab follows that too. */
     onDidChangeLook: (fn, id) => {
@@ -3669,6 +3686,44 @@ function start(context, log, gate, channel, core) {
     keepHeirs();
     return took;
   }
+  /* What a conversation started from the sidebar's home page of `engine` begins with, for its box's mode and model
+     buttons (src/host/home-starts.js): the mode its new conversation page starts in, OpenCode's by
+     agentTower.chat.opencode.askPermissions (runsUnasked) and Claude Code's by its settings, and the model the router
+     would start it on (src/engines/start-choice.js pick, with the settings of its new conversations and what was used
+     last), among the models the agent lists, OpenCode's as its pages show them (visibleModels). */
+  async function homeStartsOf(engine) {
+    let bypass = false;
+    try { bypass = engine === 'opencode' && runsUnasked(); } catch (_) { bypass = false; }
+    let claudeMode = 'default';
+    try { if (engine === 'claude') claudeMode = claudeLaunch.startingMode(claudeSettings(vscode, context.globalState)) || 'default'; } catch (_) { claudeMode = 'default'; }
+    const mode = homeStarts.modesOf(engine, { claudeMode, bypass });
+    let listed = [];
+    try { listed = await backend.listModels(); } catch (_) { listed = []; }
+    let mine = (Array.isArray(listed) ? listed : []).filter((m) => engineOfModel(m) === engine);
+    const fixed = newOf(engine);
+    let kept = { model: '', efforts: {} };
+    try { kept = startKept.read(engine); } catch (_) { /* nothing kept */ }
+    let chosen = '';
+    try { chosen = startChoice.pick({ engine, asked: { model: '', effort: '' }, fixed: { model: fixed.newModel, effort: fixed.newEffort }, kept, models: mine }).model || ''; } catch (_) { chosen = ''; }
+    if (engine === 'opencode') mine = visibleModels(mine, String(vscode.workspace.getConfiguration(brand.prefix).get('openCodeModels') || 'auto'), chosen);
+    return { mode, model: homeStarts.modelsOf(engine, mine, chosen) };
+  }
+  /* The mode the home page's box picked for the conversation `id` it started, set before its first message goes: an
+     OpenCode conversation's permission mode as its page sets it (ChatPanel setPermissionMode: Edit automatically is
+     this window's choice, the rest OpenCode's modes), any other conversation's mode option. It waits a little for the
+     conversation to offer its modes. */
+  async function homeStartMode(id, mode) {
+    const e = manager.get(id);
+    const conv = e ? e.conversation : null;
+    if (!conv || typeof conv.setOption !== 'function' || typeof conv.options !== 'function') return;
+    const modeNow = () => { try { return (conv.options() || []).find((o) => o && o.id === 'mode') || null; } catch (_) { return null; } };
+    for (let i = 0; i < 50 && !modeNow(); i++) await new Promise((r) => setTimeout(r, 100));
+    const o = modeNow();
+    let want = mode;
+    if (conv.engine === 'opencode' && /^build(:auto|:bypass)?$/.test(mode)) { autoEdit.set(id, mode === 'build:auto'); want = 'build'; }
+    if (!o || !Array.isArray(o.values) || !o.values.some((v) => v && v.value === want) || o.value === want) return;
+    await Promise.resolve(conv.setOption('mode', want)).catch((err) => log(`the home page's mode for ${id}: ${(err && err.message) || err}`));
+  }
   /* The chat page in the side bar opens its conversations through the same editor. Its page without a conversation has
      the history list too. */
   const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id), keys: pageKeys,
@@ -3682,6 +3737,7 @@ function start(context, log, gate, channel, core) {
     chatUri: context.extensionUri,
     /* The day's Agent Tower tip over the home page's message box, as on a chat page's empty page. */
     towerTip,
+    starts: (engine) => homeStartsOf(engine),
     history: { parts: (webview) => historyList.pageParts(vscode, webview, context.extensionUri), attach: (webview, o) => history.attach(webview, { where: () => 'sidebar', always: !!(o && o.always) }) } });
   subs.push(sidebar);
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
@@ -3701,6 +3757,7 @@ function start(context, log, gate, channel, core) {
        take (startInSidebar). */
     tellPage: (id, msg) => readyPageOf(id, 15000).then((c) => { if (c) c.post(msg); return !!c; }),
     newEngine: () => newEngine(), codexEngine: () => backend.engine('codex'), conversationOf: (id) => { const e = manager.get(id); return e ? e.conversation : null; },
+    startMode: (id, mode) => homeStartMode(id, mode),
     refsOfFiles: (paths) => mentions.refsOfFiles(paths, { folders: folderPaths() }), isChatTab: (t) => ap.isChatTab(t), sessionOfUri: (u) => ap.sessionOfUri(u),
     engineOf: engineOfId, codexFound: () => codexFoundNow, lookProgram, lensReady: renamedSettings, newModel: () => { const f = newOf('codex'); return { model: f.newModel ? `codex/${f.newModel}` : '', effort: f.newEffort, efforts: startKept.read('codex').efforts }; }, findFiles: (q) => files.search(q), ideContext, sound, memo });
   subs.push(codexCmds);
@@ -4409,6 +4466,8 @@ function start(context, log, gate, channel, core) {
     }),
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowOnce`, (arg) => answerDiff(arg, 'allowOnce')),
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowInProject`, (arg) => answerDiff(arg, 'allowSession')),
+    /* A Codex request's diff has the same answer in its card's words. */
+    vscode.commands.registerCommand(`${brand.prefix}.diffAllowAllEdits`, (arg) => answerDiff(arg, 'allowSession')),
     vscode.commands.registerCommand(`${brand.prefix}.diffDeny`, (arg) => answerDiff(arg, 'deny')),
     /* A Claude Code request's diff has Claude Code's own two answers in its title bar instead. */
     vscode.commands.registerCommand(`${brand.prefix}.acceptProposedDiff`, (arg) => answerDiff(arg, 'allowOnce')),
@@ -4511,13 +4570,14 @@ function start(context, log, gate, channel, core) {
 
   /* What the conversation host and its engines logged since Show Logs last showed it, the programs' standard error among
      it, goes into this log before it is shown (src/host/host-log.js). */
-  const hostLog = require('./src/host/host-log').createHostLog({ file: () => path.join(require('../src/agent-host/dirs').dirs().run, 'host.log') });
+  const hostLog = Object.assign(require('./src/host/host-log').createHostLog({ file: () => path.join(require('../src/agent-host/dirs').dirs().run, 'host.log') }),
+    { shownLine: require('./src/host/host-log').shownLine });
   function showHostLog() {
     if (!backend || !backend.usesHost) return;
     const lines = hostLog.newLines();
     if (!lines.length) return;
-    channel.appendLine(`The conversation host's log (${hostLog.file()}), since it was last shown here:`);
-    for (const l of lines) channel.appendLine(`  ${l}`);
+    channel.appendLine(`The conversation host's log (${hostLog.file()}), since it was last shown here, each line with the time the host wrote it:`);
+    for (const l of lines) channel.appendLine(hostLog.shownLine(l));
   }
 
   /* The Allow and Deny buttons in the title bar of a permission request's diff answer the request and close the

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -97,8 +97,9 @@ test('package.json: the chat pages\' only view is the sidebar\'s, in the seconda
   assert.deepStrictEqual(c.viewsContainers.activitybar.filter((v) => v.id === 'agentTowerChat').map((v) => v.when), ['agentTower.chat.noSecondarySidebar']);
   assert.deepStrictEqual(c.viewsContainers.secondarySidebar.map((v) => [v.id, v.when]), [['agentTowerChatSecondary', '!agentTower.chat.noSecondarySidebar']]);
   assert.deepStrictEqual((c.viewsWelcome || []).map((w) => w.view).filter(chat), []);
+  /* Its title bar has the Claude Code panel's sidebar buttons and no close button of its own, beside VS Code's close. */
   assert.deepStrictEqual((c.menus['view/title'] || []).filter((m) => chat(m.command)).map((m) => m.command),
-    ['agentTower.chat.showHistory', 'agentTower.chat.hideHistory', 'agentTower.chat.sidebarNewSession', 'agentTower.chat.closeSidebarConversation']);
+    ['agentTower.chat.showHistory', 'agentTower.chat.hideHistory', 'agentTower.chat.sidebarNewSession']);
   /* The + reads New Session, as the Claude Code panel's sidebar title bar does, and starts what New Conversation in the Sidebar starts. */
   assert.deepStrictEqual(c.commands.find((x) => x.command === 'agentTower.chat.sidebarNewSession').title, 'New Session');
   assert.deepStrictEqual(c.menus.commandPalette.find((x) => x.command === 'agentTower.chat.sidebarNewSession').when, 'false');

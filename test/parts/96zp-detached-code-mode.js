@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -144,7 +144,7 @@ const checks = async ({ eq, tmp, root }) => {
     clock += bg.BATCH_QUIET_MS;
     await part.engine.scanLeftRunning();
     await flush();
-    eq(notices.map((n) => n.split('\n')[0]), [`${NOTICE_HEAD} a command this conversation left running detached is no longer running. Its exit code cannot be known; look at its output if you need the result.`],
+    eq(notices.map((n) => n.split('\n')[0]), [`${NOTICE_HEAD} No longer running: a command this conversation left running detached. Its exit code cannot be known; look at its output if you need the result.`],
       'the end of the detached sleep is told to the conversation');
   } finally {
     part.dispose();

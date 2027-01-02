@@ -148,11 +148,11 @@ module.exports = async ({ eq, root, wait }) => {
   b.update(busy);
   const bubbles = () => b.el.all((c) => c.className === 'apb-b');
   const front = () => b.el.find('apb-plan');
-  eq([b.el.style.display, !!b.el.find('apb-name'), bubbles().map((x) => x.getAttribute('data-state') + ' ' + x.textContent),
+  eq([b.el.style.display, b.el.find('apb-name') && b.el.find('apb-name').textContent, bubbles().map((x) => x.getAttribute('data-state') + ' ' + x.textContent),
     bubbles()[0].style.background, b.el.find('apb-q').textContent, !!b.el.find('apb-chev'), b.el.getAttribute('aria-label')],
-  ['', true, ['doing 2', 'waiting 2', 'discussing 1', 'todo 2'], 'color-mix(in srgb, ' + bar.COLOR.doing + ' var(--apb-tint), transparent)', '3 to decide', true,
+  ['', 'Work plan', ['doing 2', 'waiting 2', 'discussing 1', 'todo 2'], 'color-mix(in srgb, ' + bar.COLOR.doing + ' var(--apb-tint), transparent)', '3 to decide', true,
     'Work plan: 2 doing, 2 waiting, 1 discussing, 2 to do; 3 questions wait for your answer'],
-  'with a summary it shows Plan, a bubble for each state with rows, tinted with its colour, "to decide", the arrow and a spoken label');
+  'with a summary it shows Work plan, the Work plan view\'s name, not Plan, the mode\'s, a bubble for each state with rows, tinted with its colour, "to decide", the arrow and a spoken label');
   eq([bubbles()[1].getAttribute('data-state'), bubbles()[1].style.background, Object.keys(bar.QUIET)],
     ['waiting', 'color-mix(in srgb, ' + bar.COLOR.waiting + ' var(--apb-quiet), transparent)', ['waiting']],
     'the waiting bubble alone is tinted at half the strength');
@@ -162,11 +162,11 @@ module.exports = async ({ eq, root, wait }) => {
     'each bubble\'s icon has its state\'s colour, with black mixed into doing and discussing');
   eq([b.el.childNodes[0] === front(), front().getAttribute('data-key'), front().childNodes.map((c) => c.className), b.el.getAttribute('tabindex'),
     front().getAttribute('tabindex'), front().getAttribute('role')], [true, '', ['apb-icon', 'apb-name'], '0', null, null],
-  'the list icon and Plan form one part at the bar\'s start, with the empty data-key that opens the list of open rows; only the bar takes keyboard focus');
+  'the list icon and Work plan form one part at the bar\'s start, with the empty data-key that opens the list of open rows; only the bar takes keyboard focus');
   b.fit(narrow);
   eq([b.el.getAttribute('data-compact'), !!b.el.find('apb-name'), bubbles().length, b.el.find('apb-q').textContent, !!b.el.find('apb-chev'),
     front().childNodes.map((c) => c.className)],
-  ['1', false, 4, '3', false, ['apb-icon']], 'narrowed below the threshold it drops Plan and the arrow, keeps the bubbles, and "to decide" shows just the number');
+  ['1', false, 4, '3', false, ['apb-icon']], 'narrowed below the threshold it drops Work plan and the arrow, keeps the bubbles, and "to decide" shows just the number');
   b.fit(bar.COMPACT_BELOW + 4);
   eq(b.el.getAttribute('data-compact'), '1', 'and stays compact just above the threshold');
   b.fit(wide);
@@ -202,8 +202,11 @@ module.exports = async ({ eq, root, wait }) => {
   await wait(bar.HOVER_MS + 50);
   const list = doc.body.childNodes[1];
   eq([list && list.getAttribute(bar.MARK + '-list'), texts().slice(0, 4), list && list.childNodes[3].style.paddingLeft, list.style.left, list.style.top],
-    ['1', ['3.2 CLI: budget subcommand', '10 rows not done', '3 CLI', '3.2 CLI: budget subcommand'], '12px', '20px', '468px'],
-    'hovering the list icon draws the list just above the bar at its left edge: the current row\'s title, the count of rows not done and the open rows, with a child row indented 12 px');
+    ['1', ['Now: 3.2 CLI: budget subcommand', '10 rows not done', '3 CLI', '3.2 CLI: budget subcommand'], '12px', '20px', '468px'],
+    'hovering the list icon draws the list just above the bar at its left edge: the current row\'s title after Now:, the count of rows not done and the open rows, with a child row indented 12 px');
+  eq([list.childNodes[0].childNodes.map((c) => [c.className, c.textContent]), list.find('apb-head').textContent, /\.apb-head,\.apb-more,\.apb-label\{color:' \+ MUTED \+ '\}/.test(text)],
+    [[['apb-label', 'Now: '], ['', '3.2 CLI: budget subcommand']], '10 rows not done', true],
+    'Now: is in the muted colour of the list\'s headings, so the line over the list reads as the row the conversation is on rather than as a first row listed twice; the first heading in the list is still the count');
   bubbles()[1].fire('mouseover');
   eq(texts(), ['2 waiting', '5 Report', '6 Fonts'], 'moved onto a bubble while a list shows, the list switches at once to that state\'s rows');
   b.el.find('apb-q').childNodes[1].fire('mouseover');
@@ -228,7 +231,7 @@ module.exports = async ({ eq, root, wait }) => {
     const offName = doc.body.childNodes.length;
     bubbles()[0].fire('mouseover');
     eq([onName, offName, texts()], ['10 rows not done', 1, ['2 doing', '3 CLI', '3.2 CLI: budget subcommand']],
-      'the word Plan opens the same list; moving off it onto the rest of the bar closes the list at once, and moving onto a bubble shows that bubble\'s list at once');
+      'Work plan opens the same list; moving off it onto the rest of the bar closes the list at once, and moving onto a bubble shows that bubble\'s list at once');
     b.el.fire('mouseleave');
     bubbles()[0].fire('mouseover');
     const cold = doc.body.childNodes.length;
@@ -418,6 +421,43 @@ module.exports = async ({ eq, root, wait }) => {
     draw(withSup({ lead: null, leading: [shut('Export'), shut('Import'), shut('Docs')], observing: [shut('Tests'), shut('Fonts')], self: { sourceId: 'claude-code', sessionId: 'sup' } }), 300);
     eq([at(129), at(80), at(71), at(61)], [['all', 'Lead 3 \u00b7 Obs 2', 98], ['all', 'L3 \u00b7 O2', 49], ['all', 'L3 \u00b7 O2', 40], ['icon', 'L3 \u00b7 O2', 0]],
       'a supervisor\'s own label has no "not open", so after its shortest form it goes straight to the compass');
+    s.destroy();
+  }
+
+  /* \u2500\u2500 Work plan gives way after the supervisor label \u2500\u2500 */
+  {
+    const d = stand();
+    const s = bar.create(d, { onSupervisor: () => {} });
+    d.body.appendChild(s.el);
+    let room = 0, w = 600;
+    const name = () => s.el.find('apb-name');
+    const fitOf = () => (s.el.find('apb-sup') ? s.el.find('apb-sup').getAttribute('data-fit') : '-');
+    /* A stand-in layout: the list icon, the bubbles, "to decide" and the arrow take 300 pixels and Work plan 60 more;
+       the supervisor label has what is left, its words wanting 105 pixels (31 more for its compass, gap and padding)
+       and its compass alone 24. `room` is the bar's width inside its padding. */
+    const others = () => 300 + (name() && !name().hidden ? 60 : 0);
+    const measure = () => {
+      const own = (e, k, get) => Object.defineProperty(e, k, { configurable: true, get });
+      own(s.el, 'scrollWidth', () => Math.max(room, others()));
+      own(s.el, 'clientWidth', () => room);
+      const l = s.el.find('apb-sup');
+      if (!l) return;
+      const t = l.find('apb-text');
+      const words = () => fitOf() === 'all' || fitOf() === 'words';
+      own(t, 'scrollWidth', () => (words() ? 105 : 0));
+      own(t, 'clientWidth', () => (words() ? Math.max(0, Math.min(105, room - others() - 31)) : 0));
+      own(l, 'scrollWidth', () => 24);
+      own(l, 'clientWidth', () => Math.max(0, Math.min(24, room - others())));
+    };
+    /* fit() repaints only on a new width, so each step widens the bar 2 pixels, which keeps it full. */
+    const draw = (summary, width) => { s.fit(width); s.update(summary); measure(); w = width; };
+    const at = (r) => { room = r; s.fit(w += 2); return [fitOf(), !name().hidden]; };
+    draw(Object.assign({}, busy, { supervisors: { lead: { sourceId: 'codex', sessionId: 'bbbb', title: 'Plus supervisor', open: true }, observers: [], manages: 0 } }), 600);
+    eq([name().textContent, at(500), at(390), at(350), at(340), at(500)], ['Work plan', ['all', true], ['icon', true], ['none', false], ['none', false], ['all', true]],
+      'Work plan gives way only once the supervisor label has given all it can: where the bar still runs past its end then, the list icon is left alone at its start');
+    draw(busy, 600);
+    eq([at(500), at(350), at(361), at(500)], [['-', true], ['-', false], ['-', true], ['-', true]],
+      'with no supervisor label, Work plan goes only while the bar runs past its end, and comes back as soon as it fits');
     s.destroy();
   }
 

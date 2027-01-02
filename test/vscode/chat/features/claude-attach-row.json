@@ -1,6 +1,6 @@
 {
   "id": "claude-attach-row",
-  "what": "The cards over a Claude Code conversation's message box on one row, as the Claude Code panel's row of pills: two texts an editor command attached, a notebook's cell and a failed test, in a row 350px wide sit on the same row, the one that does not fit narrowed with its name cut short by an ellipsis while its file icon and its 24px x keep their size, and the row does not wrap, in Default Dark Modern",
+  "what": "The cards over a Claude Code conversation's message box share out their row, as the Claude Code panel's new look shares out its row of pills: two texts an editor command attached, a notebook's cell and a failed test, in a row 350px wide share one line, each at least half of it or its own width, a card narrowed below its width cutting its name short by an ellipsis while its file icon and its 24px x keep their size and the notebook cell's card keeping its extension; no card is cut short while its line has room, the row shows no more lines than the panel's and does not scroll sideways, in Default Dark Modern",
   "steps": [
     "claude-attach-row"
   ],

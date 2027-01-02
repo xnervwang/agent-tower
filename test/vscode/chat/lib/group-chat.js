@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -35,7 +35,7 @@ const BG = 'Agent Tower notice, not a message from the user: News of `claude --b
   + '- "Nightly soak" (a1b2c3d4) finished at 2026-12-14 20:00 UTC. Its result: All 40 runs passed; the slowest took 12 minutes.\n'
   + '- "Deploy check" (e5f6a7b8) is waiting for an answer: a permission for Bash\n'
   + '`claude logs <id>` shows a session\'s output, and `claude attach <id>` answers one that is waiting.';
-const LEFT = 'Agent Tower notice, not a message from the user: a command this conversation left running detached is no longer running. '
+const LEFT = 'Agent Tower notice, not a message from the user: No longer running: a command this conversation left running detached. '
   + 'Its exit code cannot be known; look at its output if you need the result.';
 const TASK_END = '<task-notification>\n<task-id>a1</task-id>\n<tool-use-id>toolu_gc1</tool-use-id>\n<status>completed</status>\n'
   + '<summary>Agent "Count files" finished</summary>\n<result>17 files in src, 4 of them tests.</result>\n</task-notification>';
@@ -215,11 +215,11 @@ async function run(t) {
   r = await drawn(6);
   if (!check(!!r, 'the page draws the Codex conversation', await chat.evaluate(readPage))) return;
   check(kinds(r) === 'relayed agent member agent program agent' && r.rows[0].by === 'Sent by Fleet lead' && r.rows[2].name === 'Docs pass'
-    && r.rows[4].tower && r.rows[4].name === 'Agent Tower notice' && /left running detached is no longer running/.test(r.rows[4].words),
+    && r.rows[4].tower && r.rows[4].name === 'Agent Tower notice' && /^No longer running: a command this conversation left running detached/.test(r.rows[4].words),
   "in a Codex conversation the relayed message is the user's, Docs pass's message a member's and the notice Agent Tower's card", r.rows);
   await top();
   await picture('gc3-group-codex', { features: ['group chat'],
-    expect: 'A short made-up Codex conversation: a blue box like the user\'s own with "Run the tests again." and "Sent by Fleet lead" small and grey under it; its reply; a round "D" mark with "Docs pass" and its time over a grey bubble "Check the docs once this turn is over."; its reply; Agent Tower\'s notice: Agent Tower\'s mark (a dark rounded square with three coloured parts) at its left, "Agent Tower notice" in the link colour and a time over a grey bubble of one line, "a command this conversation left running detached is no longer running.", with a chevron; the last reply.' });
+    expect: 'A short made-up Codex conversation: a blue box like the user\'s own with "Run the tests again." and "Sent by Fleet lead" small and grey under it; its reply; a round "D" mark with "Docs pass" and its time over a grey bubble "Check the docs once this turn is over."; its reply; Agent Tower\'s notice: Agent Tower\'s mark (a dark rounded square with three coloured parts) at its left, "Agent Tower notice" in the link colour and a time over a grey bubble of one line, "No longer running: a command this conversation left running detached.", with a chevron; the last reply.' });
 
   // G4. In Chinese.
   await setting('agentTower.chat.supervisorBadgeLanguage', 'chinese');

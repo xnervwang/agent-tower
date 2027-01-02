@@ -20,11 +20,11 @@ To show only pinned conversations that aren't archived, click **Filter by status
 
 ## Rename a conversation
 
-Click the pencil button on the row, choose **Rename** from its menu or press F2 with the row highlighted. The title opens for editing with all its text selected. Type a title and press Enter or click elsewhere to save it, or press Escape to cancel.
+Click the pencil button on the row, choose **Rename** from its menu or press F2 with the row highlighted. The title opens for editing with all its text selected. Type a title and press Enter, click elsewhere or switch the sidebar to another view to save it, or press Escape to cancel.
 
 Leaving the title empty keeps the current title. You can rename archived conversations too.
 
-The list supports renaming for all of Agent Tower's Claude Code and Codex conversations, and for OpenCode conversations with OpenCode 2. For conversations added by another extension, that extension determines whether you can rename them.
+The list supports renaming for all of Agent Tower's Claude Code and Codex conversations, and for OpenCode conversations with OpenCode 2. For conversations added by another extension, that extension determines whether you can rename them. A row whose agent can't rename it, such as an [Antigravity](antigravity.md#limits) conversation's, has no pencil and no **Rename** in its menu, and F2 does nothing on it.
 
 A conversation that's running or waiting for you in a terminal or another program can't be renamed from the list. You'll see `"<title>" runs in <place>, which would write its old title back. Rename it there.`
 
@@ -66,7 +66,7 @@ In the search box, press Down to highlight the first visible row. Enter opens th
 | --- | --- |
 | Up, Down | Moves the highlight through the rows shown |
 | Enter | [Opens](conversations.md#open-a-conversation) the highlighted conversation |
-| F2 | Renames the highlighted conversation |
+| F2 | Renames the highlighted conversation, if its agent can rename it |
 | Shift+F10, or the context menu key | Opens the highlighted row's menu |
 | Escape | One at a time: empties the list's search box, closes it, clears the selection, clears the highlight |
 | Up, Down in a menu | Move through the items, wrapping at the ends |
@@ -78,7 +78,7 @@ In the search box, press Down to highlight the first visible row. Enter opens th
 
 You can make your own sections, called groups, and put conversations from any agent in them. Click **New Group** (the folder button) in the **Conversations** sidebar's title bar. You can also choose **New Group** from [a group header's menu](#the-group-headers-menu).
 
-The new group appears after your other groups with its name, `New group`, ready to edit. Type a name and press Enter or click elsewhere to keep it. If you press Escape or leave the name empty, the group keeps the name `New group`.
+The new group appears after your other groups with its name, `New group`, ready to edit. Type a name and press Enter, click elsewhere or switch the sidebar to another view to keep it. If you press Escape or leave the name empty, the group keeps the name `New group`.
 
 **New Group** does nothing once your project reaches its limit of 100 groups.
 

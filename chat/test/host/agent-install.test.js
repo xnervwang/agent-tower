@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -100,7 +100,7 @@ test("a new conversation of an agent with its program goes on with no dialog; on
   const [d] = s.fake.shown;
   assert.equal(d.message, 'Codex is not installed.');
   assert.equal(d.options.modal, true, 'in a modal dialog');
-  assert.equal(d.options.detail, `Choose Install Codex to run this in a terminal here, or run it yourself, then choose Installed, Check Again:\n\n${STEPS.codex.posix}`);
+  assert.equal(d.options.detail, `Choose "Install Codex" to run this command in a terminal here:\n\n${STEPS.codex.posix}\n\nOr run it yourself, then choose "Installed, Check Again".`);
   assert.deepEqual(d.buttons, ['Install Codex', 'Installed, Check Again', 'Copy Install Command', 'How to Install']);
   assert.deepEqual(s.asked, ['codex'], 'the window notes that Codex was asked for');
   await s.installs.ready('codex');
@@ -121,7 +121,7 @@ test('Installed, Check Again goes on once the program is found, which takes the 
   assert.equal(await s.installs.ready('claude'), false);
   const [, again] = s.fake.shown.slice(-2);
   assert.equal(again.message, 'Claude Code is still not found.');
-  assert.equal(again.options.detail, `If you installed it just now, VS Code may need a restart to find it.\nRun this in a terminal to install it, then choose Installed, Check Again:\n\n${STEPS.claude.posix}`);
+  assert.equal(again.options.detail, `If you installed it just now, VS Code may need a restart to find it.\nRun this command in a terminal to install it:\n\n${STEPS.claude.posix}\n\nThen choose "Installed, Check Again".`);
   assert.deepEqual(again.buttons, ['Install Claude Code', 'Installed, Check Again', 'Copy Install Command', 'How to Install'], 'with the same buttons');
   assert.deepEqual(s.fake.opened, [STILL_DOC], "How to Install opens the guide's section on a program installed but not found");
   assert.equal(s.installs.missing('claude'), true);
@@ -149,7 +149,7 @@ test("OpenCode's dialog offers Agent Tower's own download where there is one, an
   assert.equal(await s.installs.ready('opencode'), true);
   const [d] = s.fake.shown;
   assert.deepEqual(d.buttons, ['Download OpenCode', 'Installed, Check Again', 'Copy Install Command', 'How to Install']);
-  assert.equal(d.options.detail, `Choose Download OpenCode to have Agent Tower download it, or run this in a terminal to install it, then choose Installed, Check Again:\n\n${STEPS.opencode.posix}`);
+  assert.equal(d.options.detail, `Choose "Download OpenCode" to have Agent Tower download it, or run this command in a terminal to install it:\n\n${STEPS.opencode.posix}\n\nThen choose "Installed, Check Again".`);
   assert.equal(ran, 1);
   s.here.delete('opencode');
   await s.installs.ready('codex');
@@ -158,7 +158,7 @@ test("OpenCode's dialog offers Agent Tower's own download where there is one, an
   await none.installs.ready('opencode');
   assert.deepEqual(none.fake.shown[0].buttons, ['Installed, Check Again', 'Copy Install Command', 'How to Install'],
     'none where no download is published: OpenCode is not installed with its script from here');
-  assert.equal(none.fake.shown[0].options.detail, `Run this in a terminal to install it, then choose Installed, Check Again:\n\n${STEPS.opencode.posix}`);
+  assert.equal(none.fake.shown[0].options.detail, `Run this command in a terminal to install it:\n\n${STEPS.opencode.posix}\n\nThen choose "Installed, Check Again".`);
 });
 
 test('in Simplified Chinese the dialog is in Chinese', async () => {
@@ -167,7 +167,7 @@ test('in Simplified Chinese the dialog is in Chinese', async () => {
   assert.equal(await s.installs.ready('codex'), false);
   const [first, again] = s.fake.shown;
   assert.equal(first.message, 'Codex 没有安装。');
-  assert.equal(first.options.detail, `点「安装 Codex」在这里的终端里运行下面这条命令，或者自己运行，装好后点「装好了，重新检测」：\n\n${STEPS.codex.posix}`);
+  assert.equal(first.options.detail, `点「安装 Codex」在这里的终端里运行下面这条命令：\n\n${STEPS.codex.posix}\n\n或者自己运行，装好后点「装好了，重新检测」。`);
   assert.deepEqual(first.buttons, ['安装 Codex', '装好了，重新检测', '复制安装命令', '怎么安装']);
   assert.equal(again.message, '还是没找到 Codex。');
   assert.deepEqual(Object.keys(wordsOf('zh-cn')), Object.keys(wordsOf('en')), 'every English entry has its Chinese one');
@@ -194,7 +194,7 @@ test("each agent's install command for its system, its install page, the name it
   const win = fakeVscode();
   const installs = createAgentInstall({ vscode: win.vscode, engines: () => [{ id: 'claude' }], programHere: async () => false, platform: 'win32' });
   return installs.ready('claude').then(() => {
-    assert.equal(win.shown[0].options.detail, `Choose Install Claude Code to run this in PowerShell here, or run it yourself, then choose Installed, Check Again:\n\n${STEPS.claude.win32}`);
+    assert.equal(win.shown[0].options.detail, `Choose "Install Claude Code" to run this command in PowerShell here:\n\n${STEPS.claude.win32}\n\nOr run it yourself, then choose "Installed, Check Again".`);
   });
 });
 
@@ -242,7 +242,7 @@ test("an install command that ended with an exit code other than 0 says so, with
   assert.equal(await s.installs.offer('codex'), false);
   const failed = s.fake.shown[1];
   assert.equal(failed.message, 'The install command did not finish (exit code 7).');
-  assert.equal(failed.options.detail, `Its output is in the Install Codex terminal.\n\nRun this in a terminal to install it, then choose Installed, Check Again:\n\n${STEPS.codex.posix}\n\n`
+  assert.equal(failed.options.detail, `Its output is in the Install Codex terminal.\n\nRun this command in a terminal to install it:\n\n${STEPS.codex.posix}\n\nThen choose "Installed, Check Again".\n\n`
     + 'Or install its VS Code extension (openai.chatgpt), which comes with Codex.');
   assert.deepEqual(failed.buttons, ['Installed, Check Again', 'Copy Install Command', 'How to Install'], 'no second Install');
   assert.deepEqual(s.fake.opened, [`${GUIDE}#codex`]);
@@ -259,7 +259,7 @@ test('an install command that ended well, or whose end is not known, with the pr
     assert.equal(await s.installs.offer('claude'), false, JSON.stringify(r));
     const still = s.fake.shown[1];
     assert.equal(still.message, 'Claude Code is still not found.', JSON.stringify(r));
-    assert.equal(still.options.detail, `If you installed it just now, VS Code may need a restart to find it.\nRun this in a terminal to install it, then choose Installed, Check Again:\n\n${STEPS.claude.posix}\n\n`
+    assert.equal(still.options.detail, `If you installed it just now, VS Code may need a restart to find it.\nRun this command in a terminal to install it:\n\n${STEPS.claude.posix}\n\nThen choose "Installed, Check Again".\n\n`
       + 'Or install its VS Code extension (anthropic.claude-code), which comes with Claude Code.');
     assert.deepEqual(still.buttons, ['Installed, Check Again', 'Copy Install Command', 'How to Install']);
     assert.deepEqual(s.fake.opened, [STILL_DOC]);

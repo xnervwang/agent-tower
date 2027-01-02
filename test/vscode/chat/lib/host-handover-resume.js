@@ -43,7 +43,7 @@ const TRANSCRIPT = { CLAUDE_STAND_IN_TRANSCRIPT: '1' };
 const HEAD = 'Agent Tower notice, not a message from the user:';
 /* How the supervisor notice of the conversations a stop cut off begins, and what it says (resume-notice.js leadText()). */
 const LEAD_HEAD = 'Supervisor notice from Agent Tower, not a message from the user:';
-const LEAD_WORDS = 'stopped the turns of conversations you lead';
+const LEAD_WORDS = /stopped the turns? of (?:a conversation|\d+ conversations) you lead/;
 /* The names the supervisors' table gives the two. */
 const LEAD_TITLE = 'Resume lead';
 const BUSY_TITLE = 'Held build';
@@ -124,7 +124,7 @@ async function run(t) {
   const noticesRead = (c) => (c ? c.received() : []).filter((x) => typeof x.received === 'string' && x.received.includes(HEAD)).length;
   /* What a claude program read of the supervisor notices that tell of conversations a stop cut off. */
   const leadNotices = (c) => (c ? c.received() : []).map((x) => (typeof x.received === 'string' ? x.received : ''))
-    .filter((s) => s.includes(LEAD_HEAD) && s.includes(LEAD_WORDS));
+    .filter((s) => s.includes(LEAD_HEAD) && LEAD_WORDS.test(s));
   /* Installs the package under test over the window's build, reloads the window and waits for the newer host to run
      alone, the build `before` its predecessor's: { pid, build }. With `own`, that package is made a build of its own. */
   const update = async (before, beforePid, own) => {
@@ -192,7 +192,7 @@ async function run(t) {
        the name the step wrote. */
     let named = '';
     try { named = String(((require(path.join(ROOT, 'src', 'supervisors', 'table.js')).read(path.dirname(tableFile))[iKey] || {}).names || {})[bKey] || ''); } catch (_) { named = ''; }
-    check(leadTold.length === 1 && /An Agent Tower update( from \S+ to \S+)? at \d{4}-\d\d-\d\d \d\d:\d\d UTC stopped the turns of conversations you lead/.test(leadText)
+    check(leadTold.length === 1 && /An Agent Tower update( from \S+ to \S+)? at \d{4}-\d\d-\d\d \d\d:\d\d UTC stopped the turn of a conversation you lead, and Agent Tower resumed it\./.test(leadText)
       && !!named && (cut < 0 ? leadText : leadText.slice(0, cut)).includes(`"${named.slice(0, 100)}" (${bKey})`) && cut < 0,
       `${label}: as its lead, the idle conversation's claude program read one supervisor notice that the update stopped the conversations it leads and that Agent Tower resumed the busy one, named as the table names it`,
       { named, read: leadTold.map((s) => s.slice(0, 600)) });
@@ -202,7 +202,7 @@ async function run(t) {
     if (lf) await lf.evaluate(() => { const n = [...document.querySelectorAll('#log details.aside')].pop(); if (n) n.scrollIntoView({ block: 'center' }); }).catch(() => {});
     await w.page.mouse.move(2, 450);
     await t.shot('hr2-lead-notice', { on: w.page, part: EDITOR, features: ['host handover resume notice'],
-      expect: `A Claude Code chat tab in front, of the idle conversation: its message "Say the single word idlebefore" and the reply "idlebefore"; below them a folded notice with Agent Tower's mark (a dark rounded square with three coloured parts) at its left and a time, over one grey line that starts by saying an Agent Tower update stopped the turns of conversations you lead. The notice is not drawn as a message of the user's (no user bubble with its words); the agent's reply under it may be hidden as a quiet one. No blank page, no error notice.` });
+      expect: `A Claude Code chat tab in front, of the idle conversation: its message "Say the single word idlebefore" and the reply "idlebefore"; below them a folded notice with Agent Tower's mark (a dark rounded square with three coloured parts) at its left and a time, over one grey line that says an Agent Tower update stopped the turn of a conversation you lead, and Agent Tower resumed it. The notice is not drawn as a message of the user's (no user bubble with its words); the agent's reply under it may be hidden as a quiet one. No blank page, no error notice.` });
     const bf = await front(busy.id);
     if (bf) await bf.evaluate(() => { const n = [...document.querySelectorAll('#log details.aside.tower-notice')].pop(); if (n) n.scrollIntoView({ block: 'center' }); }).catch(() => {});
     await w.page.mouse.move(2, 450);

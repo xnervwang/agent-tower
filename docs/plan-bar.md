@@ -6,11 +6,11 @@ In Agent Tower's Claude Code, Codex, Antigravity and OpenCode chats, you can che
 
 ## Read the bar
 
-From left to right, you'll see a list icon and `Plan`, a bubble for each state that has rows, your questions, the supervisor label and an arrow.
+From left to right, you'll see a list icon and `Work plan`, a bubble for each state that has rows, your questions, the supervisor label and an arrow.
 
 | Part | What it shows | Hover | Click |
 | --- | --- | --- | --- |
-| The list icon and `Plan` | | The current row (see below the table), then `N rows not done` and up to 30 open rows, indented by level, then `and N more open` | Shows the plan in the [Work plan view](work-plan.md) |
+| The list icon and `Work plan` | | The current row (see below the table), then `N rows not done` and up to 30 open rows, indented by level, then `and N more open` | Shows the plan in the [Work plan view](work-plan.md) |
 | A bubble for doing, waiting, discussing or to do | The state's icon and how many rows are in it; rows that wait for your answer are counted in `to decide` instead | The state and count (such as `3 doing`), up to 30 rows in that state from anywhere in the plan, and `and N more` at the end | Shows the plan in the Work plan view |
 | A bubble with an arrow out of a box | How many waiting rows wait for another conversation; the clock bubble counts the other waiting rows | `N rows handed to other conversations` (`交给别的对话 N 行` in Chinese), then up to 30 of those rows, each with the conversation it waits for | Shows the plan in the Work plan view |
 | `All rows done`, with a green check | No row is open | | Shows the plan in the Work plan view |
@@ -28,15 +28,15 @@ You won't see the bar if your conversation has no plan, or its plan file can't b
 
 ### The hover lists
 
-`N rows not done` counts all open rows, including parked rows.
+`N rows not done` counts all open rows, including parked rows. The line above it, which starts with `Now:`, gives the whole title of the current row, and that row appears again in the list below it.
 
-The `Plan` hover list starts with your conversation's current row. Of the doing rows at the deepest level, the first in plan order is the current row. Without a doing row, there's no current row and the list starts with `N rows not done`.
+The `Work plan` hover list starts with your conversation's current row. Of the doing rows at the deepest level, the first in plan order is the current row. Without a doing row, there's no current row and the list starts with `N rows not done`.
 
-Each row shows its number before its title, as in `2.1 Rewrite the parser`. The lists follow the order of the plan file; the **Work plan** view puts the newest rows first. The `Plan` list indents rows by level, while the state lists show them without indentation.
+Each row shows its number before its title, as in `2.1 Rewrite the parser`. The lists follow the order of the plan file; the **Work plan** view puts the newest rows first. The `Work plan` list indents rows by level, while the state lists show them without indentation.
 
-In the `Plan` list, a question mark replaces the state icon on a row that needs your answer, and the arrow out of a box replaces the clock on a row that waits for another conversation. A parked row has a faint grey pause icon, but its title keeps the normal text colour.
+In the `Work plan` list, a question mark replaces the state icon on a row that needs your answer, and the arrow out of a box replaces the clock on a row that waits for another conversation. A parked row has a faint grey pause icon, but its title keeps the normal text colour.
 
-Each part of the bar opens its list after you hover over it for 350 ms. To see the list of open rows, hover over the list icon or, if the bar is wide enough, `Plan`. The gaps between the parts and the arrow don't open a list, so you can move the pointer across the bar to the message box. Once a list is open, moving onto another part shows that part's list right away. The list appears above the bar unless there's room only below it. To open the first question in plan order, click `to decide`.
+Each part of the bar opens its list after you hover over it for 350 ms. To see the list of open rows, hover over the list icon or, if the bar is wide enough, `Work plan`. The gaps between the parts and the arrow don't open a list, so you can move the pointer across the bar to the message box. Once a list is open, moving onto another part shows that part's list right away. The list appears above the bar unless there's room only below it. To open the first question in plan order, click `to decide`.
 
 ### Use the keyboard
 
@@ -48,7 +48,7 @@ The supervisor label takes focus when your conversation has a lead or is itself 
 
 When you hover over the bubble with an arrow out of a box on the plan bar, you see each work plan row that waits for another conversation, alongside the name of that conversation.
 
-In the `Plan` list and in a row's state list, look under the title of a waiting row to see the conversation or plan row it names. The list stays open for 300 ms after your pointer leaves the part you hovered, the bar or the list, so you can reach a link. If the list has a link, it stays open as long as your pointer is over it.
+In the `Work plan` list and in a row's state list, look under the title of a waiting row to see the conversation or plan row it names. The list stays open for 300 ms after your pointer leaves the part you hovered, the bar or the list, so you can reach a link. If the list has a link, it stays open as long as your pointer is over it.
 
 For a conversation, the line reads `waiting for "<title>"`. As in the **Work plan** view, you see the current title if this window lists the conversation. Otherwise, you see the title recorded in the row, or the conversation's key if none was recorded. See [Rows that wait for something](work-plan.md#rows-that-wait-for-something).
 
@@ -80,9 +80,9 @@ Click the label to open the **Supervisor** panel, where you choose the conversat
 
 As the bar gets narrower, the supervisor label is the first part to shrink. It drops `Supervisor:` to show just the lead's title, or shortens the counts to `Lead 2 · Obs 1` and then `L2 · O1`. Next it cuts the text down to about four letters or two Chinese characters, followed by an ellipsis.
 
-The label then hides `not open`, which you can still see when you hover over it. After that, only the compass remains until there's too little room for it and the label disappears.
+The label then hides `not open`, which you can still see when you hover over it. After that, only the compass remains until there's too little room for it and the label disappears. If the bar still runs out of room, `Work plan` goes too, leaving the list icon at the start.
 
-Below 400 pixels wide, the bar hides `Plan`, the arrow and the words `All rows done`, but keeps the green check. The `to decide` capsule shows only its question mark and number, and the supervisor label starts in its short form.
+Below 400 pixels wide, the bar hides `Work plan`, the arrow and the words `All rows done`, but keeps the green check. The `to decide` capsule shows only its question mark and number, and the supervisor label starts in its short form.
 
 The bar leaves this layout once it reaches 424 pixels wide, so it doesn't switch back and forth around 400 pixels.
 
@@ -121,7 +121,7 @@ Use `agentTower.chat.supervisorBadgeLanguage` to set the language of the supervi
 - `chinese`: Uses your display language's Chinese variant, or Simplified Chinese if your display language isn't Chinese.
 - `english`: Uses English.
 
-`Plan`, `All rows done` and the headings of the plan, state and question lists stay in English, including `N rows not done`, `N doing` and `N questions for you`. In all lists except `Conversations this supervisor manages`, you'll see `and N more` and `and N more open` in English.
+`Work plan`, `All rows done` and the headings of the plan, state and question lists stay in English, including `N rows not done`, `N doing` and `N questions for you`. In all lists except `Conversations this supervisor manages`, you'll see `and N more` and `and N more open` in English.
 
 The setting doesn't change the **Work plan** view. Its waiting text follows VS Code's display language and comes only in Simplified Chinese or English. See [Work plan limits](work-plan.md#limits).
 

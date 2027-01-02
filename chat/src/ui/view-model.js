@@ -32,9 +32,10 @@
  *   { type: 'ui.reviewed', requestId, after }   request `requestId` was allowed with some of its diff's changes
  *                     rejected (chat-panel.js): the request and its call's row show the change `after` makes, the
  *                     call marked `reviewed: true`
- *   { type: 'ui.heldActions', messageIds, sendNow? }   at each `queue` event that names `messageIds`, the held
- *                     messages the conversation can now take back (takeBack()), and whether sendNow() works now;
- *                     head().heldActions carries them as { ids, sendNow }, or null while none can be
+ *   { type: 'ui.heldActions', messageIds, sendNow?, sendOne? }   at each `queue` event that names `messageIds`, the
+ *                     held messages the conversation can now take back (takeBack()), whether sendNow() (Send all now)
+ *                     works now, and whether sendOne() (Send now on one of them alone) does; head().heldActions carries
+ *                     them as { ids, sendNow }, with sendOne: true where it works, or null while none can be
  *
  * Why the messages the agent holds cannot be written to the program yet (a sendWait event, src/engines/contract.js):
  * head().sendWait is { reason: 'stale' | 'elsewhere' | 'left', waitsFor, canSwitch, where }, with `openHere: true` once an
@@ -377,6 +378,16 @@ function channelText(text) {
   }
   return parts.length ? parts.join('\n\n') : t.trim();
 }
+/* The line for an event from outside the conversation (`text`): a single channel's message named as the Claude Code
+   panel names it, "Message from channel @<source>", with its words; anything else "Event from outside the
+   conversation" with channelText(). */
+function eventLine(text) {
+  const t = String(text || '').trim();
+  const all = [...t.matchAll(CHANNEL)];
+  const source = all.length === 1 && all[0].index === 0 && all[0][0].length === t.length ? (/\bsource="([^"]*)"/.exec(all[0][1]) || [])[1] || '' : '';
+  if (source) return { label: `Message from channel @${source}`, text: all[0][2].trim() };
+  return { label: 'Event from outside the conversation', text: channelText(t) };
+}
 /* A name on one line, at most 200 characters. */
 const nameOf = (t) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 200);
 /* The sender of what a subagent of this conversation said: `kind` 'subagent', its title, and `toolId`, the call that
@@ -679,13 +690,14 @@ const sameWindowModel = (a, b) => {
 function resolvesUnmarked(id, to) {
   return LONG_MARK.test(String(id || '')) && typeof to === 'string' && !!to && !LONG_MARK.test(to) && bareModel(to) === bareModel(id);
 }
-/* The model as a reply's figures name it: in a Codex conversation without the openai. in front, and shortModel()'s
+/* The model as a reply's figures name it: in a Codex conversation without the codex/ the engine puts in front of a
+   turn's model, then without the openai. in front, and shortModel()'s
    name otherwise. In a Claude Code conversation the [1m] mark the engine gives the model of a
    pick named with it stays only where the pick resolves to a model named with it (`to`, head().pickResolved):
    a model whose long context is a model of its own, as "us.anthropic.claude-sonnet-4-6[1m]", and not one whose own
    window is the long one (resolvesUnmarked). */
 function figureModel(id, engine, to) {
-  if (engine === 'codex') return String(id || '').replace(/^openai\./, '');
+  if (engine === 'codex') return String(id || '').replace(/^codex\//, '').replace(/^openai\./, '');
   return shortModel(engine === 'claude' && resolvesUnmarked(id, to) ? unmarked(id) : id);
 }
 /* The rows written before the pick's resolution was known (`to`, 'ui.pick'), with the model it resolves to named
@@ -1095,6 +1107,17 @@ function exitOf(error, engine) {
   if (!sentence) return { by, details: clip(message.trim(), 4000) };
   const d = exitDetails(stderr, sentence);
   return { by, details: d.details, ...(d.open ? { open: true } : {}), ...(d.end ? { end: true } : {}) };
+}
+
+/* The grey line at the end of turn `turnId` of `s` whose agent's program quit while it ran (exitOf's `exit`), after the
+   reply it cut short, in the words of the box over the log (chat.js exitWords): the box goes with the next message,
+   and without the line a reply cut short would then read as one that ended. For a turn that had shown nothing of its
+   own yet there is no reply to cut. A Codex page has none: its turn ends in the notice Codex's own page has. */
+function cutWords(s, turnId, exit) {
+  const agent = AGENT_NAMES[s.engine] || 'The agent';
+  const replied = s.items.some((it) => it && it.turn === turnId && it.hidden !== true && !['user', 'notice', 'figures'].includes(it.kind));
+  if (exit && exit.failed === true) return replied ? `The reply was cut off because the ${agent} process exited with code 1.` : `The ${agent} process exited with code 1 before it replied.`;
+  return replied ? `The reply was cut off because ${agent} stopped unexpectedly.` : `${agent} stopped unexpectedly before it replied.`;
 }
 
 /* Claude Code's panel ends a turn the user stopped with no line of its own: the call it stopped says Stopped. */
@@ -1612,6 +1635,8 @@ function endTurn(s, ev, at) {
   const exit = ev.reason === 'error' ? exitOf(ev.error, s.engine) : null;
   if (exit) {
     s = { ...s, exited: { at, turn: turn.id, ...exit } };
+    /* And the reply it cut short ends in a grey line saying so, which stays once the box has gone (cutWords). */
+    s = append(s, { kind: 'notice', turn: turn.id, at, level: 'info', text: cutWords(s, turn.id, exit), cut: true }).s;
   } else if (!endsWithNotice(ev, s.engine)) {
     /* A Codex turn stopped for a safety reason: its page tells of it by the banner over the message box, with no row in
        the log, as Codex's page does (src/engines/codex/mapper.js errorOf); and a turn that ended as it should, or that
@@ -2267,6 +2292,26 @@ function writtenWhole(change) {
 
 const sameRows = (a, b) => !!a && !!b && JSON.stringify(a.rows) === JSON.stringify(b.rows);
 
+/* The lines an OpenCode read's result gave, numbered as OpenCode numbers the lines it gives the model ("00012| …", "12:
+   …"): { from, count }, the number of the first such line and how many follow it one after another, up to the first
+   line that is not one (the tag or the note after them); null for a result with no such line. The page writes them at
+   the read's row's right (media/claude-read-lines.js endWords). */
+const OC_READ_LINE = /^\s*(\d+)(?:\| ?|: ?)/;
+function openCodeReadLines(text) {
+  const lines = String(text || '').split('\n');
+  const start = lines.findIndex((l) => OC_READ_LINE.test(l));
+  if (start < 0) return null;
+  const from = Number(OC_READ_LINE.exec(lines[start])[1]);
+  if (!Number.isSafeInteger(from) || from < 1) return null;
+  let count = 0;
+  for (let i = start; i < lines.length; i++) {
+    const m = OC_READ_LINE.exec(lines[i]);
+    if (!m || Number(m[1]) !== from + count) break;
+    count++;
+  }
+  return { from, count };
+}
+
 /* The change an edit's result gives, numbered as in the file (Claude Code's `display.patch`), or null. A Write's whole
    text in place of its lines changed keeps `whole`, `lines` and `uncounted` (src/engines/claude/edit-patch.js); a line
    it gives cut keeps `gone`, the characters left off its end. */
@@ -2795,11 +2840,12 @@ function originMessage(s, ev, at) {
     return addTaskRows(s, task, line, at, keptBy, raw);
   }
   if (own) s = replace(s, own.id, { hidden: true, own: false });
-  /* An event from outside the conversation: its words (channelText()) fold under a line of the program's that says
-     what it is. */
+  /* An event from outside the conversation: its words fold under a line of the program's that says what it is
+     (eventLine()). */
   if (ev.origin === 'event') {
-    const r = append({ ...s, lastAt: at }, { kind: 'aside', turn, at, label: 'Event from outside the conversation', text: clip(channelText(text)), origin: ev.origin,
-      system: true, raw: clip(channelText(text)) });
+    const line = eventLine(text);
+    const r = append({ ...s, lastAt: at }, { kind: 'aside', turn, at, label: line.label, text: clip(line.text), origin: ev.origin,
+      system: true, raw: clip(line.text) });
     if (s.turn) return { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
     return placed(r, keptBy === 'user' ? 'user' : 'message');
   }
@@ -3155,6 +3201,11 @@ function reduce(s, ev, now) {
         /* What its tool said of its work while it ran goes once its result comes (case 'toolProgress'). */
         ...(call && call.progress ? { progress: null } : {}),
       };
+      /* An OpenCode read's lines, which OpenCode does not count for it: from its result's numbers (openCodeReadLines). */
+      if (s.engine === 'opencode' && patch.state === 'done' && call && call.name === 'read' && !(patch.display && patch.display.lines)) {
+        const lines = openCodeReadLines(ev.content);
+        if (lines) patch.display = { ...(patch.display || {}), lines };
+      }
       /* The lines the edit changed, numbered as in the file, once its result gives them. */
       const numbered = patch.state !== 'error' ? changeOfPatch(ev.display, s.engine) : null;
       if (numbered) patch.change = numbered;
@@ -3695,7 +3746,7 @@ function reduce(s, ev, now) {
 
     case 'ui.heldActions': {
       const ids = (Array.isArray(ev.messageIds) ? ev.messageIds : []).filter((x) => typeof x === 'string' && x).map((x) => x.slice(0, 200)).slice(0, MAX_HELD);
-      return { ...s, heldActions: ids.length ? { ids, sendNow: ev.sendNow === true } : null };
+      return { ...s, heldActions: ids.length ? { ids, sendNow: ev.sendNow === true, ...(ev.sendOne === true ? { sendOne: true } : {}) } : null };
     }
 
     case 'ui.sending': {
@@ -4092,7 +4143,8 @@ function rowKinds(events, engine = 'opencode', byTurn = false) {
   };
   const ensureTurn = () => { if (!turn) { startTurn(); loose = false; } };
   const endTurn = (ev) => {
-    if (endsWithNotice(ev, e)) row('notice');
+    /* A notice, or the grey line after a reply its program's exit cut short (endTurn's cutWords). */
+    if (endsWithNotice(ev, e) || (ev.reason === 'error' && exitOf(ev.error, e))) row('notice');
     row('figures');
     turn = 0;
     last = null;

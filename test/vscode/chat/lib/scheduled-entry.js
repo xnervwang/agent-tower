@@ -156,9 +156,13 @@ async function run(t) {
     const blocker = launcher.pathOf(d, 'linux');
     fs.mkdirSync(blocker, { recursive: true });
     await k.closedToggle(f);
-    const failed = await k.until(f, (r) => !!r.toggle && r.toggle.pressed === 'true' && /^Tasks run only while VS Code is open: the entry that starts the background process could not be written \(.+\)\. Try Again$/.test(r.under), 45000);
+    /* The folder in the way, as the line names it on every system: EISDIR on Linux and macOS, EPERM on Windows. */
+    const inTheWay = `the entry that starts the background process could not be written, because a folder is in the way at ${blocker}.`;
+    const failed = await k.until(f, (r) => !!r.toggle && r.toggle.pressed === 'true' && r.under === `Tasks run only while VS Code is open: ${inTheWay} Try Again`, 45000);
     check(!!failed && failed.banners.length === 1 && failed.banners[0].tone === 'bad' && failed.banners[0].buttons.map((b) => b.act).join() === 'entryRetry',
-      `${NAME}: the entry failing, the button is pressed and a line of its own right under the row says it could not be written, why, with Try Again`, failed || await k.read(f));
+      `${NAME}: the entry failing, the button is pressed and a line of its own right under the row says it could not be written, that a folder is in the way where, with Try Again`, failed || await k.read(f));
+    const said = await f.evaluate(() => { const b = document.querySelector('#body > .top + .banner'); return b ? b.getAttribute('data-tip') || '' : null; }).catch(() => null);
+    check(typeof said === 'string' && /^E[A-Z]+: /.test(said) && said.includes(blocker), `${NAME}: and its hover text has the system's own words for it`, said);
     const brokenTitle = closedToggle({ state: 'failed', needed: true, consent: true, reason: 'failed: x' }, true, process.platform, 'en').title;
     check(!!failed && failed.toggle.title === brokenTitle && !/On now\.$/.test(failed.toggle.title),
       `${NAME}: and the pressed button's hover text says it is allowed but not working, not that it is on`, failed && failed.toggle);
@@ -166,7 +170,7 @@ async function run(t) {
     await k.away();
     await shot('scheduled-entry-03-failed', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
       expect: 'The bottom panel on its Scheduled tasks tab: the top row with New Task, Pause All, Resume All and Run While Closed drawn pressed with its check mark; right under it a red-edged box "Tasks run only while VS Code '
-        + 'is open: the entry that starts the background process could not be written (...)." with a Try Again button; then the task. The box\'s words wrap inside it; nothing is cut off.' });
+        + 'is open: the entry that starts the background process could not be written, because a folder is in the way at <a path>." with a Try Again button; then the task. The box\'s words wrap inside it; nothing is cut off.' });
     fs.rmSync(blocker, { recursive: true, force: true });
     await f.locator('.banner button[data-act="entryRetry"]').first().click({ timeout: 5000 }).catch(() => {});
     const fixed = await k.until(f, (r) => toggled(r, true), 45000);

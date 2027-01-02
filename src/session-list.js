@@ -1537,9 +1537,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   async function openRow(key, where) { return (await opening(key, where, false)).outcome; }
 
-  /* Row `r` not opened here because the program `label` names has it open. */
+  /* Row `r` not opened here because the program `label` names has it open. The notice starts with what to do, which a
+     notification too long for its line keeps in view as it cuts the rest: the title and the place can be long. */
   function heldOutside(r, label, quiet) {
-    if (!quiet) tell(`"${r.title || r.sessionId}" is open in ${label}. Close it there first, so that two programs do not write the same conversation.`);
+    if (!quiet) tell(`Close "${r.title || r.sessionId}" in ${label} first, so that two programs do not write the same conversation.`);
     return { outcome: 'elsewhere', reason: `it is open in ${label}; close it there first, so that two programs do not write the same conversation` };
   }
 
@@ -1767,6 +1768,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       const r = typeof id === 'string' ? rows.get(keyOf(sourceId, id)) : null;
       return !!r && !!r.detail && rules.unread(r);
     });
+  }
+
+  /* How many processes have conversation `id` of source `sourceId` open at once, as its row's red "N processes"
+     says: 2 or more, or 0 for one open in a single process, in none, or not listed; a row the list hides counts too. */
+  function processesFor(sourceId, id) {
+    const r = typeof sourceId === 'string' && typeof id === 'string' && id ? rows.get(keyOf(sourceId, id)) : null;
+    return r && Number.isInteger(r.processes) && r.processes > 1 ? r.processes : 0;
   }
 
   /* A conversation's title as the Claude Code panel's dialogs give it: in curly quotes, each run of white space one space,
@@ -2891,6 +2899,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     closeFor,
     markUnreadFor,
     unreadFor,
+    processesFor,
     dispose() {
       closed = true;
       if (timer) clearTimeout(timer);

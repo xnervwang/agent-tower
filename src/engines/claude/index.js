@@ -1945,6 +1945,16 @@ function createEngine(ctx = {}) {
     },
     listModels: async () => listedNow(),
     defaultModel: async () => null,
+    /* The model a new conversation in folder `cwd` starts on where it is given none (src/engines/index.js startModels):
+       the one Claude Code's settings name (ANTHROPIC_MODEL, the folder's settings once it is trusted, the user's
+       settings.json), as its row in the models the first channel's program listed last, else as they name it; Default
+       where they name none, as the program then runs. */
+    startModel: async ({ cwd = '' } = {}) => {
+      const { ch, home, folder } = settingsPlace(cwd, '');
+      const named = settingsModel(folder, home, { ...env, ...((ch && ch.env) || {}) });
+      const row = modelRowOf(offeredOf(readModels()[ch ? ch.name : '']), named);
+      return `${PROVIDER}/${row ? row.value : named || 'default'}`;
+    },
     accountInfo: (sessionId) => account.accountInfo(sessionId),
     /* Asks the program of conversation `sessionId` for its figures again (account.js refresh()), for the Account and
        usage dialog as it opens; resolves with accountInfo(sessionId) once that has the answer. One of the remoteCalls,

@@ -33,8 +33,8 @@ Drag an icon to move it in the activity bar. VS Code remembers the order, and a 
 
 ### Bottom panel
 
-- [Conversations](docs/conversations-panel.md#the-conversations-view): lists running conversations and stopped ones with unfinished plan rows, with each one's plan questions and the rows it is working on.
-- [Answer](docs/conversations-panel.md#answer-a-question): answer a question from a conversation's plan and see the answers sent to it, or read the conversation's brief on where it stands.
+- [Conversations](docs/conversations-panel.md#the-conversations-view): a tab whose **Conversations** view lists running conversations and stopped ones with unfinished plan rows, with each one's plan questions and the rows it is working on.
+- [Answer](docs/conversations-panel.md#answer-a-question): a view in the same **Conversations** tab, where you answer a question from a conversation's plan and see the answers sent to it, or read the conversation's brief on where it stands.
 - [Supervisor](docs/supervisor.md): assign conversations to a supervisor and see who manages each one.
 - [Scheduled tasks](docs/scheduled-tasks-manage.md#use-the-scheduled-tasks-view): this separate tab lists the prompts Agent Tower sends to your conversations on a schedule. The tab also lists [tasks that run a command](docs/scheduled-tasks-commands.md) instead of sending a prompt. A model can [ask for a command task](docs/scheduled-tasks-models.md#a-command-the-model-asks-for). The task runs only after you approve its script; when a task needs your review, Agent Tower includes it in the tab's badge count and [shows a notification](docs/scheduled-tasks-models.md#approve-or-reject-a-models-task) in the focused VS Code window. The tab's badge counts the runs whose results you have not seen, and each row starts with the task's number and shows how often it runs. To open a task's full run history, choose **Show All Runs** on its row. Turn off `agentTower.chat.scheduledTasks` to hide the tab.
 
@@ -42,15 +42,15 @@ An [alarm clock (⏰)](docs/scheduled-tasks-manage.md#conversations-with-an-alar
 
 ### Status bar
 
-- [Conversation count](docs/notifications.md#the-status-bar-count): counts the conversations that need you across all projects on this machine; click to focus **Conversations**.
+- [Conversation count](docs/notifications.md#the-status-bar-count): counts the conversations that need you across all projects on this machine; click to focus the **Conversations** view in the bottom panel.
 - [Token mode](docs/token-costs.md#choose-a-token-mode): shows the current token mode; click to choose another.
 - [Reply streaming](docs/chat.md#settings): shows how replies stream; click to choose another value.
 
 ### View title bars and rows
 
-- [Agent Tower - Conversations](docs/conversations.md): **Search Conversations**, **Choose the Agents Shown**, **New Session**, **New Group**, [**Show Conversation Dependencies**](docs/conversations.md#see-who-waits-on-whom), [**Show Global Conversations**](docs/conversations.md#see-every-conversation-on-this-machine), **Reopen Closed Conversation**, **Find Conversation by Title or ID...**
+- [Agent Tower - Conversations](docs/conversations.md): **Search Conversations**, **Choose the Agents Shown**, **New Session**, **New Group**, [**Show Conversation Dependencies**](docs/conversations.md#see-who-waits-on-whom), [**Show Global Conversations**](docs/conversations.md#see-every-conversation-on-this-machine); in its `...` menu, **Reopen Closed Conversation** and **Find Conversation by Title or ID...**
 - [Work plan](docs/work-plan.md#open-the-plan-file): **Agent Tower: Show Conversations**, **Agent Tower: Refresh**, **Agent Tower: Open the Work Plan File**, [**Agent Tower: Archive Closed Rows**](docs/work-plan.md#archive-closed-rows), **Agent Tower: Write About This Row in Its Conversation**
-- [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): **Session History**, **New Session**, **Close the Sidebar's Conversation**
+- [Agent Tower Chat](docs/chat.md#open-a-conversation-in-the-sidebar): **Session History**, **New Session**
 - [Agent Files](docs/agent-files.md): **New Skill**, **New Rule**, **Refresh**; on a row, **Reveal in Folder**, **Copy Path**, **Rename...** and **Delete**
 
 ### Editor area
@@ -61,7 +61,7 @@ An [alarm clock (⏰)](docs/scheduled-tasks-manage.md#conversations-with-an-alar
 - [The day's tip](docs/chat.md#the-days-tip): on a new conversation's page, a line under the agent's name points out one Agent Tower feature, and **Learn more** opens that feature's section of Agent Tower's handbook.
 - [Agent Tower button](docs/chat.md#commands), [temporary conversation button](docs/temporary-conversations.md#from-the-editor-title-bar) and [Codex button](docs/codex.md#start-a-codex-conversation) in the editor title bar
 - [Chat tab menus](docs/chat.md#commands): **Rename Conversation**, **Fork Conversation**, **Archive Conversation**, **Mark as Unread**
-- [Permission request diffs](docs/chat.md#answering-in-the-diff): **Accept Proposed Changes**, **Reject Proposed Changes**, **Allow Once**, **Allow in This Project**, **Deny**
+- [Permission request diffs](docs/chat.md#answering-in-the-diff): **Accept Proposed Changes**, **Reject Proposed Changes**, **Allow Once**, **Allow in This Project** (**Allow All Edits** for Codex), **Deny**
 - [Model menu](docs/chat.md#model-and-effort-of-new-conversations) on every chat page: **Set as default for new conversations**
 - [Show Latest Changes](docs/claude.md#changed-files)
 - [Resolve Merge Conflicts](docs/chat.md#commands)

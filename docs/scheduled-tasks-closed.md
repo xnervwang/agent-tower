@@ -18,17 +18,17 @@ Choose **Allow** to add the entry, or **Only While VS Code Is Open** to leave it
 
 ### The Run While Closed button
 
-The top row of the **Scheduled tasks** view has four buttons: **New Task**, **Pause All**, **Resume All** and **Run While Closed** (**关闭时也运行** when VS Code's display language is Simplified Chinese). In a narrow view, the row can wrap onto a second line.
+The top row of the **Scheduled tasks** view has **New Task**, **Pause All**, **Resume All** and **Run While Closed** (**关闭时也运行** when VS Code's display language is Simplified Chinese). In a narrow view, the row can wrap onto a second line.
 
-**Run While Closed** is pressed when you allow your system to start Agent Tower's background process. If you dismiss the question, the button is not pressed. Turn the button on to add the entry, as **Allow** does, or off to remove it, as **Only While VS Code Is Open** does. The pressed button has highlighted colours and a check mark before its label.
+**Run While Closed** is for the whole machine, while each task's **Run while VS Code is closed** option says whether that task counts on it. **Run While Closed** is pressed when you allow your system to start Agent Tower's background process. If you dismiss the question, the button is not pressed. Turn the button on to add the entry, as **Allow** does, or off to remove it, as **Only While VS Code Is Open** does. The pressed button has highlighted colours and a check mark before its label.
 
-Point at **Run While Closed** to see whether it is on and how your system starts the background process, as listed in [When each system runs tasks](#when-each-system-runs-tasks). In a narrow view, the button shows an icon of a window with gears in place of its label. The check mark stays before the icon while the button is pressed. Point at the icon to see the same hover text.
+Point at **Run While Closed** to see whether it is on and how your system starts the background process, as listed in [When each system runs tasks](#when-each-system-runs-tasks). In a narrow view, a window-with-gears icon replaces the button's label, with the check mark before the icon while the button is pressed. Point at the icon to see the same hover text.
 
 A red line with **Try Again** appears under the top row only when a task needs the entry and the entry is not working. While you see that line, **Run While Closed** stays pressed to show your choice, and its hover text ends with `Allowed, but not working now: tasks run only while VS Code is open, for the reason on the line under this row.`
 
 | What happened | The line says | To change it |
 | --- | --- | --- |
-| Agent Tower could not add the entry | `Tasks run only while VS Code is open: the entry that starts the background process could not be written`, followed by the reason | Address the problem, then choose **Try Again** |
+| Agent Tower could not add the entry | `Tasks run only while VS Code is open: the entry that starts the background process could not be written`, followed by the reason. For a file problem, the line names it, as in `because a folder is in the way at <path>`; point at the line to see your system's own message | Address the problem, then choose **Try Again** |
 | You turned the entry off in **Login Items** on macOS or in **Task Scheduler** on Windows | `Tasks run only while VS Code is open:`, followed by which entry is off | Agent Tower leaves it off. Turn it back on there, then choose **Try Again** |
 
 ## With no window open
@@ -49,7 +49,7 @@ A task that runs a command does not use these saved settings. If no window has t
 
 ## When a window opens again
 
-Agent Tower uses the next window you open to notify you of unsuccessful runs you haven't seen and tasks that paused themselves. For example: `While you were away, scheduled tasks ran 4 times and 1 did not succeed. "Morning triage" paused itself.` **Show Scheduled Tasks** in the notification opens the view.
+Agent Tower uses the next window you open to notify you of unsuccessful runs you haven't seen and tasks that paused themselves. For example: `While you were away, scheduled tasks ran 4 times and 1 did not succeed (#2 "Nightly build"). #3 "Morning triage" paused itself.` Each count names the tasks it counts when there are three or fewer. **Show Scheduled Tasks** in the notification opens the view.
 
 Once you get a notification about a result or pause, Agent Tower doesn't report it again. If the launcher (see [What the launcher does](#what-the-launcher-does)) could not start the background process while VS Code was closed, the same notification tells you what went wrong.
 

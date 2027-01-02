@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -42,6 +42,8 @@ module.exports = async ({ eq, root }) => {
       open: async (id, col) => { opened.push(`${id}@${col}`); }, openNew: async (engine, col) => { made.push(`${engine}@${col}`); return true; } };
   };
   const modal = (f) => f.asked.filter((a) => a.opts && a.opts.modal).map((a) => a.opts.detail);
+  /* The question's title, which counts the tabs as its detail does and names the move as its button does. */
+  const titles = (f) => f.asked.filter((a) => a.opts && a.opts.modal).map((a) => a.msg);
 
   /* One Claude Code tab with no message sent: a new conversation opens in its group instead of a page for its session
      id. */
@@ -55,6 +57,7 @@ module.exports = async ({ eq, root }) => {
       'a Claude Code tab whose conversation has no record closes and a new Claude Code conversation opens in its group, without opening the session id or leaving a move written down');
     eq(modal(f), ['1 tab in Claude Code\'s panel holds a conversation that Agent Tower cannot continue while it is open there. It has no message yet. Close it there and open a new conversation in Agent Tower\'s chat page?'],
       'the question says it has no message yet and that a new conversation opens');
+    eq(titles(f), ['Move this tab to Agent Tower?'], 'its title asks about the one tab, as its button names the move, whether or not the tab has a message');
   }
 
   /* Beside tabs with a record, which move as usual, each in its group. */
@@ -68,6 +71,7 @@ module.exports = async ({ eq, root }) => {
     eq([k.opened, k.made, r.moved, r.missed], [['S-BUILD@1', `${CX}@2`], ['claude@2'], 3, []], 'the tabs with a record open their conversations; the one with none gets a new one in its group');
     eq(modal(f).map((d) => [d.includes('1 of them has no message yet, so a new conversation opens in place of it.'), d.endsWith('Close them there and open the same conversations in Agent Tower\'s chat page?')]), [[true, true]],
       'the question says which of them has no message yet');
+    eq(titles(f), ['Move these tabs to Agent Tower?'], 'with several tabs its title asks about them all');
   }
 
   /* The record is read once the tab's process has ended, which writes whatever it had to. */

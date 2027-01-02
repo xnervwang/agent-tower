@@ -284,7 +284,10 @@ test('a Claude Code request\'s diff is named after the file and Claude Code, wit
       const tab = other.ui.diffTabs()[0];
       assert.equal(tab.label, 'pyproject.toml (proposed change)', `${engine}: its name as before`);
       assert.deepEqual(other.context(PROPOSED_DIFFS_KEY), [], `${engine}: no Accept or Reject Proposed Changes`);
-      assert.deepEqual(other.context('agentTower.chat.grantDiffs'), [tab.input.modified.path], `${engine}: Allow Once, Allow in This Project and Deny`);
+      /* A Codex request's diff has Allow All Edits in place of Allow in This Project (codex-diff-answer-words.test.js). */
+      const granted = engine === 'codex' ? 'agentTower.chat.codexGrantDiffs' : 'agentTower.chat.grantDiffs';
+      assert.deepEqual([other.context(granted), other.context(engine === 'codex' ? 'agentTower.chat.grantDiffs' : 'agentTower.chat.codexGrantDiffs')],
+        [[tab.input.modified.path], []], `${engine}: Allow Once, ${engine === 'codex' ? 'Allow All Edits' : 'Allow in This Project'} and Deny`);
     } finally { other.chat.dispose(); }
   }
 });

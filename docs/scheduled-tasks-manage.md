@@ -48,7 +48,7 @@ Each row has a line that shows how often the task runs.
 
 Point at the line to see the whole schedule and its time zone, for example `Cron: 0 9 * * * · Time zone: America/Los_Angeles`. With VS Code's display language set to Simplified Chinese, the schedule words are Chinese, for example `每天 09:00 · 0 9 * * *`. The time left before a one-time task is deleted automatically is also in Chinese. The **关闭时也运行** (**Run While Closed**) button has a Chinese label, and you see Chinese text when you point at it. The rest of the view stays in English.
 
-The schedule and next run time use the task's time zone. An example next run time is `Mon, Dec 21, 09:03 PST`. Point at the time to see the full time zone name.
+The schedule and next run time use the task's time zone. The next run time follows the word `next`, for example `next Mon, Dec 21, 09:03 PST`. Point at the time to see the full time zone name.
 
 The row shows the task's state or the result of its last run. For a task that sends a prompt, you see the reason stated in the result and the time since the run ended. A message such as `Running for 12 min` shows the elapsed time for a command in progress. When the command finishes, you see its result, how long it ran and how long ago it ended, as in `Exit 0 · 12 s · 3 min ago`. See [Results, warnings and pauses](scheduled-tasks-commands.md#results-warnings-and-pauses).
 
@@ -94,19 +94,19 @@ Point at a row or move focus to it to see the buttons that apply: **Run now**, *
 
 To pause every active task, choose **Pause All** at the top of the view. Agent Tower pauses the tasks without asking for confirmation, then shows you how many it paused. Point at **Pause All** to see `Pause every active task. Resume All runs them again.`
 
-**Resume All** is the button just after **Pause All** at the top of the **Scheduled tasks** view. It resumes only the tasks still paused by the last **Pause All** and does not ask for confirmation. It leaves these tasks paused:
+**Resume All** is the button just after **Pause All** at the top of the **Scheduled tasks** view. Without asking for confirmation, it resumes only the tasks still paused from the last **Pause All**. It leaves these tasks paused:
 
 - Tasks you paused with **Pause** on their own rows.
 - Tasks the scheduler paused (see [When a task pauses itself](scheduled-tasks-runs.md#when-a-task-pauses-itself)).
-- Tasks the last **Pause All** found still paused from an earlier **Pause All**.
+- Tasks that were still paused from an earlier use of **Pause All**.
 
-You can also resume a single task that **Pause All** paused. Point at the row or move focus to it, then choose **Resume** to let the task run again. If you then choose **Pause** on that row, **Resume All** leaves the task paused.
+You can also resume any one of the tasks you paused the last time you used **Pause All**. Point at the row or move focus to it, then choose **Resume** to let the task run again.
 
-When **Pause All** pauses a task, Agent Tower records that in the task's saved state. You can still resume the same tasks with **Resume All** after you reload the window or after the background process restarts with a new version of Agent Tower.
+When you choose **Pause All**, Agent Tower marks the saved state of each newly paused task. You can still use **Resume All** for those tasks after you reload the window or the background process restarts with a new version of the extension.
 
-Point at **Resume All** to see how many tasks it can resume. If none are left to resume, the button is greyed out and its hover text is `No task the last Pause All paused is still paused`. When you choose **Resume All**, a message shows how many tasks it resumed.
+Point at **Resume All** to see how many tasks it can resume. If none are left, the greyed-out button shows `No task the last Pause All paused is still paused` when you point at it.
 
-| Action | 1 task to pause or resume | 3 tasks to pause or resume |
+| Action | 1 task | 3 tasks |
 | --- | --- | --- |
 | Choose **Pause All** | `Paused 1 scheduled task. Resume All at the top of the Scheduled tasks view runs it again.` | `Paused 3 scheduled tasks. Resume All at the top of the Scheduled tasks view runs them again.` |
 | Point at **Resume All** | Starts with `Resume the task the last Pause All paused.` | `Resume the 3 tasks the last Pause All paused. Tasks paused on their own rows, or by the scheduler, stay paused.` |
@@ -126,11 +126,11 @@ When a run has a reply, the entry shows its first paragraph, up to 300 character
 
 In the run list, blue means **Running**, green means **Done**, and yellow means **Skipped**, **Not run** ([Missed times](scheduled-tasks-runs.md#missed-times)) or, for a command, `Stopped`. With **Wake when** set to **It prints something**, a command's non-zero exit code shows in green, for example `Exit 1`. Red marks **Failed**, **Timed out** or **Result unknown**.
 
-The view's badge counts run results you have not seen and tasks waiting for your approval. A bar in the theme's warning colour appears at the left of a row when the task has an unseen result that did not succeed, or paused itself.
+The view's badge counts what a folded header's second count counts: run results you have not seen, tasks waiting for your approval and tasks the scheduler paused automatically. A bar in the theme's warning colour appears at the left of a row when the task has an unseen result that did not succeed, or paused itself.
 
 ### See all of a task's runs
 
-Choose **Show All Runs** on a task's row to open `Runs of #<number> "<task name>"` in the editor area. The tab lists all of the task's runs, newest first, with 50 runs per page. If the task sends its prompt to one conversation, a line under the task's name gives the conversation's current title, for example `Sends to Nightly build watch.` The line updates when you rename the conversation. If the task runs a command, that line shows the command instead, for example `Runs ./check.sh --since 1d.`
+Choose **Show All Runs** on a task's row to open `Runs of #<number> "<task name>"` in the editor area. The tab lists all of the task's runs, newest first, with 50 runs per page. If the task sends its prompt to one conversation, a line under the task's name gives the conversation's current title, for example `Sends to "Nightly build watch".` The line updates when you rename the conversation. If the task runs a command, that line shows the command instead, for example `Runs ./check.sh --since 1d.`
 
 Each entry shows the same details as a run [under the row's arrow](#read-a-tasks-runs). Runs count as seen once a page shows them. If your task uses a new conversation for each run, choose **Open Conversation** to read it. If each run starts a new temporary conversation, the entry shows how much time is left before that conversation is deleted. After deletion, it shows `The temporary conversation was deleted`.
 
@@ -183,13 +183,13 @@ The sidebar draws the clock as an icon. The chat tab and the **Conversations** v
 
 ### In the Agent map
 
-On any agent's chat page, the [Agent map](chat.md#agent-map) shows a card under **Started here** in the drawing for each scheduled task that sends prompts to the conversation. Each task also has a row in the **Timers** table, where you can choose **Pause** or **Resume**. Click a task's card or its row. A list opens beside the drawing and shows everything the conversation started. In a Claude Code conversation, type `/tasks` or `/workflows` to open the same list in a dialog over the page. In the list's **Scheduled tasks** section, each task has a card. You see this section when `agentTower.chat.scheduledTasks` is on. When the setting is off, you still see the section if the conversation has at least one task. Open the **Scheduled tasks** view to find tasks that ended after a single run, expired, missed their run or were rejected.
+On any agent's chat page, the [Agent map](chat.md#agent-map) shows a card under **Started here** in the drawing for each scheduled task that sends prompts to the conversation. Each task also has a row in the **Scheduled** table, where you can choose **Pause** or **Resume**. Click a task's card or its row. A list opens beside the drawing and shows everything the conversation started. In a Claude Code conversation, type `/tasks` or `/workflows` to open the same list in a dialog over the page. In the list's **Scheduled tasks** section, each task has a card. You see this section when `agentTower.chat.scheduledTasks` is on. When the setting is off, you still see the section if the conversation has at least one task. Open the **Scheduled tasks** view to find tasks that ended after a single run, expired, missed their run or were rejected.
 
 Each task card shows the task's number, name, state, next run time and last run result. Under the name, you see the same schedule line as in the **Scheduled tasks** view. Point at the card to see the whole schedule and the time zone. If your time zone differs from the task's, the card also shows the next run in your zone under `your time`. The card's dot is orange when the task will run, red if the scheduler paused it and grey otherwise.
 
 Each card in the list and each task row in the **Scheduled tasks** view offer the same buttons: **Run now**, **Pause** or **Resume**, **Edit** and **Delete**. See [Run, pause, edit and delete](#run-pause-edit-and-delete). Point at a greyed-out button to see why it's unavailable. [**Show All Runs**](#see-all-of-a-tasks-runs) appears only in the **Scheduled tasks** view. To add a task, choose **Schedule a task for this conversation** under the cards. The form opens with the conversation already selected.
 
-The Agent map's pill counts these tasks along with the conversation's other timers, and its dot turns orange when any of them will run.
+The Agent map's pill counts these tasks together with the conversation's scheduled prompts and wake-ups, as in `2 scheduled`. Its dot turns orange when any of them will run.
 
 ### Over the message box
 
@@ -197,7 +197,7 @@ When a model makes or changes a task that needs your approval, you see a card on
 
 The card asks `Approve the scheduled task #<number> "<name>"?` and says who made the task, with a message such as `This conversation's agent made it. It runs only once you approve it.` If the task's new conversations would run every tool without asking, a separate box between that message and the task's prompt shows the same warning text as the **Approve…** dialog (see [Approve or reject a model's task](scheduled-tasks-models.md#approve-or-reject-a-models-task)). The box is tinted with the theme's warning colour.
 
-The card shows the full prompt and the fields **When**, **Next runs**, **Sends to**, **Catch up**, **VS Code closed** and **Expires**. **Next runs** shows the times in both zones if yours differs from the task's. When you're viewing the destination conversation, its title appears under **Sends to**; otherwise the field uses the same wording as the **Approve…** dialog. You also see **Runs with** and **Allowed without asking** if the task starts new conversations. For other tasks, the card includes **Permission mode** only if Agent Tower recorded one. **Expires** shows the end date and time in the task's time zone, or `Never` if it has none.
+The card shows the full prompt under **Prompt** and the fields **When**, **Next runs**, **Sends to**, **Catch up**, **VS Code closed** and **Expires**. For a task that runs a command, the words that go before its result are under **Message before the result**, and **Its result goes to** and **Wakes it** take the place of **Sends to**, as in the **Approve…** dialog. **Next runs** shows the times in both zones if yours differs from the task's. When you're viewing the destination conversation, its title appears under **Sends to**; otherwise the field uses the same wording as the **Approve…** dialog. You also see **Runs with** and **Allowed without asking** if the task starts new conversations. For other tasks, the card includes **Permission mode** only if Agent Tower recorded one, named as that conversation's agent names it, such as `Bypass permissions` or `Full access`. **Expires** shows the end date and time in the task's time zone, or `Never` if it has none.
 
 Choose **Approve** or **Reject** for the version shown on the card. The card takes up at most 60% of the page's height. If the warning, prompt and fields do not fit, you can scroll through them. The question and the sentence identifying the task's creator stay at the top, and the buttons stay at the bottom. See [Approve or reject a model's task](scheduled-tasks-models.md#approve-or-reject-a-models-task) for what each choice does. The card is separate from the conversation. If the conversation has its own approval, question or plan waiting, the card stays hidden until you answer, then reappears. Once the task no longer needs approval, the card disappears. If several scheduled tasks need your approval, you see only the first card over the message box. Below the sentence about the creator, you see how many more tasks are waiting for your approval. After you choose **Approve** or **Reject**, the current card closes and you see the next one right away.
 

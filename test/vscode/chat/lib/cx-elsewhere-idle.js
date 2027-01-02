@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -117,11 +117,11 @@ async function run(t) {
 
     // E5. A click on it says where it is open and opens no tab.
     await rowOf().click();
-    const told = await until(() => toast(/is open in terminal pts\/\d+.*Close it there first, so that two programs do not write the same conversation\./), 10000);
+    const told = await until(() => toast(/Close ".+" in terminal pts\/\d+.* first, so that two programs do not write the same conversation\./), 10000);
     await sleep(500);
     check(!!told && !(await tabOpen()), 'a click on its row says where it is open and opens no tab', { told, tab: await tabOpen() });
     await shot('cx-elsewhere-idle-3-click', { features: ['codex-elsewhere-stopped'],
-      expect: `The session list in the side bar with the dimmed row "${TITLE}"; no chat tab of it is open, and a notification at the bottom right reads ""${TITLE}" is open in terminal pts/<number> in <a folder>. Close it there first, so that two programs do not write the same conversation."` });
+      expect: `The session list in the side bar with the dimmed row "${TITLE}"; no chat tab of it is open, and a notification at the bottom right that starts "Close "${TITLE}" in terminal pts/<number> in <a folder> first", which may be cut short after that with an ellipsis."` });
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
 
     // E6. The terminal lets it go and Codex's lock file goes: the row is no longer marked.

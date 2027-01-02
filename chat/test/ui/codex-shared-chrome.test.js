@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -220,10 +220,12 @@ test("in the shared header a sub-agent's page has the back button before its tit
   assert.deepEqual(p.sent.filter((m) => m.type === 'openParent'), [{ type: 'openParent' }]);
 }));
 
-test("in the sidebar a Codex page still draws Codex's own header", () => withPage({ head: false }, (p) => {
+/* Without Recent chats and New chat, as in a tab: the view's title bar has Session History and New Session for them. */
+test("in the sidebar a Codex page still draws Codex's own header, with Chat actions and Settings only", () => withPage({ head: false }, (p) => {
   const bar = p.doc.body.querySelector('.cx-head');
   assert.ok(bar);
-  assert.deepEqual(bar.querySelector('.cx-head-acts').children.map((c) => c.className), ['cx-head-btn cx-actions', 'cx-head-btn cx-recent', 'cx-head-btn cx-settings', 'cx-head-btn cx-new']);
+  assert.deepEqual(bar.querySelector('.cx-head-acts').children.map((c) => c.className), ['cx-head-btn cx-actions', 'cx-head-btn cx-settings']);
+  assert.equal(p.doc.body.all().filter((e) => /\bcx-(recent|new)\b/.test(e.className || '')).length, 0, 'no Recent chats or New chat anywhere on the page');
 }));
 
 /* The sidebar's header cuts a long title with an ellipsis, as the header in a tab does and the official Codex panel's:

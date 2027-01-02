@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -69,6 +69,27 @@ test('a Codex page draws the tip of a button named only by its title, and gives 
   assert.equal(shown.pop(), 'hide', 'an empty title shows nothing');
   on.mouseover({ target: clearGoal });
   assert.deepEqual([shown.pop(), clearGoal.getAttribute('title')], ['hide', 'Clear goal'], 'the goal bar\'s buttons are left to the hover box the page gives them');
+});
+
+test("a Codex page's lent tip goes at a press or a key, and a button whose menu is open shows none, so none stays over the menu", () => {
+  const SRC = read('media', 'codex-timeline.js');
+  const block = /\n {4}const LENDS = [\s\S]*?\n {6}\}\);\n/.exec(SRC);
+  assert.ok(block);
+  const on = {};
+  const shown = [];
+  const document = { addEventListener: (k, fn) => { on[k] = fn; } };
+  new Function('document', 'showTip', 'hideTip', `${block[0]}}`)(document, (n) => shown.push(n.dataset.tip), () => shown.push('hide'));
+  const gear = node({ tag: 'button', title: 'Settings' });
+  on.mouseover({ target: gear });
+  assert.equal(shown.pop(), 'Settings', 'the pointer on the gear shows its tip');
+  gear.setAttribute('aria-expanded', 'true');
+  on.mouseover({ target: gear });
+  assert.equal(shown.pop(), 'hide', 'with its menu open the gear shows no tip');
+  gear.setAttribute('aria-expanded', 'false');
+  on.mouseover({ target: gear });
+  assert.equal(shown.pop(), 'Settings', 'and shows it again once the menu is closed');
+  assert.match(SRC, /document\.addEventListener\('mousedown', hideTip, true\);\n\s*document\.addEventListener\('keydown', hideTip, true\);/,
+    'a press, as on a button that opens its menu, or a key takes the tip away');
 });
 
 test('the sidebar\'s home page and Codex Settings draw the tips of their buttons named only by a title', () => {

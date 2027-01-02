@@ -172,6 +172,19 @@ const WAKE_UNASKED_TEXT = 'The conversation it wakes runs every tool without ask
 /* And for one whose result starts new conversations that do. */
 const WAKE_NEW_UNASKED_TEXT = 'Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files '
   + 'and reaches the network as it sees fit, and what the command prints goes to it and can steer what it does. Make the task only if that is what you want.';
+/* The confirmation the form asks for `task` that would let its agent run every tool unasked: its title and words by
+   what the task lets run, and its button as the form's own, Create for a new task and Save for a change (`editing`). */
+function unaskedAsk(task, editing) {
+  const command = !!task && task.kind === 'command';
+  const fresh = command && !!task.target && task.target.kind === 'new';
+  const name = `"${String((task && task.name) || 'This task')}"`;
+  return {
+    message: fresh ? `${name} wakes new conversations that run without asking` : command ? `${name} wakes a conversation that runs without asking`
+      : `${name} runs its conversations without asking`,
+    detail: fresh ? WAKE_NEW_UNASKED_TEXT : command ? WAKE_UNASKED_TEXT : UNASKED_TEXT,
+    button: editing ? 'Save Anyway' : 'Create Anyway',
+  };
+}
 const POLL_MS = 30000;
 const SHOW = 'Show Scheduled Tasks';
 /* The button of the notification of tasks that wait for approval: for one, and for several. */
@@ -310,15 +323,9 @@ function create(deps) {
     const seen = new Set(mine.map(same));
     return mine.map((f) => ({ path: f, here: true })).concat(more.filter((f) => typeof f === 'string' && !seen.has(same(f))).map((f) => ({ path: f, here: false })));
   };
-  const confirmUnasked = async (task) => {
-    const yes = 'Create Anyway';
-    const command = !!task && task.kind === 'command';
-    const fresh = command && !!task.target && task.target.kind === 'new';
-    const name = `"${String((task && task.name) || 'This task')}"`;
-    const pick = await vscode.window.showWarningMessage(fresh ? `${name} wakes new conversations that run without asking` : command ? `${name} wakes a conversation that runs without asking`
-      : `${name} runs its conversations without asking`, { modal: true, detail: fresh ? WAKE_NEW_UNASKED_TEXT : command ? WAKE_UNASKED_TEXT : UNASKED_TEXT }, command ? 'Save Anyway' : yes);
-    if (command) return pick === 'Save Anyway';
-    return pick === yes;
+  const confirmUnasked = async (task, editing) => {
+    const ask = unaskedAsk(task, editing);
+    return (await vscode.window.showWarningMessage(ask.message, { modal: true, detail: ask.detail }, ask.button)) === ask.button;
   };
   const forms = formPart.createForms({ vscode, client: { create: (t) => ask().create(t), update: (...a) => ask().update(...a) },
     choices: () => formPart.choicesOf(allRows(), { folders: folders(), engineOf, platform }), readerZone, now, say,
@@ -461,15 +468,18 @@ function create(deps) {
       return { dispose: () => { approvalHeard.delete(fn); } };
     },
   });
-  /* The view's badge: the run results not seen and the tasks that wait for approval. */
-  const badgeText = (unseen, waits) => [unseen ? `${unseen} scheduled task result${unseen === 1 ? '' : 's'} not seen yet` : '',
-    waits ? `${waits} task${waits === 1 ? '' : 's'} waiting for your approval` : ''].filter(Boolean).join(', ');
+  /* The view's badge: the run results not seen, the tasks that wait for approval, and the tasks the scheduler paused by
+     itself that have no result not seen, as a folded group's head counts them (view.js lookOf), so that no group counts
+     more than the view. */
+  const badgeText = (unseen, waits, paused = 0) => [unseen ? `${unseen} scheduled task result${unseen === 1 ? '' : 's'} not seen yet` : '',
+    waits ? `${waits} task${waits === 1 ? '' : 's'} waiting for your approval` : '',
+    paused ? `${paused} task${paused === 1 ? '' : 's'} the scheduler paused` : ''].filter(Boolean).join(', ');
 
   const paint = () => {
     namesDrawn = namesNow();
     noteApprovals();
     const m = model();
-    view.badge(m.unseen + approvalCount, badgeText(m.unseen, approvalCount));
+    view.badge(m.unseen + approvalCount + m.selfPaused, badgeText(m.unseen, approvalCount, m.selfPaused));
     view.paint();
     noteAlarms();
     tellPages();
@@ -863,21 +873,23 @@ function create(deps) {
   }
 
   /* What the approval dialog says a task does: where it sends (view.js targetText), and for a task that starts a new
-     conversation each time what those run with and may run without asking (newRunText), its times, its end, the
-     conversation that asked for it (askerText), its revision and its prompt; first, apart from the rest, that its new
-     conversations run every tool without asking, where they do (unaskedWarning). */
+     conversation each time what those run with and may run without asking (newRunText), its times, when it expires,
+     the conversation that asked for it (askerText) and its prompt; first, apart from the rest, that its new
+     conversations run every tool without asking, where they do (unaskedWarning). Its times and its end are in the
+     words, the time zone and the field names of the card over a chat page's message box (page.js askOf). */
   function approvalText(item, facts) {
-    const t = item.task || {}, s = t.schedule || {};
-    const when = s.type === 'every' ? `every ${s.minutes} minutes` : s.type === 'cron' ? `cron "${s.cron}"` : s.type === 'at' ? `once, at ${s.at}` : String(s.type || '');
+    const t = item.task || {};
+    const tz = String(t.tz || '') || 'UTC';
+    const when = `${pagePart.scheduleText(t.schedule, tz, now())} (${tz})`;
     const k = t.createdBy && typeof t.createdBy.key === 'string' ? t.createdBy.key : '', i = k.indexOf(':');
     const by = viewPart.askerText(t, i > 0 ? titleOf({ engine: k.slice(0, i), sessionId: k.slice(i + 1) }).title : '');
-    const ends = t.expiresAt ? new Date(Number(t.expiresAt)).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'never';
+    const expires = Number(t.expiresAt) > 0 ? require('./words').timeText(Number(t.expiresAt), tz, now()) : 'Never';
     const fresh = !!t.target && t.target.kind === 'new';
     const run = fresh ? viewPart.newRunText(t) : null;
     const warning = viewPart.unaskedWarning(t);
     const to = [`${facts ? 'Its result goes to' : 'Sends to'}: ${t.target ? targetName(t.target) : 'a conversation'}`, ...(run ? [`Runs with: ${run.runsWith}`, `Allowed without asking: ${run.allowed}`] : []),
-      `When: ${when}, in ${t.tz || 'UTC'}`];
-    const rest = [`Ends: ${ends}`, `Asked for by: ${by}`, `Revision: ${t.revision}`];
+      `When: ${when}`];
+    const rest = [`Expires: ${expires}`, `Asked for by: ${by}`];
     const message = ['', facts ? 'Message before the result:' : 'Prompt:', String(t.prompt || '')];
     if (!facts) return [...(warning ? [warning, ''] : []), ...to, ...rest, ...message].join('\n');
     /* A command task, in the order its approval is decided on, as the dialog keeps only its first lines
@@ -1077,4 +1089,4 @@ function readerZoneOf({ file = path.join(require('../../chat/src/paths').plansDi
   try { const z = memo && memo.get(key, ''); return typeof z === 'string' ? z : ''; } catch (_) { return ''; }
 }
 
-module.exports = { create, readerZoneOf, askTextOf, entryNeeded, SETTING, NEW_SETTING, CMD_SETTING, COMMAND_DELETE_TEXT, COMMAND_RUNNING_TEXT, TEMP_SETTING, TEMP_DELETE_TEXT, REMOVE_SETTING, UNASKED_TEXT, WAKE_UNASKED_TEXT, WAKE_NEW_UNASKED_TEXT, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, FOLDED_KEY, ALLOW, ONLY_OPEN, ASK_TEXT, ASK_TEXTS };
+module.exports = { create, unaskedAsk, readerZoneOf, askTextOf, entryNeeded, SETTING, NEW_SETTING, CMD_SETTING, COMMAND_DELETE_TEXT, COMMAND_RUNNING_TEXT, TEMP_SETTING, TEMP_DELETE_TEXT, REMOVE_SETTING, UNASKED_TEXT, WAKE_UNASKED_TEXT, WAKE_NEW_UNASKED_TEXT, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, FOLDED_KEY, ALLOW, ONLY_OPEN, ASK_TEXT, ASK_TEXTS };

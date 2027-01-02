@@ -2612,12 +2612,24 @@ body.vscode-high-contrast .question.cc-ask.cc-tabs .perm-actions button.q-submit
   color: var(--muted);
   font-style: italic;
 }
-/* The line over the first row after the steps the view left out (chat.js olderStepsLine), which brings them back. */
-.notice.older-steps {
+/* The line over the first row after the steps the view left out (chat.js olderStepsLine): Claude Code's panel's words
+   in the notice's quiet italic, then Show older steps, which brings them back, upright in the link colour. */
+.notice.older-steps .older-steps-show {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  font-style: normal;
   cursor: pointer;
 }
-.notice.older-steps:hover {
+.notice.older-steps .older-steps-show:hover {
+  color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground));
   text-decoration: underline;
+}
+.notice.older-steps .older-steps-show:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: 1px;
 }
 /* The time in front of a notice that says what began a turn or what ended in the background (chat.js fillNotice). */
 .notice > .time, .notice > .elapsed {

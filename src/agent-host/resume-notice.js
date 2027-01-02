@@ -260,9 +260,15 @@ const MAX_TITLE = 100;
 function leadText(stop, { resumed = [], failed = [], tools = false } = {}) {
   const table = require('../supervisors/table');
   const who = (c) => (c.title ? `"${String(c.title).slice(0, MAX_TITLE)}" (${c.key})` : c.key);
+  /* The first sentence says how many it stopped and what became of them, as the chat page folds the notice to it. */
+  const n = resumed.length + failed.length;
+  const them = n === 1 ? 'the turn of a conversation you lead' : n > 1 ? `the turns of ${n} conversations you lead` : 'the turns of conversations you lead';
+  const it = n === 1 ? 'it' : 'them';
+  const became = resumed.length && failed.length ? `; Agent Tower resumed ${resumed.length} and could not resume ${failed.length}`
+    : resumed.length ? `, and Agent Tower resumed ${it}` : failed.length ? `, and Agent Tower could not resume ${it}` : '';
   const cause = stop.cause === 'restart'
-    ? `A machine restart stopped the turns of conversations you lead.${Number(stop.bootAt) > 0 ? ` The machine started again at ${utc(Number(stop.bootAt))}.` : ''}`
-    : `An Agent Tower update${versionsOf(stop)} at ${utc(Number(stop.at) || 0)} stopped the turns of conversations you lead.`;
+    ? `A machine restart stopped ${them}${became}.${Number(stop.bootAt) > 0 ? ` The machine started again at ${utc(Number(stop.bootAt))}.` : ''}`
+    : `An Agent Tower update${versionsOf(stop)} at ${utc(Number(stop.at) || 0)} stopped ${them}${became}.`;
   const parts = [cause];
   if (resumed.length) {
     const one = resumed.length === 1;

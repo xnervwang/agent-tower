@@ -21,13 +21,13 @@ const map = (o) => ({ shown: true, me: { title: 'T', dot: 'stopped' }, backgroun
 const wake = (o = {}) => ({ key: 'wakeup:t', kind: 'wakeup', id: 't', prompt: 'Check the build', everyMinutes: 10, nextMs: 1000, expiresMs: 2000, paused: false, ...o });
 const goal = (o = {}) => ({ key: 'goal', kind: 'goal', status: 'active', objective: 'Ship it', tokensUsed: 12345, tokenBudget: 50000, actions: ['pause', 'clear'], ...o });
 
-test("the pill counts codex exec runs and timers after the other work, and ends with the goal's word", () => {
+test("the pill counts codex exec runs and what is scheduled after the other work, and ends with the goal's word", () => {
   assert.equal(C.mapSummary(map({ codexExec: [{}] })), '1 codex exec');
   assert.equal(C.mapSummary(map({ codexExec: [{}, {}] })), '2 codex exec', 'codex exec has no plural');
-  assert.equal(C.mapSummary(map({ wakeups: [wake()] })), '1 timer');
+  assert.equal(C.mapSummary(map({ wakeups: [wake()] })), '1 scheduled');
   assert.equal(C.mapSummary(map({ goal: goal() })), 'goal');
   assert.equal(C.mapSummary(map({ subagents: [{}], detached: [{}], background: [{}], codexExec: [{}], wakeups: [wake()], goal: goal({ status: 'paused' }) })),
-    '1 subagent · 1 detached · 1 command · 1 codex exec · 1 timer · goal paused');
+    '1 subagent · 1 detached · 1 command · 1 codex exec · 1 scheduled · goal paused');
   assert.deepEqual(Object.keys(C.GOAL_SHORT).map((s) => C.mapSummary(map({ goal: goal({ status: s }) }))),
     ['goal', 'goal paused', 'goal stalled', 'goal: usage limit', 'goal: budget spent', 'goal done']);
   assert.equal(C.mapSummary(map({ goal: goal({ status: 'brandNew' }) })), 'goal', 'a status Codex adds later');
@@ -111,10 +111,10 @@ test("the new dots, the pill's two new colours and the opened card use the theme
 const SUB_ITEM = PAGE.slice(PAGE.indexOf('  function subItem(e) {'), PAGE.indexOf('  const subDot = '));
 const CODEX_CARD = SUB_ITEM.slice(SUB_ITEM.indexOf("const row = e.source ? '' : rowOf(e);"));
 
-test("a Codex conversation's sub-agents: SUB-AGENTS, an envelope while unread, no Stop, and a click opens one in a tab", () => {
-  assert.match(PAGE, /const SUBS_LABEL = LOOK === 'codex' \? 'Sub-agents' : 'Subagents';/);
+test("a Codex conversation's sub-agents: SUBAGENTS, as Codex's own panel titles them, an envelope while unread, no Stop, and a click opens one in a tab", () => {
+  assert.match(PAGE, /const SUBS_LABEL = 'Subagents';/);
   assert.match(PAGE, /mapSection\('map-agents', SUBS_LABEL, subs\.length, SUBS_NOTE, subs\.map\(subItem\)\)/);
-  assert.match(CSS, /\.map-label \{\n\s+text-transform: uppercase;/, 'drawn in capitals: SUB-AGENTS');
+  assert.match(CSS, /\.map-label \{\n\s+text-transform: uppercase;/, 'drawn in capitals: SUBAGENTS');
   assert.match(PAGE, /const SUBS_NOTE = LOOK === 'codex' \? 'The sub-agents this conversation started\. Click one to open it in a tab\.'/, "the section's note");
   assert.ok(CODEX_CARD.length > 0);
   assert.match(CODEX_CARD, /if \(e\.unseen\) c\.querySelector\('\.map-line'\)\.append\(mapEnvelope\(\)\);/, 'the envelope after the name');
@@ -138,7 +138,7 @@ test('a Codex conversation\'s map: its words, its red dot, its colours and corne
   assert.equal(C.mapDot(map({ me: { dot: 'waiting' }, wakeups: [{ paused: false }] }), 0, 0, 'Codex'), 'timer', 'not red while only the conversation waits');
   assert.equal(C.mapDot(map({ subagents: [{ dot: 'waiting' }] }), 0, 0, 'Codex'), 'waiting', 'red while a sub-agent\'s card waits');
   assert.equal(C.mapDot(map({ me: { dot: 'waiting' } }), 0, 0, 'Claude Code'), 'waiting', 'the others as before');
-  assert.equal(C.mapSummary(map({ codexExec: [{}], claudeWorkers: [{}], claudeBg: [{}, {}], wakeups: [{}] }), 'Codex'), '1 codex exec · 1 claude -p · 2 claude --bg · 1 timer');
+  assert.equal(C.mapSummary(map({ codexExec: [{}], claudeWorkers: [{}], claudeBg: [{}, {}], wakeups: [{}] }), 'Codex'), '1 codex exec · 1 claude -p · 2 claude --bg · 1 scheduled');
   assert.match(PAGE, /waiting: 'An agent is waiting for you · Click to open the agent map',\n\s*working: 'Work this conversation started is still running · Click to open the agent map',\n\s*timer: 'A wake-up is set · Click to open the agent map'/);
   assert.match(PAGE, /'Work this conversation or a sub-agent started that is still running after its turn: commands it detached, '\n\s*\+ 'codex exec runs, claude -p workers and claude --bg sessions\. They keep the conversation\\'s dot green\. A card\\'s hover text is its whole command line\.'/);
   assert.doesNotMatch(PAGE, /up to its first 300 characters/);

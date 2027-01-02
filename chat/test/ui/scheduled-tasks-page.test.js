@@ -142,6 +142,9 @@ test('a card over the message box for each task that waits for approval, answere
   assert.deepEqual([bit('task-ask').getAttribute('role'), bit('task-ask-title').textContent, bit('task-ask-desc').textContent, bit('task-ask-prompt').tagName,
     bit('task-ask-prompt').textContent], ['group', 'Approve the scheduled task "From the model"?', "This conversation's agent made it. It runs only once you approve it.", 'PRE',
     'Read the build log\nand say what broke'], 'what it asks, who made the task, and its whole prompt');
+  /* The prompt has its name over it, as the Approve… dialog names it and the card names its other facts. */
+  const promptKey = (c) => { const kids = c.find(has('task-ask-body')).children; const i = kids.findIndex((k) => k.className.split(' ').includes('task-ask-prompt')); return i > 0 && /\btask-ask-key\b/.test(kids[i - 1].className) ? kids[i - 1].textContent : ''; };
+  assert.equal(promptKey(card()), 'Prompt', 'the prompt is named over it');
   const facts = card().all(has('task-ask-fact')).map((f) => [f.find(has('task-ask-key')).textContent, f.find(has('task-ask-val')).textContent]);
   assert.deepEqual(facts, [['When', 'Weekdays at 09:03 (America/New_York)'],
     ['Next runs', 'Mon, Dec 21, 09:03 ESTTue, Dec 22, 09:03 ESTWed, Dec 23, 09:03 ESTIn your time zone (America/Los_Angeles)Mon, Dec 21, 06:03 PSTTue, Dec 22, 06:03 PSTWed, Dec 23, 06:03 PST'],
@@ -234,12 +237,12 @@ test('chat.js makes it on every page and draws the section in the agent map, wit
     'its style sheet after chat.css, and before dock-yield.css, which hides it while a request waits');
 });
 
-test('the pill counts the tasks with the timers, and is orange while one will run', () => {
+test('the pill counts the tasks with what else is scheduled, and is orange while one will run', () => {
   const map = (o) => ({ shown: true, me: { title: 'T', dot: 'stopped' }, background: [], detached: [], runs: [], subagents: [], ...o });
-  assert.equal(C.mapSummary(map({ schedules: [{ dot: 'timer' }] })), '1 timer');
-  assert.equal(C.mapSummary(map({ wakeups: [{}], schedules: [{ dot: 'idle' }] }), 'Codex'), '2 timers', 'with a wake-up');
-  assert.equal(C.mapSummary(map({ scheduled: [{}], schedules: [{ dot: 'timer' }, { dot: 'timer' }] }), 'Claude Code'), '3 timers', 'with Claude Code\'s own scheduled prompts');
-  assert.equal(D.pillWords(map({ scheduled: [{}], schedules: [{ dot: 'timer' }] })), '2 timers', 'a Claude Code page\'s words too');
+  assert.equal(C.mapSummary(map({ schedules: [{ dot: 'timer' }] })), '1 scheduled');
+  assert.equal(C.mapSummary(map({ wakeups: [{}], schedules: [{ dot: 'idle' }] }), 'Codex'), '2 scheduled', 'with a wake-up');
+  assert.equal(C.mapSummary(map({ scheduled: [{}], schedules: [{ dot: 'timer' }, { dot: 'timer' }] }), 'Claude Code'), '3 scheduled', 'with Claude Code\'s own scheduled prompts');
+  assert.equal(D.pillWords(map({ scheduled: [{}], schedules: [{ dot: 'timer' }] })), '2 scheduled', 'a Claude Code page\'s words too');
   assert.equal(C.mapDot(map({ schedules: [{ dot: 'timer' }] })), 'timer');
   assert.equal(C.mapDot(map({ schedules: [{ dot: 'idle' }] })), 'idle', 'a paused task sends nothing');
   assert.equal(C.mapDot(map({ detached: [{}], schedules: [{ dot: 'timer' }] })), 'working', 'running work before the timer');
@@ -409,6 +412,9 @@ test("the card of a model's command task shows what runs, each part as given, it
   const script = box().all(has('task-ask-script'));
   assert.deepEqual([script.length, script[0].textContent, script[0].tagName], [1, SCRIPT, 'PRE'], 'the script whole, as it is');
   assert.ok(box().all(has('task-ask-note')).some((n) => n.textContent.startsWith('You approve this script')), 'with the notes on what the approval holds');
+  const kids = box().find(has('task-ask-body')).children, at = kids.findIndex((k) => k.className.split(' ').includes('task-ask-prompt'));
+  assert.deepEqual([at > 0 && kids[at - 1].className.includes('task-ask-key') ? kids[at - 1].textContent : '', kids[at].textContent], ['Message before the result', ask.prompt],
+    'the words that go before the command\'s result are named over them, as the Approve… dialog names them');
   assert.equal(box().find(has('task-ask-approve')).disabled, false, 'read, it can be approved');
   part.onMessage({ type: 'scheduling', on: true, asks: [{ ...ask, revision: 2, command: { ...command, ready: false, runs: [], files: [], script: '' } }] });
   const wait = box();

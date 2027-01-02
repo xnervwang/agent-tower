@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -667,7 +667,8 @@ test('a Codex sub-agent\'s first message that carries on its parent\'s turns sho
 
 test('a picture in a Codex message box is the page\'s chip, named as the Claude Code panel names it', () => {
   assert.equal(M.create({ el, icon }).imageChip, undefined);
-  assert.match(PAGE, /chip\.append\(thumb, el\('span', 'att-name', imageLabel\(img\)\), x\);\n\s*chip\.title = img\.name;\n\s*chips\.push\(chip\);/);
+  assert.match(PAGE, /chip\.append\(thumb, attName\(imageLabel\(img\)\), x\);\n\s*chip\.title = img\.name;\n\s*chips\.push\(chip\);/);
+  assert.match(PAGE, /function attName\(name\) \{\n\s*return CM \? el\('span', 'att-name', name\) :/, 'its name whole on a Codex page');
   assert.match(PAGE, /if \(img\.name !== 'image\.png'\) return img\.name;/, 'a pasted one is Image');
 });
 

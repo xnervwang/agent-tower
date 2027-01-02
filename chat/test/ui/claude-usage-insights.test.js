@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -20,6 +20,7 @@ const X = require('../../media/claude-extras.js');
 const ROOT = path.join(__dirname, '..', '..', '..');
 const ENGINE = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'claude', 'account.js'), 'utf8');
 const EXTRAS = fs.readFileSync(path.join(ROOT, 'chat', 'media', 'claude-extras.js'), 'utf8');
+const CSS = fs.readFileSync(path.join(ROOT, 'chat', 'media', 'claude-extras.css'), 'utf8');
 
 const BEHAVIORS = {
   day: { behaviors: [{ key: 'cache_miss', pct: 34.4 }, { key: 'long_context', pct: 4 }, { key: 'no_words_for_it', pct: 50 }, { pct: 20 }],
@@ -78,4 +79,24 @@ test('the dialog draws the part under Usage once the answer has come, with Day a
   assert.match(body, /const folds = w\.uses\.length > INSIGHT_SHOWN \+ 1;/, 'Show N more once there are more than one over five');
   assert.match(body, /insightAll \? 'Show less' : `Show \$\{w\.uses\.length - INSIGHT_SHOWN\} more`/);
   assert.match(body, /b\.setAttribute\('aria-pressed', String\(b\.dataset\.period === insightPeriod\)\)/, 'Day and Week say which is picked');
+});
+
+test('Show N more is the panel\'s fold button: its words and the small caret after them, turned down, and up on Show less', () => {
+  const at = EXTRAS.indexOf('function drawInsights(v) {');
+  const body = EXTRAS.slice(at, EXTRAS.indexOf('\n    }\n', EXTRAS.indexOf('paint();', at)));
+  assert.match(body, /more\.setAttribute\('aria-expanded', String\(insightAll\)\);\s*more\.append\(Signs\.sign\('chevron'\)\);/,
+    'the caret in lines after the words, the button saying whether the list is open');
+  const rule = (sel) => { const i = CSS.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return CSS.slice(i, CSS.indexOf('}', i)); };
+  const more = rule('.cl-insight-more');
+  assert.match(more, /padding: 3px 7px;/, 'room round its words, as the panel\'s');
+  assert.match(more, /margin: 2px 0 0 -8px;/, 'set out to the left by its padding and edge, so that its words line up with the rows\'');
+  assert.match(more, /color: var\(--at-ink-quiet, var\(--muted\)\);/, 'in the quiet ink');
+  assert.match(more, /font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);/, 'a step smaller, the panel\'s secondary size');
+  assert.match(rule('.cl-insight-more:hover'), /background: var\(--at-fill-hover\);/, 'on the hover fill under the pointer');
+  const caret = rule('body[data-look="panel"] .cl-insight-more > .cl-sign-chevron');
+  assert.match(caret, /width: var\(--small\);\s*height: var\(--small\);/, 'the panel\'s small icon size');
+  assert.match(caret, /rotate: 90deg;/, 'turned to point down');
+  assert.match(rule('body[data-look="panel"] .cl-insight-more[aria-expanded="true"] > .cl-sign-chevron'), /rotate: -90deg;/, 'and up once it says Show less');
+  assert.match(rule('body[data-look="panel"] .cl-cover > .cl-dialog-box.cl-usage-box > .cl-dialog-content'), /margin-left: -8px;\s*padding-left: 8px;/,
+    'what scrolls in the dialog reaches into its padding, so that the fill set out to the left of the rows is not cut off');
 });

@@ -1,6 +1,6 @@
 # Conversations panel
 
-The **Conversations** tab in VS Code's bottom panel has two views, plus a third, **Resources**, while any conversation has something [registered](resources.md). The **Conversations** view lists the conversations in your workspace. For each conversation, it shows questions from its [work plan](work-plan.md) and the plan rows it's working on. In **Answer**, you can answer a question or see where a conversation stands. In **Resources**, you can see which files, folders and worktrees the conversation you select in **Conversations** has registered, or the conversation in front while none is selected. To open the tab, run **Agent Tower: Show Conversations** or click the list icon in the **Work plan** view's title bar.
+The **Conversations** tab in VS Code's bottom panel has two views, plus a third, **Resources**, while any conversation has something [registered](resources.md). The **Conversations** view lists the conversations in your workspace. For each conversation, it shows questions from its [work plan](work-plan.md) and the plan rows it's working on. In **Answer**, you can answer a question or see where a conversation stands. In **Resources**, you can see which files, folders and worktrees the conversation you select in **Conversations** has registered, or the conversation in front while none is selected. To open the tab, run **Agent Tower: Show Conversations** or click its list icon with indented lines in the **Work plan** view's title bar.
 
 ![The Conversations view with a conversation's questions, and the Answer view showing one of them](../images/shots/panel.png)
 
@@ -12,11 +12,11 @@ When conversations need you, the **Conversations** tab shows a badge with the sa
 
 You'll see conversations whose working folder is one of your workspace folders or is inside one. These include Agent Tower's Claude Code, Codex, Antigravity and OpenCode conversations and conversations that other extensions add.
 
-The view lists all running conversations in those folders. It also lists stopped conversations if their plan file was written in the last 7 days and the plan still has [open rows](work-plan.md#rows-and-states): rows in the `discussing`, `todo`, `doing`, `waiting` or `parked` state.
+The view lists all running conversations in those folders. It also lists stopped conversations if their plan file was written in the last 7 days and the plan still has [open rows](work-plan.md#rows-and-states): rows in the `discussing`, `to do`, `doing`, `waiting` or `parked` state.
 
-The conversation in front comes first, even if it's stopped. This is the conversation you see in **Work plan**. Other stopped conversations appear in `N not running, with open rows`, which starts collapsed.
+The [conversation in front](conversations.md#move-to-the-next-or-previous-conversation) comes first, even if it's stopped. This is the conversation you see in **Work plan**. Other stopped conversations appear in `N not running, with open rows`, which starts collapsed.
 
-The other running conversations appear in state order: `at a permission prompt`, `needs you`, `working`, `replied, not read`, then `idle`. Within each state, the conversation with the most recent activity comes first. You'll see `needs you` when the plan has a question asked after your last message. An Agent Tower conversation shows `at a permission prompt` when it's waiting for you in its chat to approve a tool, answer a question, make a choice, review a plan or review a held message.
+The other running conversations appear in state order: `at a permission prompt`, `needs you`, `working`, `replied, not read`, then `idle`. Within each state, the conversation with the most recent activity comes first. You'll see `needs you` when the plan has a question asked after your last message. An Agent Tower conversation shows `at a permission prompt` when it's waiting for you in its chat to approve a tool, answer a question, make a choice, review a plan or review a held message. The status bar counts conversations in both states as [needing you](notifications.md#the-status-bar-count).
 
 With nothing to list, the view says `No conversation of this workspace is running or has open rows.`
 
@@ -33,7 +33,7 @@ After the title, you'll see `N questions`, `N open`, `N in a state this version 
 
 A conversation with a plan shows the open count even at `0 open`. The unknown-state count appears only above zero and covers rows in a state from a newer version of Agent Tower. No other count includes those rows.
 
-A conversation without a plan shows `no work plan` after its state in place of the open count. A bell at the end of the row means there's a reply you haven't read. An alarm clock (⏰) there, before the bell when both show, means a [scheduled task](scheduled-tasks-manage.md#conversations-with-an-alarm-clock) will send its prompt to the conversation or can wake it with a command's result.
+If a conversation has no work plan, its row shows its state without an open count. You see `no work plan` only when you hover over the row, on the line after the state. A bell at the end of the row means there's a reply you haven't read. An alarm clock (⏰) there, before the bell when both show, means a [scheduled task](scheduled-tasks-manage.md#conversations-with-an-alarm-clock) will send its prompt to the conversation or can wake it with a command's result.
 
 Hover over a conversation to see its title, agent, state, and what it's doing: `Running a turn`, `Turn over, only background work running`, `Waiting for you` or `Stopped`. You'll also see `Folder: <path>` and, if there's an unread reply, `Has a reply you have not read`.
 
@@ -55,7 +55,7 @@ An orange warning icon and `Could not list the running conversations` appear in 
 
 ## Answer a question
 
-Before you choose a question, **Answer** says `Click a question on the left to answer it here.` Click a question in **Conversations** to open it in **Answer**, type your answer and click **Send**.
+Before you choose a question, **Answer** says `When a conversation's work plan asks you a question, click it on the left to answer it here.` Click a question in **Conversations** to open it in **Answer**, type your answer and click **Send**.
 
 You can also click a row with a yellow question mark in **Work plan** to open its question in **Answer**. On a [plan bar](plan-bar.md#read-the-bar), click `to decide` to open that plan's first question. Either way, the conversation's row in **Conversations** is selected too, if the list shows it.
 
@@ -151,7 +151,7 @@ A newer suggestion replaces one you haven't changed, but any text you type stays
 
 ## See where a conversation stands
 
-Click a conversation's row to see its brief in **Answer**. The view's title changes to **Brief**. At the top you'll see the conversation's title and **Go to the conversation**.
+Click a conversation's row to see its brief in **Answer**. The view's title changes to **Brief**, and back to **Answer** when you click a question. At the top you'll see the conversation's title and **Go to the conversation**.
 
 While a turn is running or the conversation is at a permission prompt, a blue line shows `Now: <state> · <rows>`. Each row reads `N. <title> (doing for <age>)`, with `; ` between rows.
 
@@ -200,7 +200,7 @@ Once you trust the workspace, you can use **Answer** without reloading the windo
 
 ## Limits
 
-The **Conversations** and **Answer** views follow VS Code's display language when it's Simplified Chinese (`zh-cn`, `zh-hans` or `zh-sg`), and use English otherwise. In both languages, plan state names such as `doing` and `todo` appear without translation, as do the titles and questions from each conversation. In Simplified Chinese, the **Resources** view is named **资源** and its buttons' tooltips are in Chinese, but its items and messages stay in English.
+The **Conversations** and **Answer** views follow VS Code's display language when it's Simplified Chinese (`zh-cn`, `zh-hans` or `zh-sg`), and use English otherwise. In both languages, plan state names such as `doing` and `to do` appear without translation, as do the titles and questions from each conversation. In Simplified Chinese, the **Resources** view is named **资源** and its buttons' tooltips are in Chinese, but its items and messages stay in English.
 
 A conversation added by another extension can have a brief and receive suggested answers from a supervisor. You get each feature only if that extension supports it. See [What depends on the agent's extension](known-limits.md#what-depends-on-the-agents-extension).
 

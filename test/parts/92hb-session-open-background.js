@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -10,8 +10,9 @@
  * chat page asks that process to let go of it first (chat/src/host/host-let-go.js), rather than telling the user to close
  * it there (src/session-list.js opening). With another place besides, a terminal or another VS Code window, the row is
  * refused or brought forward as before, and a place with the same words but no `background` is refused as before. The
- * row ends in the terminal drawing, its hover naming the background process, with no not-allowed pointer
- * (src/page/session-row.js, session-row.css). The chat pages' source marks the place Claude Code's and Codex's engines
+ * row ends in the server-process codicon's drawing, filled, its hover naming the background process, with no
+ * not-allowed pointer; a row the official panel of this window has ends in the extensions codicon's, and the terminal
+ * and the window keep theirs (src/page/session-row.js, session-row.css). The chat pages' source marks the place Claude Code's and Codex's engines
  * give for that process, and no other (chat/src/host/engine-source.js toSession).
  */
 const fs = require('fs');
@@ -125,12 +126,12 @@ module.exports = async ({ eq, tmp, root }) => {
 
   const before = calls.length;
   eq([await list.open(keyOf('held-term')), calls.length - before, told().slice(-1)],
-    ['elsewhere', 0, ['"Held there and in a terminal" is open in terminal pts/3. Close it there first, so that two programs do not write the same conversation.']],
+    ['elsewhere', 0, ['Close "Held there and in a terminal" in terminal pts/3 first, so that two programs do not write the same conversation.']],
     'one also open in a terminal is not opened, and the user is told to close it in the terminal');
   eq([await list.open(keyOf('held-window')), opened, calls.length - before], ['sent', [idOf('held-window')], 0],
     'one also shown in another VS Code window is brought forward in that window');
   eq([await list.open(keyOf('plain')), calls.length - before, told().slice(-1)],
-    ['elsewhere', 0, [`"Same words, no mark" is open in ${BG}. Close it there first, so that two programs do not write the same conversation.`]],
+    ['elsewhere', 0, [`Close "Same words, no mark" in ${BG} first, so that two programs do not write the same conversation.`]],
     'a place with the same words but no background mark is refused as any other program\'s');
   eq([await list.open(keyOf('truthy')), calls.length - before], ['elsewhere', 0], 'background counts only when it is true');
 
@@ -157,10 +158,19 @@ module.exports = async ({ eq, tmp, root }) => {
       paths: svg ? svg.children.map((x) => x.getAttribute('d')) : [] };
   };
   eq([drawn({ away: 'background' }), drawn({ away: 'terminal' }).title, drawn({ away: 'window' }).title],
-    [{ hidden: false, title: `Open in ${BG}`, row: 'background', paths: Row.ICONS.terminal }, 'Open in a terminal or another program', 'Open in another VS Code window'],
-    'its icon is the terminal drawing, and resting the pointer on it says it is open in the Agent Tower background process');
+    [{ hidden: false, title: `Open in ${BG}`, row: 'background', paths: Row.ICONS['server-process'] || ['(none)'] }, 'Open in a terminal or another program', 'Open in another VS Code window'],
+    'its icon is the server-process codicon\'s drawing, and resting the pointer on it says it is open in the Agent Tower background process');
+  /* Each place has a drawing of its own: a terminal keeps the terminal, another window the window, and the official
+     panel of this window the extensions codicon's, so that the icon tells where the row is open before its hover does. */
+  const paths = ['window', 'terminal', 'background', 'panel'].map((away) => JSON.stringify(drawn(Object.assign({ away }, away === 'panel' ? { awayWhere: "Claude Code's panel in this window" } : {})).paths));
+  eq([paths[0] === JSON.stringify(Row.ICONS.window), paths[1] === JSON.stringify(Row.ICONS.terminal), paths[3] === JSON.stringify(Row.ICONS.extensions || ['(none)']), new Set(paths).size],
+    [true, true, true, 4], 'the four places each end the row in a drawing of their own: window, terminal, the background process and the official panel');
   const css = fs.readFileSync(path.join(root, 'src', 'page', 'session-row.css'), 'utf8');
   eq([/\.sl-row\[data-away="terminal"\]\s*\{\s*cursor:\s*not-allowed;/.test(css), /data-away="background"[^{]*\{[^}]*not-allowed/.test(css)], [true, false],
     'the not-allowed pointer stays on rows open in a terminal or another program, and a row the background process holds keeps the hand');
+  /* The two codicons are solid shapes, filled rather than stroked as the row's own line drawings are: a stroke along
+     their outline would draw each edge twice. */
+  const filled = /\.sl-away\[data-away="background"\] svg\.sl-icon,\s*\.sl-away\[data-away="panel"\] svg\.sl-icon\s*\{[^}]*fill:\s*currentColor;[^}]*stroke:\s*none;/.test(css);
+  eq(filled, true, 'the background process\'s and the official panel\'s icons are filled in the text\'s colour, with no stroke');
   list.dispose();
 };

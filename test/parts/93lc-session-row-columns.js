@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -34,14 +34,19 @@ module.exports = async ({ eq, root }) => {
   [true, true, true, true, true, true, 'function'], 'both lists fit their rows\' kept room once they draw or filter them and when their width changes');
   const rowCss = read('src', 'page', 'session-row.css');
   eq([/\.sl-away-pinned \.sl-row:not\(\[data-away=""\]\):not\(\.sl-crowded\) \.sl-pinned\.sl-hidden:not\(\.sl-out\) \{/.test(rowCss),
-    /\.sl-away-unread \.sl-row:not\(\[data-away=""\]\):not\(\.sl-crowded\) \.sl-mail,/.test(rowCss), /\.sl-pinned-unread \.sl-row\[data-pinned="1"\]:not\(\.sl-crowded\) \.sl-mail \{ display: inline-flex; \}/.test(rowCss),
+    /\.sl-away-unread \.sl-row:not\(\[data-away=""\]\):not\(\.sl-crowded\)(:not\(:hover\):not\(\.sl-hl\))? \.sl-mail,/.test(rowCss), /\.sl-pinned-unread \.sl-row\[data-pinned="1"\]:not\(\.sl-crowded\)(:not\(:hover\):not\(\.sl-hl\))? \.sl-mail \{ display: inline-flex; \}/.test(rowCss),
     /sl-end-needs/.test(rowCss), /visibility: hidden/.test(rowCss.slice(rowCss.indexOf('.sl-end {'), rowCss.indexOf('.sl-end {') + 400))],
   [true, true, true, false, false], 'a crowded row keeps no room for the pin or the bell, and no row keeps the room of Needs input');
+  /* The rules that keep the bell's room outweigh the one that hides the bell under the pointer: they are kept off a row
+     the pointer or the arrow keys are on, whose buttons take the bell's place (docs/conversations.md, Read a row). */
+  eq([/\.sl-away-unread \.sl-row:not\(\[data-away=""\]\):not\(\.sl-crowded\):not\(:hover\):not\(\.sl-hl\) \.sl-mail,/.test(rowCss),
+    /\.sl-pinned-unread \.sl-row\[data-pinned="1"\]:not\(\.sl-crowded\):not\(:hover\):not\(\.sl-hl\) \.sl-mail \{ display: inline-flex; \}/.test(rowCss)], [true, true],
+  'a row the pointer or the arrow keys are on shows its buttons in place of its bell, also where other rows keep the bell\'s room');
   eq([/\n\.sl-meta > \.sl-out \{ display: none !important; \}/.test(rowCss), /\.sl-meta::before/.test(rowCss), /\n\.sl-meta > \.sl-end \{ order: 1; height: 100%; \}/.test(rowCss)],
     [true, false, true], 'what a row\'s end wrapped out of view is left out, and its time or Needs input comes first, as tall as the row, so it never wraps');
   const rowJs = read('src', 'page', 'session-row.js');
   eq([/\n\.sl-row > \.sl-procs\.sl-out \{ display: none !important; \}/.test(rowCss),
-    /\.sl-row:has\(> \.sl-procs:not\(\.sl-hidden\):not\(\.sl-out\)\) > \.sl-meta \{ --sl-procs-gap:/.test(rowCss),
+    /\.sl-row:has\(> \.sl-procs:not\(\.sl-hidden\):not\(\.sl-out\)\) > :is\(\.sl-name, \.sl-meta\) \{ --sl-procs-gap:/.test(rowCss),
     /p\.procs\.classList\.remove\('sl-out'\)/.test(rowJs), /p\.end\.offsetWidth > p\.end\.parentElement\.clientWidth/.test(rowJs),
     /r\._p\.procs\.classList\.add\('sl-out'\)/.test(rowJs)], [true, true, true, true, true],
     'a row too narrow for its time beside its count of processes leaves the count out, and its end keeps no room for it then, rather than the time running over it');

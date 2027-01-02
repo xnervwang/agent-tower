@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -35,8 +35,9 @@
  *     conversation it was made in (its title as the lists give it, else as the task keeps it), `self` when that is this
  *     one; `next` and `local` its next three times in its zone and in the reader's; `target` this conversation's title,
  *     or where else it sends as the approval dialog says it (view.js targetText); `expires` '' for a task that does not
- *     expire, `permission` the permission mode as the task keeps it, '' when none was recorded or the task starts new
- *     conversations, and `mode` { value, skip } the mode option value it stands for, which the page names as its mode
+ *     expire, `permission` the permission mode the task keeps, in the words its conversation's agent names it by
+ *     (modeWords), '' when none was recorded or the task starts new conversations, and `mode` { value, skip } the mode
+ *     option value it stands for, which the page names as its mode
  *     menu does (src/schedules/permission.js optionOf), '' for another conversation's; for a task that starts a new
  *     conversation each time, `runsWith` and `allowed` what those run with and may run without asking (view.js
  *     newRunText), '' otherwise; `warning` the words that say its new conversations run every tool without asking, where
@@ -97,6 +98,30 @@ function scheduleText(schedule, tz = '', now = Date.now()) {
   return `cron ${p.cron}`;
 }
 
+/* The modes of Codex's composer and of agy, as their pages name them (src/engines/codex/permission-picks.js, agy's mode
+   option). */
+const MODE_NAMES = Object.freeze({
+  codex: Object.freeze({ ask: 'Ask for approval', 'auto-review': 'Approve for me', 'full-access': 'Full access' }),
+  antigravity: Object.freeze({ default: 'Default', plan: 'Plan', 'accept-edits': 'Accept edits', auto: 'Auto' }),
+});
+/* The permission mode `recorded` a task keeps for a conversation of `engine`, in the words that agent's page names it
+   by: Claude Code's as its panel does (chat/media/composer.js claudeModes), the Codex mode whose settings they are, else
+   those settings, whether OpenCode's permission prompts are on, agy's mode and whether agy skips its permissions. The
+   kept words themselves where they name nothing. */
+function modeWords(engine, recorded) {
+  const r = String(recorded || '');
+  if (!r) return '';
+  if (engine === 'opencode') return r === 'unasked' ? "OpenCode's permission prompts off" : r === 'asks' ? "OpenCode's permission prompts on" : r;
+  const o = permissionModes.optionOf(engine, r);
+  let named = '';
+  if (engine === 'claude' && o.value) { const m = require('../../chat/media/composer.js').claudeModes([{ value: o.value }])[0]; named = (m && m.name !== o.value && m.name) || ''; }
+  else if (o.value) named = (MODE_NAMES[engine] || {})[o.value] || '';
+  if (named) return o.skip ? `${named}, agy started with --dangerously-skip-permissions` : named;
+  const codex = engine === 'codex' ? /^approval=(\S+) sandbox=(\S+) reviewer=(\S+)$/.exec(r) : null;
+  if (codex) return `approval ${codex[1]}, sandbox ${codex[2]}${codex[3] === 'user' ? '' : `, reviewed by ${codex[3]}`}`;
+  return r;
+}
+
 /* Whether the reader's zone `zone` is another than the task's `tz` and reads any of `times` otherwise. */
 const elsewhere = (zone, tz, times) => !!zone && zoneOk(zone) && zone !== tz && times.some((t) => JSON.stringify(wallOf(t, tz)) !== JSON.stringify(wallOf(t, zone)));
 
@@ -153,7 +178,7 @@ function askOf(r, item, { now, zone, key, titleOf, views, platform }) {
     target: own ? r.target.title : viewPart.targetText(target, target.kind === 'conversation' ? String((titleOf(target) || {}).title || '') : ''),
     catchUp: t.catchUp !== false, whenClosed: t.whenClosed !== false,
     expires: Number(t.expiresAt) > 0 ? words.timeText(Number(t.expiresAt), tz, now) : '',
-    permission: run ? '' : recorded.slice(0, MAX_PERMISSION),
+    permission: run ? '' : modeWords(String(target.engine || ''), recorded).slice(0, MAX_PERMISSION),
     mode: own ? permissionModes.optionOf(String(target.engine || ''), recorded) : { value: '', skip: false },
     runsWith: run ? run.runsWith : '', allowed: run ? run.allowed : '',
     warning: viewPart.unaskedWarning(t),

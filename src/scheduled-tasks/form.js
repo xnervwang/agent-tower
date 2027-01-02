@@ -39,7 +39,8 @@
  * the agent changes, which asks the host (deps.newChoices, schedules.newChoices) and fills the inputs' suggestions with
  * the answer; any value may be typed, and a run whose new conversation does not offer it fails. When the host answers
  * that the new conversations would run every tool without asking (unasked-unconfirmed), the form asks the user to
- * confirm it (deps.confirmUnasked(task)), and sends the task again with the confirmation (permission.unasked).
+ * confirm it (deps.confirmUnasked(task, editing), its button Create Anyway or, for a task being changed, Save Anyway, as the
+ * form's own), and sends the task again with the confirmation (permission.unasked).
  *
  * The temporary choice makes the new conversation's target `temporary` (src/agent-host/schedule-temps.js keeps such a
  * conversation out of the Conversations list and deletes it deps.tempMinutes() after its turn ends, unless a window
@@ -62,7 +63,7 @@
  * check, and where its environment comes from (COMMAND_HINTS). Such a task runs while VS Code is closed whatever its
  * folder's agent; on macOS the box says what macOS asks of its folder, which the next times that come back with each
  * change carry (fenced). When the host answers that the conversation it wakes runs every tool without asking
- * (unasked-unconfirmed), the form asks the user to confirm it as for a new conversation's mode (deps.confirmUnasked(task),
+ * (unasked-unconfirmed), the form asks the user to confirm it as for a new conversation's mode (deps.confirmUnasked(task, editing),
  * which says why for a command), and sends the task again with the confirmation.
  *
  * While the host also wakes a new conversation each time (deps.wakeNewOn(), schedules.list `wakes`), Wake ends with the
@@ -80,7 +81,7 @@
  *   presetOf(schedule), scheduleOf(draft), draftError(draft, opts), taskOf(draft, choice, opts), patchOf(task, next),
  *   choicesOf(rows, opts), newAgents(), formHtml(m), formShell(content, nonce, cspSource)
  *   createForms({ vscode, client, choices(), readerZone(), now(), say, onSaved(), newOn(), folders(), newChoices(engine),
- *     confirmUnasked(task), newAgentsValue(), newBarAgent(), missingAgents(), commandsOn(), isFolder(path), platform, home })
+ *     confirmUnasked(task, editing), newAgentsValue(), newBarAgent(), missingAgents(), commandsOn(), isFolder(path), platform, home })
  *     -> { open(item, opts), isOpen(id),
  *     dispose }
  */
@@ -819,7 +820,7 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
       let r = await send();
       /* The host says the new conversations would run every tool without asking: the user confirms it, or nothing is saved. */
       if (r && typeof r.refused === 'string' && r.refused.split(':')[0] === 'unasked-unconfirmed') {
-        if (!(await Promise.resolve(confirmUnasked(next)).catch(() => false))) {
+        if (!(await Promise.resolve(confirmUnasked(next, !!task)).catch(() => false))) {
           post({ type: 'error', text: isCommandDraft(d) && !startsNew(d.wake) ? 'Not saved: the conversation it wakes runs every tool without asking, which you did not confirm.'
             : 'Not saved: the new conversations would run every tool without asking, which you did not confirm.' });
           return;

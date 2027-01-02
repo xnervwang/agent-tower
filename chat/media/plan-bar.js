@@ -12,9 +12,10 @@
  * waiting for the user's answer: they are counted in a solid "N to decide" part, so the numbers add up to the open rows
  * that are not parked. The waiting rows handed to another conversation (`waitingOn: session`, `handoff` in the summary)
  * are counted in a bubble of their own, `handoff`, before the clock of the other waiting rows: doing's blue as a 1px
- * outline with no fill, its icon and number in that blue, so it stands apart from the solid doing bubble. Narrower
- * than COMPACT_BELOW (400 CSS pixels), the bar leaves out the word Plan at its start and the arrow at its end, and "to
- * decide" shows only its number.
+ * outline with no fill, its icon and number in that blue, so it stands apart from the solid doing bubble. The bar starts
+ * with the words Work plan, the Work plan view's and the commands' name for the plan, not Plan, which names a mode of
+ * the agents'. Narrower than COMPACT_BELOW (400 CSS pixels), the bar leaves out Work plan at its start and the arrow at
+ * its end, and "to decide" shows only its number.
  *
  * At the right end, before the arrow, the supervisor label names the conversation's lead supervisor or says it has
  * none. In a supervisor's own conversation it says how many conversations it leads and how many it observes instead.
@@ -23,10 +24,11 @@
  * anything else on the bar, in this order: its shorter words (the title without "Supervisor: ", or shorter counts),
  * then its text down to READABLE (3 ems) with an ellipsis, then the "not open" after a lead with no open window
  * (hovering the label still shows it), then all its words, leaving the compass icon in front of them, and last the
- * whole capsule.
+ * whole capsule. Where the bar still has no room once the label has gone, Work plan goes too, leaving the list icon at
+ * the bar's start as on a compact bar, rather than the arrow being cut off at its end.
  *
  * Each bubble, "to decide" and the supervisor label has its own hover list. The list of all open rows belongs to the
- * part at the bar's start: the list icon and the word Plan, from the bar's left edge, the full height of the bar; on a
+ * part at the bar's start: the list icon and the words Work plan, from the bar's left edge, the full height of the bar; on a
  * compact bar, the icon alone. The rest of the bar has none, so a pointer crossing the bar on its way to the input box
  * does not open the long list. After one list has appeared, moving onto another part shows that part's list right away,
  * until the pointer leaves the bar.
@@ -281,7 +283,7 @@ var agentTowerPlanBar = (function () {
     + '.apb-wait{grid-column:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:' + MUTED + '}'
     + '.apb-wait[role=link]{cursor:pointer;color:var(--vscode-textLink-foreground, #3794ff)}'
     + '.apb-wait[role=link]:hover{text-decoration:underline;color:var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground, #3794ff))}'
-    + '.apb-head,.apb-more{color:' + MUTED + '}';
+    + '.apb-head,.apb-more,.apb-label{color:' + MUTED + '}';
 
   var plural = function (n, one, many) { return n + ' ' + (n === 1 ? one : many); };
 
@@ -360,7 +362,7 @@ var agentTowerPlanBar = (function () {
    * then the supervisor label alone, with no list icon, Plan or arrow, and a click beside the label opens nothing.
    * `lists` holds the hover list of each part, under the bubble's state ('handoff' for the rows handed to another
    * conversation), 'ask' for "to decide", 'sup' for the
-   * supervisor label and '' for the list icon and Plan, each { now, head, rows: [{ state, text, depth, wait, link }], more };
+   * supervisor label and '' for the list icon and Work plan, each { now, head, rows: [{ state, text, depth, wait, link }], more };
    * `wait` and `link` are on a row that names what it waits for (waitOf).
    * `wasCompact` is the form drawn last, for the hysteresis. A summary without `asking` (from a core older than the
    * bubbles) counts its asking rows in their states' bubbles too, and one without `handoff` its handed-off rows under
@@ -554,7 +556,15 @@ var agentTowerPlanBar = (function () {
       if (list && list.parentNode) list.parentNode.removeChild(list);
       var box = part(doc, 'div', '');
       box.setAttribute(MARK + '-list', '1');
-      if (l.now) box.appendChild(part(doc, 'div', 'apb-now', l.now));
+      /* The current row's whole title, after Now: in the headings' muted colour, so that it reads as the row the
+         conversation is on and not as the first of the rows listed under it, where the same row comes again. Now: has
+         a class of its own: the list's heading is the first .apb-head in it. */
+      if (l.now) {
+        var now = part(doc, 'div', 'apb-now');
+        now.appendChild(part(doc, 'span', 'apb-label', 'Now: '));
+        now.appendChild(part(doc, 'span', '', l.now));
+        box.appendChild(now);
+      }
       box.appendChild(part(doc, 'div', 'apb-head', l.head));
       var links = false;
       for (var i = 0; i < l.rows.length; i++) {
@@ -611,7 +621,7 @@ var agentTowerPlanBar = (function () {
       compact = m.compact;
       if (el.style.display === 'none') el.style.display = '';
       var json = JSON.stringify(m);
-      if (json === drawn) { fitLabel(); return; }
+      if (json === drawn) { fitParts(); return; }
       drawn = json;
       supText = null;
       while (el.firstChild) el.removeChild(el.firstChild);
@@ -626,7 +636,7 @@ var agentTowerPlanBar = (function () {
         var front = part(doc, 'span', 'apb-plan');
         front.setAttribute('data-key', '');
         front.appendChild(icon(doc, 'list', ''));
-        if (!m.compact) front.appendChild(part(doc, 'span', 'apb-name', 'Plan'));
+        if (!m.compact) front.appendChild(part(doc, 'span', 'apb-name', 'Work plan'));
         el.appendChild(front);
       }
       for (var i = 0; i < m.bubbles.length; i++) {
@@ -704,7 +714,7 @@ var agentTowerPlanBar = (function () {
         el.appendChild(chev);
       }
       if (list) showList();
-      fitLabel();
+      fitParts();
     }
     /* Shows as much of the supervisor label as has room, in the order the header comment lists. A step is taken only
        while the words still overflow: each shorter form right away, and the rest only once the text is under
@@ -736,6 +746,19 @@ var agentTowerPlanBar = (function () {
       }
       fit('icon');
       if (over(box, 0)) fit('none');
+    }
+    /* The supervisor label, then the words Work plan, given as much room as the bar has, in that order: the words go only
+       while the bar still runs past its end once the label has gone. Each paint starts with them shown, so that the
+       label is fitted to the room the bar has with them. */
+    function fitParts() {
+      var front = el.firstChild, name = front && front.className === 'apb-plan' ? front.childNodes[front.childNodes.length - 1] : null;
+      if (!name || name.className !== 'apb-name') name = null;
+      if (name && name.hidden) name.hidden = false;
+      fitLabel();
+      if (!name || (supText && supText.box.getAttribute('data-fit') !== 'none')) return;
+      var runsPast = false;
+      try { runsPast = el.scrollWidth > el.clientWidth + 1; } catch (e) { runsPast = false; }
+      if (runsPast) name.hidden = true;
     }
 
     /* The model's list key for the part of the bar under `target`, or null where `target` is on no part with a list. */

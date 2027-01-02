@@ -9,6 +9,14 @@ module.exports = {
   run: (context) => { with (context) return (async () => { 'use strict';
     needs('sessions-rows');
     await showSessions('agentTower.sessions');
+    /* The conversations this step deletes, none of them open in a chat here: one that is waits for its chat to close
+       ("A chat has it open"), as on the Claude Code panel, and a step before this one may have left one open
+       (sessions-unread-open opens Nothing going on). Their tabs are closed, and their rows no longer say open here. */
+    const deleting = [SLT.ccStop, SLT.quiet, SLT.ocOld];
+    await call('for (const g of vscode.window.tabGroups.all) for (const t of g.tabs) if (arg.includes(t.label)) await vscode.window.tabGroups.close(t); return true;', deleting);
+    const shut = await slWait((r) => deleting.every((t) => !r.some((x) => x.title === t && x.stripe === 'here')));
+    check(!!shut, 'none of the conversations the step deletes is open in a chat here as it starts',
+      (await slRows()).filter((x) => deleting.includes(x.title)).map((x) => ({ title: x.title, stripe: x.stripe })));
     const made = fs.mkdtempSync(path.join(os.tmpdir(), 'tower-res-'));
     fs.writeFileSync(path.join(made, 'data.bin'), Buffer.alloc(4096));
     const file = registerResources('claude-code', 'cc-2', [[made, 'dir']]);
@@ -79,11 +87,14 @@ module.exports = {
     await slItem('Delete...').click();
     const rows3 = await pickRows();
     const words3 = await boxWords();
-    const title3 = await page.evaluate(() => { const t = document.querySelector('.quick-input-widget .quick-input-title'); return t ? t.textContent.trim() : ''; });
+    /* The title of the list on screen: a list closed before keeps its last title in the page. With no list, the dialog
+       shown in its place. */
+    const title3 = await page.evaluate(() => { const w = document.querySelector('.quick-input-widget'); const t = w && w.offsetParent ? w.querySelector('.quick-input-title') : null; return t ? t.textContent.trim() : ''; });
+    const instead3 = rows3 ? null : await dialog();
     const at3 = (needle) => (rows3 || []).findIndex((r) => r.text.includes(needle));
     check(title3 === 'Delete 3 conversations?' && several.every((t) => at3(`“${t}”`) >= 0) && at3(made3) === at3(`“${SLT.ccStop}”`) + 1
       && words3 === 'You can’t undo this. Unchecked items stay; the conversations go.',
-    'Delete... on three conversations, one with a registered folder: a row for each conversation, the folder under its own, and the box saying that unticked items stay', { title3, rows3, words3 });
+    'Delete... on three conversations, one with a registered folder: a row for each conversation, the folder under its own, and the box saying that unticked items stay', { title3, rows3, words3, dialog: instead3 });
     await look('sessions-delete-several-resources', { expect: 'A VS Code quick pick titled Delete 3 conversations? whose box says "You can’t undo this. Unchecked items stay; the conversations go." in full; a ticked row for each of “Claude Code, stopped”, “Nothing going on” and “Archived long ago”, each described as "conversation · " and its agent (Claude Code, Codex with ": its stand-in record", OpenCode), and right under “Claude Code, stopped” a ticked folder row described as "dir · 4 KB · made by this conversation"; a Delete button in its title bar.' },
       page.locator('.quick-input-widget'));
     await page.keyboard.press('Escape');
@@ -99,7 +110,9 @@ module.exports = {
     'Delete... on two conversations with nothing registered confirms in the dialog, with a line for each', d4);
     await look('sessions-delete-several', { expect: 'A VS Code confirmation dialog titled Delete 2 conversations? with the line "This removes them from this computer. You can’t undo this. Files that Codex and OpenCode changed stay as they are.", then a line for each conversation: “Nothing going on” (Codex): its stand-in record, and “Archived long ago” (OpenCode); Delete and Cancel buttons.' },
       page.locator('.monaco-dialog-box').first());
-    await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: /^Cancel$/ }).first().click();
+    /* Cancel; a dialog with no Cancel (one that says the deletion waits, with OK alone) is closed with its OK, so that it
+       is not left over the window for the steps after this one. */
+    await page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: d4 && !d4.buttons.includes('Cancel') ? /^OK$/ : /^Cancel$/ }).first().click();
     await sleep(500);
     check(!await deletedAny() && !!slFind(await slRows(), SLT.quiet) && !!slFind(await slRows(), SLT.ocOld), 'and Cancel deletes neither');
     for (const t of [SLT.quiet, SLT.ocOld]) await slRowLoc(t).click({ modifiers: ['ControlOrMeta'] });

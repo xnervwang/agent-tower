@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -47,4 +47,18 @@ function createHostLog({ file }) {
   return { newLines, file };
 }
 
-module.exports = { createHostLog, FIRST_LINES };
+/* A line of the host's log as the chat pages' log shows it. That log puts its own time before each line, the moment
+   Show Logs took them in, the same for all; so the host's own time, UTC in the file (src/agent-host/main.js logTo),
+   goes after its process as this machine's clock gives it, and the file's stamp goes. A line without that start, as
+   the rest of a long entry, is kept as it is. Each is indented under the line that says whose log it is. */
+const STAMPED = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z) \[(\d+)\] ([\s\S]*)$/;
+const pad = (n, k = 2) => String(n).padStart(k, '0');
+function shownLine(line) {
+  const l = String(line);
+  const m = STAMPED.exec(l);
+  const d = m ? new Date(m[1]) : null;
+  if (!m || !Number.isFinite(d.getTime())) return `  ${l}`;
+  return `  host ${m[2]} at ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}: ${m[3]}`;
+}
+
+module.exports = { createHostLog, FIRST_LINES, shownLine };

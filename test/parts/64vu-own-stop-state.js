@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -136,7 +136,7 @@ const checks = async ({ eq, tmp, root }) => {
     /* Past the grace and the lead's batch of notices (notice-batch.js), ten minutes after its last notice. */
     for (let i = 0; i < 15; i++) await step(61000);
     const told = sent.filter(([k]) => k === SUP).map(([, t]) => t).join('\n');
-    const unseen = (c) => new RegExp(`\\(${c.key}\\): its background work has ended and no turn has run since`).test(told);
+    const unseen = (c) => new RegExp(`\\(${c.key}\\) has run no turn since its background work ended`).test(told);
     eq(managed.map(unseen), [false, false, true, true],
       'the lead hears that background work ended unseen of a session stopped from the agent map, and of one that failed of itself, '
       + 'not of one its conversation stopped or removed as its turn\'s last step');

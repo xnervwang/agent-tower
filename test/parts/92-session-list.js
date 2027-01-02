@@ -1461,7 +1461,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     t.entries.push({ id: 'claude-code', source: cc });
     const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
     await list.refresh();
-    const said = () => t.control.state.said.map((x) => x.message).filter((m) => /Close it there first/.test(m));
+    const said = () => t.control.state.said.map((x) => x.message).filter((m) => /^Close .+ first, so that two programs do not write the same conversation\.$/.test(m));
     const row = list.row('claude-code', 'p') || {};
     eq([row.elsewhere, await list.open('["claude-code","p"]'), said().length], [[{ kind: PANEL.kind, label: PANEL.label, detail: PANEL.detail, running: false, official: 'claude', thisWindow: true, pid: 5151 }], 'here', 0],
       "an official panel's marks reach the row, and its row brings that tab forward through the source, with no word to close it there");

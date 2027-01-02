@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -45,6 +45,9 @@ const TEXT = {
       asItArrives: 'Text appears as soon as the agent sends it',
     },
     name: (product) => `${product} Reply Streaming`,
+    /* The item's own words, the way in effect after what it is the way of, as VS Code's own Spaces: 4 says it: the way's
+       name alone, By paragraphs beside the token mode's All, does not say what it governs. */
+    item: (short) => `Replies: ${short}`,
     head: (short) => `Reply streaming: ${short}`,
     click: (setting) => `Click to choose another. The setting is ${setting}.`,
     label: (short) => `Reply streaming: ${short}. Click to choose another.`,
@@ -61,6 +64,7 @@ const TEXT = {
       asItArrives: '回复每来一段就显示一段',
     },
     name: (product) => `${product} 回复出字方式`,
+    item: (short) => `回复：${short}`,
     head: (short) => `回复出字方式：${short}`,
     click: (setting) => `点击换一种。设置项是 ${setting}。`,
     label: (short) => `回复出字方式：${short}。点击换一种。`,
@@ -89,7 +93,7 @@ function create(vscode, prefix, { name = '', log = () => {} } = {}) {
     if (!item || closed) return;
     const t = wordsOf(lang());
     const short = t.short[now()];
-    item.text = `${ICON} ${short}`;
+    item.text = `${ICON} ${t.item(short)}`;
     item.tooltip = [t.head(short), described(`${setting}.description`), t.click(setting)].join('\n');
     item.accessibilityInformation = { label: t.label(short) };
     if (vscode.workspace.isTrusted !== false) item.show(); else item.hide();

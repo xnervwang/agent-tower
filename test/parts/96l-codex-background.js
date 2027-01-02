@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -234,7 +234,7 @@ const checks = async ({ eq, ok, bad, tmp, root, wait }) => {
     tick();
     await until(() => turnTexts().some((t) => t.startsWith(NOTICE_HEAD)));
     const notice = turnTexts().find((t) => t.startsWith(NOTICE_HEAD)) || '';
-    eq(notice.split('\n'), [`${NOTICE_HEAD} a command this conversation left running detached is no longer running. Its exit code cannot be known; look at its output if you need the result.`,
+    eq(notice.split('\n'), [`${NOTICE_HEAD} No longer running: a command this conversation left running detached. Its exit code cannot be known; look at its output if you need the result.`,
       `- /bin/bash -c make all (pid ${FP(20)}, started 2026-12-11 14:40 UTC, ran for about 8m 18s)`, NOTICE_END],
     'when a detached command is gone, the conversation is told in a turn of its own what ended, when it started and for how long it ran, and the notice ends with the end line');
     await until(() => conv.status === 'idle');

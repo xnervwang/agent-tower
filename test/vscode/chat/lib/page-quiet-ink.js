@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -46,7 +46,7 @@ const WIDTH = 393;
 const THEMES = { dark: 'Dark 2026', light: 'Light 2026', hc: 'Default High Contrast' };
 const BODY = { dark: 'vscode-dark', light: 'vscode-light', hc: 'vscode-high-contrast' };
 const NAMES = { dark: 'dark', light: 'light', hc: 'high contrast' };
-const NOTICE = 'Agent Tower notice, not a message from the user: 1 command this conversation left running detached is no longer running. '
+const NOTICE = 'Agent Tower notice, not a message from the user: No longer running: a command this conversation left running detached. '
   + 'Its exit code cannot be known; look at its output if you need the result.';
 const MODELS = { codex: 'gpt-5.5-codex', claude: 'claude/claude-opus-5-5-20261201', opencode: 'amazon-bedrock/anthropic.claude-opus-5-5-20261201-v1:0' };
 /* Contrast the WCAG asks of words of a common size against their ground. */

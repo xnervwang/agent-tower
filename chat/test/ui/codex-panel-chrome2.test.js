@@ -230,6 +230,85 @@ test("Work locally ends with a down arrow, as Codex's run location does, which s
   assert.match(CSS, /@media \(max-width: 348px\) \{\n\s*\.cx-where-btn > span:not\(\.codicon\) \{\n\s*display: none;/);
 }));
 
+/* ---- Work locally: giving way to an approval's card on a short page ---- */
+
+test("on a page too short for both, Work locally gives way to a waiting approval's card that cannot show all it holds under the header, and comes back once the card has the room or the approval goes", () => {
+  /* A ResizeObserver that reports when the test says so (resized). */
+  const sizers = [];
+  const was = global.ResizeObserver;
+  global.ResizeObserver = class { constructor(fn) { this.fn = fn; this.seen = new Set(); sizers.push(this); } observe(e) { this.seen.add(e); } unobserve(e) { this.seen.delete(e); } disconnect() { this.seen.clear(); } };
+  const resized = () => { for (const o of sizers) if (o.seen.size) o.fn([]); };
+  const box = (top, bottom) => ({ left: 0, right: 300, top, bottom, width: 300, height: bottom - top });
+  try {
+    withPage({ rows: true }, (p) => {
+      const bottom = p.$('bottom');
+      const where = p.doc.body.querySelector('.cx-where');
+      assert.ok(where && !where.hidden, 'Work locally is drawn');
+      /* A page 300px high, as the short tab of the window step lays it out: its header's foot at 31px, the log from
+         the page's top, the bar's top at 144px with Work locally 40px high in it, and at the log's foot the card of an
+         approval that holds 225px: shown whole in 106.9px, its 2px of edges included, the rest scrolling in it. */
+      const head = new where.constructor('div', p.doc);
+      head.id = 'pageHead';
+      head.rect = box(0, 31);
+      p.doc.body.prepend(head);
+      p.log.rect = box(0, 300);
+      where.rect = box(244, 284);
+      bottom.rect = box(144, 300);
+      const card = new where.constructor('div', p.doc);
+      card.className = 'permission';
+      const lay = (top, foot, inside = foot - top - 2) => { card.rect = box(top, foot); card.clientHeight = inside; card.scrollHeight = 223; };
+      lay(37.1, 144);
+      p.log.append(card);
+      const mark = (on) => { if (on) bottom.setAttribute(CH.APPROVAL_COVERS, ''); else bottom.removeAttribute(CH.APPROVAL_COVERS); p.doc.changed(bottom, CH.APPROVAL_COVERS); p.flush(); };
+      const gone = () => bottom.hasAttribute(CH.WHERE_GIVES);
+      /* The menu of Work locally is open as the card comes: it closes with the row. */
+      p.chrome.onMessage({ type: 'cxChromeWhere', git: true, branch: 'main' });
+      p.doc.body.querySelector('.cx-where-btn').click();
+      assert.ok(p.doc.body.querySelector('.cx-pop'), 'its menu is open');
+      mark(true);
+      assert.equal(gone(), true, 'the 225px the card holds are more than the 113px under the header: Work locally gives way');
+      assert.equal(p.doc.body.querySelector('.cx-pop'), null, 'and its menu closes with it');
+      /* The bar 40px lower without it, the card taller in the room: it stays away. */
+      bottom.rect = box(184, 300);
+      lay(49.1, 184);
+      resized();
+      assert.equal(gone(), true, 'with Work locally back the card could still not show all it holds');
+      /* A taller page: the card shows all it holds, with room for Work locally under it, which comes back. */
+      p.log.rect = box(0, 420);
+      bottom.rect = box(304, 420);
+      lay(79, 304);
+      resized();
+      assert.equal(gone(), false, 'room for both');
+      /* Laid out with it again, the same page keeps it. */
+      bottom.rect = box(264, 420);
+      lay(39, 264);
+      resized();
+      assert.equal(gone(), false, 'the same answer with Work locally there');
+      /* A card that shows all it holds but is cut under the header gives it room too. */
+      p.log.rect = box(0, 300);
+      bottom.rect = box(144, 300);
+      lay(15.4, 144, 126.6);
+      card.scrollHeight = 126.6;
+      resized();
+      assert.equal(gone(), true, 'a card cut 15.6px under the header');
+      mark(false);
+      assert.equal(gone(), false, 'back once no approval covers the box');
+      /* A card folded to its title is not the one Work locally gives way to, even with the bar marked. */
+      card.classList.add('folded');
+      mark(true);
+      assert.equal(gone(), false, 'not for a folded card');
+      card.classList.remove('folded');
+      mark(false);
+      /* Where there is no Work locally (a new chat outside git), nothing gives way. */
+      where.hidden = true;
+      mark(true);
+      assert.equal(gone(), false);
+    });
+  } finally {
+    if (was === undefined) delete global.ResizeObserver; else global.ResizeObserver = was;
+  }
+});
+
 test("Local's hover in Work locally's menu is Codex's tooltip at the row's right, not a native title", () => withPage({ rows: true }, (p) => {
   const row = localRow(p);
   assert.equal(row.title, '', 'no native title');

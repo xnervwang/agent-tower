@@ -64,7 +64,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const SUP_HEAD = 'Supervisor notice from Agent Tower, not a message from the user:';
   /* The supervisor notices in conversation `id`'s record that tell of conversations a stop cut off. */
   const leadNoticesIn = (records, id) => ((records.get(id) || { events: [] }).events.filter((e) => e.type === 'userMessage'
-    && String(e.text || '').startsWith(SUP_HEAD) && /stopped the turns of conversations you lead/.test(String(e.text || ''))).map((e) => String(e.text)));
+    && String(e.text || '').startsWith(SUP_HEAD) && /stopped the turns? of (?:a conversation|\d+ conversations) you lead/.test(String(e.text || ''))).map((e) => String(e.text)));
   const ocKey = (id) => require(path.join(root, 'src', 'supervisors', 'keys.js')).keyOf(require(path.join(root, 'src', 'engines', 'registry.js')).sourceIdOf('opencode'), id);
   /* Puts the OpenCode conversations of `list` ([{ id, name }]) on the list of OpenCode conversation `sup` in the shared
      folder's table, under those names, as the Supervisor panel does; it is their lead, the only supervisor. */
@@ -300,7 +300,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         'the notice says an Agent Tower update stopped its last turn, at the time the earlier host was asked to stop, and asks it to check the work it left running');
       const toSup = k.leadTold(sup.id);
       const body = toSup[0] || '';
-      const cut = body.indexOf('could not resume');
+      /* The first sentence gives the counts; the sentences after it name the conversations. */
+      const cut = body.search(/Agent Tower could not resume th(?:is one|ese):/);
       const resumedPart = cut >= 0 ? body.slice(0, cut) : body;
       const failedPart = cut >= 0 ? body.slice(cut) : '';
       eq({ notices: toSup.length, update: /An Agent Tower update at /.test(body) && !!note && body.includes(utc(note.at)),
@@ -487,7 +488,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([/A machine restart stopped your last turn/.test(text), text.includes(utc(r.stoppedAt)) || text.includes(utc(r.stoppedAt + 60000)), text.includes(utc(r.stoppedAt + 30000)), /Agent Tower update/.test(text)],
         [true, true, true, false], 'the notice says a machine restart stopped its last turn, when its background process was stopped and when the machine started again');
       const toSup = k.leadTold(r.sup.id);
-      eq({ notices: toSup.length, restart: /A machine restart stopped the turns of conversations you lead/.test(toSup[0] || '') && (toSup[0] || '').includes(utc(r.stoppedAt + 30000)),
+      eq({ notices: toSup.length, restart: /A machine restart stopped the turn of a conversation you lead, and Agent Tower resumed it\./.test(toSup[0] || '') && (toSup[0] || '').includes(utc(r.stoppedAt + 30000)),
         resumed: (toSup[0] || '').includes(`"Port the parser" (${ocKey(r.led.id)})`) && !/could not resume/.test(toSup[0] || ''), opened: !!r.h2.records.get(r.sup.key) },
       { notices: 1, restart: true, resumed: true, opened: true },
       'its lead supervisor, idle and not open, is opened and gets one notice that a machine restart cut off the conversation it leads, when the machine started again, and that Agent Tower resumed it');

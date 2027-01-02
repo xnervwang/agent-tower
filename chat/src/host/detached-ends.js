@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -145,7 +145,7 @@ function noticeText(ends) {
     return `- \`${cmd.length > NOTICE_COMMAND ? `${cmd.slice(0, NOTICE_COMMAND - 3)}...` : cmd}\` (${parts.join(', ')})`;
   });
   const more = ends.length > list.length ? `\n- and ${ends.length - list.length} more` : '';
-  return withEnd(`${NOTICE_HEAD} ${one ? 'A command' : 'Commands'} this conversation left running detached ${one ? 'is' : 'are'} no longer running. `
+  return withEnd(`${NOTICE_HEAD} No longer running: ${one ? 'a command' : `${ends.length} commands`} this conversation left running detached. `
     + `${one ? 'Its exit code' : 'Their exit codes'} cannot be known; look at ${one ? 'its' : 'their'} output if you need the result.\n${lines.join('\n')}${more}`);
 }
 

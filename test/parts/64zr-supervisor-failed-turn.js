@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -16,7 +16,7 @@ const path = require('path');
 
 const SUP = '64ffffff-0000-4000-8000-0000000000a1', M = '64ffffff-0000-4000-8000-0000000000a2';
 const ERROR = 'API Error: 529 Overloaded';
-const FAILED = /^- "Build" \(([^)]+)\): its last turn ended with an error at (\d\d:\d\d) UTC, (\d+) minutes? ago, and no turn has started since: "([^"]*)"\. Rows of its plan still in progress: (.*)\. See whether it should try again\.$/m;
+const FAILED = /^- "Build" \(([^)]+)\) ended its last turn with an error at (\d\d:\d\d) UTC, (\d+) minutes? ago, and no turn has started since: "([^"]*)"\. Rows of its plan still in progress: (.*)\. See whether it should try again\.$/m;
 
 module.exports = async ({ eq, tmp, root }) => {
   const notices = require(path.join(root, 'src', 'supervisors', 'notices.js'));

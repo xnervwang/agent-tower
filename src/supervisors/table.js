@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -940,8 +940,8 @@ function noticeText(list, names, details = {}, { tools = false } = {}) {
         + `at ${clockOf(c.at)}. They can message each other again `
         + (c.until > c.now ? `from ${clockOf(c.until)}, ${messages.waitWords(c.until - c.now)}.` : 'now.')
       : c.what === 'question' ? `- ${name} (${c.id}) has a question for the user in its plan.`
-      : c.what === 'answered' ? `- ${name} (${c.id}) no longer asks the user ${c.questions.length === 1 ? 'this question' : 'these questions'}, `
-              + `which you were told of: ${c.questions.map((q) => `"${q}"`).join(', ')}. The user may have answered in the conversation, or the `
+      : c.what === 'answered' ? `- ${name} (${c.id}) no longer asks the user ${c.questions.length === 1 ? 'the question' : `the ${c.questions.length} questions`} `
+              + `you were told of: ${c.questions.map((q) => `"${q}"`).join(', ')}. The user may have answered in the conversation, or the `
               + `conversation took ${c.questions.length === 1 ? 'it' : 'them'} back; do not pass ${c.questions.length === 1 ? 'it' : 'them'} on again.`
               : c.what === 'stalled' ? `- ${name} (${c.id}) has been stopped for ${Math.max(1, Math.round((c.now - c.since) / 60000))} minutes, `
                 + `since ${clockOf(c.since)}, with rows of its plan still in progress: `
@@ -964,9 +964,9 @@ function noticeText(list, names, details = {}, { tools = false } = {}) {
                     : `- ${name} (${c.id}) has been working for ${Math.max(1, Math.round((c.now - c.from) / 60000))} minutes in one turn, since `
                       + `${clockOf(c.from)}, and its plan has not changed since ${clockOf(c.changed)}: the same rows in the same states and the same `
                       + 'status. Look at its latest reply to see whether it is stuck.')
-                    : c.what === 'unwoken' ? `- ${name} (${c.id}): its background work has ended and no turn has run since, so it has not seen how that work ended.`
+                    : c.what === 'unwoken' ? `- ${name} (${c.id}) has run no turn since its background work ended, so it has not seen how that work ended.`
                       + (c.whys && c.whys.length ? ` Of that work, its ${c.whys.join('; its ')}.` : '')
-                      : c.what === 'failed' ? `- ${name} (${c.id}): its last turn ended with an error at ${clockOf(c.failedAt)}, `
+                      : c.what === 'failed' ? `- ${name} (${c.id}) ended its last turn with an error at ${clockOf(c.failedAt)}, `
                         + `${minutesOf(c.now - c.failedAt)} ago, `
                         + `and no turn has started since: "${c.error}". Rows of its plan still in progress: `
                         + `${c.rows.map((r) => `${r.num} "${String(r.title || '').slice(0, ROW_TITLE)}"`).join('; ')}. `

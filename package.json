@@ -2,7 +2,7 @@
   "name": "agent-tower",
   "displayName": "Agent Tower",
   "description": "Run dozens of Claude Code, Codex, Antigravity and OpenCode conversations, with one supervisor bringing you only what needs your decision.",
-  "version": "2.31.0",
+  "version": "2.32.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
@@ -217,7 +217,7 @@
       {
         "command": "agentTower.filterSessions",
         "title": "Agent Tower: Choose the Agents Shown",
-        "icon": "$(filter)"
+        "icon": "$(hubot)"
       },
       {
         "command": "agentTower.newSession",
@@ -317,8 +317,8 @@
         "title": "New Codex Conversation in a Tab",
         "category": "Agent Tower",
         "icon": {
-          "light": "chat/images/editor-title-codex-light.svg",
-          "dark": "chat/images/editor-title-codex-dark.svg"
+          "light": "chat/images/editor-title-codex-new-light.svg",
+          "dark": "chat/images/editor-title-codex-new-dark.svg"
         }
       },
       {
@@ -423,8 +423,7 @@
       {
         "command": "agentTower.chat.closeSidebarConversation",
         "title": "Close the Sidebar's Conversation",
-        "category": "Agent Tower",
-        "icon": "$(close)"
+        "category": "Agent Tower"
       },
       {
         "command": "agentTower.chat.showHistory",
@@ -757,6 +756,12 @@
         "icon": "$(check-all)"
       },
       {
+        "command": "agentTower.chat.diffAllowAllEdits",
+        "title": "Allow All Edits",
+        "category": "Agent Tower",
+        "icon": "$(check-all)"
+      },
+      {
         "command": "agentTower.chat.diffDeny",
         "title": "Deny",
         "category": "Agent Tower",
@@ -1023,7 +1028,7 @@
         },
         {
           "command": "agentTower.chat.showHistory",
-          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarHistory != open && isWorkspaceTrusted && !agentTower.chat.sidebarSignIn",
+          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarHistory != open && isWorkspaceTrusted",
           "group": "navigation@0"
         },
         {
@@ -1033,13 +1038,8 @@
         },
         {
           "command": "agentTower.chat.sidebarNewSession",
-          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && isWorkspaceTrusted && !agentTower.chat.sidebarSignIn",
+          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && isWorkspaceTrusted",
           "group": "navigation@1"
-        },
-        {
-          "command": "agentTower.chat.closeSidebarConversation",
-          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarShows && !agentTower.chat.sidebarNarrow",
-          "group": "navigation@2"
         }
       ],
       "view/item/context": [
@@ -1359,6 +1359,10 @@
           "when": "false"
         },
         {
+          "command": "agentTower.chat.diffAllowAllEdits",
+          "when": "false"
+        },
+        {
           "command": "agentTower.chat.diffDeny",
           "when": "false"
         },
@@ -1436,7 +1440,7 @@
         },
         {
           "command": "agentTower.chat.closeSidebarConversation",
-          "when": "agentTower.chat.sidebarShows && agentTower.chat.sidebarNarrow && isWorkspaceTrusted"
+          "when": "agentTower.chat.sidebarShows && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.showHistory",
@@ -1700,6 +1704,11 @@
         {
           "command": "agentTower.chat.diffAllowInProject",
           "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.grantDiffs",
+          "group": "navigation@-19"
+        },
+        {
+          "command": "agentTower.chat.diffAllowAllEdits",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.codexGrantDiffs",
           "group": "navigation@-19"
         },
         {
@@ -2214,7 +2223,7 @@
           "scope": "application",
           "minimum": 0,
           "maximum": 100,
-          "description": "Show the context meter under the message box once more than this percentage of the context window is in use. 0 shows it from the first reply."
+          "description": "Show the context ring under the message box once more than this percentage of the context window is in use. 0 shows it from the first reply."
         },
         "agentTower.chat.escapeStops": {
           "type": "boolean",
@@ -2501,7 +2510,7 @@
         "agentTower.chat.codex.contextMeter": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "The context meter in a Codex page's toolbar, as **Show context usage** in Codex Settings sets it: a ring with the share of the context window in use. Off, Codex pages have no meter. Until you set it here or in Codex Settings, Codex pages follow `#agentTower.chat.contextMeter#`. If that setting is also unset, Codex pages have no meter, as in the Codex extension. Changes take effect at once."
+          "markdownDescription": "The context ring in a Codex page's toolbar, as **Show context usage** in Codex Settings sets it, with the share of the context window in use. Off, Codex pages have no ring. Until you set it here or in Codex Settings, Codex pages follow `#agentTower.chat.contextMeter#`. If that setting is also unset, Codex pages have no meter, as in the Codex extension. Changes take effect at once."
         },
         "agentTower.chat.codex.reviewDelivery": {
           "type": "string",
@@ -2646,9 +2655,9 @@
         "agentTower.chat.tabBarButton": {
           "type": "string",
           "enum": ["tab", "sidebar", "off"],
-          "enumDescriptions": ["Runs Agent Tower: Open. The command uses agentTower.chat.preferredLocation to show the chat sidebar or the last-used chat tab. If it targets a tab and no chat tab is open, it starts a conversation in a new tab.", "Opens the chat sidebar with its current conversation.", "Hides the Agent Tower, hourglass, Codex and hierarchy buttons."],
+          "enumDescriptions": ["Runs Agent Tower: Open. The command uses agentTower.chat.preferredLocation to show the chat sidebar or the last-used chat tab. If it targets a tab and no chat tab is open, it starts a conversation in a new tab.", "Opens the chat sidebar with its current conversation.", "Hides the Agent Tower, hourglass, Codex, hierarchy and list buttons."],
           "default": "tab",
-          "markdownDescription": "Controls the Agent Tower button in the editor title bar. The hourglass button right after it runs Agent Tower: Open Temporary Conversation, which starts a temporary conversation where the Agent Tower button would start a new one. Open Codex starts a new Codex conversation in the chat sidebar with `sidebar` and in a tab otherwise. When Agent Tower finds the Codex program, a button with the Codex logo appears beside the Agent Tower button. With `tab`, the Codex button runs New Codex Conversation in a Tab. If New Conversation already starts Codex, there is no Codex button. With `sidebar`, the Codex button runs Agent Tower: Open Codex Sidebar to show the sidebar's Codex conversation or start one there. The hierarchy button follows these buttons and runs Agent Tower: Show Conversation Dependencies."
+          "markdownDescription": "Controls the Agent Tower button in the editor title bar. The hourglass button right after it runs Agent Tower: Open Temporary Conversation, which starts a temporary conversation where the Agent Tower button would start a new one. Open Codex starts a new Codex conversation in the chat sidebar with `sidebar` and in a tab otherwise. When Agent Tower finds the Codex program, a button with the Codex logo appears beside the Agent Tower button. With `tab`, the Codex button runs New Codex Conversation in a Tab. If New Conversation already starts Codex, there is no Codex button. With `sidebar`, the Codex button runs Agent Tower: Open Codex Sidebar to show the sidebar's Codex conversation or start one there. The hierarchy button follows these buttons and runs Agent Tower: Show Conversation Dependencies. The list button after it runs Agent Tower: Show Global Conversations."
         },
         "agentTower.chat.openOnStartup": {
           "type": "boolean",
@@ -2669,7 +2678,7 @@
         "agentTower.chat.turnFigures": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Beside the time on a turn's last reply: how long the turn took, its share of the context window, its cost where the agent reports one, and its model and effort; over each tool call, the context share, cost and model at that call. Changes take effect at once."
+          "markdownDescription": "Beside the time on a turn's last reply: how long the turn took, its share of the context window, the conversation's cost so far where the agent reports one, and its model and effort; in Claude Code, Antigravity and OpenCode, over each reply block, thinking row and tool call, the context share, cost so far and model at that point. Changes take effect at once."
         },
         "agentTower.chat.replyDuration": {
           "type": "boolean",
@@ -2694,7 +2703,7 @@
         "agentTower.chat.contextMeter": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "The context meter in the message box's toolbar: a ring with the share of the context window in use, its details on hover. Off, the toolbar has no meter. Changes take effect at once."
+          "markdownDescription": "The context ring in the message box's toolbar, with the share of the context window in use and its details on hover. Off, the toolbar has no ring. Changes take effect at once."
         },
         "agentTower.chat.contextShare": {
           "type": "boolean",
@@ -2704,7 +2713,7 @@
         "agentTower.chat.cost": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "The cost in a turn's figures (`agentTower.chat.turnFigures`), such as `cost $0.19`, where the agent reports one. Changes take effect at once."
+          "markdownDescription": "What the conversation has cost so far, up to that row, in the figures (`agentTower.chat.turnFigures`), such as `cost $0.19`, where the agent reports one. Changes take effect at once."
         },
         "agentTower.chat.modelName": {
           "type": "boolean",
@@ -2779,7 +2788,7 @@
         "agentTower.chat.lowContextOutline": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "An outline round the context meter once little of the context window is left: 15% or less, or for an agent that says where it compacts, less than 15% of the window before that point. Changes take effect at once."
+          "markdownDescription": "An outline round the context ring once little of the context window is left: 15% or less, or for an agent that says where it compacts, less than 15% of the window before that point. Changes take effect at once."
         },
         "agentTower.chat.chime": {
           "type": "boolean",
@@ -2979,6 +2988,12 @@
         "key": "ctrl+n",
         "mac": "cmd+n",
         "when": "isWorkspaceTrusted && agentTower.chat.codexComposerFocus && activeCustomEditorId == 'agentTower.chat.chat' && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "agentTower.chat.newCodexConversationInSidebar",
+        "key": "ctrl+n",
+        "mac": "cmd+n",
+        "when": "isWorkspaceTrusted && agentTower.chat.sideBarActive && agentTower.chat.sidebarAhead && agentTower.chat.sidebarCodex && !editorFocus && !panelFocus"
       },
       {
         "command": "agentTower.chat.findInConversation",
@@ -3193,7 +3208,7 @@
       {
         "id": "agentTower.chatWalkthrough",
         "title": "Get started with Agent Tower",
-        "description": "Talk to Claude Code, Codex, Antigravity and OpenCode in chat tabs, and keep track of every conversation.",
+        "description": "Chat with Claude Code, Codex, Antigravity and OpenCode in one place.",
         "steps": [
           {
             "id": "agentTower.chatWalkthrough.welcome",
@@ -3206,7 +3221,7 @@
             "title": "Start a conversation",
             "description": "Click the Agent Tower button in the top right corner of the editor, or press Ctrl+Esc (Cmd+Esc on macOS, Alt+Y on Windows) in an editor, to start a conversation or go back to your last one.\n[Start a conversation](command:agentTower.chat.newConversation)",
             "media": { "markdown": "images/walkthrough/start.md" },
-            "completionEvents": ["onCommand:agentTower.chat.newConversation", "onCommand:agentTower.chat.newClaudeConversation", "onCommand:agentTower.chat.newCodexConversation", "onCommand:agentTower.chat.newOpenCodeConversation", "onCommand:agentTower.chat.newConversationInEditor", "onCommand:agentTower.chat.focusInput"]
+            "completionEvents": ["onCommand:agentTower.chat.newConversation", "onCommand:agentTower.chat.newClaudeConversation", "onCommand:agentTower.chat.newCodexConversation", "onCommand:agentTower.chat.newAntigravityConversation", "onCommand:agentTower.chat.newOpenCodeConversation", "onCommand:agentTower.chat.openLastConversation", "onCommand:agentTower.chat.openSidebar", "onCommand:agentTower.chat.focusInput"]
           },
           {
             "id": "agentTower.chatWalkthrough.chat",

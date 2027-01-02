@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -104,10 +104,11 @@ async function run(t) {
     const said = all.filter((x) => WARN.test(x.text));
     check(said.length === 1 && !all.some((x) => ASK.test(x.text)),
       'shells-upgrade: one warning about the two old extensions, and no second question about what was carried over', all);
-    check(said.length === 1 && !/second conversation list/.test(said[0].text) && said[0].buttons.join('|') === 'Uninstall Them|Don\'t Show Again',
-      'shells-upgrade: the warning names them, with Uninstall Them and Don\'t Show Again, and no second conversation list appears', said);
+    check(said.length === 1 && !/second conversation list/.test(said[0].text) && /Uninstalling them deletes no conversation/.test(said[0].text)
+      && said[0].buttons.join('|') === 'Uninstall Them|Don\'t Show Again',
+      'shells-upgrade: the warning names them, says uninstalling them deletes no conversation, with Uninstall Them and Don\'t Show Again, and no second conversation list appears', said);
     await t.shot('shells-upgrade-01-warned', { on: a.page, features: ['shells-upgrade'],
-      expect: 'A warning at the bottom right that Claude Code Plus and Agent Plus are installed beside Agent Tower, which replaces them, with Uninstall Them and Don\'t Show Again. No second conversation list in the activity bar; no other notice about what came over.' });
+      expect: 'A warning at the bottom right that Claude Code Plus and Agent Plus are installed beside Agent Tower, which replaces them, and that uninstalling them deletes no conversation, with Uninstall Them and Don\'t Show Again. No second conversation list in the activity bar; no other notice about what came over.' });
     if (said.length) await press(a.page, WARN, 'Don\'t Show Again');
     await sleep(1500);
     await a.reload().catch(() => null);

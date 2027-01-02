@@ -119,13 +119,13 @@ function page({ agent = 'Claude Code', lang = 'en' } = {}) {
     const O = { asideLine: (it) => it.label };
     const T = { QUEUE_WORDS: QW };
     ${constLine('LANG_TAGS')}${constLine('senderTitle')}
-    ${constLine('noticesKept')}${constLine('HELD_BUSY')}${constLine('heldBusy')}${constLine('queuedDrawing')}${constLine('queuedCardsKept')}
+    ${constLine('noticesKept')}${constLine('HELD_BUSY')}${constLine('heldBusy')}${constLine('heldSendable')}${constLine('queuedDrawing')}${constLine('queuedCardsKept')}
     ${cut('el')}${cut('icon')}${cut('put')}${cut('metaRow')}${cut('keepSentPictures', false)}${cut('attachmentEl', false)}${cut('numberPictures', false)}${cut('queuedCardEl', false)}
     ${cut('codexQueuedThumbs', false)}${cut('createAside')}${cut('fillAside')}${cut('asideWords')}${cut('paintTowerNotice')}
     ${cut('towerCard', false)}${cut('noticeBody', false)}${cut('noticeRowEl', false)}${cut('queuedNotice', false)}
     const SVG_NS = 'http://www.w3.org/2000/svg';
     const hook = () => null;
-    ${constLine('CX_QUEUED_PICTURES')}${cut('queueGlyph')}${cut('cxQueuedRow')}
+    ${constLine('CX_QUEUED_PICTURES')}${cut('queueGlyph')}${cut('queueDrag')}${cut('cxQueuedRow')}
     /* The queue's folds (queuedFold, showQueue), with stand-ins for what measures them and for their buttons. */
     const queuedOpen = new Set();
     const queuedFolds = { next: [], shown: [] };
@@ -133,8 +133,8 @@ function page({ agent = 'Claude Code', lang = 'en' } = {}) {
     const foldWatch = { observe() {}, unobserve() {} };
     function paintFolds() {}
     function foldButton(entry, cls, text) { const b = el('button', cls, text); b.hidden = true; return b; }
-    ${constLine('queuedShown')}${cut('queuedRowKey')}${cut('showQueue')}${cut('queuedFold')}
-    ${cut('heldRows')}${cut('heldButtons')}${cut('queuedBox')}${cut('paintQueued')}${cut('paintAgentQueue')}
+    ${constLine('queuedShown')}${cut('queuedRowKey')}${constLine('saidBelow')}${cut('showQueue')}${cut('queuedFold')}
+    ${cut('heldRows')}${cut('heldButtons')}${cut('queuedBox')}${cut('paintQueued')}${cut('nameQueueHandles')}${cut('placeSendAll')}${cut('sendAllGlyph')}${cut('paintAgentQueue')}
     function aside(item) { const entry = { item }; createAside(entry); fillAside(entry, item); return entry; }
     return { paintQueued, paintAgentQueue, aside, queuedEl, log, supKeys, titleBy };`;
   const QW = require('../../media/codex-turn.js').QUEUE_WORDS;
@@ -280,9 +280,46 @@ test("Agent Tower's notice to any conversation is the same card, opened without 
   assert.equal(rows.length, 2);
   const name = rows[0].querySelector('a.peer-name');
   assert.deepEqual([name.textContent, name.dataset.kind, name.dataset.job], ['Index the logs', 'job', '0a1b2c3d']);
-  assert.equal(rows[0].querySelector('.tn-status').textContent, 'finished at 2026-12-20 02:31 UTC. Its result: 12 files indexed');
+  /* The time Agent Tower wrote in UTC for the model, in the reader's own time as the rest of the page: this one is of
+     another year than today's. */
+  const ended = new Date(Date.UTC(2026, 11, 20, 2, 31)), two = (n) => String(n).padStart(2, '0');
+  const mine = `${ended.getFullYear() === new Date().getFullYear() ? '' : `${ended.getFullYear()}/`}${two(ended.getMonth() + 1)}/${two(ended.getDate())} `
+    + `${two(ended.getHours())}:${two(ended.getMinutes())}`;
+  assert.equal(rows[0].querySelector('.tn-status').textContent, `finished at ${mine}. Its result: 12 files indexed`);
+  assert.ok(!textOf(entry.el).includes('UTC'), 'no time on the card is in UTC');
   assert.ok(!textOf(entry.el).includes('Agent Tower notice, not a message'));
   assert.ok(textOf(entry.el).includes('News of a `claude --bg` session this conversation started.'), 'its other words stay');
+});
+
+test("the one line of a notice of work that stopped starts with what happened, so a narrow log that cuts the line at its end still shows it", async () => {
+  const claude = require('../../../src/engines/claude/notices.js');
+  const codex = require('../../../src/engines/codex/background.js');
+  const opencode = require('../../src/host/detached-ends.js');
+  const processStop = require('../../../src/supervisors/process-stop.js');
+  const cmd = (pid) => ({ type: 'detached', pid, command: `sleep ${pid}`, startedAt: T - 60000, goneAt: T, endedAt: T });
+  const work = [{ id: 'b1', type: 'shell', description: 'Watch the build', command: 'npm run watch' }];
+  const sent = [];
+  await processStop.tellAbout('button', { key: 'claude-code:00000000-0000-4000-8000-0000000000c9', proc: { pid: 4100 }, windows: [], work,
+    send: (k, t) => { sent.push(t); return { outcome: 'submitted' }; } });
+  /* A notice of detached commands that ended names them right after what happened, as the one line of the Claude Code
+     panel's background command that ended names the command. */
+  const GONE = 'No longer running: sleep 101';
+  const BOTH = 'No longer running: sleep 101, sleep 102';
+  const STOPPED = 'Stopped: another process that was also running this conversation.';
+  const cases = [
+    ['claude', claude.noticeText([cmd(101)]), GONE], ['claude', claude.noticeText([cmd(101), cmd(102)]), BOTH],
+    ['claude', claude.noticeText([{ type: 'stopped', pid: 4100, window: 'deploy', goneAt: T, work }]), STOPPED],
+    ['codex', codex.noticeText([cmd(101)]), GONE], ['codex', codex.noticeText([cmd(101), cmd(102)]), BOTH],
+    ['opencode', opencode.noticeText([cmd(101)]), GONE], ['opencode', opencode.noticeText([cmd(101), cmd(102)]), BOTH],
+    ['claude', sent[0] || '', STOPPED],
+  ];
+  for (const [engine, text, line] of cases) {
+    const s = reduceAll([{ type: 'turnStart', turnId: 't1', at: T }, { type: 'userMessage', text, at: T, synthetic: true }], engine);
+    const item = s.items.find((it) => it.kind === 'aside');
+    assert.equal(item && item.label, 'Agent Tower notice', `${engine}: ${text.slice(0, 80)}`);
+    const words = page({ agent: engine === 'codex' ? 'Codex' : engine === 'opencode' ? 'OpenCode' : 'Claude Code' }).aside(item).el.querySelector('.tn-words');
+    assert.equal(words && words.textContent, line, `${engine}: the card's one line starts with what happened`);
+  }
 });
 
 /* ---------- messages and hand-offs ---------- */

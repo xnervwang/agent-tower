@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -439,7 +439,12 @@ function placeOf(pid, kind, { proc = '/proc', readFile = fs.readFileSync, readLi
   if (tty) {
     const env = envOf(pid, { proc, readFile });
     if (env.some((e) => e.startsWith('TMUX='))) detail.push('in tmux');
-    else if (env.includes('TERM_PROGRAM=vscode')) detail.push('in a terminal of VS Code');
+    /* A terminal of VS Code is named as VS Code's, as a Claude Code one is (src/engines/claude/sessions.js placeOf): VS
+       Code names its terminals by their shells, not by their devices, which go in the details. */
+    else if (env.includes('TERM_PROGRAM=vscode')) {
+      detail.push(`device /dev/${tty[1]}`);
+      return { where: `the terminal interface in a VS Code terminal${inFolder}`, place: at('terminal', `a VS Code terminal${inFolder}`) };
+    }
     return { where: `the terminal interface on ${tty[1]}${inFolder}`, place: at('terminal', `terminal ${tty[1]}${inFolder}`) };
   }
   const name = commOf(pid, { proc, readFile }) || path.basename(argv[0] || '') || 'process';
