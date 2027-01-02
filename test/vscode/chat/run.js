@@ -2590,8 +2590,16 @@ async function main() {
               check(!!toRow && toRow.text === 'waiting for row 1 "list the files"' && toRow.role === 'link' && toRow.row === '1'
                 && !!toConv && toConv.session === waitedId && /^waiting for ".+"$/.test(toConv.text) && toConv.role === 'link',
                 "the list of open rows links what each waiting row waits for", en);
+              const nowLine = await chat.evaluate(() => {
+                const n = document.querySelector('[data-agent-tower-plan-bar-list] .apb-now');
+                const h = n && n.querySelector('.apb-label'), head = document.querySelector('[data-agent-tower-plan-bar-list] .apb-head');
+                return n ? { text: n.textContent, label: h ? h.textContent : null, head: head ? head.textContent : null,
+                  grey: !!h && !!head && getComputedStyle(h).color === getComputedStyle(head).color } : null;
+              });
+              check(!!nowLine && nowLine.text === 'Now: 1 list the files' && nowLine.label === 'Now: ' && nowLine.head === '3 rows not done' && nowLine.grey,
+                'the line over the rows names the current row after Now:, in the grey of the heading under it, which stays the list\'s first heading', nowLine);
               await shot('04b10-plan-bar-waits-for', { features: ['plan bar', 'plan bar hover', 'what a row waits for'],
-                expect: `Above the plan bar, a small framed list: "1 list the files" on top, then "3 rows not done", then "1 list the files" with a blue triangle, "2 Ship it" with a grey clock and "3 Merge the docs" with a blue arrow leaving an open box. Under each waiting title, on its own line and aligned with the title, words in the link colour: under Ship it ${toRow ? toRow.text : 'waiting for row 1 "list the files"'}, under Merge the docs ${toConv ? toConv.text : 'waiting for "<the other conversation>"'}.`,
+                expect: `Above the plan bar, a small framed list: "Now: 1 list the files" on top, Now: in the grey of the heading under it, then "3 rows not done", then "1 list the files" with a blue triangle, "2 Ship it" with a grey clock and "3 Merge the docs" with a blue arrow leaving an open box. Under each waiting title, on its own line and aligned with the title, words in the link colour: under Ship it ${toRow ? toRow.text : 'waiting for row 1 "list the files"'}, under Merge the docs ${toConv ? toConv.text : 'waiting for "<the other conversation>"'}.`,
                 part: '#workbench\\.parts\\.editor' });
               await call('await vscode.commands.executeCommand("workbench.view.explorer"); return true;').catch(() => {});
               await until(() => page.evaluate(() => !/Work plan/i.test(document.getElementById('workbench.parts.sidebar').textContent)), 5000);
@@ -2604,7 +2612,7 @@ async function main() {
               const rowShown = await until(async () => { const t = await selectedRow(); return /list the files/.test(t) ? t : null; }, 20000);
               check(!!rowShown, "a click on the row it waits for opens Agent Tower's Work plan view with that row selected", await selectedRow());
               await shot('04b11-plan-bar-waits-for-row', { features: ['what a row waits for', 'Agent Tower work plan'],
-                expect: 'The side bar shows Agent Tower\'s Work plan view for this conversation with three rows, "1. list the files" (doing) selected, and the two waiting rows "2. Ship it" and "3. Merge the docs" with grey clocks.',
+                expect: 'The side bar shows Agent Tower\'s Work plan view for this conversation with three rows, "1. list the files" (doing) selected, and the two waiting rows: "2. Ship it" with a grey clock and "3. Merge the docs", which waits for another conversation, with a blue arrow leaving an open box, as on the plan bar.',
                 part: '#workbench\\.parts\\.sidebar' });
               await waitWords();
               await chat.click(`[data-agent-tower-plan-bar-list] .apb-wait[data-session="${waitedId}"]`, { timeout: 5000 }).catch(() => {});

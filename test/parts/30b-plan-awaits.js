@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -70,6 +70,10 @@ module.exports = async ({ eq, tmp, root }) => {
     const m = /\]\(command:([\w.]+)\?([^)]+)\)/.exec(tip.value || '');
     return m ? [m[1], JSON.parse(decodeURIComponent(m[2]))] : null;
   };
+  eq(['3', '4', '5', '2.1', '6'].map((n) => [item(n).iconPath.id, item(n).iconPath.color.id]),
+    [['sign-out', 'charts.blue'], ['sign-out', 'charts.blue'], ['sign-out', 'charts.blue'],
+      [views.LOOK.waiting.icon, 'descriptionForeground'], [views.LOOK.waiting.icon, 'descriptionForeground']],
+  'a row handed to another conversation has the arrow out of a box in doing\'s blue, as on the plan bar and in its hover lists, whether or not it names the conversation; a row waiting for another row keeps the clock');
   eq([item('3').description, item('4').description, item('2.1').description, item('6').description, item('5').description],
     ['waiting for "Review the parser now" · 3h', 'waiting for "Old title" · 3h', 'waiting for row 1 "Build it" (done) · 3h',
       'waiting for row 9 (no such row) · 3h', 'for 3h'],

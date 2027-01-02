@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -61,7 +61,7 @@ module.exports = async ({ eq, tmp, root }) => {
     'new words for the same row are not a new question, and do not withdraw the old one');
   fs.writeFileSync(plan, JSON.stringify({ nodes: [{ title: 'Port', state: 'doing' }, { title: 'Names', state: 'done' }] }));
   await step(61000);
-  const withdrawn = () => sent.filter((t) => /no longer asks the user this question, which you were told of: "Keep the old names\?"/.test(t));
+  const withdrawn = () => sent.filter((t) => /no longer asks the user the question you were told of: "Keep the old names\?"/.test(t));
   eq(withdrawn().length, 0, 'once the row no longer asks, that alone sends no notice: it asks nothing of the lead or the user');
   by = { s: SUP, at: clock };
   await turn();

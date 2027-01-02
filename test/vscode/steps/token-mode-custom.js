@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 module.exports = {
@@ -43,7 +43,7 @@ module.exports = {
       await setting('agentTower.chat.codex.wakeUps', undefined);
       await setting('agentTower.tokenMode', undefined);
     }
-    check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'All'; }, 5000, 200), 'with the setting removed the mode is All, the default', await entry('tokenMode'));
+    check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'Token mode: All'; }, 5000, 200), 'with the setting removed the mode is All, the default', await entry('tokenMode'));
     await openNotes();
   })(); },
 };

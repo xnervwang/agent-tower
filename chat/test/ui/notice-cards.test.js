@@ -280,7 +280,13 @@ test("Agent Tower's notice to any conversation is the same card, opened without 
   assert.equal(rows.length, 2);
   const name = rows[0].querySelector('a.peer-name');
   assert.deepEqual([name.textContent, name.dataset.kind, name.dataset.job], ['Index the logs', 'job', '0a1b2c3d']);
-  assert.equal(rows[0].querySelector('.tn-status').textContent, 'finished at 2026-12-20 02:31 UTC. Its result: 12 files indexed');
+  /* The time Agent Tower wrote in UTC for the model, in the reader's own time as the rest of the page: this one is of
+     another year than today's. */
+  const ended = new Date(Date.UTC(2026, 11, 20, 2, 31)), two = (n) => String(n).padStart(2, '0');
+  const mine = `${ended.getFullYear() === new Date().getFullYear() ? '' : `${ended.getFullYear()}/`}${two(ended.getMonth() + 1)}/${two(ended.getDate())} `
+    + `${two(ended.getHours())}:${two(ended.getMinutes())}`;
+  assert.equal(rows[0].querySelector('.tn-status').textContent, `finished at ${mine}. Its result: 12 files indexed`);
+  assert.ok(!textOf(entry.el).includes('UTC'), 'no time on the card is in UTC');
   assert.ok(!textOf(entry.el).includes('Agent Tower notice, not a message'));
   assert.ok(textOf(entry.el).includes('News of a `claude --bg` session this conversation started.'), 'its other words stay');
 });
