@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -23,6 +23,7 @@ const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 /* Where a file is in the order the chat page loads its files (src/ui/page-files.js). */
 const { at: pageAt } = require('./page-order');
 const chatText = require('./page-text');
+const P = require('../../media/chat.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = chatText.script();
@@ -39,28 +40,31 @@ const headAt = (events) => vm.head(vm.reduceAll(events, vm.initialState(), 10));
 
 /* ---------- the view model ---------- */
 
-test('a question the agent answers by itself is drawn and can be answered, and leaves the conversation working', () => {
+test('a question the agent answers by itself is drawn and can be answered, and waits for the user until it is settled, as Codex\'s page says', () => {
   const s = vm.reduceAll([...begin, nonBlocking], vm.initialState(), 10);
   const q = s.items.find((it) => it.kind === 'question');
   assert.equal(q.blocking, false);
   assert.equal(q.autoResolveMs, 30000);
   assert.equal(q.decision, null, 'open');
-  assert.equal(s.status, 'working');
+  assert.equal(s.status, 'waiting');
   const h = vm.head(s);
-  assert.equal(h.status, 'working');
-  assert.equal(h.pending, 0, 'nothing waits on the user');
+  assert.equal(h.status, 'waiting');
+  assert.equal(h.pending, 1, 'it waits on the user');
+  assert.equal(h.waitingFor, 'question');
   assert.ok(s.pending.q1, 'still open to an answer');
-  const settled = vm.reduce(s, { type: 'questionSettled', requestId: 'q1', action: 'cancel' }, 50);
+  const settled = vm.reduce(s, { type: 'questionSettled', requestId: 'q1', action: 'cancel', timedOut: true }, 50);
   assert.equal(settled.items.find((it) => it.kind === 'question').decision, 'dismissed', 'the card folds once the agent settles it');
-  assert.equal(settled.status, 'working');
+  assert.equal(settled.status, 'working', 'once the agent answers it itself, the turn goes on');
+  assert.equal(vm.head(settled).pending, 0);
   assert.equal(vm.reduce(s, { type: 'questionSettled', requestId: 'q1', action: 'accept' }, 50).items.find((it) => it.kind === 'question').decision, 'answered');
 });
 
-test('beside an ordinary question, one the agent answers by itself does not change what the conversation waits for', () => {
+test('a question the agent answers by itself counts among the requests that wait, a question before an approval', () => {
   const h = headAt([...begin, nonBlocking, mcpApproval]);
   assert.equal(h.status, 'waiting');
-  assert.equal(h.pending, 1);
-  assert.equal(h.waitingFor, 'permission');
+  assert.equal(h.pending, 2);
+  assert.equal(h.waitingFor, 'question');
+  assert.equal(headAt([...begin, mcpApproval]).waitingFor, 'permission');
   const h2 = headAt([...begin, mcpApproval, plain]);
   assert.equal(h2.pending, 2);
   assert.equal(h2.waitingFor, 'question', 'an ordinary question among them is answered first');
@@ -82,16 +86,25 @@ test('a question that asks to approve a tool call waits as a permission request 
   assert.equal(vm.reduceAll([...begin, { ...plain, blocking: true, approval: 'x' }]).items.find((it) => it.kind === 'question').approval, undefined);
 });
 
-test('the chime: none for a question the agent answers by itself, the permission chime for an approval, the question chime otherwise', () => {
+test('the chime: the question chime for a question, one the agent answers by itself too, and the permission chime for an approval', () => {
   const before = headAt(begin);
-  assert.equal(C.chimeKind(before, headAt([...begin, nonBlocking])), null);
+  assert.equal(C.chimeKind(before, headAt([...begin, nonBlocking])), 'question');
+  assert.equal(C.chimeKind(before, headAt([...begin, nonBlocking]), 'Codex'), 'question', 'on a Codex page, which chimes for the new waits alone');
   assert.equal(C.chimeKind(before, headAt([...begin, mcpApproval])), 'permission');
   assert.equal(C.chimeKind(before, headAt([...begin, plain])), 'question');
 });
 
+test('a question read back from a stopped program\'s transcript, which no program waits on, draws its card and leaves the conversation as it was', () => {
+  const earlier = { type: 'question', requestId: 'ask:toolu_e1', message: 'Which one?', schema: PICK, blocking: false, earlier: true, at: 20 };
+  const s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, earlier], vm.initialState(), 10);
+  assert.ok(s.items.some((it) => it.kind === 'question' && it.decision === null), 'its card is drawn');
+  assert.equal(vm.head(s).status, 'idle');
+  assert.equal(vm.head(s).pending, 0);
+});
+
 /* ---------- the session list ---------- */
 
-test("the session list's activity: a question the agent answers itself leaves it working, an approval waits for that tool", async () => {
+test("the session list's activity: a question the agent answers itself waits for the user until it is settled, as Codex's panel lists it; an approval waits for that tool", async () => {
   const listeners = new Set();
   const conv = { on(fn) { listeners.add(fn); return () => listeners.delete(fn); }, dispose() {} };
   const fire = (ev) => { for (const fn of [...listeners]) fn(ev); };
@@ -102,10 +115,11 @@ test("the session list's activity: a question the agent answers itself leaves it
     assert.equal((await manager.open(SESSION)).ok, true);
     fire({ type: 'turnStart', turnId: 't1', at: 100 });
     fire(nonBlocking);
-    assert.equal(manager.snapshot(SESSION).activity, 'working');
+    assert.equal(manager.snapshot(SESSION).activity, 'waiting', 'its tab, its row and the status bar say it waits for the user while the card is up');
+    assert.deepEqual(manager.snapshot(SESSION).waitingFor, { kind: 'question' });
+    fire({ type: 'questionSettled', requestId: 'q1', action: 'cancel', timedOut: true });
+    assert.equal(manager.snapshot(SESSION).activity, 'working', 'once the agent answers it itself, the turn goes on');
     assert.equal(manager.snapshot(SESSION).waitingFor, undefined);
-    fire({ type: 'questionSettled', requestId: 'q1', action: 'cancel' });
-    assert.equal(manager.snapshot(SESSION).activity, 'working');
     fire(mcpApproval);
     assert.equal(manager.snapshot(SESSION).activity, 'waiting');
     assert.deepEqual(manager.snapshot(SESSION).waitingFor, { kind: 'permission', tool: 'mcp__docs__search' });
@@ -113,6 +127,10 @@ test("the session list's activity: a question the agent answers itself leaves it
     assert.equal(manager.snapshot(SESSION).activity, 'working');
     fire(plain);
     assert.deepEqual(manager.snapshot(SESSION).waitingFor, { kind: 'question' });
+    fire({ type: 'questionSettled', requestId: 'q3', action: 'accept' });
+    fire({ type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 200 });
+    fire({ type: 'question', requestId: 'ask:toolu_e1', message: 'Which one?', schema: PICK, blocking: false, earlier: true, at: 210 });
+    assert.equal(manager.snapshot(SESSION).activity, 'stopped', 'one read back from a stopped program\'s transcript, which no program waits on, does not');
   } finally { manager.disposeAll(); }
 });
 
@@ -180,6 +198,19 @@ test('a question the agent answers by itself says so, counting down the time it 
 });
 
 /* ---------- the page ---------- */
+
+test('the line under the log while the turn waits: on a Codex page, Waiting for your answer while a question waits, as Codex\'s page says; hidden otherwise', () => {
+  const waiting = (waitingFor) => ({ status: 'waiting', waitingFor });
+  assert.deepEqual(P.waitingLine(waiting('question'), 'codex'), { shown: true, text: 'Waiting for your answer' });
+  assert.deepEqual(P.waitingLine(headAt([...begin, nonBlocking]), 'codex'), { shown: true, text: 'Waiting for your answer' }, 'one the agent answers by itself too');
+  assert.deepEqual(P.waitingLine(waiting('permission'), 'codex'), { shown: false, text: 'Waiting for you to allow or deny a request' });
+  assert.deepEqual(P.waitingLine(waiting('question'), 'panel'), { shown: false, text: 'Waiting for your answer' }, 'the other pages keep the line hidden while a card waits');
+  assert.equal(P.waitingLine({ status: 'working' }, 'codex'), null, 'a turn that runs has its working line');
+  assert.equal(P.waitingLine(headAt([...begin, nonBlocking, { type: 'questionSettled', requestId: 'q1', action: 'cancel', timedOut: true }]), 'codex'), null, 'and so once the question is settled');
+  assert.equal(P.waitingLine(null, 'codex'), null);
+  assert.match(PAGE, /const wait = r \? null : P\.waitingLine\(head, LOOK\);/, 'the page lays its line out with it');
+});
+
 
 test('the page loads the helpers before its script, and draws approvals and self-answered questions with them', () => {
   assert.ok(pageAt('asks.js') > 0 && pageAt('plan-notes.js') > pageAt('asks.js') && pageAt('chat.js') > pageAt('plan-notes.js'));

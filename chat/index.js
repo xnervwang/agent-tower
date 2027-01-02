@@ -3132,7 +3132,9 @@ function start(context, log, gate, channel, core) {
     const [listed, own] = await Promise.all([backend.listSessions({ engines: running ? [...quiet, 'opencode'] : quiet }),
       running ? [] : openCodeRows('the recent conversations').catch(() => [])]);
     const rows = listed.concat(own.map((r) => ({ ...r, engine: 'opencode' })));
-    return rows.filter((r) => r && r.id && !backend.isChild(r.id) && (!vscode.workspace.workspaceFolders || inHere(r.cwd)))
+    /* A temporary conversation stays out of these lists as it stays out of the session list, also while it waits to be
+       deleted after its tab closed (docs/temporary-conversations.md). */
+    return rows.filter((r) => r && r.id && !backend.isChild(r.id) && !temporaries.is(r.id) && (!vscode.workspace.workspaceFolders || inHere(r.cwd)))
       .sort((a, b) => (b.lastActiveAt || 0) - (a.lastActiveAt || 0))
       .map((r) => ({ id: r.id, title: marks.withoutMarks(r.title || '') || '(untitled)', agent: agentWords.agentName(r.engine), at: r.lastActiveAt || 0,
         ...(marks.withoutMarks(r.title || '') ? {} : { untitled: true, engine: r.engine }), ...(Number(r.lastUserAt) > 0 ? { sent: true } : {}),
@@ -5132,6 +5134,8 @@ function start(context, log, gate, channel, core) {
         },
       },
       chatPages: () => [...chats].map((c) => c.conversation && c.conversation.id).filter(Boolean),
+      /* The rows a new conversation's page lists under Recent sessions, leaving out conversation `except`. */
+      recentSessions: (except) => recentConversations(String(except || '')),
       /* The conversation each chat tab of the window names, as the window takes it (agenttower-source sessionOfUri). */
       tabConversations: () => vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => ap.isChatTab(t)).map((t) => ap.sessionOfUri(t.input.uri)),
       /* Draws the tab of conversation `id` as `engine`'s ('claude' or 'codex'; '' for its own) from its next change of look. */

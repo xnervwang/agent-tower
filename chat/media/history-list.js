@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -13,8 +13,8 @@
  * The box has a search field at its top, which has the focus while the box is open and narrows the rows to those whose
  * title, first message from the user (`prompt`, sent only when the title differs from it, as after a rename) and agent
  * hold every word typed; a line saying how many conversations run and how many wait for the user; and the rows, most
- * recently active first, each drawn as the Conversations view draws it (src/page/session-row.js), with a label on those
- * that wait for the user or run. Up and Down move along the rows, Enter opens the one marked, Esc and a click outside
+ * recently active first, each drawn as the Conversations view draws it (src/page/session-row.js), one that waits for the
+ * user saying what for in the pill where its time goes and one that runs with a label. Up and Down move along the rows, Enter opens the one marked, Esc and a click outside
  * the box close it. Hovering a row shows its Archive button in place of its time.
  *
  * The archived conversations come after the others, under Archived sessions and its count, as in Claude Code's session
@@ -85,11 +85,17 @@
     return parts.join(' · ');
   }
 
-  /* The label on a row: what it waits for when it waits for the user, Running while a turn or background work runs.
-     Codex's Recent chats (`recent`) labels only what waits, and an archived row, which it has under no heading. */
-  function labelOf(row, recent = false) {
+  /* What the pill where a row's time goes says of a row that waits for the user: what it waits for (`wait`, in the words
+     of Codex's list), else Needs input, as the Claude Code panel's session row says it. */
+  const needsWords = (row) => String((row && row.wait) || 'Needs input');
+
+  /* The label on a row: Running while a turn or background work runs, and in Codex's Recent chats (`recent`), which
+     labels no running row, Archived on an archived row, which it has under no heading. A row that waits for the user
+     says what for in its pill (needsWords) and has no label, so that it does not say it twice; only the current row
+     (`current`), which keeps its time and has no pill, has it as its label. */
+  function labelOf(row, recent = false, current = false) {
     if (!row) return { text: '', kind: '' };
-    if (row.needs && row.wait) return { text: row.wait, kind: 'wait' };
+    if (row.needs && row.wait) return current ? { text: row.wait, kind: 'wait' } : { text: '', kind: '' };
     if (row.runs && !recent) return { text: 'Running', kind: 'run' };
     if (row.archived && recent) return { text: 'Archived', kind: 'archived' };
     return { text: '', kind: '' };
@@ -115,7 +121,7 @@
     return Math.max(0, Math.min(n - 1, at + delta));
   }
 
-  return { matches, shown, archivedPart, countWords, labelOf, emptyWords, step, wordsOf };
+  return { matches, shown, archivedPart, countWords, needsWords, labelOf, emptyWords, step, wordsOf };
 }));
 
 (function () {
@@ -216,8 +222,10 @@
       /* Archive and Unarchive name themselves in their tip, which the page draws from the nearest title, else the
          row's would show over them. */
       for (const b of [r._p.archive, r._p.restore]) if (b && b.getAttribute('title') === null && b.getAttribute('data-tip') === null) b.title = b.getAttribute('aria-label') || '';
-      r.classList.toggle('sl-current', !!list && !!list.self && row.id === list.self);
-      const tag = L.labelOf(row, recent);
+      const current = !!list && !!list.self && row.id === list.self;
+      r.classList.toggle('sl-current', current);
+      setText(r._p.needs, L.needsWords(row));
+      const tag = L.labelOf(row, recent, current);
       /* Beside the place the time and Needs input share at the row's end, not in it (history-list.css .hl-tag). */
       if (!r._tag) { r._tag = el('span', 'hl-tag'); (r._p.end || r._p.time).before(r._tag); }
       r._tag.className = `hl-tag${tag.kind ? ` hl-${tag.kind}` : ''}`;

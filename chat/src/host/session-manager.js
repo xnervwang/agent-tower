@@ -390,11 +390,12 @@ function createSessionManager(deps) {
         e.asking.set(ev.requestId, { tool, kind, ...subAsked(e, ev) });
         e.state = 'waiting'; e.waitingTool = tool; e.waitingKind = kind; break;
       }
-      /* A question the agent answers by itself when nobody does (`blocking` false) leaves the conversation working; one
-         that asks to approve a tool's call (`approval`) waits as a permission request for that tool, named only when the
-         agent names it. */
+      /* A question waits for the user until it is settled, one the agent answers by itself when nobody does (`blocking`
+         false) too, as Codex's panel lists a thread with any such request open as waiting, but not one read back from a
+         stopped program's transcript (`earlier`), which no program waits on; one that asks to approve a tool's call
+         (`approval`) waits as a permission request for that tool, named only when the agent names it. */
       case 'question': {
-        if (ev.settled || ev.blocking === false) break;
+        if (ev.settled || ev.earlier === true) break;
         const approval = ev.approval && typeof ev.approval === 'object';
         const tool = approval ? String(ev.approval.tool || '') : 'question';
         e.asking.set(ev.requestId, { tool, kind: approval ? 'permission' : 'question', ...subAsked(e, ev) });

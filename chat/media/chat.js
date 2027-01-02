@@ -2733,6 +2733,15 @@
     for (const c of String(Number(at) || 0)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
     return list[h % list.length];
   }
+  /* The line under the log while the turn waits for the user (`head.status` 'waiting'), on a page of look `look`:
+     { shown, text }, null while it does not wait. A Codex page shows it while a question waits, Waiting for your answer,
+     as Codex's own page writes its conversation status then; every other wait, and every wait on another page, leaves it
+     hidden under the card that waits, with the words it would say. */
+  function waitingLine(head, look) {
+    if (!head || head.status !== 'waiting') return null;
+    const question = head.waitingFor === 'question';
+    return { shown: look === 'codex' && question, text: question ? 'Waiting for your answer' : 'Waiting for you to allow or deny a request' };
+  }
   /* How long a running turn has worked, as the Claude Code panel's new look counts it on its working line: the time since
      it started at `turnAt` less the time it waited for you to allow a request or answer a question. `told`, the page's
      head, gives those waits from the requests' own times (src/ui/view-model.js turnWaits: `turnWaitedMs`, the waits that
@@ -3931,6 +3940,7 @@
     verbSlot,
     viewTaken,
     visibleChars,
+    waitingLine,
     warningLead,
     webAddress,
     webRuns,
@@ -17322,16 +17332,18 @@
     /* A compaction that runs has its own row in the log, in Codex's words (codex-timeline.js), and Codex's own page
        shows that row alone: no working line under it saying the same. */
     const compactRow = LOOK === 'codex' && !!lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'running' && !e.el.hidden);
-    statusEl.hidden = (head.status === 'waiting' && !r) || compactRow;
+    /* What the line says while the turn waits for the user, and whether it shows then (P.waitingLine). */
+    const wait = r ? null : P.waitingLine(head, LOOK);
+    statusEl.hidden = (!!wait && !wait.shown) || compactRow;
     if (was !== statusEl.hidden && !resetting) markLines();
     /* While the compaction row stands in for it, the hidden line keeps its class and words; they are set below once it
        shows again. */
     if (compactRow) return;
-    if (!r && head.status === 'waiting') {
+    if (wait) {
       if (RN) RN.paint(statusEl, null, now);
       statusEl.removeAttribute('data-compacting');
       statusEl.className = 'waiting';
-      statusEl.textContent = head.waitingFor === 'question' ? 'Waiting for your answer' : 'Waiting for you to allow or deny a request';
+      statusEl.textContent = wait.text;
     } else {
       statusEl.className = 'working';
       const asleep = CC ? CC.status() : '';

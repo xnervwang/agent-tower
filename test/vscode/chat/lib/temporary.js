@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -112,6 +112,11 @@ async function run(t) {
     check(told && /deleted in 10 minutes/.test(text) && ['Keep', 'Delete Now', 'Open'].every((x) => buttons.includes(x)),
       'after its tab closes, a notification says it is deleted in 10 minutes and offers Keep, Delete Now and Open', { text, buttons });
     check(await opencodeHas(id), 'OpenCode still has it during those 10 minutes');
+    /* Closed and waiting to be deleted, it is the folder's latest conversation: the lists of the folder's conversations
+       leave it out all the same (a new conversation's Recent sessions, Open Conversation). */
+    const recent = (await ext('return api.test.recentSessions("");').catch(() => null)) || null;
+    check(Array.isArray(recent) && !recent.some((r) => r.id === id), "a new conversation's Recent sessions leave it out while it waits to be deleted",
+      Array.isArray(recent) ? recent.map((r) => [r.id, r.title]) : recent);
     await shot('16b-temporary-closed', { features: ['temporary conversation'],
       expect: `At the bottom right a notification reads "Temporary conversation "${TITLE}" was closed. It will be deleted in 10 minutes.", after the time in square brackets, with Keep, Delete Now and Open buttons. The "${HOURGLASS} ${TITLE}" tab is gone. The session list in the side bar has no row for it; a line at its top reads ""${TITLE}" will be deleted in 10 minutes." with Keep, Delete Now and Open buttons.` });
 
