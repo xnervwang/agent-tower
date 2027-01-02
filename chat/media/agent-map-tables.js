@@ -39,7 +39,7 @@
       /* The hovers of the column headers that say what their column counts, and of the cells. */
       colTips: { count: 'Count: the rows on its line, or the messages', rows: 'Rows: the rows of this conversation that wait on it', ran: 'Time: how long it has run' },
       badge: { you: (t) => `${t}: its rows that wait on your answer`, unknown: (t) => `${t}: its rows that wait on a conversation the plan does not name`,
-        count: (t) => `${t}: ${t.replace(/^\u00d7/, '')} subagents with this title, in one row` },
+        same: (t) => `${t}: ${t.replace(/^\u00d7/, '')} subagents with this title, in one row` },
       counted: { rows: (n) => `${n} ${Number(n) === 1 ? 'row' : 'rows'} on its line`, messages: (n) => `${n} ${Number(n) === 1 ? 'message' : 'messages'}` },
       question: (q) => `Question: ${q}`, since: (t) => `Since ${t}`, started: (t) => `Started ${t}`,
     }),
@@ -50,7 +50,7 @@
       empty: '没有可列的：这个对话没起任何东西，也没有和别的对话的关系。',
       colTips: { count: '次数：它那条线上的行数，或消息条数', rows: '行：本对话在等它的那些行', ran: '用时：它已经跑了多久' },
       badge: { you: (t) => `${t}：它在等你回答的行`, unknown: (t) => `${t}：它在等计划没写名字的对话的行`,
-        count: (t) => `${t}：${t.replace(/^\u00d7/, '')} 个同名的子 agent，合在一行` },
+        same: (t) => `${t}：${t.replace(/^\u00d7/, '')} 个同名的子 agent，合在一行` },
       counted: { rows: (n) => `线上有 ${n} 行`, messages: (n) => `${n} 条消息` },
       question: (q) => `问题：${q}`, since: (t) => `开始等于 ${t}`, started: (t) => `开始于 ${t}`,
     }),
@@ -160,7 +160,7 @@
       /* How many it lists: a row of subagents of one title (its ×n badge) counts as each of them, as the background
          pill counts subagents. */
       const count = rows.reduce((n, r) => {
-        const same = (byId.get(r.id).badges || []).find((b) => b.kind === 'count');
+        const same = (byId.get(r.id).badges || []).find((b) => b.kind === 'same');
         return n + (same ? Number(str(same.text).replace(/^\u00d7/, '')) || 1 : 1);
       }, 0);
       out.push({ key: t.key, title, columns: cols.map((k) => ({ key: k, text: W.cols[k], tip: W.colTips[k] || '' })), rows, count });

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -21,7 +21,8 @@
  *       engine   a source id or an engine id ('claude-code', 'claude', 'codex', 'opencode', 'antigravity'), or a
  *                short mark of its own for things that are no conversation ({ mark: 'S', tone: 'sub' })
  *       dot      'working' | 'needs' | 'background' | 'idle' | ''
- *       badges   [{ kind: 'you' | 'unknown' | 'count' | 'ended' | 'overlap', text, tip? }], `tip` a badge's own hover;
+ *       badges   [{ kind: 'you' | 'unknown' | 'count' | 'same' | 'ended' | 'overlap', text, tip? }], `tip` a badge's own hover;
+ *                'same' is the ×n of subagents of one title in one row, 'count' any other count;
  *                an 'overlap' badge has the two sheets before its count (OVERLAP_ICON) and goes last
  *       place    'here' | 'window' | 'background' | 'none' | 'thing': the border (accent, plain, dashed, dimmed)
  *       steward  a small crown before the title

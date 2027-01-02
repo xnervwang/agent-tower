@@ -728,7 +728,7 @@
       const waits = same.some((s) => s.dot === 'waiting' || s.waiting === true);
       const dot = waits ? 'needs' : DOTS[str(first.dot)] || 'working';
       workCard({ title, meta: [W.sub, age(first.startMs, now)].filter(Boolean).join(' · '), engine: { mark: 'S', tone: 'sub' }, dot,
-        badges: same.length > 1 ? [{ kind: 'count', text: `×${same.length}` }] : [] },
+        badges: same.length > 1 ? [{ kind: 'same', text: `×${same.length}` }] : [] },
       { kind: 'sub', title, detail: str(first.key), keys: same.map((s) => str(s.key)), startMs: Number(first.startMs) || 0,
         sourceId: str(first.source), sessionId: first.source ? str(first.id) : '',
         /* One of them: its state and its facts; several of one title: each one's state and when it started. */

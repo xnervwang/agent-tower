@@ -109,6 +109,17 @@ test('subagents of one title share a row, whose state says ×n and whose hover s
   assert.match(view, /head\.append\(el\('span', 'mv-table-count', String\(t\.count\)\)\);/, 'the view heads each table with that count');
 });
 
+test("a managed conversation's doing n is no count of subagents: its hover says nothing of subagents of one title, and it counts as one row", () => {
+  const l = { ...links(), manages: [{ key: 'codex:m1', sourceId: 'codex', sessionId: 'm1', title: 'Managed one', where: { kind: 'here' }, doing: 3 }] };
+  for (const lang of ['en', 'zh']) {
+    const t = byKey(T.tables(G.build({ map: map(), links: l, me: { title: 'Main', dot: 'working' }, now: NOW, lang }), { lang }));
+    const row = t.manages.rows[0];
+    assert.match(row.cells.state, / 3$/, `${lang}: its state is its doing badge`);
+    assert.ok(!/subagents with this title|同名的子 agent/.test(row.tips.state), `${lang}: its hover is not the one of a row of subagents: ${JSON.stringify(row.tips.state)}`);
+    assert.strictEqual(t.manages.count, t.manages.rows.length, `${lang}: the Manages table counts its rows`);
+  }
+});
+
 test("background work's process id and start time come from facts(), as its card in the map's list says them; with none, those columns go", () => {
   const asked = [];
   const facts = (info) => { asked.push(info.kind); return { pid: '4242', started: '14:05' }; };
