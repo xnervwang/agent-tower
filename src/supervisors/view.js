@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -449,7 +449,9 @@ const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C
    ticked one does the same up to 60em, its count and Stop the old process on a third line under its state's (a second
    break, ::after, before them), indented as the state is; on one line with its state, and Lead it from here for one it
    observes, they would leave the title less than its 8em below about that width. The title then takes what its first
-   line leaves, up to its own width, so that the row's time stays at the end of it.
+   line leaves, up to its own width, so that the row's time stays at the end of it. Where the panel is 30em or narrower,
+   the state and the count each take their indented line, and the questions, Lead it from here and Stop the old process
+   go on the line under theirs, at the same indent: beside them the state or the count would be cut to a few letters.
    A row's dot is in the fixed colours of the chat tabs' dots (chat/src/host/logo.js DOTS) and of the session list's,
    the same in every theme, and at full strength in an unticked row too. The buttons have the border VS Code draws
    round its own, with the padding a pixel smaller for it: Dark Modern gives a secondary button no background of its
@@ -507,7 +509,9 @@ overflow:hidden;text-overflow:ellipsis}
 @container (max-width:60em){.row.managed:has(.twice){flex-wrap:wrap;row-gap:2px}.row.managed:has(.twice)::before,.row.managed:has(.twice)::after{content:'';flex-basis:100%;height:0}
 .row.managed:has(.twice)::before{order:1}.row.managed:has(.twice)::after{order:3}.row.managed:has(.twice) .name{flex:1 1 0}
 .row.managed:has(.twice) .doing{order:2;flex:1 1 0;min-width:0;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}.row.managed:has(.twice) :is(.questions,.take){order:2}
-.row.managed .twice{order:4;flex:1 1 0;min-width:0;max-width:max-content;overflow:hidden;text-overflow:ellipsis;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}.row.managed .stop-old{order:4}}`;
+.row.managed .twice{order:4;flex:1 1 0;min-width:0;max-width:max-content;overflow:hidden;text-overflow:ellipsis;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}.row.managed .stop-old{order:4}}
+@container (max-width:30em){.row .doing:has(~ .questions,~ .take),.row .twice:has(~ .stop-old){flex:1 0 calc(100% - (18px + 6px + 4.6em * .85 + 6px + 8px + 6px));max-width:calc(100% - (18px + 6px + 4.6em * .85 + 6px + 8px + 6px))}
+.row .doing ~ :is(.questions,.take),.row .twice ~ .stop-old{margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}.row .questions ~ .take{margin-left:0}}`;
 
 /* The page kit the chat page runs (chat/media/kit.js), whose labels() draws a hover label in the page for the
    explanations the panel puts on data-why. */
