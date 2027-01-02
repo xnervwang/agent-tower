@@ -130,6 +130,14 @@ async function run(t) {
     id = await fresh(known);
     const f = id ? await frameWith(page, '#input', 30000, id) : null;
     if (!check(!!f, 'a Claude Code conversation opens in a tab', { id })) return;
+    /* What the page is sent of the two CronCreate calls' items, for the notes of the check of their rows below. */
+    await f.evaluate(() => {
+      window.__cronSent = [];
+      window.addEventListener('message', (e) => {
+        const d = e.data, list = d && Array.isArray(d.items) ? d.items : [];
+        for (const it of list) if (it && it.name === 'CronCreate') window.__cronSent.push({ type: d.type, state: it.state, display: it.display || null, result: String(it.result || '').slice(0, 48) });
+      });
+    });
     await f.fill('#input', '[turn:claude-stopped-timers] schedule two reminders');
     await f.press('#input', 'Enter');
     const both = [[TIMERS.session.id, true], [TIMERS.durable.id, true]];
@@ -139,17 +147,18 @@ async function run(t) {
        program's words says when it fires, from the call's account (its next run, to the minute, as "Fri, Jan 1 at 11:06
        AM", the year after the day in another year), session-only for the one its session alone keeps, and its id. */
     const WHEN = /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), [A-Z][a-z]{2} \d{1,2}(, \d{4})? at \d{1,2}:\d{2} [AP]M$/;
-    const jobs = await until(async () => { const j = await f.evaluate(readJobs).catch(() => null); return j && j.length === 2 && j.every((x) => x.out) ? j : null; }, 15000, 250)
-      || await f.evaluate(readJobs).catch(() => null);
-    const jobOk = (t) => {
-      const j = (jobs || []).find((x) => x.summary === t.prompt);
+    const jobOk = (list, t) => {
+      const j = (list || []).find((x) => x.summary === t.prompt);
       const [when, ...rest] = j ? j.out.split(' · ') : [];
       return !!j && j.state === '' && !j.inShown && WHEN.test(when || '') && JSON.stringify(rest) === JSON.stringify(t.durable ? [t.id] : ['session-only', t.id])
         && !/\d+ \d+ \d+ \d+ \*/.test(j.seen) && !/\b(recurring|durable)\b/.test(j.seen);
     };
-    check([TIMERS.session, TIMERS.durable].every(jobOk),
+    const jobsOk = (list) => [TIMERS.session, TIMERS.durable].every((t) => jobOk(list, t));
+    const jobs = await until(async () => { const j = await f.evaluate(readJobs).catch(() => null); return jobsOk(j) ? j : null; }, 15000, 250)
+      || await f.evaluate(readJobs).catch(() => null);
+    check(jobsOk(jobs),
       'each job\'s row is "Schedule" and its prompt, nothing at its right, and under it, in place of the program\'s words, one line of when it fires, as the Claude Code panel writes it from the call\'s account, session-only for the one its session alone keeps, and its id; neither its cron expression nor its recurring and durable fields show',
-      jobs);
+      { jobs, sent: await f.evaluate(() => window.__cronSent || null).catch(() => null) });
     const cards = () => f.evaluate(readCards).catch(() => null);
     await f.fill('#input', '/tasks');
     await f.press('#input', 'Enter');

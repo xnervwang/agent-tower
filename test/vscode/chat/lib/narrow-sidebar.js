@@ -500,7 +500,10 @@ async function run(t) {
       const before = await drop();
       if (before && before.hoverable) {
         check(hides(before), 'squeezed so, the pill\'s × is out of sight: wholly under the pill, which clips it, and nothing a press there reaches', before);
-        await f.hover('#ctxPill #addSelection');
+        /* The pointer on the pill's own padding at its left, which the × does not cover once it shows over the words'
+           end (a press in the pill's middle may reach the × then). */
+        const pill = await f.locator('#ctxPill').boundingBox().catch(() => null);
+        if (pill) await page.mouse.move(pill.x + 3, pill.y + pill.height / 2);
         const over = await until(async () => { const v = await drop(); return shows(v) ? v : null; }, 3000, 50) || await drop();
         check(shows(over), 'with the pointer on the pill its × shows inside the pill and a press at its middle reaches it, as the Claude Code panel\'s chip brings its × back at fit stage 1', over);
         await page.mouse.move(2, 450);
