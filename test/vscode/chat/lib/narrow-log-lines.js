@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -10,7 +10,8 @@
  * figures (the context's share, the cost and the model), then an Agent Tower notice: the program's long line about commands left running. On a Codex page (the stand-in app-server of lib/cx-timeline-rows.js), a Claude Code page (the stand-in
  * claude of lib/t3-replies-common.js) and an OpenCode page alike, nothing of that turn runs past the log's column or under
  * the rail, and the log does not scroll sideways, so no scrollbar under it takes its height: the notice, Agent Tower's
- * card on every page, is folded to its one line, its words cut with an ellipsis where the column ends; the thinking row
+ * card on every page, is folded to its one line, which starts with what happened ("No longer running"), those words
+ * whole, the rest cut with an ellipsis where the column ends; the thinking row
  * wraps after its parts, its words with their arrow, on the Claude Code and OpenCode pages, and on a Codex page leaves
  * out its model, as the time line over the reply does, and keeps to one line, its time and its words with
  * their arrow; the command's time line wraps between its parts, each whole. A second thinking row after the command has
@@ -35,7 +36,7 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const HOOKS_DIALOG = 'Trust the work plan hooks in Codex?';
 /* The chat's group about this wide, as with an editor beside the chat in a window of common size. */
 const NARROW_GROUP = 395;
-const NOTICE = 'Agent Tower notice, not a message from the user: 2 commands this conversation left running detached are no longer running. '
+const NOTICE = 'Agent Tower notice, not a message from the user: No longer running: 2 commands this conversation left running detached. '
   + 'Their exit codes cannot be known; look at their output if you need the result.';
 /* A model each page names after the thinking row's delay, long enough that the row cannot keep to one line. */
 /* The command each page's turn runs, as its agent names the call. */
@@ -106,14 +107,38 @@ function narrowLog() {
   };
   const lines = (rs) => rowsOf(rs).length;
   const reach = (rs) => ({ right: Math.round(Math.max(...rs.map((x) => x.right))), left: Math.round(Math.min(...rs.map((x) => x.left))) });
+  /* Where the words that say what happened, "No longer running", sit in the one line `w` of a notice: how far into its
+     words they start, how far right their box reaches (a Range over them), and the right edge of what the line shows
+     of its words, short of the ellipsis when the line is cut. */
+  const STATUS = 'No longer running';
+  const statusIn = (w) => {
+    const walk = document.createTreeWalker(w, NodeFilter.SHOW_TEXT);
+    let before = 0;
+    for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+      const at = t.data.indexOf(STATUS);
+      if (at < 0) { before += t.data.length; continue; }
+      const range = document.createRange();
+      range.setStart(t, at);
+      range.setEnd(t, at + STATUS.length);
+      const box = range.getBoundingClientRect();
+      const cs = getComputedStyle(w);
+      const pen = document.createElement('canvas').getContext('2d');
+      pen.font = cs.font;
+      const ellipsis = w.scrollWidth > w.clientWidth ? pen.measureText('\u2026').width : 0;
+      const edge = w.getBoundingClientRect().left + w.clientLeft + w.clientWidth - parseFloat(cs.paddingRight) - ellipsis;
+      return { start: before + at, right: Math.round(box.right * 10) / 10, edge: Math.round(edge * 10) / 10, width: Math.round(box.width * 10) / 10 };
+    }
+    return null;
+  };
   /* Each of Agent Tower's notices, its card (chat.js towerCard): how far its mark, its head and its one line reach,
-     whether it is folded to that line, on how many lines the line's words sit and whether they are cut with an
-     ellipsis. */
+     whether it is folded to that line, on how many lines the line's words sit, whether they are cut with an ellipsis,
+     and where in them the words saying what happened are. */
   const sys = [...log.querySelectorAll('details.aside.tower-notice')].filter(shown).map((s) => {
     const words = s.querySelector('.tn-line .tn-words');
     const rs = rects([s.querySelector('.tn-mark'), s.querySelector('.tn-head'), s.querySelector('.tn-line')].filter(shown));
     return { ...reach(rs), lines: shown(words) ? lines(rects([words])) : 0, folded: !s.open && shown(words),
-      cut: shown(words) ? words.scrollWidth > words.clientWidth && getComputedStyle(words).textOverflow === 'ellipsis' : null, words: s.textContent.slice(0, 60) };
+      cut: shown(words) ? words.scrollWidth > words.clientWidth && getComputedStyle(words).textOverflow === 'ellipsis' : null, words: s.textContent.slice(0, 60),
+      status: shown(words) ? statusIn(words) : null };
   });
   const think = [...log.querySelectorAll('details.reasoning:not(.aside) > summary')].filter(shown).map((sm) => {
     const parts = [...sm.children].filter(shown);
@@ -184,13 +209,13 @@ async function run(t) {
         const id = ((await chatTabs()).find((x) => !known.includes(x.id)) || {}).id || '';
         return got ? { id, done: async () => { if (id) await closeChat(id); await cx.dropStandIn(call); } } : null;
       },
-      expect: 'The editor area: on the left a Codex conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row on one line: its grey time, then after a space Thought for 3s and its arrow, with no delay, no model and no "·" after the time, then the command row "exec_command npm run watch", its name first with no line of times over it, as the Claude Code panel\'s new look draws a call\'s row, over the command "$ npm run watch" and its output "watching", then a second thinking row with no time and no model, Thought for 2s with its arrow starting at the row\'s left edge with no gap before it, then the reply "Started it; it is watching the build now." with its dim time line over it showing the time, the duration and ctx 6% with nothing after them and no ellipsis. Under that, Agent Tower\'s notice card: its mark at the left, "Agent Tower notice" and a time in small grey words, and under them one line in a grey bubble, "2 commands this conversation left running detached are no longer…", cut with an ellipsis before the right edge of the conversation. Nothing runs under the buttons at the conversation\'s right edge, and no line is cut off without an ellipsis.' },
+      expect: 'The editor area: on the left a Codex conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row on one line: its grey time, then after a space Thought for 3s and its arrow, with no delay, no model and no "·" after the time, then the command row "exec_command npm run watch", its name first with no line of times over it, as the Claude Code panel\'s new look draws a call\'s row, over the command "$ npm run watch" and its output "watching", then a second thinking row with no time and no model, Thought for 2s with its arrow starting at the row\'s left edge with no gap before it, then the reply "Started it; it is watching the build now." with its dim time line over it showing the time, the duration and ctx 6% with nothing after them and no ellipsis. Under that, Agent Tower\'s notice card: its mark at the left, "Agent Tower notice" and a time in small grey words, and under them one line in a grey bubble that starts "No longer running: 2 commands", the words No longer running whole, the line cut with an ellipsis before the right edge of the conversation. Nothing runs under the buttons at the conversation\'s right edge, and no line is cut off without an ellipsis.' },
     { engine: 'claude', agent: 'Claude Code', take: (o) => shot('nl2-claude-narrow-log', o),
       open: async () => {
         const c = await t3.open(t, 'narrow-log');
         return c ? { id: c.id, done: () => c.close() } : null;
       },
-      expect: 'The editor area: on the left a Claude Code conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row whose grey time, delay (12s), "·", ctx 6%, cost $0.031 and model (opus-5-5-20261201 medium) wrap only between those parts, each part whole and a "·" ending its line, with Thought for 3s and its small arrow after the model, on the line the parts end on or the next, then the command row "Bash Start the build watch", its name first with no line of times over it, as the Claude Code panel\'s new look draws a call\'s row, over the command "$ npm run watch" and its output "watching", then a second thinking row with no time, its figures and model (ctx 6%, cost $0.031, opus-5-5-20261201 medium) starting at the row\'s left edge with no gap before it, and Thought for 2s with its arrow after them or on the next line, also from that left edge, then the reply "Started it; it is watching the build now." with its dim time line over it showing the time, the duration and ctx 6% with nothing after them and no ellipsis. Under that, Agent Tower\'s notice card: its mark at the left, "Agent Tower notice" and a time in small grey words, and under them one line in a grey bubble, "2 commands this conversation left running detached are no longer…", cut with an ellipsis before the right edge of the conversation. Nothing runs under the buttons at the conversation\'s right edge.' },
+      expect: 'The editor area: on the left a Claude Code conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row whose grey time, delay (12s), "·", ctx 6%, cost $0.031 and model (opus-5-5-20261201 medium) wrap only between those parts, each part whole and a "·" ending its line, with Thought for 3s and its small arrow after the model, on the line the parts end on or the next, then the command row "Bash Start the build watch", its name first with no line of times over it, as the Claude Code panel\'s new look draws a call\'s row, over the command "$ npm run watch" and its output "watching", then a second thinking row with no time, its figures and model (ctx 6%, cost $0.031, opus-5-5-20261201 medium) starting at the row\'s left edge with no gap before it, and Thought for 2s with its arrow after them or on the next line, also from that left edge, then the reply "Started it; it is watching the build now." with its dim time line over it showing the time, the duration and ctx 6% with nothing after them and no ellipsis. Under that, Agent Tower\'s notice card: its mark at the left, "Agent Tower notice" and a time in small grey words, and under them one line in a grey bubble that starts "No longer running: 2 commands", the words No longer running whole, the line cut with an ellipsis before the right edge of the conversation. Nothing runs under the buttons at the conversation\'s right edge.' },
     { engine: 'opencode', agent: 'OpenCode', take: (o) => shot('nl3-opencode-narrow-log', o),
       open: async () => {
         const known = (await chatTabs()).map((x) => x.id);
@@ -198,7 +223,7 @@ async function run(t) {
         const id = await until(async () => { const x = (await chatTabs()).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000) || '';
         return id ? { id, done: () => closeChat(id) } : null;
       },
-      expect: 'The editor area: on the left an OpenCode conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row whose grey time, delay (12s), ctx 6%, cost $0.03 and model (opus-5-5-20261201 medium) wrap only between those parts, each part whole and a "·" ending its line, with Thought for 3s and its small arrow after the model, on the line the parts end on or the next, then the command row "bash Start the build watch", its name first with no line of times over it, as the Claude Code panel\'s new look draws a call\'s row, over the command "$ npm run watch" and its output "watching", then a second thinking row with no time, its figures and model (ctx 6%, cost $0.03, opus-5-5-20261201 medium) starting at the row\'s left edge with no gap before it, and Thought for 2s with its arrow after them or on the next line, also from that left edge, then the reply "Started it; it is watching the build now." with its dim time line over it showing the time, the duration and ctx 6% with nothing after them and no ellipsis. Under that, Agent Tower\'s notice card: its mark at the left, "Agent Tower notice" and a time in small grey words, and under them one line in a grey bubble, "2 commands this conversation left running detached are no longer…", cut with an ellipsis before the right edge of the conversation. Nothing runs under the buttons at the conversation\'s right edge.' },
+      expect: 'The editor area: on the left an OpenCode conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row whose grey time, delay (12s), ctx 6%, cost $0.03 and model (opus-5-5-20261201 medium) wrap only between those parts, each part whole and a "·" ending its line, with Thought for 3s and its small arrow after the model, on the line the parts end on or the next, then the command row "bash Start the build watch", its name first with no line of times over it, as the Claude Code panel\'s new look draws a call\'s row, over the command "$ npm run watch" and its output "watching", then a second thinking row with no time, its figures and model (ctx 6%, cost $0.03, opus-5-5-20261201 medium) starting at the row\'s left edge with no gap before it, and Thought for 2s with its arrow after them or on the next line, also from that left edge, then the reply "Started it; it is watching the build now." with its dim time line over it showing the time, the duration and ctx 6% with nothing after them and no ellipsis. Under that, Agent Tower\'s notice card: its mark at the left, "Agent Tower notice" and a time in small grey words, and under them one line in a grey bubble that starts "No longer running: 2 commands", the words No longer running whole, the line cut with an ellipsis before the right edge of the conversation. Nothing runs under the buttons at the conversation\'s right edge.' },
   ];
 
   for (const p of pages) {
@@ -225,6 +250,9 @@ async function run(t) {
     check(!!notice && inside(notice), `on the ${p.agent} page the Agent Tower notice stays inside the log's column, short of the rail`, s && { column: [s.left, s.right], notice });
     check(!!notice && notice.folded && notice.lines === 1 && notice.cut,
       `on the ${p.agent} page the notice is Agent Tower's card folded to its one line, its words cut with an ellipsis where the column ends`, notice);
+    const status = notice && notice.status;
+    check(!!status && status.start === 0 && status.width > 0 && status.right <= status.edge + 0.5,
+      `on the ${p.agent} page that one line starts with what happened, "No longer running", and those words are whole, short of the ellipsis`, notice);
     const row = s && s.think.find((x) => x.time);
     /* A Codex page's thinking row shows no delay from the message (codex-timeline.css), as on Codex's own page. */
     const delayed = p.engine === 'codex' ? !row || !row.elapsed : !!row && row.elapsed;

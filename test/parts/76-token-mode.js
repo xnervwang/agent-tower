@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -457,7 +457,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const a = host({ memento: earlier() });
     await wait(20);
     const item = a.control.state.status.find((s) => s.id === 'agentTower.tokenMode');
-    eq([!!item, item && item.shown, item && item.text, item && item.command], [true, true, '$(dashboard) All', 'agentTower.chooseTokenMode'],
+    eq([!!item, item && item.shown, item && item.text, item && item.command], [true, true, '$(dashboard) Token mode: All', 'agentTower.chooseTokenMode'],
       'the status bar entry shows the mode\'s short name and opens the list');
     eq(item.tooltip.split('\n'), ['Token mode: All features',
       'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, resource registration, scheduled-task tools, image note, supervisor note, skill search (auto)',
@@ -470,10 +470,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       texts[mode] = [item.text, item.tooltip.split('\n')[1], item.tooltip.split('\n')[2]];
     }
     eq(texts, {
-      interface: ['$(dashboard) Interface', 'Adds to the agent\'s context: nothing', 'Left out: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, resource registration, scheduled-task tools, image note, supervisor note, skill search'],
-      essential: ['$(dashboard) Essential', 'Adds to the agent\'s context: work plan, time-zone note, image note, supervisor note, skill search (auto)', 'Left out: conversation brief, wake-ups, notices when a detached command stops, resource registration, scheduled-task tools'],
-      all: ['$(dashboard) All', 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, resource registration, scheduled-task tools, image note, supervisor note, skill search (auto)', 'Text shown only in VS Code costs no tokens.'],
-      custom: ['$(dashboard) Custom', 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, resource registration, scheduled-task tools, image note, supervisor note, skill search (auto)', 'Text shown only in VS Code costs no tokens.'],
+      interface: ['$(dashboard) Token mode: Interface', 'Adds to the agent\'s context: nothing', 'Left out: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, resource registration, scheduled-task tools, image note, supervisor note, skill search'],
+      essential: ['$(dashboard) Token mode: Essential', 'Adds to the agent\'s context: work plan, time-zone note, image note, supervisor note, skill search (auto)', 'Left out: conversation brief, wake-ups, notices when a detached command stops, resource registration, scheduled-task tools'],
+      all: ['$(dashboard) Token mode: All', 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, resource registration, scheduled-task tools, image note, supervisor note, skill search (auto)', 'Text shown only in VS Code costs no tokens.'],
+      custom: ['$(dashboard) Token mode: Custom', 'Adds to the agent\'s context: work plan, time-zone note, conversation brief, wake-ups, notices when a detached command stops, resource registration, scheduled-task tools, image note, supervisor note, skill search (auto)', 'Text shown only in VS Code costs no tokens.'],
     }, 'each mode is drawn as soon as it is chosen');
     a.control.state.config['agentTower.chat.conversationBrief'] = false;
     a.control.state.config['agentTower.chat.codex.wakeUps'] = false;

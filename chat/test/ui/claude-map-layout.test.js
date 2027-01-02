@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -158,6 +158,13 @@ for (const agent of ['Claude Code', 'OpenCode']) {
 
     const busy = P.mapTree(map({ background: [{ key: 'command:1', kind: 'command' }] }), []);
     assert.deepEqual(plain(busy.map((n) => n.className)), ['map-section map-me map-tree'], 'a background task but no subagent: no line, as on the panel');
+    /* What the list shows besides the panel's own rows counts as the panel's tasks do: a scheduled prompt that has not
+       fired yet, a wake-up, a goal or a scheduled task is listed, so the sentence would say it is not. */
+    for (const [k, v] of [['scheduled', [{ key: 'cron:1' }]], ['wakeups', [{ key: 'wake:1' }]], ['schedules', [{ key: 'schedule:a1a1a1a1a1a1', id: 'a1a1a1a1a1a1' }]], ['goal', { text: 'Ship it' }],
+      ['detached', [{ key: 'detached:1' }]], ['sessions', [{ key: 'bg:1' }]]]) {
+      const listed = P.mapTree(map({ [k]: v }), []);
+      assert.deepEqual(plain(listed.map((n) => n.className)), ['map-section map-me map-tree'], `${k} listed but no subagent: no line that says nothing is listed`);
+    }
   });
 
   test(`${agent}: this conversation's details say Idle or Working, the model and the context, and count the subagents by state`, () => {

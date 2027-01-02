@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -718,6 +718,15 @@ test('the page: thinking starts folded, a todo list starts open, an edit row ope
   for (const sel of ['.diff-row.d-add', '.diff-row.d-del', '.todo-completed .todo-text', '.todo-cancelled', '#pinned']) assert.ok(CSS.includes(sel), sel);
 });
 
+test("in a todo list only a finished item is struck through, as Claude Code draws one; a cancelled one is faded, not struck", () => {
+  const block = (sel) => { const m = new RegExp(`(?:^|\\n)${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`).exec(CSS); return m ? m[1] : null; };
+  assert.match(block('.todo-completed .todo-text') || '', /text-decoration: line-through/);
+  const cancelled = block('.todo-cancelled .todo-text');
+  assert.ok(cancelled !== null, 'a cancelled item has its own look');
+  assert.doesNotMatch(cancelled, /line-through/, 'not struck through');
+  assert.match(block('.todo-cancelled') || '', /opacity: 0\.7/, 'faded');
+});
+
 test("while a question waits its call is a Question row in the log, and once answered the question's card takes its place", () => {
   const call = { id: 'i2', kind: 'tool', name: 'question', questionItem: 'i3' };
   const open = { id: 'i3', kind: 'question', decision: null };
@@ -773,7 +782,7 @@ test('in high contrast the context ring and a supervisor\'s marked sentences sta
   assert.match(PAGE, /const RING_CAPS = 2\.5;/);
   assert.match(PAGE, /if \(LOOK === 'codex'\) ringFill\.setAttribute\('stroke-dasharray', `\$\{pct \? Math\.max\(0, \(pct \/ 100\) \* RING - RING_CAPS\) : 0\} \$\{RING\}`\);/,
     "the dash is shorter than the share by its round caps");
-  assert.match(PAGE, /ringFill\.style\.visibility = pct \|\| LOOK === 'panel' \? '' : 'hidden';/, 'with nothing used the caps would draw a dot');
+  assert.match(PAGE, /ringFill\.style\.visibility = pct \? '' : 'hidden';/, 'with nothing used the caps would draw a dot');
   assert.match(CSS, /body\.vscode-high-contrast \.msg\.user\.supervisor, [^{]*\{[^}]*--sup-own-bg: rgba\(192, 132, 252, \.24\);\s*--sup-own-fg: #e9d5ff;/,
     "the supervisor's sentences keep a purple fill with pale purple words");
   assert.match(CSS, /body\.vscode-high-contrast\[data-look="panel"\] #pinned \{\s*border-width: 1px 1px 1px 3px;/,

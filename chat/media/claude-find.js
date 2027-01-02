@@ -642,6 +642,10 @@
       }
       const was = open;
       if (!was) {
+        /* The field keeps its words from the last time the bar was open; Undo takes back only what is typed from now on
+           (media/edit-keys.js fresh). */
+        const keys = win && win.EditKeys;
+        if (keys && typeof keys.fresh === 'function') keys.fresh(field);
         open = true;
         bar.hidden = false;
         /* The log gives the bar its height at its top: what was on the screen stays where it was. */

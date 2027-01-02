@@ -37,7 +37,13 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([s.runs, s.unsuccessful, s.paused, s.ids, s.keys], [4, 2, ['"Report"'], ['aaaaaaaaaaa1', 'aaaaaaaaaaa3'],
       ['run:aaaaaaaaaaa1-2', 'run:aaaaaaaaaaa1-3', 'paused:aaaaaaaaaaa3:failures: credentials']],
     'it counts the unseen runs and those that did not succeed, and the tasks the scheduler paused, not one the user paused');
-    eq(S.textOf(s), 'While you were away, scheduled tasks ran 4 times and 2 did not succeed. "Report" paused itself.', 'in one sentence');
+    eq(S.textOf(s), 'While you were away, scheduled tasks ran 4 times and 2 did not succeed ("Triage"). "Report" paused itself.', 'in one sentence, naming the task whose runs did not succeed');
+    /* Up to three tasks are named; more are only counted. */
+    const bad = (id, name) => ({ task: task(id, name), state: { status: 'active' }, lastRuns: [run(id, 1, 'failed')], unseen: 1 });
+    const three = S.summaryOf({ tasks: [bad('bbbbbbbbbbb1', 'A'), bad('bbbbbbbbbbb2', 'B'), { ...bad('bbbbbbbbbbb3', 'C'), number: 3 }] }, new Set());
+    const four = S.summaryOf({ tasks: [bad('bbbbbbbbbbb1', 'A'), bad('bbbbbbbbbbb2', 'B'), bad('bbbbbbbbbbb3', 'C'), bad('bbbbbbbbbbb4', 'D')] }, new Set());
+    eq([S.textOf(three), S.textOf(four)], ['While you were away, scheduled tasks ran 3 times and 3 did not succeed ("A", "B", #3 "C").',
+      'While you were away, scheduled tasks ran 4 times and 4 did not succeed.'], 'each of up to three tasks named as its title names it, more only counted');
     eq(S.summaryOf(list, new Set(s.keys)), null, 'what was told once is not told again');
     eq(S.summaryOf({ tasks: [list.tasks[1]] }, new Set()), null, 'nor is anything told while every unseen run succeeded');
     eq(S.textOf({ runs: 0, unsuccessful: 0, paused: ['A', 'B'] }), '2 tasks paused themselves.', 'pauses alone');
@@ -134,7 +140,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([enabled.read(base), sch.made, [...new Set(sch.ops())]], [{ enabled: true, runInBackground: true, newConversations: true, commands: true, deleteAfterMinutes: 10, removeOneTimeAfterDays: 3 }, 1, ['list', 'retitle']],
     'turned on, the setting is written for the host, with tasks that start a new conversation on as they are by default and the minutes a temporary one is kept, and the list is read, on one link; the title the list gives a task\'s conversation, which the task does not keep, is kept');
   const said = control.state.said.filter((x) => /While you were away/.test(x.message));
-  eq(said.map((x) => [x.message, x.buttons]), [['While you were away, scheduled tasks ran 1 time and 1 did not succeed.', ['Show Scheduled Tasks']]],
+  eq(said.map((x) => [x.message, x.buttons]), [['While you were away, scheduled tasks ran 1 time and 1 did not succeed ("Triage").', ['Show Scheduled Tasks']]],
     'the summary of the run that failed comes once the list is read');
   await settle();
   eq(control.state.commands.some((c) => c[0] === 'agentTower.scheduledTasks.focus'), true, 'its button shows the view');

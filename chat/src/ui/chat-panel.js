@@ -211,8 +211,9 @@
  * answer within `ms`.
  *
  * The plan bar's fragment brings its own style element, so the page's policy lets inline styles in. A diff opened from
- * an OpenCode or Codex permission card gets Allow Once, Allow in This Project and Deny in its editor's title bar, the
- * words of the card (see answerFromDiff), and a Claude Code request's Accept Proposed Changes and Reject Proposed
+ * an OpenCode, Antigravity or Codex permission card gets Allow Once, Allow in This Project (on a Codex card's, Allow All
+ * Edits) and Deny in its editor's title bar, the words of the card (see answerFromDiff), and a Claude Code request's
+ * Accept Proposed Changes and Reject Proposed
  * Changes instead, as Claude Code's own diff; its right side's path is listed under the context key
  * agentTower.chat.openDiffs while the request is open, and a Claude Code request's under agentTower.chat.proposedDiffs
  * too. The diff of a Claude Code request to edit or write a file is reviewed one change at a time (diff-review.js,
@@ -295,6 +296,9 @@ const PROBLEMS_TITLE = 'Diagnostics: editor problems';
 const OPEN_DIFFS_KEY = 'agentTower.chat.openDiffs';
 /* The open diffs whose tab has Allow in This Project (publishDiffs). */
 const GRANT_DIFFS_KEY = 'agentTower.chat.grantDiffs';
+/* The open diffs of Codex's requests, whose tab has Allow All Edits in its place, the card's second answer to a Codex
+   file change (src/engines/codex/native.js fileChoicesOf), which Codex keeps for the conversation, not the project. */
+const CODEX_GRANT_DIFFS_KEY = 'agentTower.chat.codexGrantDiffs';
 /* The open diffs of Claude Code's requests, whose tab has Accept Proposed Changes and Reject Proposed Changes in
    place of Allow Once and Deny, as Claude Code's own diff has. */
 const PROPOSED_DIFFS_KEY = 'agentTower.chat.proposedDiffs';
@@ -656,9 +660,13 @@ let reviewsShown = '[]';
 function publishDiffs() {
   if (!diffKeyVscode) return;
   /* Allow in This Project only on the diffs of agents other than Claude Code, whose diff has Claude Code's two answers:
-     its grant is named on the request's card, not by this button. */
-  const granting = [...openDiffs].filter(([, v]) => !(v && v.panel && v.panel.state && v.panel.state.engine === 'claude')).map(([k]) => k);
-  Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', GRANT_DIFFS_KEY, granting)).catch(() => {});
+     its grant is named on the request's card, not by this button. A Codex request's diff has Allow All Edits instead,
+     its card's words for the same answer. */
+  const engineOf = (v) => (v && v.panel && v.panel.state ? v.panel.state.engine : '');
+  const granting = [...openDiffs].filter(([, v]) => engineOf(v) !== 'claude').map(([k]) => k);
+  const codexGranting = [...openDiffs].filter(([, v]) => engineOf(v) === 'codex').map(([k]) => k);
+  Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', GRANT_DIFFS_KEY, granting.filter((k) => !codexGranting.includes(k)))).catch(() => {});
+  Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', CODEX_GRANT_DIFFS_KEY, codexGranting)).catch(() => {});
   Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', PROPOSED_DIFFS_KEY, [...openDiffs.keys()].filter((k) => !granting.includes(k)))).catch(() => {});
   Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', OPEN_DIFFS_KEY, [...openDiffs.keys()])).catch(() => {});
   const under = JSON.stringify([...reviews.keys()]);
@@ -1431,7 +1439,10 @@ class ChatPanel {
        mode's button where the mode is (codex-chrome.js). */
     const ring = '<button id="ring" class="ring tool-btn" type="button" aria-label="Context usage" aria-haspopup="dialog" aria-expanded="false" aria-controls="ctxBox"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle class="track" cx="8" cy="8" r="6" fill="none"></circle><circle class="fill" cx="8" cy="8" r="6" fill="none"></circle></svg></button>';
     const modelPill = '<span class="pill model-pill"><button id="model" type="button" title="Model" aria-haspopup="listbox" aria-expanded="false">Loading models…</button><select id="effort" class="option" hidden></select></span>';
-    const infoSound = '<button id="infoBtn" class="tool-btn" type="button" title="' + attr(pageLogic.INFO_TITLE) + '" hidden>&#8505;</button><button id="sound" class="tool-btn" type="button" hidden></button>';
+    /* Each shows a sign alone, so each has a name of its own for a screen reader, as Focus view beside them has; whether
+       the chime is on is its pressed state (media/chat.js paintSound). */
+    const infoSound = '<button id="infoBtn" class="tool-btn" type="button" title="' + attr(pageLogic.INFO_TITLE) + '" aria-label="About this conversation" hidden>&#8505;</button>'
+      + '<button id="sound" class="tool-btn" type="button" aria-label="Turn-end chime" hidden></button>';
     const ideCtx = `<button id="ideCtx" class="pill turn-toggle" type="button" aria-pressed="true" hidden>${icon('code')}<span>IDE context</span></button>`;
     const place = this.panel && this.panel.inSidebar === true ? 'sidebar' : 'tab';
     /* The header over the conversation of a page in a tab, as the Claude Code panel's new look has one: the
@@ -1514,7 +1525,7 @@ ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
 <body data-agent="${agent}" data-look="${ENGINE_PAGES[engine].look}" data-caps="${attr(capWords)}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}${tipInfo ? ` data-tower-tip="${attr(JSON.stringify(tipInfo))}"` : ''}>
-${openingSplash.markup({ engine, title: splashTitle, pageLate: true })}${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
+${openingSplash.markup({ engine, title: splashTitle, pageLate: true })}${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div><div id="tempBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
 <div id="welcome"${heldWelcome ? ' hidden data-held=""' : ''}><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${engine === 'codex' ? AGENT_MARK_SET : ROW_MARK_SET}</template></div>
@@ -2693,6 +2704,9 @@ ${files.scripts}
       });
     } finally { this.replaying = false; }
     if (otherModel(this.state, model)) this.dispatch({ type: 'ui.model', model });
+    /* A request the history leaves waiting, as one of a conversation run in the background has after a reload, opens
+       its diff by itself as Claude Code's panel opens it again then: the first of the queue, as followQueue opens it. */
+    if (this.state.engine === 'claude') this.followQueue(null, null);
   }
 
   /* Whether its view has a row of the conversation's (rowsIn). */
@@ -3954,6 +3968,7 @@ ${files.scripts}
         for (const requestId of this.planNotes.keys()) this.postPlanNotes(requestId);
         this.postRecent();
         this.postWorktree();
+        this.postTemporary();
         this.postReadOnly();
         this.postParent();
         this.postTrust();
@@ -4191,7 +4206,7 @@ ${files.scripts}
       /* A text an editor command attached, clicked on its card above the message box: the text in an editor of its own,
          titled Attachment, as Claude Code's panel opens it (src/host/open-content.js). */
       case 'openAttachment':
-        if (typeof msg.text === 'string' && msg.text) openContent(this.vscode, { title: 'Attachment', text: msg.text }).catch((err) => this.showError(err));
+        if (typeof msg.text === 'string' && msg.text) openContent(this.vscode, { title: 'Attachment', text: msg.text, named: true }).catch((err) => this.showError(err));
         break;
       /* Open in editor over a Claude Code request card's cut lines: the call's own change as the page gives it, in a
          read-only editor beside the conversation titled Proposed change, as the Claude Code panel opens it in VS Code
@@ -4205,7 +4220,7 @@ ${files.scripts}
          names them (src/host/open-content.js). */
       case 'openPasted': {
         const text = typeof msg.text === 'string' ? msg.text : '';
-        if (text.trim()) openContent(this.vscode, { title: 'Attachment', text }).catch((err) => this.showError(err));
+        if (text.trim()) openContent(this.vscode, { title: 'Attachment', text, named: true }).catch((err) => this.showError(err));
         break;
       }
       /* A web fetch's Fetched: the page it got, as its address, a blank line and the text, wrapped in a read-only
@@ -5223,8 +5238,8 @@ ${files.scripts}
    * View diff opens that of any request. As there, only the request at the head of the conversation's queue opens by
    * itself: one that comes while another waits opens once those before it are answered, allowed, denied or cancelled,
    * NEXT_DIFF_MS later and only if it is at the head still. `before` is the head before event `ev`. Not during a replay:
-   * a request in the history a tab draws when it opens was asked before, and is answered by the time the history ends,
-   * or waits on its card's View diff.
+   * a request in the history a tab draws when it opens was asked before, and is answered by the time the history ends;
+   * one still waiting then opens once the replay is done (replay()), null then for `before` and `ev`.
    */
   followQueue(before, ev) {
     const head = this.queueHead();
@@ -5401,6 +5416,22 @@ ${files.scripts}
       this.worktree = null;
       this.post({ type: 'worktree' });
     });
+  }
+
+  /* The bar a temporary conversation has at the top of its page (media/chat.js 'temporary'): `minutes`, how long after
+     its close Agent Tower deletes it, 0 for a conversation that is not temporary. The editor (chat-editor.js retitle)
+     says so as the conversation's looks change; the page is told once it has loaded and whenever it changes. */
+  setTemporary(minutes) {
+    const n = Number(minutes) > 0 ? Math.floor(Number(minutes)) : 0;
+    if (n === (this.temporaryMinutes || 0)) return;
+    this.temporaryMinutes = n;
+    if (this.ready) this.postTemporary();
+  }
+  postTemporary() {
+    if (this.ready && !this.disposed && (this.temporaryMinutes || this.temporaryTold)) {
+      this.temporaryTold = true;
+      this.post({ type: 'temporary', minutes: this.temporaryMinutes || 0 });
+    }
   }
 
   /* The latest conversations under an empty page's mark. With `changed`, only when they differ from the ones last

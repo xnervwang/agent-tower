@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -106,8 +106,10 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     /* What each window's start() does here: a host of the build it would start, in this process. */
     const starts = [];
     const windows = [];
+    /* The status bar lines each window gives, [build, text]. */
+    const notices = [];
     const window = (build, loadedAt, installed) => {
-      const w = remote.createBackend({ dirs: d, version: 't', build, loadedAt, installed, reconnectMs: 100, connectMs: 5000, notice: () => {},
+      const w = remote.createBackend({ dirs: d, version: 't', build, loadedAt, installed, reconnectMs: 100, connectMs: 5000, notice: (t) => notices.push([build, t]),
         install: () => ({ main: path.join(base, `main-${build}.js`) }),
         start: () => {
           const claimed = handoff.claimedMain(d, { build, at: loadedAt, installed, version: 't' }, () => true);
@@ -126,7 +128,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       for (const w of windows) await w.dispose();
       for (const h of hosts) if (!h.exited) await h.close();
     };
-    return { base, d, fake, holds, counts, release, logs, hosts, makeHost, window, starts, askOver, tearDown };
+    return { base, d, fake, holds, counts, release, logs, hosts, makeHost, window, starts, askOver, tearDown, notices };
   }
 
   /* ── An engine that leaves its programs to the next host, work left running after the turn: at once ── */
@@ -152,6 +154,10 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const again = await c.send('again');
       const said = k.fake.records.get(c.id).events.filter((e) => e.type === 'userMessage' && e.text === 'again').length;
       eq([what(again), said, !!h2 && !!h2.records.get(key)], ['turnEnd', 1, true], 'the conversation goes on in the next host: a message sent there runs once');
+      const lines = () => k.notices.filter(([b]) => b === 'b2').map(([, t]) => t);
+      await until(() => lines().length >= 2, 5000);
+      eq(lines(), ['Agent Tower: restarting background conversations', 'Agent Tower: background process updated'],
+        'the newer window\'s status bar says it restarts the conversations, then that the background process is of its version, in words true with no conversation as well');
     } catch (e) {
       bad(`a handover with work left running: ${(e && e.stack) || e}; host log: ${k.logs.slice(-12).join(' | ').slice(0, 2000)}`);
     } finally { await k.tearDown(); }

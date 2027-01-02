@@ -81,6 +81,8 @@ class SessionListView {
     this.selection = [];
     /* The section the page is to open and scroll to, { key, token }, until the page says it did (showSection). */
     this.showing = null;
+    /* The name being edited in place on the page (noteRenaming). */
+    this.renaming = null;
     this.sub = list.onDidChange(() => this.post());
   }
 
@@ -117,8 +119,9 @@ class SessionListView {
     const subs = [
       editMenu.watch(view.webview),
       view.webview.onDidReceiveMessage((msg) => { this.receive(msg || {}).catch((e) => this.say(`session list: ${(e && e.message) || e}`)); }),
-      /* Hidden, the page shows no rows: the page says again which it shows once it is back. */
-      view.onDidChangeVisibility(() => { if (view.visible) { this.posted = ''; this.post(); this.list.schedule(); } else this.inView([]); }),
+      /* Hidden, the page shows no rows: the page says again which it shows once it is back. VS Code drops a hidden page
+         of this view, a name being edited in it too, which is renamed then (keepRenaming). */
+      view.onDidChangeVisibility(() => { if (view.visible) { this.posted = ''; this.post(); this.list.schedule(); } else { this.keepRenaming(); this.inView([]); } }),
     ];
     /* In view, the page can put up the notifications of the operating system; hidden, it is not there to (VS Code keeps
        no hidden page of this view), and it says its permission again once it is back. */
@@ -127,8 +130,34 @@ class SessionListView {
         alive: () => !!view.visible, from: 'the Conversations list' });
       subs.push({ dispose: stop });
     }
-    view.onDidDispose(() => { for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } } if (this.view === view) { this.view = null; this.ready = false; this.inView([]); this.post(); } });
+    view.onDidDispose(() => {
+      for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
+      if (this.view === view) { this.keepRenaming(); this.view = null; this.ready = false; this.inView([]); this.post(); }
+    });
     this.list.schedule();
+  }
+
+  /* The name being edited in place on the page, as the page tells it with each change ({ kind: 'renaming' }): a
+     conversation's ({ key, title }) or a group's ({ groupId, title }), what Enter would rename it to; null while none
+     is, or Enter would rename nothing. */
+  noteRenaming(msg) {
+    const str = (v) => (typeof v === 'string' ? v : '');
+    const title = str(msg.title);
+    this.renaming = !title ? null : str(msg.groupId) ? { groupId: str(msg.groupId), title } : str(msg.key) ? { key: str(msg.key), title } : null;
+  }
+
+  /* Renames what the page was renaming when the page goes out of view or away before it did (noteRenaming): VS Code drops
+     a hidden page of this view, and the words typed with it, which the page sends as the name loses the focus too late
+     to arrive, or not at all. As in VS Code's own Explorer, a name being edited is kept as the focus leaves it. */
+  keepRenaming() {
+    const r = this.renaming;
+    this.renaming = null;
+    if (!r) return undefined;
+    const fail = (e) => { this.say(`session list: ${(e && e.message) || e}`); };
+    try {
+      if (r.groupId) return Promise.resolve(this.list.renameGroup(r.groupId, r.title)).catch(fail);
+      return Promise.resolve(this.list.rename(r.key, r.title)).then((out) => { if (out !== 'done' && out !== 'nothing') { this.posted = ''; this.post(); } return out; }, fail);
+    } catch (e) { fail(e); return undefined; }
   }
 
   pageModel() {
@@ -181,7 +210,8 @@ class SessionListView {
     const keys = Array.isArray(msg.keys) ? msg.keys.filter((k) => typeof k === 'string').slice(0, 2000) : [];
     const str = (v) => (typeof v === 'string' ? v : '');
     switch (msg.kind) {
-      case 'ready': this.ready = true; this.posted = ''; this.post(); return undefined;
+      /* A page loaded again: a name its last one was editing is renamed (keepRenaming). */
+      case 'ready': this.keepRenaming(); this.ready = true; this.posted = ''; this.post(); return undefined;
       case 'sectionShown':
         if (this.showing && msg.token === this.showing.token) { this.showing = null; this.post(); }
         return undefined;
@@ -198,14 +228,16 @@ class SessionListView {
         if (r && typeof r === 'object' && r.renameGroup) this.tell({ type: 'startRenameGroup', groupId: r.renameGroup });
         return r;
       }
+      case 'renaming': this.noteRenaming(msg); return undefined;
       case 'rename': {
         /* The page draws the new title as it is typed; a rename refused or failed sends the model again at once, so that
            the row goes back to the title it has, rather than at the list's next change. */
+        this.renaming = null;
         const out = await list.rename(str(msg.key), str(msg.title));
         if (out !== 'done' && out !== 'nothing') { this.posted = ''; this.post(); }
         return out;
       }
-      case 'renameGroup': return list.renameGroup(str(msg.groupId), str(msg.name));
+      case 'renameGroup': this.renaming = null; return list.renameGroup(str(msg.groupId), str(msg.name));
       case 'move': return list.moveTo(keys, str(msg.section));
       case 'create': {
         /* Tells the page once this conversation has started ('created'); until then the page's New bar starts no other. */

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -34,7 +34,7 @@ function read() {
     .filter((tr) => { const s = tr.querySelector('.map-stop'); return !!s && /^detached:/.test(s.dataset.key || ''); }).map(text) : [];
   const pill = document.querySelector('#background > summary');
   const notices = [...document.querySelectorAll('#log details.aside')].filter((d) => d.offsetParent !== null).map((d) => ({
-    words: text(d), tower: d.matches('.tower-notice'), name: text(d.querySelector('.tn-name')), raw: (d.querySelector('.aside-text') || {}).textContent || '' }));
+    words: text(d), tower: d.matches('.tower-notice'), name: text(d.querySelector('.tn-name')), raw: (d.querySelector('.aside-text') || {}).textContent || '', line: text(d.querySelector('.tn-words')) }));
   return { status: document.body.dataset.status || '', open: !!tables && !tables.hidden, detached: cards.join('\n'), pill: pill ? text(pill) : '', notices, log: text(document.getElementById('log')) };
 }
 
@@ -83,8 +83,10 @@ async function run(t) {
     check(!!n && n.tower && n.name === CARD_NAME && n.raw.includes(path.basename(own)) && !n.raw.includes(path.basename(other)),
       "once the window looks again, the conversation gets one notice of Agent Tower's naming the command its call started, and not the helper no call named",
       told || await now());
+    check(!!n && n.line.startsWith('No longer running: ') && !n.line.includes('left running detached') && n.line.includes(path.basename(own)) && !n.line.includes(path.basename(other)),
+      'and its folded line says it is no longer running and then names that command, with nothing between', told || await now());
     await shot('opencode-detached-ends-00-told', { features: ['opencode-detached-ends'], part: oc.EDITOR,
-      expect: "An OpenCode chat tab: after the reply \"Both are running.\", a folded line from Agent Tower saying a command this conversation left running detached is no longer running, then the reply \"Noted.\". No error is shown." });
+      expect: "An OpenCode chat tab: after the reply \"Both are running.\", a folded line from Agent Tower that reads \"No longer running:\" followed by that command, then the reply \"Noted.\". No error is shown." });
     await sleep(20000);
     const after = await now();
     check(after.notices.length === 1, 'and only one notice comes', after);

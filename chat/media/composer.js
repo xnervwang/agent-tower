@@ -256,7 +256,8 @@
      an OpenCode conversation's Export session writes Markdown, as OpenCode's own export does (session-export.js), an
      Antigravity one's saves the conversation as Markdown to a file (the host's /export), and Codex's Status shows what
      Codex's /status does. An OpenCode page's MCP servers are those its configuration sets, with no state, and its Permissions are the
-     rules saved by Allow in this project, which it can remove (src/host/opencode-store.js). */
+     rules saved by Allow in this project, which it can remove (src/host/opencode-store.js). An Antigravity page's MCP
+     servers are what Show MCP Servers lists for it, which changes none of them (src/host/mcp-servers.js). */
   /* Open in Terminal on those pages names the agent's program and says that it opens a new session of it, not this
      conversation. */
   const AGENT_WORDS = Object.freeze({
@@ -266,7 +267,8 @@
       permissions: Object.freeze({ description: 'View and remove saved permission rules' }),
       terminal: Object.freeze({ label: 'Open new opencode session in Terminal', description: 'Open a new opencode session in the Terminal, not this conversation' }) }),
     [ANTIGRAVITY]: Object.freeze({ instructions: Object.freeze({ description: 'Edit GEMINI.md files', note: 'GEMINI.md files' }),
-      export: Object.freeze({ description: 'Save the session as Markdown to a file', note: 'Save as Markdown' }) }),
+      export: Object.freeze({ description: 'Save the session as Markdown to a file', note: 'Save as Markdown' }),
+      mcp: Object.freeze({ description: 'List Model Context Protocol servers', note: 'Configured servers' }) }),
     [CODEX]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
       status: Object.freeze({ description: 'Show chat ID, context usage, and rate limits', note: 'Chat ID, context, rate limits' }),
       terminal: Object.freeze({ label: 'Open new Codex session in Terminal', description: 'Open a new Codex session in the Terminal, not this chat' }) }),
@@ -813,16 +815,79 @@
     return sent ? `${mentionKeys(platform)} to focus` : '';
   }
 
-  /* Splits a file's name on the editor's pill into [start, end] as the Claude Code panel's new look does, so that a
-     narrow pill cuts the first part short and keeps the last: the end being the extension (one of up to 7 letters
-     or digits, with a short part before it as in .tar.gz) when at least 5 characters are left before it; otherwise the
-     whole name is the start and the end is ''. */
-  const NAME_END = /\.((?:[\w-]{1,4}\.)?[\p{L}\p{N}]{1,7})$/u;
+  /* Splits a name on the editor's pill or on a card over the message box into [start, end] as the Claude Code panel's
+     new look does, so that a narrow pill or card cuts the first part short and keeps the last: the end being the
+     extension (one of up to 7 letters or digits, with a short part before it as in .tar.gz, or the number or version
+     right before its dot as in shot-2.png or notes-v2.md), with what follows it in such a name (a line or lines, as in
+     #12 or #12-20, ", cell 3" or " (cells)"), when at least 5 characters are left before it; otherwise the whole name
+     is the start and the end is ''. */
+  const NAME_END = /(?:\.([\w-]{1,4}\.)|(v?\d{1,3}\.)|\.)([\p{L}\p{N}]{1,7}(?:#\d{1,6}(?:-\d{1,6})?|, cell \d{1,9}| \(cells\))?)$/u;
   function nameParts(name) {
     const whole = String(name || '');
     const m = NAME_END.exec(whole);
-    const cut = m && whole.length - m[1].length >= 5 ? whole.length - m[1].length : whole.length;
+    const end = m ? m.slice(1).join('') : '';
+    const cut = whole.length - end.length >= 5 ? whole.length - end.length : whole.length;
     return [whole.slice(0, cut), whole.slice(cut)];
+  }
+
+  /* A card's name over a message box, as the Claude Code panel's new look writes it, made with `make(tag, cls, text)`
+     (the page's own element maker): an .att-name of the name itself, or, when it has an end that nameParts keeps, an
+     .att-name of three parts: the whole name for a screen reader alone (data-whole-name, which the style sheet gives
+     as the alternative text of its empty content), and the first part and the end, which a screen reader does not
+     read, so that a card too narrow for the name cuts the first part short and keeps the end. Its text is the name in
+     every case. */
+  function attName(make, name) {
+    const whole = String(name == null ? '' : name);
+    const [start, end] = nameParts(whole);
+    if (!end) return make('span', 'att-name', whole);
+    const said = make('span', 'att-name-said');
+    said.setAttribute('data-whole-name', whole);
+    const first = make('span', 'att-name-start', start);
+    const last = make('span', 'att-name-end', end);
+    first.setAttribute('aria-hidden', 'true');
+    last.setAttribute('aria-hidden', 'true');
+    const box = make('span', 'att-name');
+    box.append(said, first, last);
+    return box;
+  }
+
+  /* Gives each card of `row`, a row of cards over a message box, at least 14em and 16px where that adds no line to the
+     row, as the Claude Code panel's new look widens its pills over the box (data-wide-chips, which the row's style
+     sheet reads); else each card takes its share of the row. It reads the row's layout, so a row not drawn (one in a
+     test's stand-in page, without toggleAttribute) is left as it is. */
+  function widenCards(row) {
+    if (!row || typeof row.toggleAttribute !== 'function') return;
+    row.removeAttribute('data-wide-chips');
+    const height = row.scrollHeight;
+    row.setAttribute('data-wide-chips', '');
+    row.toggleAttribute('data-wide-chips', row.scrollHeight <= height);
+  }
+  /* Keeps widenCards(row) true to the row: as its cards come and go, and in the frame after its width or its font size
+     change, once for each row. Widening the cards changes the row's height, which the page's other ResizeObservers
+     watch through the box, and a change made while an observer delivers would leave theirs for the frame after with a
+     "ResizeObserver loop completed with undelivered notifications" error (as claude-standing-bars.js has it). A card
+     added scrolls the row to its end, where the new card is, as the Claude Code panel's new look follows its pills;
+     the row drawn again with as many cards or fewer keeps its scroll. A row in a page without ResizeObserver and
+     MutationObserver is left to its style sheet. */
+  const fittedRows = typeof WeakSet === 'function' ? new WeakSet() : null;
+  function fitCardRow(row) {
+    const win = row && row.ownerDocument ? row.ownerDocument.defaultView : null;
+    if (!win || !fittedRows || typeof win.ResizeObserver !== 'function' || typeof win.MutationObserver !== 'function' || fittedRows.has(row)) return;
+    fittedRows.add(row);
+    const later = typeof win.requestAnimationFrame === 'function' ? (fn) => win.requestAnimationFrame(fn) : (fn) => fn();
+    /* Its width with its scrollbar, so that a scrollbar coming or going as its lines do does not make it measure
+       itself again. */
+    let was = '';
+    new win.ResizeObserver(() => {
+      const now = `${row.offsetWidth} ${win.getComputedStyle(row).fontSize}`;
+      if (now !== was) { was = now; later(() => widenCards(row)); }
+    }).observe(row);
+    new win.MutationObserver((changes) => {
+      widenCards(row);
+      const added = (changes || []).reduce((n, c) => n + c.addedNodes.length - c.removedNodes.length, 0);
+      if (added > 0) row.scrollTop = row.scrollHeight;
+    }).observe(row, { childList: true });
+    widenCards(row);
   }
 
   /* On a Claude Code page, the model pill's tooltip, worded as in the panel's new look: "Switch model or effort" while
@@ -1319,8 +1384,8 @@
    * `agent` is the page's agent. On every page the subagents counted are those still running (runsNow), as the agent
    * map folds the others into its card of ended work: a Codex sub-agent whose dot is stopped has finished, and counts
    * no more than an OpenCode subagent that ended. A Claude Code conversation's work is counted with the
-   * subagents that run first: "1 agent · 2 detached · 1 scheduled · 3 tasks · 1 worker · 1 bg (1 waiting)". Its ended
-   * claude --bg sessions are named only when nothing else is: "2 bg done". With nothing running and only subagents that
+   * subagents that run first: "1 agent · 2 detached · 1 scheduled · 3 tasks · 1 claude -p · 1 claude --bg (1 waiting)". Its
+   * ended claude --bg sessions are named only when nothing else is: "2 claude --bg done". With nothing running and only subagents that
    * ended, finished or stopped, the pill says "Agents", as Claude Code's own does, and on the other pages their own word
    * for them without a count: "Agents" on a Codex page, "Subagents" on the others. `inTurn` is how many commands the
    * running turn runs now (inTurnOf): they count with the map's background commands, the terminals of a Codex
@@ -1336,10 +1401,12 @@
       if (failures > 0) return `${failures} ${failures === 1 ? 'agent' : 'agents'} failed`;
       const subs = listOf(map, 'subagents'), sessions = listOf(map, 'sessions');
       const live = sessions.filter(runsNow), waiting = live.filter((x) => x.state === 'blocked' || x.needs).length;
+      /* The claude -p workers and claude --bg sessions are named by their commands, as the agent map's sections and a
+         Codex conversation's pill name them. */
       const parts = [part(subs.filter(runsNow).length, 'agent', 'agents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled') + n('schedules'), 'scheduled', 'scheduled'),
-        part(commands, 'task', 'tasks'), part(n('workers'), 'worker', 'workers'), live.length ? `${live.length} bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
+        part(commands, 'task', 'tasks'), part(n('workers'), 'claude -p', 'claude -p'), live.length ? `${live.length} claude --bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
       if (parts.length) return parts.join(' · ');
-      return sessions.length ? part(sessions.length, 'bg done', 'bg done') : subs.length ? 'Agents' : '';
+      return sessions.length ? part(sessions.length, 'claude --bg done', 'claude --bg done') : subs.length ? 'Agents' : '';
     }
     /* A Codex conversation's claude -p workers and claude --bg sessions come after its codex exec runs. */
     const subs = listOf(map, 'subagents'), running = subs.filter(runsNow).length;
@@ -1598,7 +1665,7 @@
      that has words, a link in it by its words as the Bookmarks panel's rows have it (media/bookmarks-panel.js).
      With `opts.rules` (a Codex conversation, as the official Codex panel lists it) a compaction is a 'rule' row only once it
      completed: "Context compacted" and its time (`opts.clock(at)`), with `target` the id of the user's first message
-     after it, or '' when there is none yet. With `opts.own` (a Claude Code page) a message is a row only when the user
+     after it, or '' when there is none yet. With `opts.own` (every page asks for it) a message is a row only when the user
      typed it: not one a supervisor passed on (`supervisor`), one with a `sender` (another conversation's, a subagent's,
      a `claude --bg` session's, a hand-off), a scheduled prompt (`wakeup`) or one marked `synthetic`. */
   const MARK_LINKS = /(`[^`]*`)|!?\[((?:[^[\]]|\[[^[\]]*\])*)\]\((?:[^()\s]|\([^()\s]*\))*(?:\s+(?:"[^"]*"|'[^']*'))?\)|<([A-Za-z][A-Za-z0-9+.-]{1,31}:[^<>\s]*|[^<>\s@]+@[^<>\s@]+)>/g;
@@ -1911,5 +1978,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, MAX_IMAGE_BYTES, IMAGE_READ_MAX, IMAGE_FITS, imageFit, FIT_LEAST_SIDE, fitImage, imageTools, IMAGE_WORDS, shiftHint, shiftHintWords, SHIFT_HINT_MS, SHIFT_HINT_EVERY_MS, attachedWords, attachRefusal, overMessageNote, tooLargeNote, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, unsetEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, putBack, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, newFixedRow, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, MAX_IMAGE_BYTES, IMAGE_READ_MAX, IMAGE_FITS, imageFit, FIT_LEAST_SIDE, fitImage, imageTools, IMAGE_WORDS, shiftHint, shiftHintWords, SHIFT_HINT_MS, SHIFT_HINT_EVERY_MS, attachedWords, attachRefusal, overMessageNote, tooLargeNote, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, unsetEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, putBack, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, newFixedRow, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, attName, widenCards, fitCardRow, commandRange, subagentsRun };
 }));

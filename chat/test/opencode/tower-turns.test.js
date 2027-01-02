@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -21,7 +21,7 @@ test('a wake-up\'s first line is the one the page draws as a wake-up and the tur
 });
 
 test('the notice head is the other engines\' word for a notice of Agent Tower\'s', () => {
-  const text = `${NOTICE_HEAD} A command this conversation left running detached is no longer running.`;
+  const text = `${NOTICE_HEAD} No longer running: a command this conversation left running detached.`;
   assert.equal(isTowerNotice(text), true);
   assert.equal(isTowerNotice(`  ${text}`), true);
   assert.equal(isWakeup(text), false);

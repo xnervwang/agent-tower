@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -103,7 +103,19 @@ async function run(t) {
     check(!!menu && menu.join(', ') === 'Logged in with Amazon Bedrock, ---, Codex settings, Keyboard shortcuts',
       'the Settings menu reads "Logged in with Amazon Bedrock" over Codex settings and Keyboard shortcuts, and has no Log out', menu);
     await shot('cxbl1-bedrock-settings-menu', { features: ['codex-bedrock-no-logout'], part: EDITOR,
-      expect: 'A Codex conversation in a tab with the header\'s gear menu open: a greyed "Logged in with Amazon Bedrock" row, a thin line, then "Codex settings" and "Keyboard shortcuts". No "Log out" row.' });
+      expect: 'A Codex conversation in a tab with the header\'s gear menu open: a greyed "Logged in with Amazon Bedrock" row, a thin line, then "Codex settings" and "Keyboard shortcuts". No "Log out" row, and no tooltip over the menu.' });
+    /* While the menu is open, with the pointer still on the gear, the gear has no title for the browser to raise a
+       tooltip from, and no tooltip box is up in the page or in the window around it. */
+    const hover = await chat.evaluate(() => {
+      const gear = document.querySelector('#pageHead .cx-settings');
+      const up = (root) => [...root.querySelectorAll('[role="tooltip"], .cx-tip, .cc-page-tip')].filter((x) => !x.hidden && x.getClientRects().length)
+        .map((x) => ({ cls: String(x.className), text: x.textContent.trim().slice(0, 60) }));
+      return { title: gear ? gear.getAttribute('title') : 'no gear', expanded: gear ? gear.getAttribute('aria-expanded') : null, tips: up(document) };
+    }).catch((e) => ({ error: String(e) }));
+    const around = await page.evaluate(() => [...document.querySelectorAll('.monaco-hover, .workbench-hover, [role="tooltip"]')]
+      .filter((x) => x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden').map((x) => ({ cls: String(x.className), text: x.textContent.trim().slice(0, 60) }))).catch(() => []);
+    check(!!hover && !hover.error && !hover.title && hover.expanded === 'true' && !hover.tips.length && !around.some((x) => /^Settings$/.test(x.text)),
+      'while the Settings menu is open its button keeps no tooltip of its own, so none comes up over the menu', { hover, around });
     await page.keyboard.press('Escape');
 
     /* Log Out of Codex run anyway. */

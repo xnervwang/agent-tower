@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -30,8 +30,15 @@ function waitingIcon(version) {
   return have[0] > 1 || (have[0] === 1 && have[1] >= 111) ? 'clockface' : 'watch';
 }
 
-const asksUser = (node) => !!node && node.state === 'waiting' && node.waitingOn === 'user'
+/* A row that asks the user a question, waiting on them or under discussion with them, as the plan bar and the
+   Conversations view count one (src/plan-summary.js asks, src/folders.js planQuestions). */
+const asksUser = (node) => !!node && (node.state === 'waiting' || node.state === 'discussing') && node.waitingOn === 'user'
   && typeof node.question === 'string' && node.question.trim() !== '';
+/* A waiting row handed to another conversation, which the plan bar counts in a bubble of its own (src/plan-summary.js
+   handedOff). It gets that bubble's icon, an arrow out of an open box, in doing's blue, as the bar and its hover lists
+   draw it, so that one row has one icon in both places. */
+const handedOff = (node) => !!node && node.state === 'waiting' && node.waitingOn === 'session';
+const HANDOFF = { icon: 'sign-out', color: 'charts.blue' };
 
 /*
  * Icons say the state, and they are told apart by shape rather than by colour: colour alone disappears for a reader who
@@ -438,7 +445,8 @@ class WorkPlanProvider {
        question in the Answer view. */
     const asks = asksUser(node) && !!this.focus;
     item.iconPath = asks ? new vscode.ThemeIcon('question', new vscode.ThemeColor('charts.yellow'))
-      : new vscode.ThemeIcon(look.icon, new vscode.ThemeColor(look.color));
+      : handedOff(node) ? new vscode.ThemeIcon(HANDOFF.icon, new vscode.ThemeColor(HANDOFF.color))
+        : new vscode.ThemeIcon(look.icon, new vscode.ThemeColor(look.color));
     item.contextValue = 'agentTowerNode';
     let aim = '';
     if (tg && (tg.kind === 'session' || this.focus)) {

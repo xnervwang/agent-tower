@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -86,7 +86,7 @@ test("an Edit's card shows the change of its own strings, without line numbers o
   const alone = asked('Edit', input, { kind: 'edit', tool: 'Edit', path: FILE, diff: { path: FILE, before: input.old_string, after: input.new_string } });
   assert.deepEqual([alone.editChange, rowsOf(alone.change.rows)], [undefined, ['- version = "0.4.0"', '+ version = "0.5.0"']], 'a request whose diff is the strings themselves needs no other');
 
-  assert.match(PAGE, /const out = RC\.fileCard\(req, change, review, claudes, inFolder, own, winCwds\.length > 0\);/, 'the page gives the card the edit\'s own change');
+  assert.match(PAGE, /const out = RC\.fileCard\(req, change, review, claudes, inFolder, own, winCwds\.length > 0, CWDS\[0\] \|\| ''\);/, 'the page gives the card the edit\'s own change');
   assert.match(PAGE, /const own = entry\.item\.editChange \|\| null;/);
 });
 

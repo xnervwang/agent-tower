@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -78,7 +78,8 @@ function readCards() {
 /* In a page: the picture cards of its first message, and the words of the log after it. */
 function readFirst() {
   const u = document.querySelector('#log .msg.user');
-  return { cards: u ? u.querySelectorAll('.att-card.att-image').length : 0, text: (document.getElementById('log') || document.body).innerText.replace(/\s+/g, ' ') };
+  return { cards: u ? u.querySelectorAll('.att-card.att-image').length : 0, names: u ? [...u.querySelectorAll('.att-card.att-image .att-name')].map((n) => n.textContent.trim()) : [],
+    text: (document.getElementById('log') || document.body).innerText.replace(/\s+/g, ' ') };
 }
 /* In a page: the pictures of its first message sent, each its width and height, once they have decoded. */
 function readSent() {
@@ -289,8 +290,10 @@ async function run(t) {
           || await conv.evaluate(readFirst).catch(() => null) : null;
         check(!!sent && sent.cards === 3 && named(sent.text) && !!card,
           say('sent, an OpenCode conversation starts in the sidebar and its first message holds the sketch, the pasted picture, the image named with @ and the text file named with @, which the agent gets'), { held, sent: sent && { cards: sent.cards, text: sent.text.slice(0, 500) }, card: card && card.size });
+        check(!!sent && sent.names.join() === 'Image 1,Image 2,Image 3',
+          say("the message's three picture cards are Image 1, Image 2 and Image 3, as the Claude Code panel numbers a message's pictures"), sent && sent.names);
         await shot('side-sketch-03-opencode', { features: ['side-sketch'], part: SIDE, settle: 300,
-          expect: 'The secondary side bar Agent Tower Chat showing an OpenCode conversation whose first message, "Reply with the single word OK.", starting with @side-sketch-drop.png @side-sketch-drop.txt before "Reply with the single word OK.", has three picture cards: the sketch, the pasted picture and the image dragged from the Explorer.' });
+          expect: 'The secondary side bar Agent Tower Chat showing an OpenCode conversation whose first message, "Reply with the single word OK.", starting with @side-sketch-drop.png @side-sketch-drop.txt before "Reply with the single word OK.", has three picture cards, named Image 1, Image 2 and Image 3: the sketch, the pasted picture and the image dragged from the Explorer.' });
       }
       await closeSide();
     }

@@ -102,9 +102,9 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       eq(at(50, ''), { where: 'the terminal interface on pts/7 in ~/proj',
         place: { kind: 'terminal', label: 'terminal pts/7 in ~/proj', detail: ['process 50', 'command /usr/bin/codex', 'in tmux'], running: false } },
       'the terminal interface is named by its terminal and folder, the folder in its label only, with tmux in its details');
-      eq([at(51, '').place.detail.pop(), at(60, 'exec').place.label, at(60, 'exec').place.kind, at(70, '').where, at(70, '').place.kind],
-        ['in a terminal of VS Code', 'codex exec in ~/proj', 'exec', 'another Codex process (pid 70)', 'other'],
-        'one in a terminal of VS Code says so, `codex exec` is named with its folder, and a process with no terminal stays another Codex process');
+      eq([at(51, '').where, at(51, '').place.label, at(51, '').place.detail.pop(), at(60, 'exec').place.label, at(60, 'exec').place.kind, at(70, '').where, at(70, '').place.kind],
+        ['the terminal interface in a VS Code terminal in ~/proj', 'a VS Code terminal in ~/proj', 'device /dev/pts/8', 'codex exec in ~/proj', 'exec', 'another Codex process (pid 70)', 'other'],
+        'one in a terminal of VS Code is named as VS Code\'s terminal, as a Claude Code one is, its device in its details, `codex exec` is named with its folder, and a process with no terminal stays another Codex process');
     });
     unlessWindows('the hover of a place whose label names no folder', () => {
       eq(at(70, '').place.detail, ['process 70', 'command /usr/bin/codex resume'], 'a process with no folder has no folder line');
@@ -294,7 +294,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       e.onDidChangeSessions((ev) => events.push(ev));
       const row = (await e.listSessions()).find((r) => r.id === L);
       unlessWindows('a listed conversation open in the terminal interface', () => eq(row && row.elsewhere,
-        [{ kind: 'terminal', label: 'terminal pts/9 in ~/proj', detail: [`process ${FP(4801)}`, 'command /usr/bin/codex', 'in a terminal of VS Code'], running: false }],
+        [{ kind: 'terminal', label: 'a VS Code terminal in ~/proj', detail: [`process ${FP(4801)}`, 'command /usr/bin/codex', 'device /dev/pts/9'], running: false }],
         'a listed conversation open in the terminal interface carries where, for the row and its hover'));
       /* Told after the change: the listing above may have told of the row already. */
       const seen = events.length;
@@ -316,7 +316,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       const row = (await e.listSessions({ background: true })).find((r) => r.id === L);
       unlessWindows('a row given again with no app-server, open in the terminal interface', () => eq(
         [!!first, first && first.elsewhere, idle, row && row.elsewhere && row.elsewhere.map((p) => [p.kind, p.label])],
-        [true, undefined, true, [['terminal', 'terminal pts/9 in ~/proj']]],
+        [true, undefined, true, [['terminal', 'a VS Code terminal in ~/proj']]],
         'with no app-server running, a background listing marks a row the terminal interface has opened since the last listing'));
       /* Told after it is closed: the listing that marked the row may have told of it already. */
       const seen = events.length;
@@ -586,7 +586,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
       locks(lockLine(1, FP(4801), C));
       const held = typeof e.describeDeletion === 'function' ? await e.describeDeletion([P]) : [];
       unlessWindows('Delete... with a sub-agent open in the terminal interface', () => eq(held.map((x) => x.what),
-        ['the rollout and 1 sub-agent conversation (1.5\u00a0KB); a sub-agent is open in the terminal interface on pts/9 in ~/proj, so it is not deleted until it is closed there'],
+        ['the rollout and 1 sub-agent conversation (1.5\u00a0KB); a sub-agent is open in the terminal interface in a VS Code terminal in ~/proj, so it is not deleted until it is closed there'],
         'and that it is not deleted while a sub-agent is open elsewhere'));
       locks();
     }

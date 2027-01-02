@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -38,7 +38,7 @@ const WS = 'C:\\Users\\dev\\AppData\\Local\\Temp\\vsc-chat-Q3x9\\ws';
 const WSF = WS.replace(/\\/g, '/');
 
 test('chat.js tells the card whether the conversation\'s folder is a Windows one', () => {
-  assert.match(PAGE, /const out = RC\.fileCard\(req, change, review, claudes, inFolder, own, winCwds\.length > 0\);/);
+  assert.match(PAGE, /const out = RC\.fileCard\(req, change, review, claudes, inFolder, own, winCwds\.length > 0, CWDS\[0\] \|\| ''\);/);
   assert.equal(pageOf(WS).windows, true);
   assert.equal(pageOf('\\\\server\\share\\ws').windows, true, 'a share');
   assert.equal(pageOf('/w/proj').windows, false);

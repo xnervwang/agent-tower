@@ -24,7 +24,7 @@ In the model list, the effort slider shows only the levels OpenCode offers for t
 
 ## Install OpenCode
 
-To install OpenCode 2, see [Install OpenCode](install-agents.md#install-opencode). If Agent Tower can't find OpenCode when you start a conversation, its dialog offers **Download OpenCode** if there's a download for your machine. To chat with OpenCode 1, install it with `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.
+To install OpenCode 2, see [Install OpenCode](install-agents.md#install-opencode). OpenCode 1 conversations lack the [work plan](work-plan.md), supervising and the other features listed under [OpenCode versions](#opencode-versions). If Agent Tower can't find OpenCode when you start a conversation, its dialog offers **Download OpenCode** if there's a download for your machine. To chat with OpenCode 1, install it with `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.
 
 When `agentTower.chat.opencode.path` is empty, Agent Tower looks for `opencode` in this order:
 
@@ -116,7 +116,7 @@ To pass environment variables to OpenCode, set `agentTower.chat.opencode.environ
 
 Run **Test OpenCode Connection** to count the models OpenCode lists. For example, you might see `OpenCode 2.4.1 is connected: 120 models, 40 of them on Amazon Bedrock.` Before you open a conversation, you see `OpenCode <version> is installed. Its models show up once you open a conversation.`
 
-The test can also report `OpenCode <version> lists N models, none on Amazon Bedrock.` or `Amazon Bedrock refused the credentials: <error>.` Both messages have a **How to fix** button that lists the ways to set up Bedrock credentials.
+The test can also show `OpenCode <version> is connected: N models, none of them on Amazon Bedrock.` You can still use OpenCode with its other providers, or select **Set Up Amazon Bedrock** to open a dialog with the credential options. A credential error in an earlier Bedrock turn appears in the test result as `Amazon Bedrock refused the credentials: <error>.` That message's **How to fix** button lists the same options.
 
 ### Restarting OpenCode
 
@@ -124,7 +124,7 @@ Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `
 
 #### The Restart now notice
 
-While Agent Tower waits, every OpenCode chat tab shows a notice with a **Restart now** button above the message box. You see it in all VS Code windows, including those you open, reload or reconnect to the background process during the wait. The notice goes away when OpenCode restarts, or when you restore the settings OpenCode started with, which leaves OpenCode running. You don't see this notice for restarts after a terminal sign-in or a lost connection to OpenCode's own server.
+While Agent Tower waits, every OpenCode chat tab shows a notice with a **Restart now** button above the message box: `Agent Tower restarts OpenCode once no OpenCode conversation is running a turn, a background command or a subagent, so that OpenCode uses the settings or environment that changed. Restart now stops that work in every OpenCode conversation, not only this one.` You see it in all VS Code windows, including those you open, reload or reconnect to the background process during the wait. The notice goes away when OpenCode restarts, or when you restore the settings OpenCode started with, which leaves OpenCode running. You don't see this notice for restarts after a terminal sign-in or a lost connection to OpenCode's own server.
 
 **Restart now** stops each running OpenCode turn as **Stop** would and starts OpenCode again without waiting. Commands and subagents running in the OpenCode process stop with it. Messages waiting behind a turn stay in the queue and are sent after the restart.
 
@@ -136,7 +136,7 @@ On its first connection, the window leaves the background process's settings unc
 
 Agent Tower also restarts OpenCode when a turn fails because OpenCode lost the connection to its own server, for example because one of the server's events was larger than the 10 MB OpenCode reads. That turn's error says so, without the Model unavailable label. Send your message again once OpenCode has restarted.
 
-## Plan mode
+## Modes
 
 Choose a mode under the message box: **Build** or **Plan**. In **Build**, OpenCode asks before using a tool when the permission rules in your configuration say to. When `agentTower.chat.opencode.askPermissions` is on (see [Settings](#settings)), **Ask before edits** and **Edit automatically** replace **Build**. In **Plan**, OpenCode reads the code and plans the work without changing files.
 
@@ -144,11 +144,21 @@ When a **Plan** turn ends with a reply, `Implement this plan?` appears above the
 
 Choose **Yes** to leave **Plan**. Agent Tower returns to the mode the conversation was in before **Plan**. It then sends a single message on your behalf: `Please implement the plan.` **No** dismisses the question.
 
+## Questions
+
+With OpenCode 2.4.1 or later, questions from the model appear in a card above the message box, under a **Question** row. Below each question's heading, such as `Colour`, you can choose from its options or type in the box that says `Type your own answer` (`Add your own answer` if you can choose several options).
+
+Answer each question, then select **Submit**. The row shows your answers, for example `Answered: Colour: Blue`.
+
+If you select **Cancel**, OpenCode ends the turn without an answer and the row shows `Dismissed`. A line under the card reads `Esc stops the turn`.
+
 ## Changed files
 
 After the first turn, **Review changes** appears as the first button at the top right of the chat tab's header. Before you click it, the button shows only an icon.
 
 Click **Review changes** to open a multi-file diff named `Changes: <title>`. The diff compares each file as it is now with the version just before the conversation first changed it. The button then shows `+N −M`, the lines added and removed. Agent Tower asks OpenCode for the changes only when you click the button, and each click starts a separate OpenCode process that runs for about a second.
+
+When a tool call changes a file, the call's row on the conversation page shows how many lines it added and removed (`+N −M`). A permission request card for the call shows the same count. **Review changes** compares each file with its contents before the conversation first changed it, so the row counts can add up to a different total from the one on the button. If a change has too many lines to compare line by line, the call's count starts with `Up to`. For example, `Up to +700 −700` means the call added at most 700 lines and removed at most 700.
 
 OpenCode takes snapshots of the conversation's folder at the start and end of each step in a reply. The diff also covers files changed by shell commands, but not files outside the conversation's folder. If you click while a turn is running, the count includes only the finished steps of that turn along with changes from earlier turns.
 
@@ -166,7 +176,7 @@ Hover over one of your messages and click **Fork or rewind**. The menu lists the
 | **Rewind to here** | Asks what goes back, **Code and conversation** or **Conversation only**, and lists the files the first one puts back. The files stay as they are until you click **Rewind**; **Cancel** changes nothing | Waits for the turn to end |
 | **Rewind session to here** | Takes the conversation back to before this message without asking; the message goes back into the message box and the files stay as they are | Waits for the turn, and for the work it left running in the background, to end |
 
-**Rewind session to here** isn't offered on your first message. Putting files back needs the same snapshots as [Changed files](#changed-files); without them, **Rewind to here** offers only **Conversation only** and says why.
+Typing `/rewind` opens **Rewind to before…**, a list of your messages; picking one is the same as choosing **Rewind to here** on that message (see [Slash commands](chat.md#slash-commands)). **Rewind session to here** isn't offered on your first message. Putting files back needs the same snapshots as [Changed files](#changed-files); without them, **Rewind to here** offers only **Conversation only** and says why.
 
 ## Settings
 

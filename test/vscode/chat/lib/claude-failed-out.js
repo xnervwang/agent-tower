@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -328,21 +328,29 @@ async function pages(t) {
         for (const [name, cls, kind] of [THEMES[0], THEMES[2]]) {
           await theme(name);
           if (p.engine === 'codex') {
-            /* The log's command rows, the boxes of this drawing in it, and the output boxes shown with their text. */
+            /* The log's command rows, the boxes of this drawing in it, and the output boxes shown with their text, how
+               high each may grow (in rem) and whether it runs on past its height and is scrolled to its end. */
             const readCodex = () => {
               const outs = [...document.querySelectorAll('#log .tool-out pre')].filter((e) => e.getClientRects().length > 0);
+              const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
               return { classes: [...document.body.classList], rows: document.querySelectorAll('#log .tool').length,
                 drawn: document.querySelectorAll('#log .out-failed, #log .out-held, #log .out-fail, #log .out-error').length,
-                outs: outs.map((e) => ({ text: e.textContent.slice(0, 80), kids: e.children.length, lines: e.querySelectorAll(':scope > .fail-line').length })) };
+                outs: outs.map((e) => ({ text: e.textContent.slice(0, 80), kids: e.children.length, lines: e.querySelectorAll(':scope > .fail-line').length,
+                  maxRem: (parseFloat(getComputedStyle(e).maxHeight) || Infinity) / rem, over: e.scrollHeight > e.clientHeight + 4,
+                  atEnd: e.scrollHeight - e.clientHeight - e.scrollTop <= 4 })) };
             };
             const x = await until(async () => { const r = await chat.evaluate(readCodex).catch(() => null); return r && r.classes.includes(cls) && r.rows >= 2 ? r : null; }, 20000, 200)
               || await chat.evaluate(readCodex).catch(() => null);
             check(!!x && x.classes.includes(cls) && x.rows >= 2 && x.drawn === 0 && x.outs.every((o) => o.kids > 0 && o.kids === o.lines),
               `${p.agent}, ${name}: the page keeps its own box, none of the Claude Code page's held or failed parts, the output a line at a time as the other pages draw a failed command's`, x);
+            /* As on Codex's page, a command's output stays in a box at most 9rem high once it has ended, at its last
+               line: the error a failed command ends with is in sight. */
+            check(!!x && x.outs.length >= 1 && x.outs.some((o) => o.over) && x.outs.every((o) => o.maxRem <= 9.05 && (!o.over || o.atEnd)),
+              `${p.agent}, ${name}: each output box is at most 9rem high, one running on past it, and each that does is at its last line`, x && x.outs);
             if (kind === 'dark') {
               await pointerAway(page, chat, until);
               await shot('claude-failed-out-07-codex', { features: ['claude-failed-out'], part: common.EDITOR,
-                expect: `A Codex conversation in Dark 2026, its page about ${WIDTH} pixels wide, with the two failed commands as Codex's own page draws them; any output shown is plain text in the text colour. Not: any of it in red, lines cut short with "…", "Show more" under a box.` });
+                expect: `A Codex conversation in Dark 2026, its page about ${WIDTH} pixels wide, with the two failed commands in Codex's own boxes, each with Exit code at the right of its row; their output drawn a line at a time in the red of a failed command's lines, as the other pages draw it, each box at most 9rem high showing its last lines, the longer one's line starting "error:" in sight near its top edge, which fades. Not: lines cut short with "…", "Show more" under a box, a box showing its first lines with the error below them out of sight.` });
             }
             continue;
           }

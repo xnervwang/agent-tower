@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -8,7 +8,9 @@
  * calls AskUserQuestion, the program asks the engine whether the call may run (can_use_tool) as Claude Code 2.1.346
  * does, and the model then says what came back. `two` asks the two questions of QUESTIONS.two, `one` the one of
  * QUESTIONS.one. An answer allowed comes back as the call's result with the answers in the program's account of the
- * call; one refused comes back as a failed call whose result is the engine's words. The turn is also appended to the
+ * call; one refused comes back as a failed call whose result is the engine's words, and when the refusal says to
+ * interrupt the turn (the card closed) the turn stops there as claude stops it, with the interrupted line and no reply.
+ * The turn is also appended to the
  * conversation's transcript in the Claude Code folder, as the program writes it, so that the conversation read again
  * after a reload shows the questions as they were answered.
  */
@@ -27,6 +29,8 @@ const QUESTIONS = Object.freeze({
 });
 const OPENING = 'A question first.';
 const UNANSWERED = 'No answer, so I will wait.';
+/* The line claude writes as the user's once a refusal interrupts the turn. */
+const INTERRUPTED = '[Request interrupted by user for tool use]';
 /* The reply once the answers come back: each question with its answer. */
 const said = (answers) => `You answered: ${Object.entries(answers).map(([q, a]) => `${q} ${a}`).join('; ')}.`;
 
@@ -67,6 +71,15 @@ async function play(ctx, words) {
     const content = String((answer && answer.message) || 'The user declined to answer.');
     ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content, is_error: true }] }, parent_tool_use_id: null, ...ctx.base(), tool_use_result: `Error: ${content}` });
     write({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content, is_error: true }] }, toolUseResult: `Error: ${content}` });
+    /* Told to stop the turn with the refusal, as the page tells it when the card is closed, it stops as claude does:
+       the interrupted line, in its transcript too, and an aborted end, no reply after it. */
+    if (answer && answer.interrupt) {
+      const stop = { role: 'user', content: [{ type: 'text', text: INTERRUPTED }] };
+      ctx.out({ type: 'user', message: stop, parent_tool_use_id: null, ...ctx.base() });
+      write({ type: 'user', message: stop });
+      ctx.end('', { subtype: 'error_during_execution', is_error: true, terminal_reason: 'aborted_tools' });
+      return;
+    }
     reply = UNANSWERED;
   }
   ctx.answer([{ type: 'text', text: reply }], 'end_turn');
@@ -74,4 +87,4 @@ async function play(ctx, words) {
   ctx.end(reply);
 }
 
-module.exports = { play, QUESTIONS, OPENING, UNANSWERED, said };
+module.exports = { play, QUESTIONS, OPENING, UNANSWERED, INTERRUPTED, said };

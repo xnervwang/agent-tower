@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -117,6 +117,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       false, false, false],
     'with no brief, the page is put together from the top rows, the doing rows with their notes and the last activity, and says so; '
       + 'the questions are left to the tree, which lists them under the conversation already');
+    {
+      /* A row's state reads as the Work plan view and the plan bar name it: `to do`, not the plan file's `todo`. */
+      const { LOOK } = require(path.join(root, 'src', 'workplan-view.js'));
+      const b = answerView(root);
+      b.v.showBrief(conv.briefOf(C({ top: [{ row: '1', title: 'Later', state: 'todo', open: true }, { row: '2', title: 'Brief view', state: 'doing', open: true }] })));
+      eq(b.last().sections[0].lines.map((l) => l.label + ' ' + l.text), [`2. Brief view (${LOOK.doing.word})`, `1. Later (${LOOK.todo.word})`],
+        'a row put together from the plan names its state by the Work plan view\'s word for it');
+    }
     a.v.showBrief(conv.briefOf(C({ state: 'needs', turn: 'working', doing: [{ row: '2', title: 'Brief view', since: now - 12 * MIN }], questions: [q] })));
     eq(a.last().live, 'Now: working · 2. Brief view (doing for 12m)',
       'the brief keeps its Now line while the turn runs, even after the conversation asks a new question');

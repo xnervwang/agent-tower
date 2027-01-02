@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -69,7 +69,14 @@ test('the tab says which earlier background process has it, and opens it once th
   await s.provider.resolveCustomEditor(s.provider.openCustomDocument(uriOf(A)), panel);
   assert.match(panel.webview.html, /could not be opened: it is still open in an earlier Agent Tower background process \(process 4242\), which has stopped answering\./);
   assert.match(panel.webview.html, /When that process answers again it hands the conversation over, and this tab opens it then\. Or end that process\./);
-  assert.match(panel.webview.html, /<button id="failAction" type="button">End the Earlier Background Process<\/button>/);
+  assert.match(panel.webview.html, /<p class="at-fail-wait">Waiting for process 4242 to answer…<\/p>/, 'a line says the tab waits, and for what');
+  assert.match(panel.webview.html, /\.at-fail-wait \{[^}]*animation: at-fail-wait 2\.4s ease-in-out infinite alternate;/, 'fading in and out as the opening block does');
+  assert.match(panel.webview.html, /<button id="failAction" class="at-try-again" type="button">End the Earlier Background Process<\/button>/,
+    'the button that ends the process, which costs what it had not saved, is a secondary one like Try again, not the one to go for first');
+  /* An id selector outranks the class's rule, so the primary colours may only be given to a button without it. */
+  const style = panel.webview.html.slice(panel.webview.html.indexOf('<style>'), panel.webview.html.indexOf('</style>'));
+  assert.deepStrictEqual(style.match(/#failAction[^{]*\{/g).filter((r) => !r.startsWith('#failAction:not(.at-try-again)')), [],
+    'no rule with the primary colours reaches the button that is drawn as Try again is');
   assert.strictEqual(s.released.size, 1, 'the tab waits for that process to let the conversation go');
   s.free();
   s.release(A);

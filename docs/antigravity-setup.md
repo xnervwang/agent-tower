@@ -58,7 +58,7 @@ Sign in to `agy` to list, start or open Antigravity conversations. The error `Si
 
 If you have more than one channel, **Agent Tower: Sign In to an Agent** asks which one to sign in to.
 
-The command first runs `agy login --status` with the channel's program, arguments and environment variables. If `agy` is already signed in on that channel, no terminal opens and a notification tells you that Antigravity is already signed in on the channel. Choose **Sign In Again** to open the sign-in terminal, for example to sign in with another account.
+The command first runs `agy login --status` with the channel's program, arguments and environment variables. If `agy` is already signed in on that channel, no terminal opens. Any account name in the command's output appears in the notification. The message for a single channel is `Antigravity is signed in as <account>.` The notification includes the channel name if you have more than one: `Antigravity is signed in as <account> on the "<channel>" channel.` If the output doesn't name an account, you see `Antigravity is already signed in.`, with the channel added in the same way. Choose **Sign In Again** to open the sign-in terminal, for example to sign in with another account.
 
 Otherwise, the command opens a terminal named `Antigravity: Sign In (<channel>)` and runs `agy acp --login` with the channel's program, arguments and environment variables. It does this even if `agy login --status` cannot run or does not answer within 10 seconds.
 

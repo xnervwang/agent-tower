@@ -149,14 +149,16 @@ async function run(t) {
     check(!!tg && tg.pressed === 'false' && tg.act === 'allowClosed' && !tg.disabled && tg.sameLine && tg.words && !tg.icon
       && /^Runs scheduled tasks even while VS Code is closed.*Off now: tasks run only while VS Code is open\.$/.test(tg.title),
     `${NAME}: Run While Closed is not pressed while the user has not allowed it, on the row with its words, its hover text saying how the system starts the background process`, tg);
+    check(!!tried && /^No scheduled tasks yet\. At the times you choose, a task sends a prompt to one of your conversations\b[^.]*\.$/.test(tried.empty) && !/VS Code/.test(tried.empty),
+      `${NAME}: the empty view says what a task does, and with Run While Closed not pressed nothing of running while VS Code is closed`, tried && tried.empty);
     await k.toastsAway();
     await k.away();
     const rough = await k.look(g);
     check(rough.length === 0, `${NAME}: nothing of the empty view is cut off, overlaps or reaches past its edge`, rough);
     await shot('scheduled-view-01-empty', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
       expect: 'The bottom panel on its Scheduled tasks tab, after Conversations among its tabs, the view across it: New Task '
-        + '(filled), a greyed Pause All, a greyed Resume All and, at the right end of the same row, a button "Run While Closed" drawn as an ordinary button (not pressed, no check mark), then "No scheduled tasks yet. A task sends a prompt to one of your conversations at the times you choose, also while no VS Code '
-        + 'window is open." in grey. No box above the list. Nothing is cut off or overlaps.' });
+        + '(filled), a greyed Pause All, a greyed Resume All and, at the right end of the same row, a button "Run While Closed" drawn as an ordinary button (not pressed, no check mark), then "No scheduled tasks yet. At the times you choose, a task sends a prompt to one of your conversations, '
+        + '..." in grey, with nothing said of VS Code being closed. No box above the list. Nothing is cut off or overlaps.' });
 
     // V4b. The tab's own icon, which VS Code draws when the panel's tabs show no words.
     await k.setting('workbench.panel.showLabels', false);

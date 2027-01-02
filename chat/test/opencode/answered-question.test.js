@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -174,4 +174,21 @@ test("a question read back from OpenCode's record shows the answer the record ke
   assert.equal(row.decision, 'answered');
   assert.deepEqual(row.answer, { q0: 'Tea' });
   assert.deepEqual(drawnAgain(row), { picked: ['Tea'], typed: [] });
+});
+
+test("the handbook's Questions section quotes only words an OpenCode question's card and row show", () => {
+  const handbook = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'docs', 'opencode.md'), 'utf8');
+  const at = handbook.indexOf('\n## Questions\n');
+  assert.ok(at >= 0, 'the OpenCode chapter has a Questions section');
+  const part = handbook.slice(at, handbook.indexOf('\n## ', at + 1));
+  const mapper = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'opencode', 'mapper.js'), 'utf8');
+  for (const [words, source, where] of [['Type your own answer', mapper, 'mapper.js'], ['Add your own answer', mapper, 'mapper.js'],
+    ['Esc stops the turn', PAGE, 'the page'], ['Dismissed', PAGE, 'the page']]) {
+    assert.ok(part.includes(`\`${words}\``), `the section quotes ${words}`);
+    assert.ok(source.includes(`'${words}'`), `${where} writes ${words}`);
+  }
+  for (const button of ['Submit', 'Cancel']) {
+    assert.ok(part.includes(`**${button}**`), `the section names ${button}`);
+    assert.ok(PAGE.includes(`'${button}'`), `the page draws ${button}`);
+  }
 });

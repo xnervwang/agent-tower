@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -10,7 +10,7 @@
  *
  * - The form's Wake lists the conversation; chosen, Wake when (It fails at first) and Message before the result show,
  *   with what Agent Tower adds after the message. The conversation on the fake backend runs every tool without asking,
- *   so Create has VS Code ask to confirm that its output would reach such an agent; Save Anyway makes a task that wakes
+ *   so Create has VS Code ask to confirm that its output would reach such an agent; Create Anyway makes a task that wakes
  *   that conversation when it fails, its message the one written, needing a build that wakes conversations, keeping the
  *   conversation's mode and the confirmation.
  * - Its row names the conversation, which a click opens, and when: "→ <its title>, when it fails". The conversation's
@@ -107,7 +107,7 @@ async function run(t) {
     const task = saved.closed ? await until(() => store.named(TASK), 15000) : null;
     check(!!task && task.kind === 'command' && task.target && task.target.kind === 'conversation' && task.target.key === `opencode:${c.id}` && task.wake && task.wake.when === 'failure'
       && task.prompt === NOTE && JSON.stringify(task.needs) === '["wake-conversation"]' && task.permission && task.permission.unasked === true && !!task.permission.recorded,
-    `${NAME}: Save Anyway makes a task that wakes the conversation when its command fails, after the message, keeping the conversation's mode and the confirmation`,
+    `${NAME}: Create Anyway makes a task that wakes the conversation when its command fails, after the message, keeping the conversation's mode and the confirmation`,
     task || await k.readForm(form));
     if (!task) return;
 

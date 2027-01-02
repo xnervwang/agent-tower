@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 /* ── the view settings and Show Status ── */
@@ -28,7 +28,7 @@ module.exports = {
     }, 10000, 300);
     check(!!off, 'with agentTower.conversationsView off, the Conversations and Answer views go', off);
     check((await bell()) === 1, 'while the status bar entry still counts the conversation waiting', await entry('conversations'));
-    await look('view-settings-off', { expect: 'No Conversations tab in the panel; the status bar has 1 conversation needs you, its icon and words in blue with no background behind it, and the token mode entry All.' },
+    await look('view-settings-off', { expect: 'No Conversations tab in the panel; the status bar has 1 conversation needs you, its icon and words in blue with no background behind it, and the token mode entry Token mode: All.' },
       page.locator('#workbench\\.parts\\.statusbar'));
     await setting('agentTower.conversationsView', true);
     await showConversations();

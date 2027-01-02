@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -44,7 +44,7 @@ const WORDS = Object.freeze({
     tabTitle: 'Conversation dependencies', title: 'Who waits on whom', updated: 'Updated', showAll: 'Show all', onlyNear: 'Only connected',
     supervisors: 'Supervisor links', fit: 'Fit', resetLayout: 'Reset layout', waitsYou: 'waits on you', unknown: '?', others: (n, y) => `${n} more${y ? ` · ${y} ${y === 1 ? 'waits' : 'wait'} on you` : ''}`,
     here: 'this window', window: 'window', background: 'Tower background', none: 'not open', open: 'Open conversation', openMap: 'Show agent map',
-    last: 'Latest', waitingFor: 'Waiting on', subagents: 'Sub-agents', unknownCount: 'not known', nothing: 'nothing', you: 'you',
+    last: 'Latest', waitingFor: 'Waiting on', subagents: 'Subagents', unknownCount: 'not known', nothing: 'nothing', you: 'you',
     unnamed: 'a conversation not named', rowsWait: 'rows wait', empty: 'No conversation in this window has rows under way.',
     legend: ['Solid box: open in this window', 'Grey box: another window', 'Dashed: Agent Tower background', 'Dotted: not open',
       'Yellow: waits on you', 'Red line: two conversations wait on each other', '?: waits on a conversation it does not name', 'Thin dashed: supervisor → managed'],

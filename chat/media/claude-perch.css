@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* The figure on the top edge of Claude Code's open request card, as the Claude Code panel's new look draws it
@@ -23,6 +23,11 @@ body[data-agent="Claude Code"] #log > .cc-perch {
 }
 body[data-agent="Claude Code"] #log > .cc-perch + :is(.permission, .question):not(.settled) {
   margin-top: 0;
+}
+/* With several cards waiting the panel draws one request, and one figure: the cards drawn after the one held over the
+   box (claude-card-gap.js marks them) leave their figure where they were, over the held one, so it is not drawn. */
+body[data-agent="Claude Code"] #log > .cc-perch:has(+ :is(.permission, .question)[data-cc-card-after]:not(.settled)) {
+  display: none;
 }
 body[data-agent="Claude Code"] #log > .cc-perch[data-off],
 body.vscode-high-contrast[data-agent="Claude Code"] #log > .cc-perch {

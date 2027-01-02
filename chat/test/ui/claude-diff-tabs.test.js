@@ -7,8 +7,8 @@
  * Tests for the diff tab of a Claude Code request to change a file, against a stand-in for VS Code's editor groups and
  * tabs: View diff on a request whose diff is open already brings that tab to the front instead of opening another in a
  * new group; a tab drawing a conversation's history when it opens (replay, as chat/index.js does for a tab restored
- * after a window reload) opens no diff for the requests in it, and View diff on an answered one opens it without its
- * answers; a request answered while its diff opens leaves no tab behind; the tab is named "<file> · Claude Code" and
+ * after a window reload) opens no diff for the requests answered in it, and View diff on an answered one opens it
+ * without its answers, while the first request still waiting then opens its diff by itself, with its answers; a request answered while its diff opens leaves no tab behind; the tab is named "<file> · Claude Code" and
  * has Accept Proposed Changes and Reject Proposed Changes in its title bar, while a Codex or OpenCode request's diff
  * keeps its name and Allow Once, Allow in This Project and Deny.
  */
@@ -91,14 +91,14 @@ const AFTER = '[project]\nname = "demo"\nversion = "0.2.0"\n';
 const editRequest = (file, before = BEFORE, after = AFTER) => ({ kind: 'edit', tool: 'Edit', title: 'Allow Edit?', path: file, diff: { path: file, before, after } });
 const writeRequest = (file, after) => ({ kind: 'write', tool: 'Write', title: 'Allow Write?', path: file, diff: { path: file, before: '', after } });
 
-function setup(engine = 'claude') {
+function setup(engine = 'claude', timers = {}) {
   const vscode = createFakeVscode();
   const ui = withGroups(vscode);
   const panel = createFakePanel();
   const conversation = createFakeConversation({ turns: [] });
   conversation.engine = engine;
   const responses = [];
-  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: (...a) => { responses.push(a); } });
+  const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: (...a) => { responses.push(a); }, ...timers });
   const context = (key) => { const c = vscode.rec.commands.filter((x) => x[0] === 'setContext' && x[1] === key).pop(); return c ? c[2] : undefined; };
   return { vscode, ui, panel, conversation, chat, responses, context };
 }
@@ -193,8 +193,10 @@ test('a tab restored with a history of answered requests opens none of their dif
   } finally { chat.dispose(); }
 });
 
-test('a request still waiting at the end of the history opens from View diff with its answers; one that comes after opens by itself', async () => {
-  const { ui, panel, conversation, chat, responses, context } = setup();
+test('a request still waiting at the end of the history opens its diff by itself with its answers, as after a reload; one that comes after opens by itself', async () => {
+  /* The panel's timers held, so that the moment the queue waits before it opens the diff is this test's to end. */
+  const held = [];
+  const { ui, panel, conversation, chat, responses, context } = setup('claude', { setTimer: (fn) => { held.push(fn); return held.length; }, clearTimer: () => {} });
   try {
     chat.replay([
       ...answeredTurn(1, '/w/pyproject.toml', editRequest('/w/pyproject.toml'), 'allowOnce'),
@@ -204,9 +206,10 @@ test('a request still waiting at the end of the history opens from View diff wit
     ], null);
     panel.fromPage({ type: 'ready' });
     await settle();
-    assert.equal(ui.diffCalls.length, 0, 'the history opens none');
-    panel.fromPage({ type: 'viewDiff', requestId: 'req-2' });
+    assert.equal(ui.diffCalls.length, 0, 'not while the history is drawn');
+    for (const fn of held.splice(0)) fn();
     await settle();
+    assert.equal(ui.diffCalls.length, 1, 'then the waiting request opens its diff by itself');
     const waiting = ui.diffTabs()[0].input.modified;
     assert.deepEqual(context(PROPOSED_DIFFS_KEY), [waiting.path], 'Accept and Reject Proposed Changes in its title bar');
     assert.equal(answerFromDiff(waiting, 'deny'), true);
@@ -281,7 +284,10 @@ test('a Claude Code request\'s diff is named after the file and Claude Code, wit
       const tab = other.ui.diffTabs()[0];
       assert.equal(tab.label, 'pyproject.toml (proposed change)', `${engine}: its name as before`);
       assert.deepEqual(other.context(PROPOSED_DIFFS_KEY), [], `${engine}: no Accept or Reject Proposed Changes`);
-      assert.deepEqual(other.context('agentTower.chat.grantDiffs'), [tab.input.modified.path], `${engine}: Allow Once, Allow in This Project and Deny`);
+      /* A Codex request's diff has Allow All Edits in place of Allow in This Project (codex-diff-answer-words.test.js). */
+      const granted = engine === 'codex' ? 'agentTower.chat.codexGrantDiffs' : 'agentTower.chat.grantDiffs';
+      assert.deepEqual([other.context(granted), other.context(engine === 'codex' ? 'agentTower.chat.grantDiffs' : 'agentTower.chat.codexGrantDiffs')],
+        [[tab.input.modified.path], []], `${engine}: Allow Once, ${engine === 'codex' ? 'Allow All Edits' : 'Allow in This Project'} and Deny`);
     } finally { other.chat.dispose(); }
   }
 });

@@ -1026,17 +1026,19 @@
   const TOWER_NOTICE = /^(?:Supervisor|Steward) notice from /;
   /* The one line of Agent Tower's notice `text` (its words as the page draws them, media/../src/notices.js noticeParts):
      for each conversation it tells of, its name and what happened, its turn ended, it waits for the user, it has a
-     question or asks it no longer, up to the first stop or comma, without its id; else the notice's first sentence,
-     with the id taken off each conversation it names ("you now lead "Docs pass", as ...", src/supervisors/service.js
-     tellLead), and a conversation it names by its id alone called "a conversation". */
+     question or asks it no longer, up to the first stop or comma, without its id, and with the colon the line has
+     after the id where what follows is a sentence of its own ("Agent Tower stopped its process ...", "its last turn
+     ended ..."); else the notice's first sentence, with the id taken off each conversation it names ("you now lead
+     "Docs pass", as ...", src/supervisors/service.js tellLead), and a conversation it names by its id alone called
+     "a conversation". */
   const KEY_AFTER_NAME = /\s*\([a-z][a-z-]*:[^)\s]+\)/g;
   const BARE_KEY = /\b[a-z][a-z-]*:(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\b/g;
   function towerSummary(text) {
     const lines = String(text || '').split('\n').map((l) => l.trim().replace(/^- /, '')).filter(Boolean);
     const told = [];
     for (const l of lines) {
-      const m = /^("[^"\n]*"|a conversation)\s*\([^)\s]+\)[:,]?\s*([^.,:;]*)/.exec(l);
-      if (m && m[2].trim()) told.push(`${m[1]} ${m[2].trim()}`);
+      const m = /^("[^"\n]*"|a conversation)\s*\([^)\s]+\)([:,]?)\s*([^.,:;]*)/.exec(l);
+      if (m && m[3].trim()) told.push(`${m[1]}${m[2] === ':' ? ':' : ''} ${m[3].trim()}`);
     }
     if (told.length) return told.join(' · ');
     const first = lines.join(' ').replace(KEY_AFTER_NAME, '').replace(BARE_KEY, 'a conversation');
@@ -1044,6 +1046,9 @@
     return (end > 0 ? first.slice(0, end + 1) : first).trim();
   }
   /* The words of the line a run of `n` of Agent Tower's notices folds to (paintRunHead), in `lang` (relayLanguage). */
+  /* The words of the bar at the top of a temporary conversation's page (paintTempBar): what it is, and how long after
+     its close Agent Tower deletes it, `n` minutes. */
+  const tempBarWords = (n) => ['Temporary conversation', `Deleted ${n} minute${n === 1 ? '' : 's'} after you close it`];
   const runWords = (n, lang = 'en') => (lang === 'zh' ? `${n} 条更新` : lang === 'zh-tw' ? `${n} 則更新` : `${n} update${n === 1 ? '' : 's'}`);
   /* The asides the page draws as Agent Tower's card (fillAside, paintTowerNotice): its notice to a supervisor
      (TOWER_NOTICE) and its notice to any conversation, of the work that conversation left running. */
@@ -1062,10 +1067,14 @@
   const CARD_FOR_MODEL = [/^Read one with (?:supervise_peek|the supervisor skill's steward-peek\.(?:py|js)) only if you need its latest reply\./,
     /^For each of these: if a command can tell when the wait is over, ask the conversation to start one background command/];
   /* A line of a notice about one conversation, "- "<title>" (<key>) <what happened>", or about a `claude --bg` session,
-     "- "<title>" (<id>) …" (src/engines/claude/notices.js sessionLine), its title left out for one with none. */
-  const CARD_ROW = /^- (?:"([^"\n]*)" |a conversation )?\(([^)\s]+)\)[:,]?\s*(.*)$/;
+     "- "<title>" (<id>) …" (src/engines/claude/notices.js sessionLine), its title left out for one with none. A colon
+     after the key starts a sentence of its own ("(<key>): Agent Tower stopped its process ..."). */
+  const CARD_ROW = /^- (?:"([^"\n]*)" |a conversation )?\(([^)\s]+)\)([:,]?)\s*(.*)$/;
   const CARD_KEY = /^(?:([a-z][a-z0-9-]*):)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)$/i;
   const CARD_JOB = /^[0-9a-f]{8}$/i;
+  /* A line of a notice about a detached command that ended: "- `<command>` (pid <n>, …)" (Claude Code's and OpenCode's,
+     src/engines/claude/notices.js detachedLine) or "- <command> (pid <n>, …)" (Codex's, src/engines/codex/background.js). */
+  const CARD_COMMAND = /^- (?:`([^`\n]+)`|(\S.*?)) \(pid \d+[,)]/;
   const CARD_KEYS = /\s*\((?:[a-z][a-z0-9-]*:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/gi;
   const noKeys = (t) => String(t || '').replace(CARD_KEYS, '');
   /*
@@ -1095,7 +1104,7 @@
       if (m && (key || CARD_JOB.test(m[2]))) {
         flush();
         const row = { kind: 'row', title: m[1] || '', sourceId: key ? key[1] || 'claude-code' : '', sessionId: key ? key[2] : '', job: key ? '' : m[2],
-          status: noKeys(m[3]).replace(/\.\s*$/, '').trim(), more: [] };
+          status: noKeys(m[4]).replace(/\.\s*$/, '').trim(), more: [], ...(m[3] === ':' ? { colon: true } : {}) };
         blocks.push(row);
         rows.push(row);
         continue;
@@ -1106,8 +1115,19 @@
     }
     flush();
     const shortOf = (status) => status.split(/[.,;](?:\s|$)|:\s/)[0].trim();
-    const summary = rows.length ? rows.map((r) => `${r.title ? `"${r.title}"` : r.job ? `(${r.job})` : 'a conversation'} ${shortOf(r.status)}`.trim()).join(' · ')
+    /* The title and what happened, with the colon the line had between them where that starts a sentence of its own. */
+    let summary = rows.length ? rows.map((r) => `${r.title ? `"${r.title}"` : r.job ? `(${r.job})` : 'a conversation'}${r.colon ? ':' : ''} ${shortOf(r.status)}`.trim()).join(' · ')
       : towerSummary(blocks.map((b) => b.text).join('\n'));
+    /* A notice of detached commands that ended names them after its first sentence, as the Claude Code panel's line of
+       a background command that ended names the command. One that starts with what happened ("No longer running:",
+       src/host/detached-ends.js noticeText and the engines' own) names them right after those words; one worded as
+       the notices were before ("A command this conversation left running detached is no longer running.") names them
+       after its first sentence. */
+    const cmds = blocks.filter((b) => b.kind === 'text').flatMap((b) => b.text.split('\n'))
+      .map((l) => CARD_COMMAND.exec(l)).filter(Boolean).map((m) => (m[1] || m[2]).replace(/\s+/g, ' ').trim());
+    const status = /^No longer running:/.exec(summary);
+    if (cmds.length && !rows.length) summary = status ? `${status[0]} ${cmds.join(', ')}` : `${summary.replace(/[.!?]$/, '')}: ${cmds.join(', ')}`;
+    else if (cmds.length) summary += ` · ${cmds.join(', ')} ${cmds.length === 1 ? 'is' : 'are'} no longer running`;
     return { blocks, rows, summary };
   }
   /* Whether notice `card` (noticeCard) opens to the line of each conversation alone, the rest behind Show all: one with
@@ -1124,6 +1144,42 @@
       chars += parts.join('').length;
     }
     return lines > NOTICE_SHORT || chars > NOTICE_SHORT_CHARS;
+  }
+  /* A time Agent Tower's notice writes in UTC for the model that reads it: "02:40 UTC" (src/supervisors/table.js
+     clockOf) or "2026-12-20 02:40 UTC" (src/engines/claude/notices.js). */
+  const NOTICE_UTC = /\b(?:(\d{4})-(\d{2})-(\d{2}) )?([01]\d|2[0-3]):([0-5]\d) UTC\b/g;
+  const HALF_DAY = 12 * 3600000;
+  /* `text` with each such time in the reader's own time, as the card's head and every other time on the page are:
+     HH:MM, after MM/DD for a day other than `now`'s and after YYYY/MM/DD for another year's. A time written without its
+     date is taken on the day that puts it nearest `at`, the notice's own time, which it is at most hours before or
+     after. */
+  function noticeLocalTime(text, at, now = Date.now()) {
+    const near = Number(at) || now;
+    const two = (n) => String(n).padStart(2, '0');
+    return String(text || '').replace(NOTICE_UTC, (all, y, mo, d, h, mi) => {
+      let ms;
+      if (y) ms = Date.UTC(+y, +mo - 1, +d, +h, +mi);
+      else {
+        const r = new Date(near);
+        ms = Date.UTC(r.getUTCFullYear(), r.getUTCMonth(), r.getUTCDate(), +h, +mi);
+        if (ms - near > HALF_DAY) ms -= 2 * HALF_DAY;
+        else if (near - ms > HALF_DAY) ms += 2 * HALF_DAY;
+      }
+      if (!Number.isFinite(ms)) return all;
+      const t = new Date(ms), n = new Date(now);
+      const hm = `${two(t.getHours())}:${two(t.getMinutes())}`;
+      if (t.toDateString() === n.toDateString()) return hm;
+      return `${t.getFullYear() === n.getFullYear() ? '' : `${t.getFullYear()}/`}${two(t.getMonth() + 1)}/${two(t.getDate())} ${hm}`;
+    });
+  }
+  /* Notice `card` (noticeCard) as the page draws it, its UTC times in the reader's own (noticeLocalTime): the words sent
+     to the model keep UTC, which reads the same in every time zone, while the card sits among times in the reader's. */
+  function noticeLocalTimes(card, at, now = Date.now()) {
+    if (!card) return card;
+    const local = (t) => noticeLocalTime(t, at, now);
+    const blocks = card.blocks.map((b) => (b.kind === 'row' ? Object.assign({}, b, { status: local(b.status), more: b.more.map(local) })
+      : Object.assign({}, b, { text: local(b.text) })));
+    return { blocks, rows: blocks.filter((b) => b.kind === 'row'), summary: local(card.summary) };
   }
   const FROM_PROGRAM = new Set(['peer', 'subagent-message', 'subagent-report']);
   /* Whether `it` is a thought with words. */
@@ -3944,6 +4000,8 @@
     noticeAllWords,
     noticeCard,
     noticeInto,
+    noticeLocalTime,
+    noticeLocalTimes,
     noticeLong,
     noticeTitle,
     numberInCard,
@@ -4013,6 +4071,7 @@
     supervisorParts,
     takeConversationLinks,
     takesSuggestion,
+    tempBarWords,
     thinkingWords,
     thoughtLabel,
     thoughtSaid,
@@ -4253,6 +4312,9 @@
      panel, 'panel' for one drawn as the Claude Code panel, as is a page that does not say. What differs only by the look
      reads it, not the agent's name. */
   const LOOK = document.body.dataset.look === 'codex' ? 'codex' : 'panel';
+  /* On a page in the panel's look the cards over the box are widened where that adds no line to their row, as the
+     Claude Code panel's new look widens its pills (C.fitCardRow, claude-chat.css #attachments). */
+  if (LOOK === 'panel') C.fitCardRow(attachEl);
   /* The abilities of the page's program, by the names of the caps message's fields that are on (caps): the words of the
      body's data-caps, which the host writes as it builds the page, until the first caps message, then those of each caps
      message (noteCaps), which writes them on the body again for the style sheets. */
@@ -8864,8 +8926,8 @@
     const lang = relayLang();
     entry.tn.name.lang = LANG_TAGS[lang] || 'en';
     put(entry.tn.name, P.noticeTitle(lang));
-    const card = P.noticeCard(item.raw || item.text || '');
-    const said = card.summary || P.towerSummary(item.text);
+    const card = P.noticeLocalTimes(P.noticeCard(item.raw || item.text || ''), item.at);
+    const said = card.summary || P.noticeLocalTime(P.towerSummary(item.text), item.at);
     put(entry.tn.words, said);
     if (entry.tn.words.title !== said) entry.tn.words.title = said;
     noticeBody(entry, card, lang);
@@ -10799,16 +10861,17 @@
     const own = entry.item.editChange || null;
     const m = entry.fileMemo;
     if (m && m.req === req && m.change === change && m.review === review && m.claudes === claudes && m.own === own) return m.out;
-    const out = RC.fileCard(req, change, review, claudes, inFolder, own, winCwds.length > 0);
+    const out = RC.fileCard(req, change, review, claudes, inFolder, own, winCwds.length > 0, CWDS[0] || '');
     entry.fileMemo = { req, change, review, claudes, own, out };
     return out;
   }
   /* The lines RC.fileCard gives a file's request, over its change: its folder with, for a write, what it does to the
-     file and then the lines added and removed (for an edit those at the right of the folder); and under it what a
-     review in the diff tab rejected, with Show or Hide Claude's version. */
+     file and then the lines added and removed (for an edit those at the right of the folder); right under it, for a
+     file outside the conversation's folder, "Outside the <folder> folder." as the Claude Code panel's new look writes
+     it there; and under them what a review in the diff tab rejected, with Show or Hide Claude's version. */
   function paintFileCard(entry, file) {
     if (!file) {
-      if (entry.fileLine) { entry.fileLine.hidden = true; entry.fileNote.hidden = true; RC.paintFolder(entry.fileDir, '', document); }
+      if (entry.fileLine) { entry.fileLine.hidden = true; entry.fileOutside.hidden = true; entry.fileNote.hidden = true; RC.paintFolder(entry.fileDir, '', document); }
       return;
     }
     if (!entry.fileLine) {
@@ -10827,7 +10890,12 @@
       });
       entry.fileNote.append(entry.fileNoteText, entry.fileVersion);
       entry.cardDiff.before(entry.fileLine, entry.fileNote);
+      entry.fileOutside = el('div', 'cc-file-outside');
+      entry.fileLine.after(entry.fileOutside);
     }
+    /* Its folder's unseen characters by their code (RC.pathShown). */
+    put(entry.fileOutside, file.outside ? `Outside the ${RC.pathShown(file.outside)} folder.` : '');
+    entry.fileOutside.hidden = !file.outside;
     entry.fileLine.hidden = false;
     entry.fileLine.classList.toggle('has-words', !!file.effect);
     /* A folder line that names the file too (RC.namesFile) holds the card's title to four lines (claude-file-named.css). */
@@ -11073,6 +11141,7 @@
           entry.attKey = attKey;
           if (CM) CM.userAttachments(entry, atts, attachmentEl);
           else entry.att.replaceChildren(...atts.map(attachmentEl));
+          numberPictures(entry.att);
         }
         entry.att.hidden = !atts.length;
         paintWakeup(entry, item);
@@ -12765,6 +12834,18 @@
   /* A card for what went with a message (P.attachmentCard): a picture the agent names by its file shows small and opens
      large on a click, a file or selection opens in the editor. It is the Claude Code panel's chip on every agent's
      page: a picture's is its thumbnail and Image, or with nothing to draw it from an image's icon as wide. */
+  /* The cards of the pictures a message carried, in `box`, named by their place among them as the Claude Code panel names
+     them and as their larger view is headed (P.pictureName, viewerName): Image 1, Image 2 …, or Image for one alone. */
+  function numberPictures(box) {
+    const cards = box ? [...box.children].filter((c) => c.classList.contains('att-card') && c.classList.contains('att-image')) : [];
+    cards.forEach((c, i) => {
+      const name = P.pictureName('', i, cards.length);
+      const words = c.querySelector('.att-name');
+      if (words && words.textContent !== name) words.textContent = name;
+      const img = c.querySelector('img.att-img');
+      if (img && img.alt !== name) img.alt = name;
+    });
+  }
   /* The words of each sent Pasted text's card (attachmentEl), for a click on it. */
   const sentPastes = new WeakMap();
   function attachmentEl(a) {
@@ -13466,12 +13547,12 @@
   function renderSide() {
     const entries = ordered;
     markDays(entries);
-    /* Your messages and the compactions, a Codex conversation's as rules timed to the minute. A Claude Code page lists
-       only the messages you typed (`own`): none a supervisor passed on, another conversation, a subagent or a
-       background session sent, and no scheduled prompt.
+    /* Your messages and the compactions, a Codex conversation's as rules timed to the minute. Every page lists only the
+       messages you typed (`own`), as its list is named Your messages: none a supervisor passed on, another
+       conversation, a subagent or a background session sent, and no scheduled prompt.
        A page with no Bookmarks panel, a Codex one in the sidebar, lists its bookmarked replies here too. */
     const rows = C.outlineRows(MP ? entries.map((e) => e.item).filter(Boolean) : markedItems(), MP ? null : markedAll(),
-      LOOK === 'codex' ? { rules: true, clock: (ms) => (KIT ? KIT.stamp(ms, false) : stamp(ms)) } : AGENT === 'Claude Code' ? { own: true } : undefined);
+      LOOK === 'codex' ? { rules: true, own: true, clock: (ms) => (KIT ? KIT.stamp(ms, false) : stamp(ms)) } : { own: true });
     /* The rail's buttons step through every message in the log, those the list leaves out too. */
     const users = entries.filter((e) => e.item && e.item.kind === 'user' && e.item.hidden !== true).length;
     rail.hidden = !users;
@@ -13627,6 +13708,32 @@
   /* A Claude Code or OpenCode conversation's title is a button that renames it (claude-page-head.js), through the
      page's /rename, which the host runs with the agent's own rename. */
   const PH = pageHead && window.ClaudePageHead ? window.ClaudePageHead.create({ head: pageHead, rename: (title) => api.postMessage({ type: 'pageCommand', name: 'rename', text: title }) }) : null;
+  /* The bar's hourglass, drawn with the strokes of the Conversations list's (src/page/session-list-page.js ICONS):
+     the emoji the tab's title has shows as a box on a machine without a colour emoji font. */
+  const TEMP_SIGN = ['M4 2.5h8', 'M4 13.5h8', 'M5 2.5c0 3 3 3.5 3 5.5s-3 2.5-3 5.5', 'M11 2.5c0 3-3 3.5-3 5.5s3 2.5 3 5.5'];
+  function tempSign() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'temp-sign');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const d of TEMP_SIGN) {
+      const line = document.createElementNS(SVG_NS, 'path');
+      line.setAttribute('d', d);
+      svg.append(line);
+    }
+    return svg;
+  }
+  /* The bar at the top of a temporary conversation's page, under the worktree bar's and drawn as it is: an hourglass,
+     what the conversation is and when it is deleted; hidden for `n` 0, one that is not temporary. */
+  function paintTempBar(n) {
+    const bar = $('tempBar');
+    if (!bar) return;
+    bar.replaceChildren();
+    bar.hidden = !(n > 0);
+    if (bar.hidden) return;
+    const [what, when] = P.tempBarWords(n);
+    bar.append(tempSign(), el('span', 'worktree-words', what), el('span', 'temp-when', when));
+  }
   function paintPageHead() {
     if (PH) { PH.paint((head && head.title) || ''); return; }
     if (!headTitle) return;
@@ -14579,7 +14686,7 @@
       const tpl = $('towerMark');
       lead.append(tpl && tpl.content ? tpl.content.cloneNode(true) : icon('bell'));
       from = el('span', 'cx-queued-from', P.noticeTitle(relayLang()));
-      words = P.noticeCard(it.notice.raw || it.notice.text || '').summary || P.towerSummary(it.notice.text);
+      words = P.noticeLocalTime(P.noticeCard(it.notice.raw || it.notice.text || '').summary || P.towerSummary(it.notice.text), it.notice.at || it.at);
     } else if (it.sender) {
       row.classList.add('peer');
       markSender(row, it.sender);
@@ -15068,6 +15175,7 @@
     if (cards.length) {
       const att = el('div', 'user-att');
       att.append(...cards.map(queuedCardEl));
+      numberPictures(att);
       box.append(att);
       row.dataset.chips = '';
     }
@@ -15138,13 +15246,15 @@
     /* A Codex conversation's dash has RING_CAPS off it, or the caps would close the gap
        of a nearly full window; even a dash of length 0 draws a cap as a dot, hence its hidden fill while nothing is
        used. Another's is drawn as the Claude Code panel's new look draws its ring: in hundredths of the circle, flat at
-       its ends, RING_LEAST of them at least, so that a conversation with nothing used yet, as a new one, shows them too. */
+       its ends, RING_LEAST of them at least once anything is used. With nothing used or known, as in a new
+       conversation, the panel draws no ring at all; this page keeps its track, which opens the box over it, and no
+       arc, which would read as a turn still running. */
     if (LOOK === 'codex') ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(0, (pct / 100) * RING - RING_CAPS) : 0} ${RING}`);
     else {
       ringFill.setAttribute('pathLength', '100');
-      ringFill.setAttribute('stroke-dasharray', `${Math.max(pct || 0, RING_LEAST)} 100`);
+      ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(pct, RING_LEAST) : 0} 100`);
     }
-    ringFill.style.visibility = pct || LOOK === 'panel' ? '' : 'hidden';
+    ringFill.style.visibility = pct ? '' : 'hidden';
     /* The panel's new look draws a full window's ring in its error red; a Codex conversation's ring keeps
        the text's colour however full it is. */
     ring.classList.toggle('full', LOOK === 'panel' && pct != null && Math.round(pct) >= 100);
@@ -15283,9 +15393,10 @@
     : { waiting: 'This conversation is waiting for you · Click to open the agent map',
       working: 'Background work is running · Click to open the agent map',
       timer: 'A scheduled prompt is waiting for its time · Click to open the agent map', idle: 'Click to open the agent map' };
-  /* A Codex conversation's subagents section has words of its own; a Claude Code or OpenCode conversation's
-     as the Claude Code panel's, whose subagent cards open to their details. */
-  const SUBS_LABEL = LOOK === 'codex' ? 'Sub-agents' : 'Subagents';
+  /* A Codex conversation's subagents section has a note of its own; a Claude Code or OpenCode conversation's
+     as the Claude Code panel's, whose subagent cards open to their details. Both are titled Subagents, as Codex's own
+     panel titles its section too. */
+  const SUBS_LABEL = 'Subagents';
   const SUBS_NOTE = LOOK === 'codex' ? 'The sub-agents this conversation started. Click one to open it in a tab.'
     : 'The subagents this conversation runs. Click one for its details.';
   const UNSEEN_NOTE = 'Has a reply you have not read.';
@@ -16161,11 +16272,16 @@
     return box;
   }
   /* The top of a Claude Code or OpenCode conversation's map, as the Claude Code panel's new look lays it out: how many
-     subagents there are, or, with no subagent and no background task, that they show here while they run; then this
-     conversation's row with its subagents' rows under it, joined to it by lines, without a section heading. */
+     subagents there are, or, with no subagent and nothing else listed, that they show here while they run; then this
+     conversation's row with its subagents' rows under it, joined to it by lines, without a section heading. What the
+     list has besides the panel's own rows (scheduled prompts, wake-ups, a goal, the scheduled tasks, detached commands,
+     background sessions) counts as the panel's tasks do, so that the sentence never sits over rows it says are not
+     there. */
   function mapTree(m, subs) {
     const out = [];
-    const words = subs.length ? `${subs.length} ${subs.length === 1 ? 'agent' : 'agents'}` : listOf(m.background).length ? '' : MAP_EMPTY;
+    const listed = ['background', 'detached', 'runs', 'codexExec', 'claudeWorkers', 'claudeBg', 'workers', 'sessions', 'scheduled', 'wakeups', 'schedules']
+      .some((k) => listOf(m[k]).length) || !!(m.goal && typeof m.goal === 'object');
+    const words = subs.length ? `${subs.length} ${subs.length === 1 ? 'agent' : 'agents'}` : listed ? '' : MAP_EMPTY;
     if (words) out.push(el('div', 'map-intro', words));
     const tree = el('div', 'map-section map-me map-tree');
     tree.append(meItem(m));
@@ -19284,7 +19400,7 @@
       x.title = 'Remove attachment';
       x.setAttribute('aria-label', `Remove attachment ${imageLabel(img)}`);
       x.dataset.remove = `img:${img.id}`;
-      chip.append(thumb, el('span', 'att-name', imageLabel(img)), x);
+      chip.append(thumb, attName(imageLabel(img)), x);
       chip.title = img.name;
       chips.push(chip);
     }
@@ -19306,7 +19422,7 @@
       x.setAttribute('aria-label', `Remove attachment ${doc.name}`);
       x.dataset.remove = `doc:${doc.id}`;
       chip.title = doc.name;
-      chip.append(icon('file'), el('span', 'att-name', doc.name), x);
+      chip.append(icon('file'), attName(doc.name), x);
       if (doc.editor) chip.dataset.open = String(doc.id);
       /* A Pasted text card opens its words (openPasted), named for a screen reader as Claude Code's panel names it. */
       if (doc.pasted) {
@@ -19325,13 +19441,19 @@
       x.title = 'Remove this selection';
       x.dataset.remove = `sel:${sel.id}`;
       chip.title = sel.path;
-      chip.append(el('span', 'chip-label', 'Selection'), el('span', 'att-name', sel.label), x);
+      chip.append(el('span', 'chip-label', 'Selection'), attName(sel.label), x);
       chips.push(chip);
     }
     /* A Codex page's own cards go with them: the file ranges an @ named and a long paste sent as a file. */
     attachEl.replaceChildren(...(CM ? CM.rangeChips() : []), ...chips, ...(CM ? CM.pasteChips() : []));
     renderCtx();
     paintSend();
+  }
+  /* A card's name, outside a Codex page as the Claude Code panel's new look writes it: where the card is too narrow for
+     it, the first part is cut short and its extension stays (C.attName, claude-chat.css .att-name-start). A Codex
+     page writes it whole, as Codex's own page does. */
+  function attName(name) {
+    return CM ? el('span', 'att-name', name) : C.attName(el, name);
   }
 
   /* The banner at the top of the message box for the files a drop, a paste or Attach file left out, as Claude Code's
@@ -20912,9 +21034,10 @@
        panel (undoPaste). */
     if (C.undoPasteKey(e) && undoPaste()) { e.preventDefault(); e.stopPropagation(); return; }
     /* Undo and Redo are done in the box and stopped there (C.historyKey): in a chat tab VS Code would give them to the
-       tab's own history, which holds nothing, instead of to the page as it does for the panels' webviews. */
+       tab's own history, which holds nothing, instead of to the page as it does for the panels' webviews. They take
+       back nothing of another box, such as a Find bar's words (EditKeys.history). */
     const history = C.historyKey(e, MAC_KEYS, LOOK === 'codex');
-    if (history) { e.preventDefault(); e.stopPropagation(); document.execCommand(history); return; }
+    if (history) { e.preventDefault(); e.stopPropagation(); if (EDIT) EDIT.history(input, history, document); else document.execCommand(history); return; }
     /* Alt+Enter (Option+Enter on a Mac) starts a new line, which is what Claude Code's panel and Codex's composer do.
        On a Claude Code or an OpenCode page it does so with a list open too, since the panel's lists leave it to the
        box. It goes on to VS Code, which binds nothing to it here (EnterKeys). */
@@ -22498,6 +22621,8 @@
         }
       }
       opened('worktree');
+    } else if (m.type === 'temporary') {
+      paintTempBar(Number(m.minutes) || 0);
     } else if (m.type === 'attachPicked') {
       addPicked(m);
     } else if (m.type === 'reviewBranches') {

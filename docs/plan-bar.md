@@ -28,7 +28,7 @@ You won't see the bar if your conversation has no plan, or its plan file can't b
 
 ### The hover lists
 
-`N rows not done` counts all open rows, including parked rows.
+`N rows not done` counts all open rows, including parked rows. The current row appears twice: with its full title on the `Now:` line above the count and as a one-line entry in the list below.
 
 The `Work plan` hover list starts with your conversation's current row. Of the doing rows at the deepest level, the first in plan order is the current row. Without a doing row, there's no current row and the list starts with `N rows not done`.
 

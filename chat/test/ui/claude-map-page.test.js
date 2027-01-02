@@ -31,13 +31,13 @@ test("how a Claude Code conversation's pill counts its work", () => {
   assert.equal(C.mapSummary(map({ subagents: [{}], detached: [{}, {}], background: [{}] }), A), '1 agent · 2 detached · 1 task');
   assert.equal(C.mapSummary(map({ background: [{}], detached: [{}], scheduled: [{}] }), A), '1 detached · 1 scheduled · 1 task');
   assert.equal(C.mapSummary(map({ workers: [{}], sessions: [session(), session({ state: 'blocked' }), session({ ended: true, state: 'done' })] }), A),
-    '1 worker · 2 bg (1 waiting)', 'the sessions that run, one waiting for an answer; an ended one is not counted while others are');
-  assert.equal(C.mapSummary(map({ sessions: [session({ needs: 'approve Write: x' })] }), A), '1 bg (1 waiting)', 'one that waits on a permission prompt waits too');
-  assert.equal(C.mapSummary(map({ sessions: [session({ ended: true, state: 'done' }), session({ ended: true, state: 'stopped' })] }), A), '2 bg done',
+    '1 claude -p · 2 claude --bg (1 waiting)', 'named as the agent map\'s sections name them (claude -p, claude --bg), the sessions that run, one waiting for an answer; an ended one is not counted while others are');
+  assert.equal(C.mapSummary(map({ sessions: [session({ needs: 'approve Write: x' })] }), A), '1 claude --bg (1 waiting)', 'one that waits on a permission prompt waits too');
+  assert.equal(C.mapSummary(map({ sessions: [session({ ended: true, state: 'done' }), session({ ended: true, state: 'stopped' })] }), A), '2 claude --bg done',
     'ended sessions are named when nothing else is');
   assert.equal(C.mapSummary(map({ subagents: [{ ended: true, status: 'done', summary: 'R' }, { ended: true, status: 'stopped', summary: 'S' }] }), A), 'Agents',
     "with only subagents that ended, finished or stopped, the pill says what Claude Code's own says");
-  assert.equal(C.mapSummary(map({ subagents: [{ ended: true, status: 'stopped', summary: 'S' }], sessions: [session({ ended: true, state: 'done' })] }), A), '1 bg done');
+  assert.equal(C.mapSummary(map({ subagents: [{ ended: true, status: 'stopped', summary: 'S' }], sessions: [session({ ended: true, state: 'done' })] }), A), '1 claude --bg done');
   assert.equal(C.mapSummary(map({ subagents: [{}], background: [{}] })), '1 subagent · 1 command', "OpenCode's words are as before");
 });
 
@@ -187,7 +187,7 @@ test("a Claude Code or OpenCode conversation's own card says Main agent and the 
 });
 
 test("a Claude Code or OpenCode conversation's subagent card opens its details, where its Stop agent is, as on the Claude Code panel", () => {
-  assert.match(PAGE, /const SUBS_LABEL = LOOK === 'codex' \? 'Sub-agents' : 'Subagents';/, 'the section is still Subagents');
+  assert.match(PAGE, /const SUBS_LABEL = 'Subagents';/, 'the section is still Subagents');
   assert.match(OWN_CARD, /c\.dataset\.detail = e\.key;\n\s+return c;/);
   assert.doesNotMatch(OWN_CARD, /withStop|stopButton/, 'no Stop on the card');
   assert.match(PAGE, /if \(card && card\.dataset\.detail\) \{ showDetail\(card\.dataset\.detail\); return; \}/);

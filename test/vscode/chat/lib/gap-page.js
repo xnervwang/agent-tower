@@ -111,6 +111,14 @@ async function run(t) {
     const patch = rows.find((r) => r.name === 'apply_patch');
     check(!!write && write.state === '+300' && write.adds === 6 && write.fold === '294 more lines' && !write.more && !!patch && patch.adds === 2,
       "a write's row counts its lines, shows the first 6 of a long one and says how many it leaves out; a patch's row shows its added lines", { write, patch });
+    /* The patch changes README.md alone, which its row names: its box names no file again, and shows no bare "@@". */
+    const patchBox = await chat.evaluate(() => {
+      const e = [...document.querySelectorAll('#log .tool:not(.subagent)')].find((x) => (x.querySelector('.tool-name') || {}).textContent === 'apply_patch');
+      const box = e && e.querySelector('.tool-diff');
+      return box ? { files: [...box.querySelectorAll('.d-file')].map((r) => r.textContent), hunks: [...box.querySelectorAll('.d-hunk')].map((r) => r.textContent) } : null;
+    });
+    check(!!patchBox && patchBox.files.length === 0 && patchBox.hunks.every((t) => !/^@@\s*(@@\s*)?$/.test(t)),
+      "the patch of one file its row names draws no row naming that file again and no bare @@ line", patchBox);
     /* The first turn's reply follows your message; in the edit turn the open boxes are followed by a call, and the
        last one by the reply. */
     /* A reply has no dot in the Claude Code panel's new look: its first line is measured, its words with its time
@@ -147,7 +155,7 @@ async function run(t) {
     if (e) l.scrollTop += e.getBoundingClientRect().bottom - document.getElementById('bottom').getBoundingClientRect().top + 60; });
   await picture('g02b-edit-rest-dark', { features: ['edit diff in the tool row'], part: EDITOR,
     expect: real ? 'The end of the edit row, opened to show its change: green added lines with line numbers, then its OUT row; the reply after it.'
-      : 'The end of the write row, its sixth numbered line and under it, small and grey, "294 more lines" with a chevron down, then an apply_patch row ("+2") opened to a bold grey "Update README.md" line, an "@@" line, the unchanged "# Demo project" and two green added lines; the reply after them.' });
+      : 'The end of the write row, its sixth numbered line and under it, small and grey, "294 more lines" with a chevron down, then an apply_patch row ("+2") opened to the unchanged "# Demo project" and two green added lines, with no line naming README.md again and no "@@" line; the reply after them.' });
 
   // G4. Paths named in a reply, and the file name in a read row, become links that open the file at its line.
   const pathTurn = real
@@ -219,12 +227,12 @@ async function run(t) {
     }), 15000);
     const states = todos ? todos.rows.map((r) => r.state) : [];
     check(todoDone && !!todos && todos.open && !todos.inShown && todos.name === 'todowrite' && (real ? todos.rows.length >= 3 && states.includes('in_progress')
-      : states.join() === 'completed,in_progress,pending,cancelled' && todos.rows[0].strike === 'line-through' && Number(todos.rows[1].weight) >= 600 && todos.rows[3].strike === 'line-through'),
-    "a todowrite call shows its list open: done items struck through, the one under way in bold, dropped ones struck through", todos);
+      : states.join() === 'completed,in_progress,pending,cancelled' && todos.rows[0].strike === 'line-through' && Number(todos.rows[1].weight) >= 600 && todos.rows[3].strike !== 'line-through'),
+    "a todowrite call shows its list open: done items struck through, the one under way in bold, dropped ones faded and not struck through", todos);
     await chat.evaluate(() => { const e = [...document.querySelectorAll('#log .tool')].reverse().find((x) => x.querySelector('.todo-list:not([hidden]) .todo')); const l = document.getElementById('log');
       if (e) l.scrollTop += e.getBoundingClientRect().top - l.getBoundingClientRect().top - 80; });
     await picture('g05-todo-dark', { features: ['todo list'], part: EDITOR,
-      expect: `A todowrite row open to a list of ${real ? 'three or more items' : 'four items'}, one per line with an icon: ${real ? 'the item under way has a filled blue circle and bold text, the others an empty circle' : 'a green tick and grey struck-through text for "Read the exporter", a filled blue circle and bold text for "Write the CSV export", an empty circle for "Run the tests", and a faded, struck-through "Ask about an Excel export" with a crossed-circle icon'}. No IN or OUT box under the list.` });
+      expect: `A todowrite row open to a list of ${real ? 'three or more items' : 'four items'}, one per line with an icon: ${real ? 'the item under way has a filled blue circle and bold text, the others an empty circle' : 'a green tick and grey struck-through text for "Read the exporter", a filled blue circle and bold text for "Write the CSV export", an empty circle for "Run the tests", and a faded "Ask about an Excel export", not struck through, with a crossed-circle icon'}. No IN or OUT box under the list.` });
   } else {
     console.log('  note  OpenCode 1 has no todowrite tool, so the todo list is checked on OpenCode 2 only');
   }

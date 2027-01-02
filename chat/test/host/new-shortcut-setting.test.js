@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -83,8 +83,16 @@ test('with a chat tab in front, Ctrl+N starts a conversation in a tab with the k
     'the keyboard in the chat sidebar\'s page: the sidebar\'s binding, after the tab\'s, has it');
   assert.equal(runs({ ...chatTab, auxiliaryBarFocus: true, 'agentTower.chat.sideBarActive': true, 'agentTower.chat.sidebarAhead': true }), SIDEBAR,
     'and the same with the chat sidebar in the secondary side bar');
-  assert.equal(runs({ ...chatTab, auxiliaryBarFocus: true, 'agentTower.chat.sideBarActive': true, 'agentTower.chat.sidebarAhead': true, 'agentTower.chat.sidebarCodex': true }), 'VS Code',
-    'the chat sidebar\'s page in front showing a Codex conversation starts no conversation of the tab\'s agent');
+  assert.equal(runs({ ...chatTab, auxiliaryBarFocus: true, 'agentTower.chat.sideBarActive': true, 'agentTower.chat.sidebarAhead': true, 'agentTower.chat.sidebarCodex': true }),
+    'agentTower.chat.newCodexConversationInSidebar',
+    'the chat sidebar\'s page in front showing a Codex conversation starts a new Codex one there, not one of the tab\'s agent, as Codex\'s own New Chat key does');
+  assert.equal(runs({ auxiliaryBarFocus: true, 'agentTower.chat.sideBarActive': true, 'agentTower.chat.sidebarAhead': true, 'agentTower.chat.sidebarCodex': true,
+    'config.agentTower.chat.enableNewConversationShortcut': false }), 'agentTower.chat.newCodexConversationInSidebar',
+    'also with the setting off, as in a Codex tab\'s message box');
+  assert.equal(runs({ auxiliaryBarFocus: true, 'agentTower.chat.sideBarActive': true, 'agentTower.chat.sidebarAhead': true, 'agentTower.chat.sidebarCodex': true,
+    isWorkspaceTrusted: false }), 'VS Code', 'but not in Restricted Mode');
+  assert.equal(runs({ editorFocus: true, editorTextFocus: true, 'agentTower.chat.sideBarActive': true, 'agentTower.chat.sidebarCodex': true }), 'VS Code',
+    'nor with a file editor in front');
   assert.equal(runs({ ...chatTab, sideBarFocus: true, 'agentTower.chat.codexTabInFront': true }), 'VS Code', 'a Codex tab in front, with the keyboard in the Explorer, keeps New File');
   assert.equal(runs({ ...chatTab, 'agentTower.chat.codexTabInFront': true, 'agentTower.chat.codexComposerFocus': true }), 'agentTower.chat.newCodexConversationInSidebar',
     'a Codex tab\'s message box keeps its own binding');

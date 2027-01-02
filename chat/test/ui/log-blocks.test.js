@@ -401,7 +401,7 @@ const LOG_CHILDREN = new Set([
   '.permission[data-cc-card-next]:not(.settled)', '.question[data-cc-card-next]:not(.settled)',
   '.permission[data-cc-card-next][data-card-state]:not(.settled)', '.permission[data-cc-card-after]:not(.settled)', '.question[data-cc-card-after]:not(.settled)',
   '.permission:not(.settled):not(.folded)[data-view-under~="300"]:has(> .perm-reason:not([hidden]):not(:empty), > .perm-what.mono:not([hidden]))',
-  '.cc-perch + :is(.permission, .question):not(.settled)', '.cc-perch[data-off]',
+  '.cc-perch + :is(.permission, .question):not(.settled)', '.cc-perch[data-off]', '.cc-perch:has(+ :is(.permission, .question)[data-cc-card-after]:not(.settled))',
   '.notice.level-local.panel-note', '.notice.level-local.panel-note::before',
   '.msg.user + .notice.turn-error.tl', '.msg.user + .compaction', '.msg.user + .notice.prompt-blocked', '.msg.user:first-child',
   '.msg.user + #status[data-retry-note]', '.msg.user + .msg.reply[hidden] + #status[data-retry-note]',

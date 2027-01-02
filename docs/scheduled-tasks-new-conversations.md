@@ -30,7 +30,7 @@ In the **Mode** box, look for `(runs every tool without asking)` after suggestio
 
 If you choose **Create** or **Save** with such a mode, Agent Tower opens a dialog titled `"<name>" runs its conversations without asking`. It says: `Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files and reaches the network as it sees fit, as soon as the task runs. Make the task only if that is what you want.`
 
-Choose **Create Anyway** to save the task. If you close the dialog, nothing is saved and the form says `Not saved: the new conversations would run every tool without asking, which you did not confirm.`
+To save the task, choose **Create Anyway** for a new task or **Save Anyway** for changes to an existing one. If you close the dialog, nothing is saved and the form says `Not saved: the new conversations would run every tool without asking, which you did not confirm.`
 
 Before sending the prompt on each run, Agent Tower checks the mode the new conversation started in. It withholds the prompt and pauses the task if the mode skips approval for all tools without your confirmation for this task. It also pauses without sending the prompt if the mode permits more tool actions without approval than the mode it found on earlier runs.
 

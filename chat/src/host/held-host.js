@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -14,7 +14,8 @@
  *
  *   heldOf(r)                   { instanceId, pid, conversations: [{ engine, id }] } of a failed opening `r`
  *                               (session-manager.js open(), its `held`), or null
- *   actionFor(deps, id, r)      the tab's { label, text, run() } (chat-editor.js deps.failAction), or null for an
+ *   actionFor(deps, id, r)      the tab's { label, text, run(), secondary, waiting } (chat-editor.js deps.failAction:
+ *                               its button a secondary one, under a line that says the tab waits), or null for an
  *                               opening that failed otherwise. deps: { vscode, endHeld({ instanceId, pid }) (the
  *                               backend's endHeldHost), titleOf(id), reopen(id), log }
  *
@@ -75,6 +76,10 @@ function actionFor(deps, id, r) {
   return {
     label: LABEL,
     text: textOf(held.pid),
+    /* The tab opens the conversation on its own once that process answers; ending it loses what it had not saved, so it
+       is not the button to go for first. */
+    secondary: true,
+    waiting: `Waiting for process ${held.pid} to answer…`,
     async run() {
       const ask = `End the earlier Agent Tower background process (process ${held.pid})?`;
       const pick = await longDialog.ask(vscode, { message: ask, detail: detailOf(held, id, deps.titleOf), buttons: [END] });

@@ -2,7 +2,7 @@
   "name": "agent-tower",
   "displayName": "Agent Tower",
   "description": "Run dozens of Claude Code, Codex, Antigravity and OpenCode conversations, with one supervisor bringing you only what needs your decision.",
-  "version": "2.32.0",
+  "version": "2.33.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
@@ -756,6 +756,12 @@
         "icon": "$(check-all)"
       },
       {
+        "command": "agentTower.chat.diffAllowAllEdits",
+        "title": "Allow All Edits",
+        "category": "Agent Tower",
+        "icon": "$(check-all)"
+      },
+      {
         "command": "agentTower.chat.diffDeny",
         "title": "Deny",
         "category": "Agent Tower",
@@ -1022,7 +1028,7 @@
         },
         {
           "command": "agentTower.chat.showHistory",
-          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarHistory != open && isWorkspaceTrusted && !agentTower.chat.sidebarSignIn",
+          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarHistory != open && isWorkspaceTrusted",
           "group": "navigation@0"
         },
         {
@@ -1032,7 +1038,7 @@
         },
         {
           "command": "agentTower.chat.sidebarNewSession",
-          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && isWorkspaceTrusted && !agentTower.chat.sidebarSignIn",
+          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && isWorkspaceTrusted",
           "group": "navigation@1"
         }
       ],
@@ -1350,6 +1356,10 @@
         },
         {
           "command": "agentTower.chat.diffAllowInProject",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.chat.diffAllowAllEdits",
           "when": "false"
         },
         {
@@ -1694,6 +1704,11 @@
         {
           "command": "agentTower.chat.diffAllowInProject",
           "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.grantDiffs",
+          "group": "navigation@-19"
+        },
+        {
+          "command": "agentTower.chat.diffAllowAllEdits",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.codexGrantDiffs",
           "group": "navigation@-19"
         },
         {
@@ -2208,7 +2223,7 @@
           "scope": "application",
           "minimum": 0,
           "maximum": 100,
-          "description": "Show the context meter under the message box once more than this percentage of the context window is in use. 0 shows it from the first reply."
+          "description": "Show the context ring under the message box once more than this percentage of the context window is in use. 0 shows it from the first reply."
         },
         "agentTower.chat.escapeStops": {
           "type": "boolean",
@@ -2495,7 +2510,7 @@
         "agentTower.chat.codex.contextMeter": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "The context meter in a Codex page's toolbar, as **Show context usage** in Codex Settings sets it: a ring with the share of the context window in use. Off, Codex pages have no meter. Until you set it here or in Codex Settings, Codex pages follow `#agentTower.chat.contextMeter#`. If that setting is also unset, Codex pages have no meter, as in the Codex extension. Changes take effect at once."
+          "markdownDescription": "The context ring in a Codex page's toolbar, with the share of the context window in use, as **Show context usage** in Codex Settings sets it. Off, Codex pages have no ring. Until you set it here or in Codex Settings, Codex pages follow `#agentTower.chat.contextMeter#`. If that setting is also unset, Codex pages have no ring, as in the Codex extension. Changes take effect at once."
         },
         "agentTower.chat.codex.reviewDelivery": {
           "type": "string",
@@ -2663,7 +2678,7 @@
         "agentTower.chat.turnFigures": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Beside the time on a turn's last reply: how long the turn took, its share of the context window, its cost where the agent reports one, and its model and effort; over each tool call, the context share, cost and model at that call. Changes take effect at once."
+          "markdownDescription": "Shows how long a turn took beside the time on its last reply, along with the turn's share of the context window, the conversation cost so far (if the agent reports it), and the model and effort used; in Claude Code, Antigravity and OpenCode, each reply block and thinking row shows all but the duration, with values from that point in the turn. Changes take effect at once."
         },
         "agentTower.chat.replyDuration": {
           "type": "boolean",
@@ -2678,7 +2693,7 @@
         "agentTower.chat.userMessageEdge": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "A bar down the leading edge of **your own messages** and a light fill in the colour of the conversation's agent: orange on a Claude Code page, green on a Codex page, blue on an OpenCode page (no fill in a high contrast theme). Off leaves a plain box. Changes take effect at once."
+          "markdownDescription": "A bar down the leading edge of **your own messages** and a light fill in the colour of the conversation's agent: orange on a Claude Code page, green on a Codex page, blue on an OpenCode page, magenta on an Antigravity page (no fill in a high contrast theme). Off leaves a plain box. Changes take effect at once."
         },
         "agentTower.chat.infoButton": {
           "type": "boolean",
@@ -2688,7 +2703,7 @@
         "agentTower.chat.contextMeter": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "The context meter in the message box's toolbar: a ring with the share of the context window in use, its details on hover. Off, the toolbar has no meter. Changes take effect at once."
+          "markdownDescription": "The context ring in the message box's toolbar, with the share of the context window in use and its details on hover. Off, the toolbar has no ring. Changes take effect at once."
         },
         "agentTower.chat.contextShare": {
           "type": "boolean",
@@ -2698,7 +2713,7 @@
         "agentTower.chat.cost": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "The cost in a turn's figures (`agentTower.chat.turnFigures`), such as `cost $0.19`, where the agent reports one. Changes take effect at once."
+          "markdownDescription": "When the agent reports a cost, a row's figures (`agentTower.chat.turnFigures`) show the conversation's total cost up to that point, for example `cost $0.19`. Changes take effect at once."
         },
         "agentTower.chat.modelName": {
           "type": "boolean",
@@ -2773,7 +2788,7 @@
         "agentTower.chat.lowContextOutline": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "An outline round the context meter once little of the context window is left: 15% or less, or for an agent that says where it compacts, less than 15% of the window before that point. Changes take effect at once."
+          "markdownDescription": "An outline round the context ring once little of the context window is left: 15% or less, or for an agent that says where it compacts, less than 15% of the window before that point. Changes take effect at once."
         },
         "agentTower.chat.chime": {
           "type": "boolean",
@@ -2973,6 +2988,12 @@
         "key": "ctrl+n",
         "mac": "cmd+n",
         "when": "isWorkspaceTrusted && agentTower.chat.codexComposerFocus && activeCustomEditorId == 'agentTower.chat.chat' && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "agentTower.chat.newCodexConversationInSidebar",
+        "key": "ctrl+n",
+        "mac": "cmd+n",
+        "when": "isWorkspaceTrusted && agentTower.chat.sideBarActive && agentTower.chat.sidebarAhead && agentTower.chat.sidebarCodex && !editorFocus && !panelFocus"
       },
       {
         "command": "agentTower.chat.findInConversation",
@@ -3187,7 +3208,7 @@
       {
         "id": "agentTower.chatWalkthrough",
         "title": "Get started with Agent Tower",
-        "description": "Talk to Claude Code, Codex, Antigravity and OpenCode in chat tabs, and keep track of every conversation.",
+        "description": "Chat with Claude Code, Codex, Antigravity and OpenCode in one place.",
         "steps": [
           {
             "id": "agentTower.chatWalkthrough.welcome",
@@ -3200,7 +3221,7 @@
             "title": "Start a conversation",
             "description": "Click the Agent Tower button in the top right corner of the editor, or press Ctrl+Esc (Cmd+Esc on macOS, Alt+Y on Windows) in an editor, to start a conversation or go back to your last one.\n[Start a conversation](command:agentTower.chat.newConversation)",
             "media": { "markdown": "images/walkthrough/start.md" },
-            "completionEvents": ["onCommand:agentTower.chat.newConversation", "onCommand:agentTower.chat.newClaudeConversation", "onCommand:agentTower.chat.newCodexConversation", "onCommand:agentTower.chat.newOpenCodeConversation", "onCommand:agentTower.chat.newConversationInEditor", "onCommand:agentTower.chat.focusInput"]
+            "completionEvents": ["onCommand:agentTower.chat.newConversation", "onCommand:agentTower.chat.newClaudeConversation", "onCommand:agentTower.chat.newCodexConversation", "onCommand:agentTower.chat.newAntigravityConversation", "onCommand:agentTower.chat.newOpenCodeConversation", "onCommand:agentTower.chat.openLastConversation", "onCommand:agentTower.chat.openSidebar", "onCommand:agentTower.chat.focusInput"]
           },
           {
             "id": "agentTower.chatWalkthrough.chat",

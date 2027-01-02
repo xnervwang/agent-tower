@@ -288,6 +288,46 @@ async function run(t) {
   await setEngine('opencode');
   const homeAgain = await until(async () => { const s = (await state()) || {}; return (s.current === '' && !s.standby) || null; }, 15000);
   check(!!homeAgain && !!(await inView('#homeInput', 15000)), 'with OpenCode for new conversations again, the empty view shows its home page', await state());
+
+  // S6. On OpenCode's home page the box has buttons for the mode and the model a conversation started from it begins
+  // with, where an OpenCode page has them: the model after the +, the mode before the send button. What they pick is
+  // what the conversation the box starts begins with (media/home-starts.js, src/host/home-starts.js).
+  const hp = await inView('#homeInput', 15000);
+  if (!hp) return;
+  const readStarts = () => hp.evaluate(() => {
+    const at = (id) => {
+      const e = document.getElementById(id);
+      if (!e || e.hidden || !e.getClientRects().length) return null;
+      const r = e.getBoundingClientRect();
+      return { words: e.textContent, l: r.left, r: r.right, t: r.top, b: r.bottom, cut: e.scrollWidth > e.clientWidth + 1 };
+    };
+    return { model: at('homeStartModel'), mode: at('homeStartMode'), plus: at('homeAttach'), send: at('start') };
+  }).catch(() => null);
+  const drawn = await until(async () => { const x = await readStarts(); return x && x.model && x.mode ? x : null; }, 20000) || await readStarts();
+  const apart = (a, b) => !!a && !!b && (a.r <= b.l + 0.5 || b.r <= a.l + 0.5 || a.b <= b.t + 0.5 || b.b <= a.t + 0.5);
+  check(!!drawn && !!drawn.model && !!drawn.mode && !!drawn.model.words && !!drawn.mode.words && apart(drawn.model, drawn.plus) && apart(drawn.model, drawn.mode) && apart(drawn.mode, drawn.send)
+    && drawn.plus.r <= drawn.model.l + 0.5 && drawn.mode.r <= drawn.send.l + 0.5,
+  'OpenCode\'s home page has the model after its box\'s + and the mode before its send button, each named and neither over another button', drawn);
+  const pickIn = async (which, name) => {
+    await hp.click(`#homeStart${which}`).catch(() => {});
+    const row = await until(async () => { const r = hp.locator('#homeStartPop .home-item', { hasText: name }).first(); return (await r.count()) && (await r.isVisible()) ? r : null; }, 5000);
+    if (row) await row.click();
+    const key = which.toLowerCase();
+    return until(async () => { const x = await readStarts(); return x && x[key] && x[key].words === name ? x : null; }, 5000);
+  };
+  const moded = await pickIn('Mode', 'Plan');
+  const modeled = await pickIn('Model', 'Fake Large');
+  check(!!moded && !!modeled, 'a click on each opens its menu, and the row picked there names the button', { moded, modeled, now: await readStarts() });
+  await shot('sidebar-home-starts', { features: ['sidebar home starts'], part,
+    expect: 'The side bar shows the Agent Tower Chat view\'s home page for OpenCode: "Chats" with its rows, and at the bottom the message box, its placeholder "Ask OpenCode". In the box\'s bottom row: the + at the left, right after it the words "Fake Large", then at the right "Plan" just before the round send button. The words are on one line each, in the same small size, none of them over another button or cut short in the middle of a letter. No menu is open.' });
+  await hp.fill('#homeInput', 'Reply with only the word started.');
+  await hp.press('#homeInput', 'Enter');
+  const started = await until(async () => { const s = (await state()) || {}; return s.current || null; }, 20000);
+  const sp = started ? await inView('#input', 30000) : null;
+  const readPage = () => sp.evaluate(() => { const m = document.getElementById('mode'), b = document.getElementById('model'); return { mode: m ? m.value : '', model: b ? b.textContent : '' }; }).catch(() => null);
+  const began = sp ? await until(async () => { const x = await readPage(); return x && x.mode === 'plan' && /Fake Large/.test(x.model) ? x : null; }, 20000) : null;
+  check(!!began, 'the conversation the box starts begins in the mode and with the model picked there', { started, page: sp ? await readPage() : null });
+  await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
 }
 
 /* Claude Code's channel is the stand-in claude program while the step runs: a new Claude Code conversation started in a

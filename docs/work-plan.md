@@ -8,7 +8,7 @@ The agent's instructions say to start a plan only when there's work to record (o
 
 ## Open the Work plan view
 
-Click the **Agent Tower** icon in the activity bar to open the **Work plan** view. It shows the plan for the conversation in front. The view follows the Agent Tower chat page you last brought forward, in an editor tab or in the **Agent Tower Chat** sidebar. Beside the view title, you'll see the agent name followed by the conversation title when available, as in `OpenCode · Docs pass`.
+Click the **Agent Tower** icon in the activity bar to open the **Work plan** view; it's a different icon from **Agent Tower - Conversations**. The view shows the plan for the [conversation in front](conversations.md#move-to-the-next-or-previous-conversation). The view follows the Agent Tower chat page you last brought forward, in an editor tab or in the **Agent Tower Chat** sidebar. Beside the view title, you'll see the agent name followed by the conversation title when available, as in `OpenCode · Docs pass`.
 
 Switching to a file or another tab that isn't a conversation leaves the same plan in view. You can also click a conversation's [plan bar](plan-bar.md#read-the-bar) to see its plan. Switching tabs again brings it back to the conversation in front.
 
@@ -32,7 +32,7 @@ Each row shows its number and title. The shape and colour of its icon tell you t
 | done | Green check | Finished |
 | dropped | Faint grey slashed circle | Decided against, with the reason in its description |
 
-A waiting row with a question for you shows a yellow question mark in place of the clock. A discussing row keeps its speech bubbles, but the [Conversations panel](conversations-panel.md) and the plan bar still count it as a question for you.
+When a waiting or discussing row has a question for you, a yellow question mark replaces its clock or speech bubbles. The [Conversations panel](conversations-panel.md) and the plan bar count that question. When a row is waiting for another conversation, a blue arrow leaving an open box replaces the clock, as in the plan bar's hover lists.
 
 Done and dropped rows are closed; every other state, parked included, is open.
 
@@ -64,7 +64,7 @@ Under the title, the dialog shows the same state and note as the hover, along wi
 
 The dialog names the rows above this one, for example `in: Release › Rewrite the parser`. It also counts the rows directly under it, as in `2 of its own to finish first`, including closed rows. The description comes last, or `No description was written for this one.` if there isn't one.
 
-Clicking a waiting row with a question for you opens the question in the **Answer** view, where you can [type and send your answer](conversations-panel.md#answer-a-question). Clicking a discussing row opens its dialog even if it has a question for you.
+Clicking a row with a question for you opens the question in the **Answer** view, where you can [type and send your answer](conversations-panel.md#answer-a-question).
 
 ![The dialog of a parked row, with its state, why it is parked and when](../images/shots/work-plan-dialog.png)
 
@@ -96,7 +96,7 @@ Click **Agent Tower: Open the Work Plan File** to open the plan's JSON file in a
 
 You can also right-click a row and choose **Agent Tower: Open the Work Plan File**. If there's no plan, you'll see `The conversation in front has no work plan.`
 
-Click **Agent Tower: Refresh** to read every plan again, even if a rewrite left a file's size and modification time unchanged. This also refreshes the **Conversations** view. Click **Agent Tower: Show Conversations** to open the [Conversations view](conversations-panel.md) in the panel.
+Click **Agent Tower: Refresh** to read every plan again, even if a rewrite left a file's size and modification time unchanged. This also refreshes the **Conversations** view. Click **Agent Tower: Show Conversations**, the list icon with indented lines, to open the [Conversations view](conversations-panel.md) in the panel.
 
 ### Where closed rows go
 

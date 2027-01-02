@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -118,7 +118,7 @@ test('what ended is one chip until all is shown; the same title running twice is
   const folded = G.build({ map: map(), me: {} });
   const subs = byKind(folded, 'sub');
   assert.strictEqual(subs.length, 1);
-  assert.deepStrictEqual(subs[0].badges, [{ kind: 'count', text: '×2' }]);
+  assert.deepStrictEqual(subs[0].badges, [{ kind: 'same', text: '×2' }]);
   assert.deepStrictEqual(folded.nodes[subs[0].id].keys, ['s1', 's2']);
   const ended = byKind(folded, 'ended');
   assert.strictEqual(ended.length, 1);

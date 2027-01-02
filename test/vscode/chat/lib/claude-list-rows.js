@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -132,6 +132,20 @@ function kit(t) {
       const text = await until(() => k.sl.evaluate(() => { const x = document.querySelector('.sl-hover'); return x && !x.classList.contains('sl-hidden') && x.textContent ? x.textContent : null; }), 10000, 250);
       await page.mouse.move(2, 2).catch(() => {});
       return text || '';
+    },
+    /* What the end of row `id` shows while the pointer is on it: whether it has a reply not read (its bell), whether
+       the list keeps a bell's room on rows like it (sl-away-unread), and whether its bell and its buttons show. */
+    async hoverEnd(id) {
+      const row = k.sl.locator(`.sl-section:not([data-key="closed"]) .sl-row[data-key='${JSON.stringify([SOURCE, id])}']`).first();
+      await row.hover().catch(() => {});
+      const read = () => row.evaluate((r) => {
+        const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
+        return { hovered: r.matches(':hover'), unread: !!r.querySelector('.sl-mail .sl-unread'), kept: !!r.closest('.sl-away-unread'),
+          bell: shown(r.querySelector('.sl-mail')), buttons: shown(r.querySelector('.sl-actions')) };
+      }).catch(() => null);
+      const end = await until(async () => { const x = await read(); return x && x.hovered && x.buttons ? x : null; }, 5000, 100) || await read();
+      await page.mouse.move(2, 2).catch(() => {});
+      return end;
     },
     setting: (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value }),
     globalOf: (key) => call('return vscode.workspace.getConfiguration().inspect(arg).globalValue;', key),
@@ -298,6 +312,11 @@ async function run(t, which) {
       const hover = row ? await k.hover(id) : '';
       check(/Open in another VS Code window/.test(hover) && (`another VS Code window in ${t.folder}`.length > 80 || hover.includes(`another VS Code window in ${t.folder}`)),
         `${which}: its hover says it is open in another VS Code window and names that window's folder`, { hover });
+      /* Its reply was never read, and a row open elsewhere with a bell makes the list keep a bell's room on such rows;
+         under the pointer its buttons take the bell's place all the same (session-row.css). */
+      const end = row ? await k.hoverEnd(id) : null;
+      check(!!end && end.unread && end.kept && end.buttons && !end.bell,
+        `${which}: with the pointer on it, the row's buttons show in place of its bell, also while the list keeps a bell's room on rows open elsewhere`, end);
       await shot('claude-list-other-panel-01', { features: [which], part: SIDEBAR,
         expect: 'Agent Tower\'s session list with the Claude Code row "Open in the other window" dimmed, with a hollow stripe and a window icon at its end. Not: a terminal icon in its place.' });
     }

@@ -61,7 +61,7 @@ Resuming a one-time task restores its scheduled time unless the scheduler alread
 
 The first line of the message tells the agent where it came from, `[Scheduled task "<name>": sent by its schedule, not by the user, and not an answer to anything waiting for one.]`, and your prompt follows on the next line. Agent Tower removes quotes, brackets and line breaks from the task name and limits it to 80 characters.
 
-On a Codex, Antigravity or OpenCode chat page, the message folds to one line showing **Scheduled task** (**定时任务** if your VS Code display language is Chinese) and the first words of your prompt. Hover over the line to see `Sent by the scheduled task "<name>", not by you`, or click it to read the whole message. Claude Code keeps the message in its own box on the chat page under the heading `Scheduled task "<name>"`.
+On a Codex, Antigravity or OpenCode chat page, the message folds to one line showing `Scheduled task "<name>"` (`定时任务“<name>”` if your VS Code display language is Chinese) and the first words of your prompt. Hover over the line to see `Sent by the scheduled task "<name>", not by you`, or click it to read the whole message. Claude Code keeps the message in its own box on the chat page under the heading `Scheduled task "<name>"`.
 
 Agent Tower does not count a turn started by a scheduled message as one of yours. When it ends, you hear no chime and get no notification for the reply (see [Which turns count as yours](notifications.md#which-turns-count-as-yours)). The **Conversations** list still uses the time you last wrote.
 

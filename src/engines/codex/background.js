@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -363,12 +363,14 @@ function dueAt(list) {
   return Math.min(Math.max(...ats) + BATCH_QUIET_MS, Math.min(...ats) + BATCH_MAX_MS);
 }
 
-/* The notice for `ends`, [{ pid, startedAt, endedAt, command }]: what it is, then a line for each command. */
+/* The notice for `ends`, [{ pid, startedAt, endedAt, command }]: what it is, then a line for each command. It says
+   what happened first ("No longer running:"), since the chat page folds the notice to its first sentence and a narrow
+   log cuts that line at its end. */
 function noticeText(ends) {
   const one = ends.length === 1;
   const head = one
-    ? `${noticeHead()} a command this conversation left running detached is no longer running. Its exit code cannot be known; look at its output if you need the result.`
-    : `${noticeHead()} ${ends.length} commands this conversation left running detached are no longer running. Their exit codes cannot be known; look at their output if you need the results.`;
+    ? `${noticeHead()} No longer running: a command this conversation left running detached. Its exit code cannot be known; look at its output if you need the result.`
+    : `${noticeHead()} No longer running: ${ends.length} commands this conversation left running detached. Their exit codes cannot be known; look at their output if you need the results.`;
   const lines = ends.map((e) => `- ${String(e.command || '').slice(0, 300)} (pid ${e.pid}, started ${e.startedAt ? utc(e.startedAt) : 'at an unknown time'}`
     + `${e.startedAt && e.endedAt ? `, ran for about ${span(e.endedAt - e.startedAt)}` : ''})`);
   return [head, ...lines].join('\n');

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -68,6 +68,11 @@ test('a tab of the same label that stays open gives the next number; one the doc
   assert.equal(freeName(fakeVscode(chatFront).vscode, name), name, "any preview tab is taken over while a conversation's tab is in front");
   const chatFrontKept = [{ isActive: true, tabs: [chat({ front: true })] }, { isActive: false, tabs: [text('Write report.py ')] }];
   assert.equal(freeName(fakeVscode(chatFrontKept).vscode, name), 'Write report.py (2)', 'a tab that is not a preview stays');
+});
+
+test("the text a message carried opens in an editor named Attachment, as the panel's new look names it, not with a code after the name", () => {
+  assert.match(PANEL, /case 'openAttachment':[\s\S]*?openContent\(this\.vscode, \{ title: 'Attachment', text: msg\.text, named: true \}\)/);
+  assert.match(PANEL, /case 'openPasted': \{[\s\S]*?openContent\(this\.vscode, \{ title: 'Attachment', text, named: true \}\)/);
 });
 
 test("the panel names a write's text so on a Claude Code page alone", () => {

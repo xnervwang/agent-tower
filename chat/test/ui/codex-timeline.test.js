@@ -84,6 +84,12 @@ test('the time under a reply reads as Codex\'s page writes it, and no line of Co
   assert.equal(CT.dayParts, undefined);
 });
 
+test("the working line names a command still running out of view Shell, as the command's own row is named, and any other call by its name", () => {
+  assert.deepEqual(['shell', 'exec_command', 'bash', 'local_shell'].map(CT.clockName), ['Shell', 'Shell', 'Shell', 'Shell']);
+  assert.equal(CT.clockName('apply_patch'), 'apply_patch');
+  assert.equal(CT.clockName(''), 'tool');
+});
+
 test('the page loads codex-timeline.js and its styles, and draws with it on a Codex page only', () => {
   const conv = { id: 'thr-1', engine: 'codex', on() { return () => {}; }, send() {}, abort() {}, setModel: async () => {} };
   const chat = new ChatPanel({ vscode: createFakeVscode(), panel: createFakePanel(), extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond() {} });
@@ -453,6 +459,76 @@ test("a command still running shows all it printed so far in a box that keeps to
   assert.equal(row.endLine.hidden, true);
   assert.match(CSS, /body\.cx-tl #log \.tool-out\.cx-live pre \{[^}]*max-height: 9rem;[^}]*overflow-y: auto;/, "at most 9rem high, as Codex's page has it, scrolling");
   assert.match(CSS, /body\.cx-tl #log \.tool-out\.cx-live\.cx-fade-top pre \{\n  --cx-fade-top: 2rem;/, 'its edge fading over 2rem');
+});
+
+test("a command that has ended and whose output shows whole keeps it in the same box at its last line, as Codex's page keeps a command's output once it ends: a failed command's last lines are in sight", () => {
+  const printed = ['step one', 'step two', 'error: the build stopped'].map((l) => `${l} ${'x'.repeat(120)}`).join('\n');
+  const evs = [{ type: 'userMessage', text: 'Build.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 },
+    shell('c1', "/bin/bash -lc 'sh fail-rows.sh'", [{ type: 'unknown', command: 'sh fail-rows.sh' }], 2),
+    { type: 'toolResult', id: 'c1', content: printed, isError: true, at: 3, display: { exitCode: 1 } }];
+  const f = fakeLog(() => itemsOf(evs), { now: () => 50 });
+  f.entries();
+  const card = shellCard(f);
+  const { row } = card;
+  row.outPre.scrollHeight = 400;
+  card.paint();
+  assert.equal(row.item.state, 'error', 'the command failed');
+  assert.deepEqual([row.outPre.textContent, row.outMore.hidden], [printed, true], 'chat.js shows it whole, with no count of the rest');
+  assert.deepEqual([row.outBox.classList.contains('cx-live'), row.outPre.scrollTop], [true, 400 - 144], 'in the box at most 9rem high, at its last line');
+  assert.deepEqual([row.outBox.classList.contains('cx-fade-top'), row.outBox.classList.contains('cx-fade-bottom')], [true, false], 'its top fading over the lines above');
+
+  /* What chat.js drew there (a failed command's output a line at a time) is left as it is. */
+  row.outPre.textContent = 'drawn by chat.js';
+  f.paint();
+  assert.equal(row.outPre.textContent, 'drawn by chat.js', 'nothing is written over it');
+  row.outPre.textContent = printed;
+
+  /* The user scrolls up in it: it stays there. Folded and opened again, it is at its last line. */
+  card.scrolled(30);
+  f.paint();
+  assert.equal(row.outPre.scrollTop, 30, 'it stays where the user scrolled to');
+  row.open = false;
+  f.paint();
+  assert.equal(row.outBox.classList.contains('cx-live'), false, 'a folded card keeps nothing of the box');
+  row.open = true;
+  row.outPre.scrollTop = 0;
+  card.paint();
+  assert.deepEqual([row.outBox.classList.contains('cx-live'), row.outPre.scrollTop], [true, 400 - 144], 'opened again, it is at its last line');
+
+  /* Once its count is pressed, the whole output the user asked for is drawn as chat.js draws it, from its top. */
+  row.outAll = true;
+  row.outPre.scrollTop = 0;
+  f.paint();
+  assert.deepEqual([row.outBox.classList.contains('cx-live'), row.outPre.scrollTop], [false, 0], 'not in the box once the user pressed its count');
+});
+
+test("a command's box painted before the page lays it out goes to its last line once it is laid out, as a log drawn at once has its rows laid out a frame later", () => {
+  const printed = ['step one', 'step two', 'error: the build stopped'].map((l) => `${l} ${'x'.repeat(120)}`).join('\n');
+  const evs = [{ type: 'userMessage', text: 'Build.', at: 1 }, { type: 'turnStart', turnId: 't1', at: 1 },
+    shell('c1', "/bin/bash -lc 'sh fail-rows.sh'", [{ type: 'unknown', command: 'sh fail-rows.sh' }], 2),
+    { type: 'toolResult', id: 'c1', content: printed, isError: true, at: 3, display: { exitCode: 1 } }];
+  const f = fakeLog(() => itemsOf(evs), { now: () => 50 });
+  f.entries();
+  const card = shellCard(f);
+  const { row } = card;
+  let measure = null;
+  const observed = [];
+  row.outPre.ownerDocument = { defaultView: { ResizeObserver: class { constructor(fn) { measure = fn; } observe(target) { observed.push(target); } } } };
+  /* Not laid out yet: no height to scroll. */
+  Object.assign(row.outPre, { scrollHeight: 0, clientHeight: 0 });
+  card.paint();
+  assert.deepEqual([row.outBox.classList.contains('cx-live'), row.outPre.scrollTop], [true, 0], 'in the box, with nothing to scroll yet');
+  assert.ok(measure && observed.includes(row.outPre), 'the box is watched for its size');
+  /* Laid out: the observer reports it, and the box goes to its last line. */
+  Object.assign(row.outPre, { scrollHeight: 400, clientHeight: 144 });
+  measure([{ target: row.outPre }]);
+  assert.equal(row.outPre.scrollTop, 400 - 144, 'at its last line once laid out');
+  assert.deepEqual([row.outBox.classList.contains('cx-fade-top'), row.outBox.classList.contains('cx-fade-bottom')], [true, false], 'its top fading');
+  /* Scrolled up by the user, a later change of size leaves it there. */
+  card.scrolled(40);
+  Object.assign(row.outPre, { clientHeight: 120 });
+  measure([{ target: row.outPre }]);
+  assert.equal(row.outPre.scrollTop, 40, 'where the user scrolled to');
 });
 
 test("while an MCP server's form waits, the call that asked for it is drawn, as the Claude Code panel shows it", () => {

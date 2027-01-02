@@ -65,7 +65,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.codex.contextMeter` | `false` | User or Workspace | [Codex](codex.md#codex-settings) |
 | `agentTower.chat.codex.followUpQueueMode` | `queue` | User or Workspace | [Codex](codex.md#settings) |
 | `agentTower.chat.codex.conversationDetailMode` | `STEPS_COMMANDS` | User | [Codex](codex.md#how-much-of-each-turn-the-log-shows) |
-| `agentTower.chat.codex.reviewDelivery` | `inline` | User or Workspace | [Codex](codex.md#review-changes) |
+| `agentTower.chat.codex.reviewDelivery` | `inline` | User or Workspace | [Codex](codex.md#code-review) |
 | `agentTower.chat.codex.wakeUps` | `true` | User | [Codex](codex.md#wake-ups), [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.codex.detachedEndNotices` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Codex](codex.md#settings) |
 | `agentTower.chat.antigravity.channels` | `[{"name": "Antigravity"}]` | User or Remote | [Antigravity](antigravity-setup.md#choose-how-agy-starts) |
@@ -191,7 +191,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **New Conversation with the Agent Shown** | no | Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view, but for Codex's, while `agentTower.chat.enableNewConversationShortcut` is on; Cmd+Shift+Esc on macOS, Ctrl+Shift+Esc on Linux, Shift+Alt+Y on Windows, anywhere, the terminal included, opening a [chat tab](chat.md) | [Chat pages](chat.md#commands) |
 | **New Claude Code Conversation** | no | The **New** bar in the Conversations sidebar with Claude Code chosen; `/new` in a Claude Code conversation | [Claude Code](claude.md#start-a-claude-code-conversation) |
 | **New Codex Conversation in a Tab** | no | The button with Codex's logo and a plus in an editor's title bar, once Codex's program has been found | [Codex](codex.md#start-a-codex-conversation) |
-| **New Chat in ChatGPT Sidebar** | no | Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab | [Codex](codex.md#start-a-codex-conversation) |
+| **New Chat in ChatGPT Sidebar** | no | Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab, or in the **Agent Tower Chat** view while it shows a Codex conversation | [Codex](codex.md#start-a-codex-conversation) |
 | **New Antigravity Conversation** | no | The **New** bar in the Conversations sidebar with Antigravity chosen; `/new` in an Antigravity conversation | [Chat pages](chat.md#commands) |
 | **New OpenCode Conversation** | no | The **New** bar in the Conversations sidebar with OpenCode chosen; `/new` in an OpenCode conversation | [Chat pages](chat.md#commands) |
 | **Open Codex** | no |  | [Codex](codex.md#start-a-codex-conversation) |
@@ -238,7 +238,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Download OpenCode 2.4.1** | no | **Download OpenCode** in the notice or dialog when Agent Tower can't find OpenCode, and in the OpenCode note of the Conversations sidebar | [OpenCode](opencode.md#commands) |
 | **Set Amazon Bedrock API Key** | yes, in a trusted workspace |  | [OpenCode](opencode.md#commands) |
 | **Clear Amazon Bedrock API Key** | yes, in a trusted workspace |  | [OpenCode](opencode.md#commands) |
-| **Show MCP Servers** | no | `/mcp` in an OpenCode conversation | [Chat pages](chat.md#commands), [Codex](codex.md#commands), [Antigravity](antigravity.md#commands) |
+| **Show MCP Servers** | no | `/mcp` in a Codex or Antigravity conversation, and in an OpenCode conversation on OpenCode 1 | [Chat pages](chat.md#commands), [Codex](codex.md#commands), [Antigravity](antigravity.md#commands) |
 | **Show Logs** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Show Typing Delay** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Choose How Replies Stream** | no | A click on the reply streaming item at the right end of the status bar | [Chat pages](chat.md#commands) |
@@ -271,9 +271,10 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Fix with Agent Tower** | no | The editor's quick fixes on an error or a warning; a failed test's message | [Chat pages](chat.md#commands) |
 | **Agent Tower: Add Cell to Chat** | no | A notebook cell's title bar | [Chat pages](chat.md#commands) |
 | **Resolve Merge Conflicts** | no | The title bar of a file with merge conflicts; the Merge Changes group of the Source Control view | [Chat pages](chat.md#commands) |
-| **Allow Once** | no | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
-| **Allow in This Project** | no | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
-| **Deny** | no | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
+| **Allow Once** | no | The title bar of the diff an OpenCode, Antigravity or Codex permission request opens | [Chat pages](chat.md#commands) |
+| **Allow in This Project** | no | The title bar of the diff an OpenCode or Antigravity permission request opens | [Chat pages](chat.md#commands) |
+| **Allow All Edits** | no | The title bar of the diff a Codex permission request opens | [Codex](codex.md#permissions-and-approvals) |
+| **Deny** | no | The title bar of the diff an OpenCode, Antigravity or Codex permission request opens | [Chat pages](chat.md#commands) |
 | **Accept Proposed Changes** | no | The title bar of the diff a Claude Code permission request opens | [Claude Code](claude.md#requests-to-change-a-file) |
 | **Reject Proposed Changes** | no | The title bar of the diff a Claude Code permission request opens | [Claude Code](claude.md#requests-to-change-a-file) |
 | **Review Session Changes** | no | The `+N −M` button in a Claude Code conversation's header | [Claude Code](claude.md#changed-files) |

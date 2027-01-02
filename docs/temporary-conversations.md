@@ -2,7 +2,7 @@
 
 Use a temporary conversation in Claude Code, Codex, OpenCode or Antigravity (with `agy` 1.5.19 or later) for work you don't need to keep. By default, Agent Tower deletes it 10 minutes after you close it.
 
-While a temporary conversation is open, its chat tab's title starts with an hourglass (⏳). It stays out of every section of the **Conversations** list, including **Recently closed**. This applies in every VS Code window on this machine, even if you opened the same folder as a different project through a workspace file or in a multi-root workspace.
+While a temporary conversation is open, its chat tab's title starts with an hourglass (⏳). It stays out of every section of the **Conversations** list, including **Recently closed**. This applies in every VS Code window on this machine, even if you opened the same folder as a different project through a workspace file or in a multi-root workspace. A bar at the top of the chat page shows an hourglass, `Temporary conversation` and `Deleted <n> minutes after you close it`, where `<n>` is the value of `agentTower.temporaryConversations.deleteAfterMinutes`. You see the bar in a tab and in the **Agent Tower Chat** sidebar. The bar goes away once you keep the conversation.
 
 If a [scheduled task](scheduled-tasks-manage.md#conversations-with-an-alarm-clock) will also send its prompt to a temporary conversation, an alarm clock follows the hourglass in its tab's title: `⏳ ⏰ Fix the parser`.
 
@@ -10,20 +10,20 @@ It doesn't count toward the totals in the list, on the **Conversations** sidebar
 
 ## Start a temporary conversation
 
-Turn on the hourglass button to the right of the **New** bar at the top of the **Conversations** sidebar, then start a conversation. That conversation is temporary, and the hourglass turns off.
+Turn on the hourglass button, an outlined hourglass in a small square to the right of the **New** bar at the top of the **Conversations** sidebar, then start a conversation. That conversation is temporary, and the hourglass turns off.
 
 You can start it in any way this window starts a new conversation:
 
-- The bar, or **New Session** in the sidebar's title bar
+- **New in tab** or **New in sidebar** on the bar, or **New Session** (**+**) in the sidebar's title bar
 - `Ctrl+N` (`Cmd+N` on macOS) on a chat page
 - **New Conversation** in the Command Palette
-- **New Session** in the chat sidebar's title bar
+- **New Session** (**+**) in the chat sidebar's title bar
 
 A Claude Code conversation started this way opens in a tab, even if you started it from the chat sidebar.
 
 When the hourglass is on, your theme's button colour fills it. It stays on even if you hide and show the **Conversations** sidebar. Point at it to see `Temporary conversation: off. Click to make the next conversation you start temporary. It stays out of this list and is deleted after it is closed` or `Temporary conversation: on. The next one you start is temporary. Click to turn off`. Turning it on replaces the plus with a solid hourglass on **New in tab** and **New in sidebar**, except where the agent can't start a temporary conversation. The tooltips then read `Start a temporary conversation in a new editor tab` for **New in tab** and `Start a temporary conversation in the sidebar` for **New in sidebar**.
 
-Choose **New in tab** for Claude Code, Codex or OpenCode. Codex and OpenCode also let you choose **New in sidebar**. Pointing at the disabled **New in sidebar** button shows `Claude Code starts temporary conversations only in a tab`. With `agy` 1.5.19 or later, you can choose either button for Antigravity. If you use an older `agy`, the hourglass is disabled for Antigravity. Its tooltip tells you why, for example `Antigravity cannot start temporary conversations: Antigravity CLI 1.5.18 cannot delete conversations; update it to 1.5.19 or later`. Whenever the selected agent can't start temporary conversations, the **New** bar disables the hourglass and the tooltip shows `<Agent> cannot start temporary conversations`. While the hourglass is on, the bar disables **New in tab** or **New in sidebar** for any location where the agent can't start a temporary conversation.
+Choose **New in tab** for Claude Code, Codex or OpenCode. Codex and OpenCode also let you choose **New in sidebar**. Pointing at the disabled **New in sidebar** button shows `Claude Code starts temporary conversations only in a tab`. With `agy` 1.5.19 or later, you can choose either button for Antigravity. If you use an older `agy`, the hourglass is disabled for Antigravity. Its tooltip tells you why, for example `Antigravity cannot start temporary conversations: Antigravity CLI 1.5.18 cannot delete conversations; update it to 1.5.19 or later`. Whenever the selected agent can't start temporary conversations, the **New** bar greys out the hourglass, and the tooltip shows `<Agent> cannot start temporary conversations`. While the hourglass is on, the bar disables **New in tab** or **New in sidebar** for any location where the agent can't start a temporary conversation.
 
 In Restricted Mode, you can't start a temporary conversation: the **New** bar and hourglass are hidden, and Agent Tower's own agents don't run.
 
@@ -35,9 +35,9 @@ You get a new tab in the editor group **Open** uses for chat tabs. For agents ot
 
 ### From the Command Palette
 
-Run **Agent Tower: New Temporary Conversation** to start one where the **New** bar last opened a conversation. The command uses the agent shown in the bar if it supports temporary conversations, or another agent that does. For Claude Code, the command opens a tab even if the bar last opened a conversation in the sidebar.
+Run **Agent Tower: New Temporary Conversation** to start one where the **New** bar last opened a conversation. The command uses the agent shown in the bar if it supports temporary conversations, or another agent that does. For Claude Code, the command opens a tab even if the bar last opened a conversation in the sidebar. To open it where the Agent Tower button in an editor's title bar opens chats, run **Agent Tower: Open Temporary Conversation** from the Command Palette (see [From the editor title bar](#from-the-editor-title-bar)).
 
-If the command can't find an agent to use, it shows `None of the agents in this window can start temporary conversations.`
+If **Agent Tower: New Temporary Conversation** can't find an agent to use, it shows `None of the agents in this window can start temporary conversations.`
 
 ## Make an open conversation temporary
 
@@ -65,7 +65,7 @@ Agent Tower deletes the conversation once those `<n>` minutes have passed. For a
 
 ### At the top of the Conversations list
 
-While a temporary conversation's countdown runs, you see this line above the list's sections: `"<title>" will be deleted in <n> minutes.`, where `<n>` is the minutes left. The line appears in the windows of the project where the conversation became temporary. The line has the same three choices. It stays there after you reload the window and after the notification moves to the notification center.
+While a temporary conversation's countdown runs, you see this line above the list's sections: `"<title>" will be deleted in <n> minutes.`, where `<n>` is the minutes left. The line appears in the windows of the project where the conversation became temporary. The line has the same three choices. It stays there after you reload the window and after the notification moves to the notification center. If you're in another project's window, switch back to a window of the project where the conversation became temporary to see the line, or check the notification center in the last window that showed the conversation.
 
 If the agent cannot delete the conversation when the countdown ends or when you choose **Delete Now**, you see the error once: `Couldn’t delete “<title>”:` followed by the reason the agent gave. The line at the top of the list changes to `"<title>" couldn’t be deleted.` and keeps its three choices. Agent Tower makes one automatic retry, when it first lists the conversations after you reload the window; until then, choose **Delete Now** to try again or **Keep** to make it an ordinary conversation. The earlier notification that said the conversation was closed and will be deleted has the same three choices. If you choose **Open**, a new countdown starts the next time you close the conversation. If another program has the conversation open, Agent Tower tries again later on its own without showing a message.
 

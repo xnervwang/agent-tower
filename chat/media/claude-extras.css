@@ -579,7 +579,7 @@ body[data-look="panel"] .cl-cover > .cl-dialog-box.cl-switch-box::-webkit-scroll
    its notes in the quiet ink; Day and Week a pair of buttons on a well, the one picked raised on the hover fill with a
    hairline round it, with the period's span beside them; each row its share first, at the right of a column of its own,
    then its words: a piece of advice in the reading ink with its few words under it, a skill, subagent, plugin or MCP
-   server with its kind after its name, a step smaller in the quiet ink; Show N more in the quiet ink. */
+   server with its kind after its name, a step smaller in the quiet ink; Show N more the panel's fold button (below). */
 /* Over the rule further down that keeps the dialog's other headings for a screen reader alone. */
 body[data-look="panel"] .cl-usage-box .cl-section.cl-insights > .cl-section-title {
   position: static;
@@ -713,19 +713,57 @@ body.vscode-high-contrast .cl-insights-choice[aria-pressed="true"] {
 .cl-insight-share {
   margin-bottom: 2px;
 }
+/* Show N more as the panel's new look draws its fold button under that list: the words at the panel's secondary size in
+   the quiet ink, on one line, 3px 7px inside a box with corners of 6px and an edge that takes no colour, set out 8px to
+   the left so that its words line up with the rows'; the hover fill under the pointer, and the focus ring 2px inside.
+   After the words, 3px clear of them, the panel's small caret (claude-signs.js chevron) in 1.67-unit lines, turned to
+   point down, and up once it says Show less. A high contrast theme underlines the words and rings the button under the
+   pointer with a dashed line of the focus colour. */
 .cl-insight-more {
   align-self: flex-start;
-  margin: 2px 0 0;
-  padding: 0;
-  border: 0;
+  margin: 2px 0 0 -8px;
+  padding: 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
   background: none;
   color: var(--at-ink-quiet, var(--muted));
   font: inherit;
-  font-size: calc(var(--vscode-chat-font-size, 13px) - 1px);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 1.5;
+  white-space: nowrap;
   cursor: pointer;
+  user-select: none;
 }
 .cl-insight-more:hover {
-  color: var(--at-ink-strong, inherit);
+  background: var(--at-fill-hover);
+}
+.cl-insight-more:focus-visible {
+  outline-offset: -2px;
+}
+body.vscode-high-contrast .cl-insight-more {
+  text-decoration: underline;
+}
+body.vscode-high-contrast .cl-insight-more:hover:not(:focus-visible) {
+  outline: 1px dashed var(--at-accent);
+  outline-offset: -1px;
+}
+body[data-look="panel"] .cl-insight-more > .cl-sign-chevron {
+  --small: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px);
+  width: var(--small);
+  height: var(--small);
+  margin: 0 -2px 0 3px;
+  vertical-align: round(.3em - var(--small) / 2, 1px);
+  stroke-width: 1.67;
+  rotate: 90deg;
+}
+body[data-look="panel"] .cl-insight-more[aria-expanded="true"] > .cl-sign-chevron {
+  rotate: -90deg;
+}
+/* What scrolls in Account and usage reaches 8px into the box's left padding and keeps its parts 8px in from there, where
+   they were, so that Show N more's box, set out to the left of the rows, is not cut off at its edge. */
+body[data-look="panel"] .cl-cover > .cl-dialog-box.cl-usage-box > .cl-dialog-content {
+  margin-left: -8px;
+  padding-left: 8px;
 }
 /* Report a problem: the words, then Cancel and Send at the right. */
 .cl-feedback-text {

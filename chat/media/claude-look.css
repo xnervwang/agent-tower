@@ -233,6 +233,12 @@ body[data-agent] .permission:not(.settled) .perm-title > .perm-label:has(+ .tool
 body[data-agent] .permission:not(.settled) .perm-title > .perm-summary:not(:first-child):not(:empty)::before {
   content: ' ';
 }
+/* The tag that names the subagent a request came from, after the question: the title runs as words with no gap
+   between its parts, so the tag keeps the room the row's gap gives it once the request is answered (chat-log.css
+   .perm-title), rather than touching the question mark. */
+body[data-agent] .permission:not(.settled) .perm-title > .from-sub:not(:empty) {
+  margin-left: 6px;
+}
 /* The fold button: 24px square with corners of 6px in the card's top right corner, 8px from its right edge and level
    with the title's first line, the arrow 16px in the quiet ink, over the raised surface so that a long title runs
    under it. */

@@ -690,13 +690,14 @@ const sameWindowModel = (a, b) => {
 function resolvesUnmarked(id, to) {
   return LONG_MARK.test(String(id || '')) && typeof to === 'string' && !!to && !LONG_MARK.test(to) && bareModel(to) === bareModel(id);
 }
-/* The model as a reply's figures name it: in a Codex conversation without the openai. in front, and shortModel()'s
+/* The model as a reply's figures name it: in a Codex conversation without the codex/ the engine puts in front of a
+   turn's model, then without the openai. in front, and shortModel()'s
    name otherwise. In a Claude Code conversation the [1m] mark the engine gives the model of a
    pick named with it stays only where the pick resolves to a model named with it (`to`, head().pickResolved):
    a model whose long context is a model of its own, as "us.anthropic.claude-sonnet-4-6[1m]", and not one whose own
    window is the long one (resolvesUnmarked). */
 function figureModel(id, engine, to) {
-  if (engine === 'codex') return String(id || '').replace(/^openai\./, '');
+  if (engine === 'codex') return String(id || '').replace(/^codex\//, '').replace(/^openai\./, '');
   return shortModel(engine === 'claude' && resolvesUnmarked(id, to) ? unmarked(id) : id);
 }
 /* The rows written before the pick's resolution was known (`to`, 'ui.pick'), with the model it resolves to named
@@ -2200,6 +2201,27 @@ function changeView(kind, path, rows, rough = false, engine = '') {
 const pick = (o, keys) => { for (const k of keys) if (typeof o[k] === 'string') return o[k]; return undefined; };
 const PATH_KEYS = ['filePath', 'file_path', 'filepath', 'path'];
 
+/* The agents whose patch calls a page in the Claude Code panel's look draws (panelPatchRows); a Codex page draws a
+   patch as Codex's own page does. */
+const PANEL_PATCHES = new Set(['opencode', 'antigravity']);
+/* Patch rows `rows` (patchOps) as such a page draws them under the call's row, which names the patch's file: a patch of
+   one file it updates has no row naming that file again, and a hunk's "@@" line with nothing after its marks is no line
+   of words, only the gap between two hunks (a '@' row with no text), none before a file's first line. */
+function panelPatchRows(rows) {
+  const heads = rows.filter((r) => r.k === 'f');
+  const one = heads.length === 1 && rows[0] === heads[0] && /^Update /.test(heads[0].t);
+  const out = [];
+  for (const r of one ? rows.slice(1) : rows) {
+    if (r.k === '@' && /^@@\s*(?:@@\s*)?$/.test(r.t)) {
+      const last = out[out.length - 1];
+      if (last && last.k !== 'f' && last.k !== '@') out.push({ k: '@', t: '' });
+      continue;
+    }
+    out.push(r);
+  }
+  return out;
+}
+
 /*
  * The change an edit, write or patch call makes, worked out from its arguments: old and new strings (edit, multiedit),
  * the whole content (a write), or a patch's text, for the page of agent `engine` (changeView). null for any other call.
@@ -2232,7 +2254,8 @@ function changeOf(name, input, engine = '') {
   const patch = pick(input, ['patchText', 'patch_text', 'patch']);
   if (patch !== undefined) {
     const p = patchOps(patch);
-    return p.rows.length ? changeView('patch', where || p.path, p.rows, false, engine) : null;
+    const rows = PANEL_PATCHES.has(engine) ? panelPatchRows(p.rows) : p.rows;
+    return rows.length ? changeView('patch', where || p.path, rows, false, engine) : null;
   }
   const content = pick(input, ['content']);
   if (content !== undefined && /write|create/i.test(String(name || ''))) return changeView('write', where, textLines(content).map((t) => ({ k: '+', t })), false, engine);

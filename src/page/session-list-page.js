@@ -301,7 +301,7 @@ function noteParts(text) {
   /* Whether the source's agent is not installed: its source gives the New bar the grey icon (newBarIcon). */
   const notInstalled = (sourceId) => { const n = newBarIcon(model && model.rowIcons && model.rowIcons[sourceId]); return !!(n && n.missing); };
   /* The icon of a source where an agent and no conversation is named, as the New bar's agent button draws it
-     (newBarIcon): there, in the filter's menu of the agents shown, on a notice's line and at the head of its Account &
+     (newBarIcon): there, in the filter's menu of the agents shown and at the head of its Account &
      usage block; with `solid`, the filled one, in the New bar's agent menu and the agents of New Conversation in This
      Group; its logo when its source gives no row icons. */
   const newLogo = (img, sourceId, solid = false) => {
@@ -675,7 +675,9 @@ function noteParts(text) {
     for (const n of model.notices || []) {
       const line = el('div', 'sl-note sl-notice');
       const img = el('img', 'sl-logo-img');
-      newLogo(img, n.id);
+      /* The agent's own logo, as its rows draw it: the New bar's grey icon of an agent not installed would read, alone
+         before the words, as a button that closes the note. */
+      setLogo(img, n.id);
       line.append(img, worded(el('span', 'sl-note-text'), n.text));
       for (const a of n.actions) { const b = button('sl-note-btn', '', a.label); b.dataset.notice = n.id; b.dataset.i = String(a.i); line.append(b); }
       lines.push(line);
@@ -1292,7 +1294,13 @@ function noteParts(text) {
   const openRow = (r) => { if (r && r._row) send({ kind: 'open', key: r._row.key }); };
 
   /* ── renaming in place ── */
-  function editText(span, was, done) {
+  /* Edits the words of `span` in place, from `was`; `done(words)` gets what Enter or leaving the name renames it to ('' for
+     nothing), and `tell(words)` the same as they change and '' once it is over, which the page sends to the view: VS
+     Code drops a hidden page of the view, and the view renames it then with what the page told it last
+     (src/session-list-view.js keepRenaming). */
+  function editText(span, was, done, tell = () => {}) {
+    /* Undo takes back only what is typed from now on, not a name edited here before (chat/media/edit-keys.js fresh). */
+    if (EK && typeof EK.fresh === 'function') EK.fresh(span);
     span.textContent = was;
     span._drawn = '';
     span.classList.remove('sl-split');
@@ -1305,17 +1313,21 @@ function noteParts(text) {
     sel.removeAllRanges();
     sel.addRange(range);
     let over = false;
+    const words = () => { const text = span.textContent.replace(/\s+/g, ' ').trim(); return text && text !== was ? text : ''; };
     const finish = (commit) => {
       if (over) return;
       over = true;
       span.removeEventListener('keydown', onKey);
       span.removeEventListener('blur', onBlur);
-      const text = span.textContent.replace(/\s+/g, ' ').trim();
+      span.removeEventListener('input', onInput);
+      const text = words();
       span.contentEditable = 'false';
       span.classList.remove('sl-editing');
       span.scrollLeft = 0;
-      done(commit && text && text !== was ? text : '');
+      tell('');
+      done(commit ? text : '');
     };
+    const onInput = () => { if (!over) tell(words()); };
     const onKey = (e) => {
       if (e.key === 'Enter') { e.preventDefault(); finish(true); root.focus(); }
       else if (e.key === 'Escape') { e.preventDefault(); finish(false); root.focus(); }
@@ -1326,14 +1338,17 @@ function noteParts(text) {
     const onBlur = () => { if (!(EK && EK.menuHolds(span))) finish(true); };
     span.addEventListener('keydown', onKey);
     span.addEventListener('blur', onBlur);
+    span.addEventListener('input', onInput);
   }
   function rowFor(k) {
     if (ctxRow && ctxRow.isConnected && ctxRow._row.key === k) return ctxRow;
     const all = rowsOf(k).filter((r) => r._place !== 'closed');
     return all.find(onScreen) || all[0] || null;
   }
+  /* Only a row whose agent can rename it, as its pencil and its menu's Rename are drawn only for one: F2 and the host's
+     startRename come here too. */
   function startRename(r) {
-    if (!r || r._editing || model.restricted) return;
+    if (!r || r._editing || model.restricted || !(r._row && r._row.ctx && r._row.ctx.renamable)) return;
     const k = r._row.key;
     expand(r);
     r._editing = true;
@@ -1345,7 +1360,7 @@ function noteParts(text) {
       /* The row is drawn again from the next model even when that model has it as before, as after a refused rename. */
       if (title) { r._row = Object.assign({}, r._row, { title }); r._sig = ''; send({ kind: 'rename', key: k, title }); }
       markTitle(r);
-    });
+    }, (title) => send({ kind: 'renaming', key: k, title }));
   }
   function startRenameGroup(groupId) {
     const se = sectionEls.get(`group:${groupId}`);
@@ -1357,7 +1372,7 @@ function noteParts(text) {
     editText(se._p.name, se._s.label, (name) => {
       se._p.name.textContent = name || se._s.label;
       if (name) send({ kind: 'renameGroup', groupId, name });
-    });
+    }, (title) => send({ kind: 'renaming', groupId, title }));
   }
   function expand(r) {
     const s = r.closest('.sl-section');
@@ -1755,7 +1770,8 @@ function noteParts(text) {
    * What's contributing to your limits usage? (`v`, the chat page's insightsView) as the chat page draws it under Usage
    * (chat/media/claude-extras.js drawInsights): its heading, that it is approximate, Day and Week with the period's span,
    * the period's advice after its share, and its skills, subagents, plugins and MCP servers after theirs, each with its
-   * kind, the first INSIGHT_SHOWN and Show N more when more than one is over that; or that nothing is over a tenth. A
+   * kind, the first INSIGHT_SHOWN and Show N more when more than one is over that, with Claude Code's small caret after
+   * its words, turned down and up on Show less (session-list-page.css); or that nothing is over a tenth. A
    * period's fix is Open session to fix here, as Claude Code's session list words it: it closes the dialog and opens the
    * Account and usage of the conversation the dialog was opened for (the host keeps that link with the dialog's number,
    * usageSeq: session-list-view.js accountOpen), whose Fix sends it.
@@ -1814,6 +1830,7 @@ function noteParts(text) {
           const more = el('button', 'sl-insight-more', insightAll ? 'Show less' : `Show ${uses.length - INSIGHT_SHOWN} more`);
           more.type = 'button';
           more.setAttribute('aria-expanded', String(insightAll));
+          more.append(icon('chevron', 'sl-icon sl-insight-caret'));
           more.addEventListener('click', () => { insightAll = !insightAll; paint(); const b = body.querySelector('.sl-insight-more'); if (b) b.focus(); });
           list.append(more);
         }

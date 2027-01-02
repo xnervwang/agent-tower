@@ -2,13 +2,13 @@
 
 Agent Tower does not include the agents. It starts each agent's program on the machine where Agent Tower runs. In a Remote-SSH window, that's the remote machine. You can [let Agent Tower install it](#let-agent-tower-install-it) or follow the agent's section to install it yourself. If an install command fails, check the maker's install page linked in that section for the current command.
 
-After installation, start a conversation from the **New** bar in the **Conversations** sidebar ([Start a conversation](chat.md#start-a-conversation)). For Claude Code and Codex, you can sign in during your first conversation. Agent Tower checks for the program before each new conversation, so you don't need to reload the window.
+After installation, start a conversation from the **New** bar in the **Conversations** sidebar ([Start a conversation](chat.md#start-a-conversation)). For Claude Code and Codex, you can sign in during your first conversation. Agent Tower checks for the program before each new conversation, so you don't need to reload the window, unless the program is in a folder that its installer has only just added to `PATH` (see [If Agent Tower still can't find it](#if-agent-tower-still-cant-find-it)).
 
 ## Let Agent Tower install it
 
 Run **Agent Tower: Install an Agent…** in the **Command Palette** to see the four agents and which ones are installed. Choose the agent you want to install. The **New** bar's agent menu lists only installed agents.
 
-Before you install any of the four agents, the **New** bar shows one of them with a grey icon. If you try to start a conversation with it, you'll see a dialog that says `<Agent> is not installed.` The first button starts the same install as **Agent Tower: Install an Agent…**.
+Before you install any of the four agents, the **New** bar shows one of them with a grey icon. If you try to start a conversation with it, you'll see a dialog that says `<Agent> is not installed.` **Install \<Agent>** (**Install Antigravity CLI** for Antigravity, **Download OpenCode** for OpenCode) starts the same install as **Agent Tower: Install an Agent…**. On Linux and macOS, VS Code puts that button at the right end.
 
 | Button | What it does |
 | --- | --- |
@@ -159,7 +159,7 @@ You can also install the **Google Antigravity** extension for VS Code from the [
 | Google Workspace, Gemini Enterprise or Google Cloud account | Run `agy` in a terminal once and sign in there. Agent Tower uses the saved sign-in. |
 | Gemini API key, or Google Cloud credentials set up with `gcloud` | Follow [Sign in](antigravity-setup.md#sign-in) in Set up Antigravity. |
 
-To start a conversation, click the agent logo in the **New** bar at the top of the **Conversations** sidebar and choose **Antigravity** from its menu. Click **New in tab** or **New in sidebar**. The model button under the message box shows the model you're using and lets you choose another. See [Models, thinking level and mode](antigravity.md#models-thinking-level-and-mode).
+To start a conversation, click the agent logo in the **New** bar at the top of the **Conversations** sidebar and choose **Antigravity** from its menu. Click **New in tab** or **New in sidebar**. The model button under the message box shows the model you're using and lets you choose another. See [Models, effort and mode](antigravity.md#models-effort-and-mode).
 
 ## If Agent Tower still can't find it
 

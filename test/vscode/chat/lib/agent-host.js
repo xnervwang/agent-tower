@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -197,7 +197,7 @@ async function run(t) {
   if (f) await f.evaluate(() => { const q = [...document.querySelectorAll('#log .question.settled')].pop(); if (q) q.scrollIntoView({ block: 'center' }); });
   await page.mouse.move(2, 450);
   await shot('ah0-question-reload', { part: EDITOR, features: ['background conversations', 'reload', 'question answered'],
-    expect: 'The chat tab in front, after a reload. In its log, the question "Do you prefer red or blue?": its time line with a start and an end time, "Question" and, at the right, "Answered" with a chevron, then its box with "Blue" picked (a filled radio button). Below it the reply "Blue". No error notice.' });
+    expect: 'The chat tab in front, after a reload. In its log, the question "Do you prefer red or blue?": its time line with a start and an end time, "Question" alone and, at the right, "Answered" with a chevron, then its box with the question once and "Blue" picked (a filled radio button). Below it the reply "Blue". No error notice.' });
 
   // H3. A reply under way when the window reloads comes back whole.
   await f.fill('#input', SLOW);
@@ -250,13 +250,17 @@ async function run(t) {
   check(handed.test(logged) && took.test(logged) && fromWindow.length > 0 && fromWindow.every((l) => !l.includes('after the restart')),
     "Show Logs puts the conversation host's log in the chat pages' log: a line for the message the page handed the host, with its length and not its words, and one for when the conversation took it",
     { fromWindow, took: (logged.match(took) || [])[0] || '' });
+  const twoTimes = logged.split('\n').filter((l) => /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z \[\d+\]/.test(l));
+  check(!twoTimes.length && fromWindow.every((l) => / host \d+ at \d\d:\d\d:\d\d\.\d{3}: /.test(l)),
+    "each line taken from the host's log has one time after the log's own: the host's process and when it wrote it, in this machine's time, not the file's UTC stamp",
+    { twoTimes: twoTimes.slice(0, 3), fromWindow: fromWindow.slice(0, 3) });
   /* The Output view's filter box narrowed to the conversation's key, as the user would look for its lines. */
   await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
   const filter = page.locator('#workbench\\.parts\\.panel input[placeholder^="Filter"]').first();
   await filter.fill(key).catch(() => {});
   await sleep(1000);
   await shot('ah1b-host-log', { part: '#workbench\\.parts\\.panel', features: ['background conversations', 'show logs', 'host log'],
-    expect: `The Output panel at the bottom shows the channel "Agent Tower Chat", its filter box holding ${key.slice(0, 16)}…, and only lines naming that conversation, each with a time and [info]. Among them, one ending "message … from a window, 22 characters" and, after it, one ending "the conversation took a message (sent) … ms after it was handed". No line shows the words "after the restart".` });
+    expect: `The Output panel at the bottom shows the channel "Agent Tower Chat", its filter box holding ${key.slice(0, 16)}…, and only lines naming that conversation, each with a time and [info], then "host", a process number, "at" and the time the host wrote it. Among them, one ending "message … from a window, 22 characters" and, after it, one ending "the conversation took a message (sent) … ms after it was handed". No line shows the words "after the restart".` });
   await filter.fill('').catch(() => {});
   await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
 

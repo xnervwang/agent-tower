@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -25,6 +25,7 @@
  * its rows from the log's top, and so moves the buttons to the message's left end; the message in the middle of the
  * log and the pointer on its left end, on a part of it the list does not cover:
  *
+ *   The list has your messages, not the one another conversation sent, on every agent's page.
  *   OB4 on your latest message, and on the message another conversation sent before it (its sender's round mark and
  *       name over its words, its lines running to its box's edge too), the page shows its buttons and none of them is
  *       over any of the message's words, its time and its sender's mark and name included, as OB1 measures them; and
@@ -320,6 +321,10 @@ async function run(t) {
           };
           const atList = `${at}, the list of your messages open`;
           if (!check(!!(await listTo(true)), `${atList}: the rail's handle opens the list over the log`)) continue;
+          /* The list is of your messages on every agent's page: the one another conversation sent is in the log, not in it. */
+          const listed = await chat.evaluate(() => [...document.querySelectorAll('.outline-row.outline-user .outline-text')].map((t) => t.textContent)).catch(() => null);
+          check(!!listed && listed.some((t) => t.includes('Check these rows')) && !listed.some((t) => t.includes('Look over these rows')),
+            `${atList}: the list has your messages and not the one another conversation sent`, listed);
           for (const [start, who] of [[PEER_START, 'the message another conversation sent'], [LONG_START, 'your latest message']]) {
             const one = chat.locator('#log > .msg.user', { hasText: start }).first();
             await one.evaluate((n) => n.scrollIntoView({ block: 'center' })).catch(() => {});

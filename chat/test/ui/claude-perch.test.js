@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -130,6 +130,13 @@ test('in the log the figure\'s room is 35px over the card, 28px while it is not 
   assert.equal(rule(`${B} #dock > .cc-perch`).height, '7px');
   assert.equal(rule(`${B} #dock > .cc-perch[data-off], body.vscode-high-contrast${B.slice(4)} #dock > .cc-perch`).display, 'none');
   assert.equal(rule(`${B} .cc-perch-stage[data-cut], ${B} .cc-perch:is([data-off], .vscode-high-contrast *)::before, ${B} .cc-perch:is([data-off], .vscode-high-contrast *) > .cc-perch-stage`).visibility, 'hidden');
+});
+
+test('with several cards waiting only the one held over the message box has its figure drawn, as the panel draws one', () => {
+  const G = require('../../media/claude-card-gap.js');
+  assert.equal(G.AFTER, 'data-cc-card-after', 'the mark claude-card-gap.js gives each card drawn after the held one');
+  assert.deepEqual(rule(`${B} #log > .cc-perch:has(+ :is(.permission, .question)[${G.AFTER}]:not(.settled))`), { display: 'none' },
+    'the figures of the cards drawn after the held one stay where the cards were, over the held one, so they are not drawn');
 });
 
 test('the page loads the figure after the command\'s measures and before chat.js, and its sheet after chat.css', () => {

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -99,8 +99,8 @@ test('a Claude Code conversation redrawn from its transcript has only the typed 
   assert.deepEqual(users(C.outlineRows(s.items, null, { own: true })), ['Fix the loader.', '/review now']);
 });
 
-test('the Claude Code page asks the outline for typed messages only; the rail still counts every message', () => {
-  assert.match(PAGE, /LOOK === 'codex' \? \{ rules: true, clock: [^\n]*\} : AGENT === 'Claude Code' \? \{ own: true \} : undefined\);/);
+test('every page asks the outline for typed messages only, as its list is named Your messages; the rail still counts every message', () => {
+  assert.match(PAGE, /LOOK === 'codex' \? \{ rules: true, own: true, clock: [^\n]*\} : \{ own: true \}\);/);
   assert.match(PAGE, /const users = entries\.filter\(\(e\) => e\.item && e\.item\.kind === 'user' && e\.item\.hidden !== true\)\.length;\n\s*rail\.hidden = !users;/);
 });
 

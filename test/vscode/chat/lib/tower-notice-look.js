@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -27,7 +27,7 @@ const HEAD = 'Supervisor notice from Agent Tower, not a message from the user. C
 const NOTICES = Object.freeze([
   { name: 'Release notes', what: 'finished its turn', text: `${HEAD}- "Release notes" (claude:00000000-0000-4000-8000-0000000000a1) finished its turn. Its reply begins: The notes for the upload client are drafted and wait for a review.` },
   { name: 'Docs pass', what: 'is waiting for the user', text: `${HEAD}- "Docs pass" (claude:00000000-0000-4000-8000-0000000000a2) is waiting for the user.` },
-  { name: 'Plan review', what: 'no longer asks the user this question', text: `${HEAD}- "Plan review" (claude:00000000-0000-4000-8000-0000000000a3) no longer asks the user this question, which you were told of: "Ship the retry change today?". The user may have answered in the conversation.` },
+  { name: 'Plan review', what: 'no longer asks the user the question you were told of', text: `${HEAD}- "Plan review" (claude:00000000-0000-4000-8000-0000000000a3) no longer asks the user the question you were told of: "Ship the retry change today?". The user may have answered in the conversation.` },
 ]);
 const RELAYED = 'Sent by the supervisor "Lead planner" (claude:00000000-0000-4000-8000-0000000000b1) for the user:\nPlease look at the nightly build first.';
 const PEER = 'Another Claude session sent a message:\n<cross-session-message from="uds:/run/stand-in/peer.sock" from-name="Build helper" from-mode="prompting">\nThe build of the upload client is green again.\n</cross-session-message>';
@@ -153,7 +153,7 @@ async function run(t) {
             `${p.agent}, ${tag}: the notice's text and its name use the type of another conversation's message and sender line`, r && { notice: n.map((x) => [x.wordsFont, x.nameFont]), peer: [r.peerFont, r.peerHeadFont] });
           if (tag === 'dark') {
             await picture(p.engine, { features: ['tower-notice-look'], part: EDITOR,
-              expect: `A ${p.agent} page in a dark theme: three of Agent Tower's notices, each with Agent Tower's mark (a dark rounded square with three coloured parts) at its left, "Agent Tower" and a time over a grey bubble of one line, '"Release notes" finished its turn', '"Docs pass" is waiting for the user' (between a command and a reply) and '"Plan review" no longer asks the user this question', each with a chevron and named "Agent Tower notice"; below them the supervisor's message and Build helper's message with its round letter mark, in the same type. Not: a dashed frame, the notice's whole text spread out, or an id like claude:0000.` });
+              expect: `A ${p.agent} page in a dark theme: three of Agent Tower's notices, each with Agent Tower's mark (a dark rounded square with three coloured parts) at its left, "Agent Tower" and a time over a grey bubble of one line, '"Release notes" finished its turn', '"Docs pass" is waiting for the user' (between a command and a reply) and '"Plan review" no longer asks the user the question you were told of', each with a chevron and named "Agent Tower notice"; below them the supervisor's message and Build helper's message with its round letter mark, in the same type. Not: a dashed frame, the notice's whole text spread out, or an id like claude:0000.` });
           }
         }
         await chat.evaluate(toggleNotice, 1);

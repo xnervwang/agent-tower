@@ -53,7 +53,7 @@ Choose a schedule under **When**. A new task starts with **Weekdays** at 09:00 i
 | **Every week** | The day and the time | `30 17 * * 5` for Friday at 17:30 |
 | **Once** | The date and the time | One run, then the task is finished; it is deleted 3 days later: [Automatic deletion of one-time tasks](scheduled-tasks-manage.md#automatic-deletion-of-one-time-tasks) |
 | **Custom (cron)** | A cron line | Any five-field line, such as `0 8,13 * * *` |
-| **Every N minutes** | The number of minutes | Available only when you edit a task that already uses this schedule. A model can request this schedule. See [Tasks a model asks for](scheduled-tasks-models.md). |
+| **Every N minutes** | The number of minutes | Available only when you edit a task that already uses this schedule. A model can request this schedule. See [Tasks a model asks for](scheduled-tasks-models.md). For a new task, you can set an interval with **Custom (cron)**, for example `*/30 * * * *` for every 30 minutes. |
 
 For **Custom (cron)**, enter five fields in order: minute, hour, day of the month, month and day of the week. The fields accept lists, ranges, steps and month and day names. Use `0` or `7` for Sunday. As in Vixie cron, if neither day field starts with `*`, the task runs on a day that matches either field. You can also enter `@hourly`, `@daily`, `@weekly`, `@monthly` or `@yearly` in place of the five fields.
 

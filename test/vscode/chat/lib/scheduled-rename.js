@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -72,7 +72,7 @@ async function run(t) {
       return null;
     }, 20000, 250);
     const sub = () => (hist ? hist.evaluate(subOf).catch(() => '') : Promise.resolve(''));
-    check(!!hist && (await until(async () => ((await sub()).startsWith(`Sends to ${first}.`) ? true : null), 15000)), `${NAME}: the history tab says it sends to that title`, await sub());
+    check(!!hist && (await until(async () => ((await sub()).startsWith(`Sends to "${first}".`) ? true : null), 15000)), `${NAME}: the history tab says it sends to that title`, await sub());
     await k.act(f, task.id, 'edit');
     const ef = await k.form('Edit Scheduled Task');
     const options = async () => { const r = ef ? await k.readForm(ef) : null; return r ? r.groups.flatMap((g) => g.options) : []; };
@@ -86,7 +86,7 @@ async function run(t) {
     check(!!row, `${NAME}: within 12 seconds, and with nothing else done, both rows name the conversation "${NEW}"`, row ? { seconds: (Date.now() - at) / 1000 } : (await k.read(f)).rows.map((r) => [r.name, r.target]));
     check(JSON.stringify(await until(async () => { const a = await asks(); return a && a[0] === NEW ? a : null; }, 12000)) === JSON.stringify([NEW]),
       `${NAME}: the card of the task waiting for approval says it sends to "${NEW}"`, await asks());
-    check(!!(await until(async () => ((await sub()).startsWith(`Sends to ${NEW}.`) ? true : null), 12000)), `${NAME}: the history tab says it sends to "${NEW}"`, await sub());
+    check(!!(await until(async () => ((await sub()).startsWith(`Sends to "${NEW}".`) ? true : null), 12000)), `${NAME}: the history tab says it sends to "${NEW}"`, await sub());
     check(!!(await until(async () => ((await options()).some((o) => o.startsWith(NEW)) ? true : null), 12000)), `${NAME}: and the open form's list names it "${NEW}"`, await options());
     const kept = await until(() => { const a = store.task(task.id), b = store.task(MODEL); return a && b && a.target.title === NEW && b.target.title === NEW ? [a, b] : null; }, 15000);
     check(!!kept && kept[0].revision === task.revision && kept[1].revision === 1 && kept[1].approval.state === 'pending',

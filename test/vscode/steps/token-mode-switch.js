@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 module.exports = {
@@ -29,17 +29,17 @@ module.exports = {
       page.locator('.quick-input-widget'));
     await pick('Interface features');
     check(!!await until(async () => (await userValue('agentTower.tokenMode')) === 'interface', 5000, 200), 'picking Interface features sets the mode');
-    check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'Interface'; }, 5000, 200), 'and the entry says Interface', await entry('tokenMode'));
+    check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'Token mode: Interface'; }, 5000, 200), 'and the entry says Interface', await entry('tokenMode'));
     check(!!await tipIs(tipFor('Interface features', [], [...ALL_FEATURES, ...PLUGIN_NOTES, 'skill search'])), 'and its hover says it adds nothing and lists every feature under Left out', await tip());
     await unhover();
     await clearToasts();
     await viaUi('agentTower.chooseTokenMode', () => entryLoc('tokenMode').click());
     await pickRows();
     await pick('Essential features');
-    check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'Essential'; }, 5000, 200), 'choosing Essential features the same way shows Essential', await entry('tokenMode'));
+    check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'Token mode: Essential'; }, 5000, 200), 'choosing Essential features the same way shows Essential', await entry('tokenMode'));
     check(!!await tipIs(tipFor('Essential features', [...ALL_FEATURES.slice(0, 2), ...PLUGIN_NOTES, SEARCH_AUTO], ALL_FEATURES.slice(2))), 'with the work plan, the time-zone note, the plugin\'s notes and skill search only', await tip());
     await unhover();
     await setting('agentTower.tokenMode', 'all');
-    check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'All'; }, 5000, 200), 'and the entry follows the setting changed by hand back to All', await entry('tokenMode'));
+    check(!!await until(async () => { const e = await entry('tokenMode'); return e && e.text === 'Token mode: All'; }, 5000, 200), 'and the entry follows the setting changed by hand back to All', await entry('tokenMode'));
   })(); },
 };

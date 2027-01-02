@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -44,7 +44,7 @@ async function run(t) {
     const cwd = await w.call('return ((vscode.workspace.workspaceFolders || [])[0] || { uri: { fsPath: "" } }).uri.fsPath;');
     const c = await k.conversation();
     if (!c) return;
-    /* The conversation runs every tool without asking: Save Anyway in the dialog that says so. */
+    /* The conversation runs every tool without asking: Create Anyway in the dialog that says so. */
     await k.exec('agentTower.newScheduledTask');
     const form = await k.form('New Scheduled Task');
     if (!check(!!form, `${NAME}: New Scheduled Task opens its form`, await k.tabs())) return;
@@ -115,6 +115,14 @@ async function run(t) {
     const text = page ? await until(async () => { const r = await page.evaluate(readOpened, label).catch(() => null); return r && r.open ? r : null; }, 10000) : null;
     check(!!text && text.text.includes('Its command ran 2 times before this message could be sent, newest first:') && (text.text.match(/: failed: exit code 3/g) || []).length === 2,
       `${NAME}: it names the two runs, newest first`, text);
+    /* Opened, the message is whole in its well: no height cap and no scroll of its own, which would keep the wheel. */
+    const well = page ? await page.evaluate((l) => {
+      const h = [...document.querySelectorAll('#log .line-head')].filter((x) => ((x.querySelector('.line-label') || {}).textContent || '').trim() === l).pop();
+      const b = h && h.parentElement.querySelector('.user-box');
+      return b ? { scroll: b.scrollHeight, client: b.clientHeight, overflow: getComputedStyle(b).overflowY, max: getComputedStyle(b).maxHeight } : null;
+    }, label).catch(() => null) : null;
+    check(!!well && well.scroll <= well.client + 1 && !/auto|scroll/.test(well.overflow) && well.max === 'none',
+      `${NAME}: opened, the message shows whole under its line, with no scroll of its own`, well);
     await shot('scheduled-command-wake-held-02-merged', { on: w.page, features: FEATURES, part: EDITOR,
       expect: `The OpenCode chat tab: the request answered and the reply "held", then a message folded to a line "${label}" opened: "${NOTE}", "Its command ran 2 times before this message could `
         + 'be sent, newest first:", two lines each "- <a time>: failed: exit code 3, after <n> s. Full output …", the command in a code block, the folder, and "deploy broke" in a code block; '

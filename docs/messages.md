@@ -2,9 +2,11 @@
 
 Your conversations on this machine can message each other whether they run Claude Code, Codex, Antigravity or OpenCode. Agent Tower adds a first line naming the sender, and the receiving conversation gets the message as input from the VS Code window that shows it.
 
+Your agent can send a message on its own, for example to tell a waiting conversation that the work it waits for is done, or to ask another conversation for something. You can also ask it to tell another conversation that the tests now pass. Agent Tower has no menu item or input box for sending these messages yourself. The `messages` skill in Agent Tower's [work plan](work-plan.md) plugin tells the agent how to send them. When the agent asks which conversations it can message, it gets the list described in [Who can be messaged](#who-can-be-messaged). On the chat page, the list appears as output in the row of the tool call that asked for it; Agent Tower has no separate menu, panel or view for the list.
+
 ## How a message arrives
 
-An idle conversation starts a new turn with the message. Codex adds the message to a turn already in progress. OpenCode keeps it for the next turn.
+An idle conversation starts a new turn with the message. Codex and Antigravity add the message to a turn already in progress. OpenCode keeps it for the next turn.
 
 Claude Code uses the message in the running turn only while it waits for a tool. If it arrives while the model is writing, Claude Code keeps the message until the turn ends, then starts the next turn with it.
 
@@ -13,6 +15,8 @@ Tool permissions don't change how a conversation receives a message. Claude Code
 ![A conversation's page with a message from another conversation, its first line naming the sender](../images/shots/messages.png)
 
 The first line reads `Message from "<title>" (<key>), not from the user:`. The message text starts on the next line. The sender's `<key>` is `<source id>:<session id>`, where the source id is `claude-code`, `codex`, `antigravity` or `opencode`.
+
+On the chat page, a message from another conversation looks like a member's message in a group chat. Before the message, a circle coloured for the sender shows the first letter of the sender's title. Above the text, you see the title and the time the message arrived. Click the title to open the sender's conversation. The page leaves out the first line, `Message from "<title>" (<key>), not from the user:`, but your agent still gets it. When one Claude Code session messages another with its own `SendMessage` tool rather than through Agent Tower, the message looks the same. The title is the name Claude Code gives the sending session, with `@` before it. Point to the title to see `Sent from another Claude Code session with SendMessage`.
 
 Only the whole first line marks a message as coming from another conversation. A message you type that starts with `Message from` is still yours.
 
@@ -52,7 +56,7 @@ If it finds no such call within 10 seconds, Agent Tower refuses the message with
 
 Agent Tower reads `crossSessionInbound` only for Claude Code conversations. You can set it to one of three values:
 
-- `"hold"`: Turn away each message and tell the sender why. See [When a conversation can't receive a message](#when-a-conversation-cant-receive-a-message).
+- `"hold"`: Turn away each message and tell the sender why. See [When a conversation can't receive a message](#when-a-conversation-cant-receive-a-message). When one Claude Code session sends another a message with `SendMessage`, the receiving session holds it on the **Held message from another session** card ([Claude Code](claude.md#claude-codes-dialogs-cards-and-commands)) for you to deliver or drop. Agent Tower can't put its messages on that card.
 - `"refuse"`: Turn away each message and tell the sender `its user set Claude Code's "crossSessionInbound" to "refuse", so it takes no messages from other conversations`.
 - `"accept"`: Send messages straight into the conversation.
 

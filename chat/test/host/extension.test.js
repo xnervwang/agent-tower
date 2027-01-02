@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -67,6 +67,8 @@ test('activate registers, and starts nothing', async () => {
     assert.ok(/activeCustomEditorId == 'agentTower.chat\.chat'/.test(k.when) || /^isWorkspaceTrusted && (?:editorTextFocus && )?!agentTower\.chat\.otherChatLast\b/.test(k.when)
       || /^isWorkspaceTrusted && \(focusedView == 'agentTower\.chat\.sidebar' \|\| focusedView == 'agentTower\.chat\.sidebarSecondary'\)( && config\.agentTower\.chat\.enableNewConversationShortcut)?( && !agentTower\.chat\.sidebarCodex)?$/.test(k.when)
       || /^isWorkspaceTrusted && agentTower\.chat\.sideBarActive && agentTower\.chat\.sidebarAhead && !editorFocus && !panelFocus && config\.agentTower\.chat\.enableNewConversationShortcut && !agentTower\.chat\.sidebarCodex$/.test(k.when)
+      /* Ctrl+N in the chat view while it shows a Codex conversation: a new Codex one there, as Codex's own key does. */
+      || (k.command === 'agentTower.chat.newCodexConversationInSidebar' && k.when === 'isWorkspaceTrusted && agentTower.chat.sideBarActive && agentTower.chat.sidebarAhead && agentTower.chat.sidebarCodex && !editorFocus && !panelFocus')
       /* Toggle Focus View and Go to Next and Previous Prompt in the chat view: VS Code names no focused view while the
          view's page has the keyboard, so the key also works while the view shows in front of the chat tabs and neither
          an editor nor the panel area has the focus. */

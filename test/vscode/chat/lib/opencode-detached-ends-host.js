@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -96,7 +96,7 @@ async function run(t) {
     check(!!n && shown.notices.length === 1 && n.tower && n.name === CARD_NAME && n.raw.includes(path.basename(own)),
       'opened again, its page shows the one notice, as Agent Tower\'s, naming the script, and the reply to it', shown);
     await shot('opencode-detached-ends-host-00-told', { features: ['opencode-detached-ends'], part: oc.EDITOR,
-      expect: 'An OpenCode chat tab opened again: after the reply "It is running.", a folded line from Agent Tower saying a command this conversation left running detached is no longer running, then the reply "Noted.". No error is shown.' });
+      expect: 'An OpenCode chat tab opened again: after the reply "It is running.", a folded line from Agent Tower that reads "No longer running:" followed by the command the script runs, then the reply "Noted.". No error is shown.' });
     await sleep(20000);
     const after = f ? await f.evaluate(read).catch(() => null) : null;
     check(!!after && after.notices.length === 1, 'and no second notice comes, from the window or the host', after);

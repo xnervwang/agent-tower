@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -83,9 +83,9 @@ async function run(t) {
     await c.send(ASK);
     const left = await until(async () => {
       const m = await read();
-      return m.status === 'idle' && m.log.includes(MAP.closing) && /\b1 task\b/.test(m.pill || '') && /\b1 bg\b/.test(m.pill || '') ? m : null;
+      return m.status === 'idle' && m.log.includes(MAP.closing) && /\b1 task\b/.test(m.pill || '') && /\b1 claude --bg\b/.test(m.pill || '') ? m : null;
     }, 60000, 300);
-    check(!!left, 'the turn ends with a command in the background and a claude --bg session working, and the pill under the box says "1 task · 1 bg"',
+    check(!!left, 'the turn ends with a command in the background and a claude --bg session working, and the pill under the box says "1 task · 1 claude --bg"',
       { page: left || await read(), received: c.received() });
     if (!left) return;
 

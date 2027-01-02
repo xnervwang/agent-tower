@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -136,6 +136,24 @@ test('a PDF or a text file dropped from the system is a card of its name, as on 
   assert.deepEqual(m.documents, [{ kind: 'text', name: 'report.txt', mediaType: 'text/plain', data: 'aGVsbG8K' }]);
   assert.equal(m.images.length, 1);
   assert.deepEqual(docs(), [], 'and they leave the box with the message');
+});
+
+test('a card\'s name is written as a conversation\'s page writes it, in two parts that keep its extension, and whole on Codex\'s home page', async () => {
+  const parts = (p) => p.doc.querySelectorAll('#homeImages .att-name').map((n) => [n.textContent, n.children.map((c) => [c.className, c.textContent, c.getAttribute('aria-hidden')])]);
+  const p = page();
+  p.drop([file('quarterly-report.txt', 'text/plain', 6, 'aGVsbG8K'), file('screenshot-2.png'), file('image.png')]);
+  await flush();
+  await flush();
+  assert.deepEqual(parts(p), [
+    ['screenshot-2.png', [['att-name-said', '', null], ['att-name-start', 'screenshot-', 'true'], ['att-name-end', '2.png', 'true']]],
+    ['Image 2', []],
+    ['quarterly-report.txt', [['att-name-said', '', null], ['att-name-start', 'quarterly-report.', 'true'], ['att-name-end', 'txt', 'true']]],
+  ]);
+  assert.equal(p.doc.querySelector('#homeImages .att-name-said').getAttribute('data-whole-name'), 'screenshot-2.png', 'a screen reader is told the whole name');
+  const cx = page({ codex: true });
+  cx.say({ type: 'homePicked', items: [], images: [{ name: 'screenshot-2.png', dataUrl: `data:image/png;base64,${PNG}` }] });
+  await flush();
+  assert.deepEqual(parts(cx), [['screenshot-2.png', []]]);
 });
 
 test('files dragged from the Explorer come back from the host as @ references whose words go into the box, and go with the message while it names them', async () => {
