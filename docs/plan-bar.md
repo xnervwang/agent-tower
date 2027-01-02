@@ -80,7 +80,7 @@ Click the label to open the **Supervisor** panel, where you choose the conversat
 
 As the bar gets narrower, the supervisor label is the first part to shrink. It drops `Supervisor:` to show just the lead's title, or shortens the counts to `Lead 2 · Obs 1` and then `L2 · O1`. Next it cuts the text down to about four letters or two Chinese characters, followed by an ellipsis.
 
-The label then hides `not open`, which you can still see when you hover over it. After that, only the compass remains until there's too little room for it and the label disappears. If the bar still runs out of room after that, `Work plan` goes too, leaving only the list icon at the start.
+The label then hides `not open`, which you can still see when you hover over it. After that, only the compass remains until there's too little room for it and the label disappears. If the bar still runs out of room, `Work plan` goes too, leaving the list icon at the start.
 
 Below 400 pixels wide, the bar hides `Work plan`, the arrow and the words `All rows done`, but keeps the green check. The `to decide` capsule shows only its question mark and number, and the supervisor label starts in its short form.
 

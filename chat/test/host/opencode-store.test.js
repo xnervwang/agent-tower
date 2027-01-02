@@ -176,6 +176,29 @@ test('/mcp lists the configured servers with their files and no state, and Add s
   assert.deepEqual({ name: add.name, global: add.global, command: add.command, environment: add.environment }, { name: 'srv', global: false, command: ['node', 'my server.js', '--flag'], environment: { TOKEN: 'abc' } });
   assert.match(notes[0], /Added the MCP server srv to \/work\/proj\/opencode\.json/);
   assert.ok(shown.picks.at(-1).items.some((i) => i.label === 'srv'), 'the list read again shows it');
+  assert.equal(shown.picks[0].title, 'MCP servers for /work/proj', 'titled with the folder, as /skills and /instructions are');
+});
+
+test('a note of something done or of nothing there has a level of its own; a failure\'s note keeps none', async () => {
+  const said = [];
+  const note = (text, level) => said.push([text, level]);
+  let rules = [{ id: 'psv_1', action: 'shell', resource: 'echo *', created: 0 }];
+  const removing = createOpenCodeStore({ vscode: fakeVscode({ picks: [(items) => ({ item: items[0], button: items[0].buttons[0] })], modals: ['Remove'] }).vscode, twoHere: () => true, note,
+    backend: backendOf({ permissions: () => ({ project: { id: 'p1', directory: '/w/p' }, rules: rules.slice() }), removePermission: (a) => { rules = rules.filter((r) => r.id !== a.id); return true; } }) });
+  await removing.run('permissions');
+  assert.deepEqual(said.splice(0), [['Removed the permission rule "shell: echo *". OpenCode asks again before doing that.', 'success'],
+    ['OpenCode has no permission rules saved with Allow in this project for the project at /w/p.', 'info']]);
+  const servers = [];
+  const { vscode } = fakeVscode({ picks: [named('$(add) Add server…'), () => null], quick: [named('This folder'), named('Local')], inputs: ['srv', 'node s.js', ''] });
+  await createOpenCodeStore({ vscode, twoHere: () => true, note, cwd: () => '/w/p',
+    backend: backendOf({ mcpServers: () => ({ servers: servers.slice(), project: '/w/p/opencode.json', global: '' }), addMcpServer: (a) => { servers.push({ name: a.name, type: 'local', command: a.command, disabled: false, file: '/w/p/opencode.json' }); return { file: '/w/p/opencode.json' }; } }) }).run('mcp');
+  assert.deepEqual(said.splice(0), [['Added the MCP server srv to /w/p/opencode.json.', 'success']]);
+  await createOpenCodeStore({ vscode: fakeVscode().vscode, twoHere: () => true, note, backend: backendOf({ skills: { started: true, skills: [] } }) }).run('skills');
+  assert.deepEqual(said.splice(0), [['OpenCode lists no skills for this folder.', 'info']]);
+  const failed = [];
+  await createOpenCodeStore({ vscode: fakeVscode().vscode, twoHere: () => true, note, fail: (what) => failed.push(what),
+    backend: backendOf({ skills: () => { throw new Error('no server'); } }) }).run('skills');
+  assert.deepEqual([failed, said], [['OpenCode\'s skills could not be read'], []], 'a failure goes to fail(), not to a note');
 });
 
 test('/skills lists them by where they come from and opens the SKILL.md picked', async () => {
@@ -202,7 +225,7 @@ test('/instructions: the folder\'s CLAUDE.md when OpenCode reads it in place of 
   const items = shown.picks[0].items;
   assert.deepEqual(items.map((i) => i.label), ['Project', 'CLAUDE.md', 'Global', 'AGENTS.md']);
   assert.match(items[1].description, /reads it here, as this folder has no AGENTS\.md/);
-  assert.match(items[3].description, /none yet/);
+  assert.equal(items[3].description, 'Every folder; none yet, so it opens as a new file', 'says what picking a file that is not there does');
   assert.deepEqual(shown.opened.map((u) => [u.scheme, u.fsPath]), [['file', claude]]);
   await store.run('instructions');
   assert.deepEqual(shown.opened.at(-1), { ...shown.opened.at(-1), scheme: 'untitled', fsPath: globalFile });

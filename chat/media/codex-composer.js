@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -709,6 +709,13 @@
 
   /* What /approve's list says above the denied actions, in Codex's words. */
   const APPROVE_WORDS = 'Select an auto-review denial to approve one retry. The retry will still go through auto-review.';
+  /* What a row of it says under an action automatic review gave no reason for, in Codex's words. */
+  const NO_RATIONALE = 'Auto-review did not include a rationale';
+  /* The start of the id of each row of /approve's list, the row's place in it after it. */
+  const APPROVE_ROW_ID = 'cx-approve-row-';
+  /* The hover of denied action `it`'s row, which cuts the action and its reason to a line each: the whole action over
+     the whole reason, as the page's other words cut to a line have theirs whole in their hover. */
+  const approveTip = (it) => `${(it && it.action) || 'Action'}\n${(it && it.rationale) || NO_RATIONALE}`;
 
   /* The banner of Codex's Windows sandbox setup, in the words of Codex's page (its codex.windowsSandboxBanner ones). */
   const WIN_SANDBOX_WORDS = Object.freeze({
@@ -793,6 +800,34 @@
     /* /approve's list while it is open, and the rows it was last drawn with. */
     let approveMenu = null;
     let approveRows = [];
+    /* The keyboard stays in the message box as Up and Down move the light through /approve's list, so the box names the
+       lit row to a screen reader (aria-activedescendant, with the list as aria-controls), which then reads the row
+       whole, though the row cuts its words to a line. The names go once no row of the list is left under that id (the
+       list closed or another drawn in its place, chat.js's #menu or `deps.list`), and only names of this list's: another
+       list over the box names its own rows. */
+    const listEl = deps.list || (typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('menu') : null);
+    let listWatch = null;
+    const litId = () => (deps.input && typeof deps.input.getAttribute === 'function' ? String(deps.input.getAttribute('aria-activedescendant') || '') : '');
+    function forgetLit() {
+      const input = deps.input;
+      if (listWatch) { listWatch.disconnect(); listWatch = null; }
+      if (!litId().startsWith(APPROVE_ROW_ID)) return;
+      input.removeAttribute('aria-activedescendant');
+      if (input.getAttribute('aria-controls') === 'menu') input.removeAttribute('aria-controls');
+    }
+    function nameLit(row) {
+      const input = deps.input;
+      if (!row || !input || typeof input.setAttribute !== 'function') { forgetLit(); return; }
+      if (input.getAttribute('aria-controls') !== 'menu') input.setAttribute('aria-controls', 'menu');
+      if (litId() !== row.id) input.setAttribute('aria-activedescendant', row.id);
+      if (listWatch || !listEl || typeof MutationObserver !== 'function') return;
+      listWatch = new MutationObserver(() => {
+        const id = litId();
+        if (!id.startsWith(APPROVE_ROW_ID)) { forgetLit(); return; }
+        if (listEl.hidden || !listEl.querySelector(`[id="${id}"]`)) forgetLit();
+      });
+      listWatch.observe(listEl, { childList: true, attributes: true, attributeFilter: ['hidden'] });
+    }
 
     const askSkills = () => {
       if (skillsAsked && skillsAsked === skillsSeq) return;
@@ -843,19 +878,26 @@
       const out = [];
       if (menu.kind === 'approve') {
         out.push(el('div', 'cx-menu-note', APPROVE_WORDS));
+        let lit = null;
         menu.items.forEach((it, i) => {
           const busy = !!menu.recording;
           const row = el('div', `menu-item approve${i === menu.index ? ' active' : ''}${busy ? ' disabled' : ''}`);
           row.dataset.index = String(i);
+          row.id = `${APPROVE_ROW_ID}${i}`;
           row.setAttribute('role', 'option');
+          row.setAttribute('aria-selected', i === menu.index ? 'true' : 'false');
           if (busy) row.setAttribute('aria-disabled', 'true');
+          row.title = approveTip(it);
           row.append(el('span', 'menu-name', it.action || 'Action'),
-            el('span', 'menu-desc', menu.recording === it.reviewId ? 'Recording approval…' : it.rationale || 'Auto-review did not include a rationale'));
+            el('span', 'menu-desc', menu.recording === it.reviewId ? 'Recording approval…' : it.rationale || NO_RATIONALE));
+          if (i === menu.index) lit = row;
           out.push(row);
         });
         approveRows = out;
+        nameLit(lit);
         return out;
       }
+      forgetLit();
       if (menu.kind === 'persistent') {
         menu.items.forEach((it, i) => {
           const row = el('div', `menu-item plus${i === menu.index ? ' active' : ''}`);

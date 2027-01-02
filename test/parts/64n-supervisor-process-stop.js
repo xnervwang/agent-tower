@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -92,9 +92,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const row = m.groups.flatMap((g) => g.rows).find((x) => x.key === 'codex:A1');
     eq([row.processes, row.old && row.old.pid], [2, OLD], 'a conversation two processes run has its old process picked out');
     const html = view.body(m);
-    eq([/<button class="stop-old" data-stop-old="codex:A1" title="Stops pid \d+, started [^"]+, in VS Code">Stop the old process<\/button>/.test(html),
+    eq([/<button class="stop-old" data-stop-old="codex:A1" title="Stops pid \d+, started [^"]+, in VS Code; the conversation itself does not stop">Stop the old process<\/button>/.test(html),
       /data-stop-old/.test(view.body(view.model(svc, front, { windows, canStop: false })))], [true, false],
-    'the row has Stop the old process while a chat page can stop one, and not otherwise');
+    'the row has Stop the old process while a chat page can stop one, and not otherwise; its hover says which process it stops and that the conversation itself does not stop');
     const stops = [];
     const sub = ps.offer(async (id, p) => { stops.push([id, p.pid]); return true; });
     const said = [];

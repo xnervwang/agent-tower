@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -260,8 +260,9 @@ function host({ folder = '', title = 'Fix the sum', warning, saved = null, whole
   vscode.window.showSaveDialog = async (o) => { rec.saveAsked.push(o); return saved ? vscode.Uri.file(saved) : undefined; };
   const posted = [];
   const notes = [];
-  const x = H.createSessionExport({ vscode, post: (m) => posted.push(m), folder: () => folder, title: () => title, wholeItems, note: (t) => notes.push(t), log: () => {} });
-  return { vscode, rec, x, posted, notes, of: (type) => posted.filter((m) => m.type === type) };
+  const levels = [];
+  const x = H.createSessionExport({ vscode, post: (m) => posted.push(m), folder: () => folder, title: () => title, wholeItems, note: (t, level) => { notes.push(t); levels.push(level); }, log: () => {} });
+  return { vscode, rec, x, posted, notes, levels, of: (type) => posted.filter((m) => m.type === type) };
 }
 const settle = () => new Promise((r) => setTimeout(r, 0)).then(() => new Promise((r) => setImmediate(r)));
 async function until(fn) { for (let i = 0; i < 1000 && !fn(); i++) await settle(); }
@@ -311,6 +312,7 @@ test('Save to file asks where, starting in the conversation\'s folder with its t
     assert.equal(fs.readFileSync(target, 'utf8'), '# Fix\n');
     assert.deepEqual(t.of('sessionExportDone').pop(), { type: 'sessionExportDone', seq: 7, op: 'save', ok: true });
     assert.deepEqual(t.notes, [`Saved this conversation to ${target}.`]);
+    assert.deepEqual(t.levels, ['success'], 'a note of something done, not in the colour of one that could not be done');
     const none = host({ folder: dir, saved: null });
     none.x.onMessage({ type: 'sessionExportSave', seq: 8, text: 'x', typed: false });
     await until(() => none.of('sessionExportDone').length);

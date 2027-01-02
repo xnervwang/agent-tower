@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -163,8 +163,8 @@ async function steps(t, reloaded) {
         `${tag}: another conversation's message is the line "Message from ${LINES.peerName}: …", about as tall as a line of the reply (${r ? r.lineHeight : '?'}px), in the column, with no box`, peer || all);
       check(!!r && r.sys.some((x) => x.tower && /Agent Tower/.test(x.label) && /"Release notes" finished its turn/.test(x.label)) && !r.peers.some((p) => /Agent Tower/.test(p)) && !all.some((x) => /Agent Tower/.test(x.label)),
         `${tag}: the supervisor's notice passed on by that conversation shows as Agent Tower's notice, '"Release notes" finished its turn', not as a message from "Agent Tower"`, r && { sys: r.sys, peers: r.peers });
-      check(!!r && r.sys.some((x) => x.text.includes(`${LINES.eventSource}: ${LINES.event}`)) && !r.sys.some((x) => /<channel/.test(x.text)),
-        `${tag}: the event from outside the conversation is a line with its source and words, without its <channel> tags`, r && r.sys);
+      check(!!r && r.sys.some((x) => x.label.includes(`Message from channel @${LINES.eventSource}: `) && x.text.includes(LINES.event)) && !r.sys.some((x) => /<channel/.test(x.text)),
+        `${tag}: the channel's message is a line "Message from channel @${LINES.eventSource}" with its words, as the Claude Code panel names it, without its <channel> tags`, r && r.sys);
       if (tag === 'dark') {
         await shot('claude-wake-line-01-folded-dark', { features: ['claude-line-messages'], part: common.EDITOR,
           expect: 'A Claude Code page in a dark theme drawn from its transcript: a box with a thin grey edge and no blue bar, headed by a small clock, a time and "Loop woke up", holding the first lines of a long prompt "Check the nightly build…" that fade out with "Show more" at the right; a second such box holding all of "Look at the deploy again."; a third headed "Scheduled task started" holding "Post the count of passing tests."; a small grey line "Message from Build helper: The build of the upload client is green again on main." with no box; Agent Tower\'s notice with its mark, "Agent Tower" and the line \'"Release notes" finished its turn\'; a centred small line "Event from outside the conversation: ci: …"; under each a reply. Not: a badge "Scheduled wake-up", a folded line "Scheduled wake-up: …", a sender\'s round mark, "<channel", or a copy of a scheduled prompt pinned over the top of the log.' });

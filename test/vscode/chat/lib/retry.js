@@ -169,9 +169,10 @@ async function run(t) {
       part: '#workbench\\.parts\\.editor', settle: 0 });
   }
 
-  /* The program quits while a turn runs: no notice in the log but a red box over it, OpenCode stopped unexpectedly.,
+  /* The program quits while a turn runs: no error row in the log but a red box over it, OpenCode stopped unexpectedly.,
      Send a message to continue this session., Details · SIGKILL that opens to what the engine said, Show logs and ×; the
-     reply it cut short has no figures. The next message takes the box away; × closes it too. */
+     reply it cut short has no figures and ends in a grey line saying it was cut off. The next message takes the box away
+     and leaves the line; × closes the box too. */
   const box = () => chat.evaluate(() => {
     const b = document.getElementById('exitBox');
     if (!b || b.hidden) return null;
@@ -198,18 +199,38 @@ async function run(t) {
   check(notices === before, 'and no error in the log', { before, notices });
   check(!(await figuresShown()) && !(await chat.evaluate(() => { const r = [...document.querySelectorAll('#log .msg.reply')].pop(); return !!r && !!r.querySelector('.figures'); })),
     'the reply it cut short has no figures');
+  /* The reply it cut short ends in a grey line saying so, the log's next row after it: whole, under the reply's words
+     and not over them, in the quiet colour of an information notice. */
+  const CUT = 'The reply was cut off because OpenCode stopped unexpectedly.';
+  const cutLine = () => chat.evaluate((words) => {
+    const rows = [...document.querySelectorAll('#log > *')].filter((e) => e.offsetParent !== null);
+    const line = rows.filter((e) => e.matches('.notice') && e.textContent.trim() === words).pop();
+    if (!line) return null;
+    const replies = [...document.querySelectorAll('#log .msg.reply')].filter((m) => /Lighthouses/.test(m.textContent));
+    const reply = replies.pop();
+    const lb = line.getBoundingClientRect(), rb = reply ? reply.getBoundingClientRect() : null, log = document.getElementById('log').getBoundingClientRect();
+    const after = !!reply && !!(reply.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const between = reply ? rows.filter((e) => (reply.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) && (e.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING)) : [];
+    return { info: line.classList.contains('level-info'), error: line.classList.contains('level-error'), after, next: between.every((e) => e.matches('.figures-row')),
+      under: !!rb && lb.top >= rb.bottom - 1, whole: line.scrollWidth <= line.clientWidth + 1 && lb.right <= log.right + 0.5,
+      grey: getComputedStyle(line).color !== getComputedStyle(reply).color };
+  }, CUT);
+  const cut = await until(cutLine, 5000, 100);
+  check(!!cut && cut.info && !cut.error && cut.after && cut.next && cut.under && cut.whole && cut.grey,
+    `the reply it cut short ends in a grey line, "${CUT}", right after it, whole and under its words, not an error row`, cut);
   if (quit) {
     await chat.click('#exitBox .exit-fold');
     const open = await until(async () => { const b = await box(); return b && b.detail != null ? b : null; }, 3000, 100);
     check(!!open && open.detail === 'OpenCode exited (SIGKILL)', 'Details opens to what the engine said', open);
     await page.mouse.move(2, 450);
     await shot('r3-exit-box', { features: ['program quit box'],
-      expect: 'Over the log, under the top of the tab, a box with a thin red border on a dark red ground: a red error mark, "OpenCode stopped unexpectedly." and under it "Send a message to continue this session.", then "Details · SIGKILL" with an arrow turned down and, under it, "OpenCode exited (SIGKILL)" in a small monospace well, then an underlined "Show logs"; × at its top right. In the log the reply about lighthouses is cut off, with no line of figures under it and no red error row after it (the red row above belongs to the turn before).',
+      expect: 'Over the log, under the top of the tab, a box with a thin red border on a dark red ground: a red error mark, "OpenCode stopped unexpectedly." and under it "Send a message to continue this session.", then "Details · SIGKILL" with an arrow turned down and, under it, "OpenCode exited (SIGKILL)" in a small monospace well, then an underlined "Show logs"; × at its top right. In the log the reply about lighthouses is cut off, with no line of figures under it and no red error row after it (the red row above belongs to the turn before); right under it a grey italic line, "The reply was cut off because OpenCode stopped unexpectedly.", whole and clear of the reply.',
       part: '#workbench\\.parts\\.editor', settle: 0 });
   }
   await send('Say: back again');
   const gone = await until(async () => ((await box()) ? null : true), 10000, 100);
   check(!!gone, 'the next message takes the box away');
+  check(!!(await cutLine()), 'and the grey line under the reply it cut short stays', await cutLine());
   await send('Write a little, then quit.');
   const again = await until(async () => ((await box()) && (await chat.evaluate(() => document.body.dataset.status === 'idle')) ? true : null), 20000, 100);
   if (check(!!again, 'the box comes back the next time the program quits')) {

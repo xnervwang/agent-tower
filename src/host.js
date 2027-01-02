@@ -739,6 +739,14 @@ function start(context, log, opts = {}) {
       if (!id || !ids.length || closing || !views || !views.sessionList || typeof views.sessionList.unreadFor !== 'function') return Object.freeze([]);
       try { return Object.freeze(views.sessionList.unreadFor(id, ids).slice()); } catch (e) { say(`unread of subagents: ${(e && e.message) || e}`); return Object.freeze([]); }
     },
+    /* For Agent Tower's own chat pages too: how many processes have the conversation open at once, as its row in this
+       window's session list says (its red "N processes"), a row the list hides included: 2 or more, else 0, and 0
+       without the views; never throws. sessionHistory.onDidChange fires when it may differ. */
+    processesOf(sourceId, sessionId) {
+      const id = typeof sourceId === 'string' ? local(sourceId.trim()) : '';
+      if (!id || typeof sessionId !== 'string' || !sessionId || closing || !views || !views.sessionList || typeof views.sessionList.processesFor !== 'function') return 0;
+      try { return views.sessionList.processesFor(id, sessionId); } catch (e) { say(`processes of a conversation: ${(e && e.message) || e}`); return 0; }
+    },
     /* For Agent Tower's own chat pages too: Add to Group from a chat page's menu, the group picked from this window's
        session list's groups, or a new one named then (session-list.js addToGroupFrom). Resolves to 'done', 'cancelled',
        'archived', 'refused', 'full', 'gone' or 'failed'; never rejects. */

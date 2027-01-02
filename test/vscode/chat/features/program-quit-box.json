@@ -1,6 +1,6 @@
 {
   "id": "program-quit-box",
-  "what": "A turn whose program quit: a red box over the log, the agent stopped unexpectedly and a message continues the session, Details with the signal that opens to what the engine said, Show logs and ×, gone with the next message; the reply it cut short has no figures",
+  "what": "A turn whose program quit: a red box over the log, the agent stopped unexpectedly and a message continues the session, Details with the signal that opens to what the engine said, Show logs and ×, gone with the next message; the reply it cut short has no figures and ends in a grey line saying it was cut off because the agent stopped unexpectedly, which stays after the next message",
   "steps": [
     "retry"
   ],

@@ -43,9 +43,10 @@ test('a program that quit while a turn ran is said without a label too', () => {
   assert.ok(!failed({ kind: 'exited', message: EXITED }, 'codex').some((t) => /Model unavailable/.test(t)));
 });
 
-test('a Claude Code or OpenCode program that quit while a turn ran is told of over the log, not in it, until the next message', () => {
+test('a Claude Code or OpenCode program that quit while a turn ran is told of over the log until the next message, and in the log only by a grey line', () => {
   const s = ended({ kind: 'exited', message: 'Claude Code exited on SIGKILL.' });
-  assert.deepEqual(failed({ kind: 'exited', message: 'Claude Code exited on SIGKILL.' }), [], 'no notice in the log');
+  assert.deepEqual(failed({ kind: 'exited', message: 'Claude Code exited on SIGKILL.' }), ['Claude Code stopped unexpectedly before it replied.'],
+    'no error in the log, only the grey line that ends the turn');
   assert.deepEqual(vm.head(s).exited, { at: 2, turn: 't1', by: 'SIGKILL', details: 'Error: Claude Code process terminated by signal SIGKILL.' },
     "Details opens to the Claude Code panel's sentence for that end");
   assert.equal(vm.head(ended({ kind: 'exited', message: 'Claude Code exited with code 1.' })).exited.by, 'exit code 1');

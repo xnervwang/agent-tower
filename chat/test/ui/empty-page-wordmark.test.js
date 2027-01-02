@@ -316,3 +316,18 @@ test("the empty page's words stay where the Claude Code panel's new look puts it
   assert.equal(Math.round(wordmarkTop(799, 35) * 10) / 10, 305.1, 'a page 799px high: 305.05, where the panel\'s is (305.0)');
   assert.equal(wordmarkTop(799, 35, 28), wordmarkTop(799, 35), 'a bar over the log moves it not');
 });
+
+test("a fork's row keeps its \"(fork)\" in sight when the title is cut short, so that a narrow list tells it from the conversation it came from", () => {
+  const { paint, recent, now } = paintRecentIn('Claude Code');
+  paint([{ id: 'f', title: 'Say one word (fork)', agent: 'Claude Code', at: now - 60e3 }, { id: 'o', title: 'Say one word', agent: 'Claude Code', at: now - 60e3 }]);
+  const [fork, own] = rowsOf(recent);
+  const forkTitle = fork.children.find((c) => c.className === 'recent-title forked');
+  assert.ok(forkTitle, "the fork's title is drawn in two parts");
+  assert.deepEqual(forkTitle.children.map((c) => [c.className, c.textContent]), [['recent-base', 'Say one word'], ['recent-fork', ' (fork)']]);
+  assert.equal(forkTitle.title, 'Say one word (fork)', 'its hover has the whole title');
+  assert.equal(partOf(own, 'recent-title').textContent, 'Say one word', 'any other title is one part, as before');
+  /* The words before it are cut with an ellipsis; "(fork)" keeps its size. */
+  const base = declsOf('#recent .recent-title.forked > .recent-base'), tail = declsOf('#recent .recent-title.forked > .recent-fork');
+  assert.deepEqual([declsOf('#recent .recent-title.forked').display, base['min-width'], base.overflow, base['text-overflow'], base['white-space'], tail.flex, tail['white-space']],
+    ['flex', '0', 'hidden', 'ellipsis', 'nowrap', 'none', 'pre']);
+});

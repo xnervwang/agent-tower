@@ -89,7 +89,7 @@ test('run.js guards the steps of lib/ before any of them runs, counting a throw 
   assert.match(body, /await shot\(`99-failure-\$\{at\}`/);
   const lib = RUN.indexOf("stepGuard.guardSteps(path.join(__dirname, 'lib'), guard);");
   assert.ok(lib > at, 'run.js calls guardSteps on lib/ with it');
-  assert.ok(lib < RUN.indexOf("if (step('basics'))"), 'before the first step');
+  assert.ok(lib < RUN.indexOf("if (await step('basics'))"), 'before the first step');
   const own = RUN.indexOf('const stopped = (e) => stepGuard.caught(e, guard);');
-  assert.ok(own > at && own < RUN.indexOf("if (step('basics'))"), 'and gives the steps written out in it the same guard, before the first of them');
+  assert.ok(own > at && own < RUN.indexOf("if (await step('basics'))"), 'and gives the steps written out in it the same guard, before the first of them');
 });

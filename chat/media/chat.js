@@ -2642,14 +2642,18 @@
     return EW ? EW.shown(it.result || '', it.forClaudeParts) : '';
   }
   /* What a call's OUT box shows of its result: endedOut for one that `o` (outcomeOf) says how it ended; on a Claude
-     Code page a failed shell call's output without the parts the program marks as written for the model alone (the
-     engine's `forClaudeParts`), as the panel shows it; else the result as it is. */
+     Code page a failed call's result as the panel reads any failed call's: nothing for one of the program's own
+     sentences for a call that did not end on its own and the user's words alone for a refusal given with words, as
+     for a subagent's call, which has no outcome of its own, and a failed shell call's output without the parts the
+     program marks as written for the model alone (the engine's `forClaudeParts`); else the result as it is. */
   function resultShown(agent, item, o) {
     if (o) return endedOut(agent, item, o);
     const it = item && typeof item === 'object' ? item : {};
     const text = it.result || '';
-    const EW = agent === 'Claude Code' && it.state === 'error' && Array.isArray(it.forClaudeParts) ? endedWorder() : null;
-    return EW ? EW.withoutForClaude(text, it.forClaudeParts) : text;
+    const EW = agent === 'Claude Code' && it.state === 'error' ? endedWorder() : null;
+    if (!EW) return text;
+    if (EW.OWN.has(EW.withoutNote(EW.withoutForClaude(text, it.forClaudeParts))) || EW.reasonOf(text)) return EW.shown(text, it.forClaudeParts);
+    return Array.isArray(it.forClaudeParts) ? EW.withoutForClaude(text, it.forClaudeParts) : text;
   }
   function exitCode(name, text) {
     /* A PowerShell call's output keeps its exit line, which its failed box draws first (claude-failed-out.js). */
@@ -3785,6 +3789,22 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details', help };
   }
 
+  /* The codicon at the left of the banner of a conversation open elsewhere ('readOnly' m, applyReadOnly): the info mark
+     for one that did not open (`error`); for one Agent Tower's background process has whose turn takes what the page
+     sends (`live`, not a sub-agent's), that process's icon, the one the session list's row of a conversation held
+     there ends in (src/page/session-row.js AWAY_ICONS background); the lock for any other, whose box sends nothing. */
+  function heldIconOf(m) {
+    const x = m && typeof m === 'object' ? m : {};
+    if (x.error === true) return 'info';
+    return x.live === true && x.child !== true ? 'server-process' : 'lock';
+  }
+
+  /* The words of the line at the top of a page whose conversation `count` processes have open at once, in the words of
+     its row's hover in the session list (src/process-lines.js); '' for one process or none. */
+  function processesWords(count) {
+    return Number.isInteger(count) && count > 1 ? `This conversation is open in ${count} processes at once, and what is sent to it can reach any of them.` : '';
+  }
+
   /* The hover text of Stop on a claude -p worker's card, by `os`, the system of the extension host that stops it
      (caps.hostOs, its process.platform): on Windows the worker's process is ended with what it started by taskkill once
      its creation time matches the start its session record gives (src/engines/claude/win-stop.js); elsewhere it gets
@@ -3893,6 +3913,7 @@
     gluesLanguage,
     grantPlaces,
     headFold,
+    heldIconOf,
     highlightCode,
     imageFileName,
     imageLink,
@@ -3956,6 +3977,7 @@
     planLanguage,
     planRowTitle,
     pressKeepsFocus,
+    processesWords,
     questionAsking,
     queuedCards,
     queuedPictures,
@@ -4731,6 +4753,11 @@
     WO = null,
     WS = null,
   } = CLK ? CLK.names : {};
+  /* The lines a read of another page of the panel look got, at its row's right, in a Claude Code Read's words
+     (claude-read-lines.js endWords): an OpenCode read's, which view-model.js counts from its result; an Antigravity
+     read's result is not counted, so its row says nothing there. Nothing goes after the file's name, which RL writes
+     from a Claude Code Read's input. */
+  const OCRL = LOOK === 'panel' && AGENT !== 'Claude Code' && window.ClaudeReadLines ? window.ClaudeReadLines : null;
   /* Sketch on every page (media/sketch.js): the editor that its "+", "@" and "/" rows open, offered while the page takes
      images, no request or question waits for its answer and a Codex page is not in goal mode. What is drawn is attached
      as an image pasted is (addImageFile). A Codex page holds the editor's keys as its own dialogs (codex-chrome.js). */
@@ -6446,7 +6473,10 @@
     const s = el('summary');
     s.append(el('span', 'tool-name', e.name), el('span', 'tool-summary', stepShown(e, e.summary || '')), el('span', 'tool-state', TOOL_STATE_WORDS[e.state] || ''));
     d.append(s);
-    if (e.result) d.append(el('pre', null, e.result));
+    /* Its result as the call's own box shows it (resultShown): on a Claude Code page none of the program's sentences
+       for a call the user turned down. */
+    const out = P.resultShown(AGENT, e, null);
+    if (out) d.append(el('pre', null, out));
     d.dataset.step = e.id || '';
     d.open = open.has(d.dataset.step);
     return d;
@@ -11278,8 +11308,8 @@
            failed (CEW.doneWord), drawn as a failed call's. */
         const ranFailed = CEW && !declined ? CEW.doneWord(item) : '';
         if (ranFailed) entry.state.classList.add('ef-word');
-        /* A Read's lines at its row's right (claude-read-lines.js). */
-        entry.readLines = RL ? RL.endWords(item) : '';
+        /* A Read's lines at its row's right (claude-read-lines.js), and those of another panel page's read. */
+        entry.readLines = RL ? RL.endWords(item) : OCRL ? OCRL.endWords(item) : '';
         entry.state.classList.toggle('read-lines', !!entry.readLines);
         /* What a Grep or a Glob found, at its row's right (SCT). */
         entry.countEnd = SCT && !declined ? SCT.endOf(item) : null;
@@ -14407,7 +14437,11 @@
       if (it.waiting === true) meta.append(el('b', 'recent-needs', 'Needs input'));
       const mark = mixed && marks && marks.content ? [...marks.content.children].find((s) => s.getAttribute('data-agent') === it.agent) : null;
       if (mark) b.append(mark.cloneNode(true));
-      const titleSpan = el('span', 'recent-title', title);
+      /* A fork's title ends in " (fork)", as the panel names a fork; that end stays in sight when the row cuts the
+         title short, so that a narrow list tells the fork from the conversation it came from (chat-box.css). */
+      const fork = /^([\s\S]*\S)( \(fork\))$/.exec(title);
+      const titleSpan = el('span', fork ? 'recent-title forked' : 'recent-title', fork ? null : title);
+      if (fork) titleSpan.append(el('span', 'recent-base', fork[1]), el('span', 'recent-fork', fork[2]));
       if (it.title) titleSpan.title = String(it.title);
       b.append(titleSpan, meta);
       const label = (w) => [title, it.agent === AGENT ? '' : it.agent, w].filter(Boolean).join(', ');
@@ -19035,10 +19069,15 @@
   }
 
   /* Codex's page says these in its notifications at the top of the page, where its prompts are, each at a level
-     (`level`, or else the one its words take) as Codex's page draws its toasts (codex-mcp-reauth.js notify). */
+     (`level`, or else the one its words take) as Codex's page draws its toasts (codex-mcp-reauth.js notify). Another
+     page says them in the line over the message box, in the warning colour unless `level` says it tells of something
+     done ('success') or of nothing there ('info') (chat-composer.css #note). */
+  const QUIET_NOTES = ['info', 'success'];
   function showNote(text, level) {
     if (AGENT === 'Codex' && window.CodexMcpReauth) { window.CodexMcpReauth.notify({ el, icon }, text, level); return; }
     noteEl.textContent = text;
+    if (QUIET_NOTES.includes(level)) noteEl.dataset.level = level;
+    else delete noteEl.dataset.level;
     noteEl.hidden = !text;
     clearTimeout(noteTimer);
     if (text) noteTimer = setTimeout(() => { noteEl.hidden = true; }, 8000);
@@ -21581,7 +21620,9 @@
     heldBar.querySelector('.held-text').textContent = typeof m.text === 'string' ? m.text : '';
     const failed = m.error === true;
     heldBar.classList.toggle('held-error', failed);
-    heldBar.firstElementChild.replaceWith(icon(failed ? 'info' : 'lock'));
+    /* Its icon: the lock, or, while the background process has the conversation and its box is in use, that
+       process's icon, as the session list's row held there ends in (P.heldIconOf). */
+    heldBar.firstElementChild.replaceWith(icon(P.heldIconOf(m)));
     const retry = heldBar.querySelector('.held-retry');
     retry.textContent = LOOK === 'codex' || failed ? 'Retry' : 'Try again';
     retry.hidden = m.retry !== true;
@@ -21751,6 +21792,26 @@
     back.title = `Open the conversation that started this sub-agent${p.title ? `: ${p.title}` : ''}`;
     parentBar.querySelector('.parent-title').textContent = p.title || '';
     if (CT) CT.paintParent(parentBar, p);
+  }
+
+  /* 'processes' { count } (src/host/processes-line.js): the conversation is open in `count` processes at once, as
+     its row in the session list counts them. A line over the log says so, with no button, right over the banner of a
+     conversation open elsewhere when that banner is over the log, so that neither moves the other; at 0, once one
+     process has it again, the line goes. */
+  let twiceBar = null;
+  function applyProcesses(count) {
+    const words = P.processesWords(count);
+    if (!words) { if (twiceBar) twiceBar.hidden = true; return; }
+    if (!twiceBar) {
+      twiceBar = el('div', 'twice-bar');
+      twiceBar.id = 'twiceBar';
+      twiceBar.setAttribute('role', 'status');
+      twiceBar.append(icon('warning'), el('span', 'twice-text'));
+    }
+    twiceBar.querySelector('.twice-text').textContent = words;
+    twiceBar.hidden = false;
+    const before = heldBar && heldBar.nextElementSibling === $('middle') ? heldBar : $('middle');
+    if (twiceBar.nextElementSibling !== before) document.body.insertBefore(twiceBar, before);
   }
 
   /* ---------- messages from the extension ---------- */
@@ -22072,6 +22133,8 @@
     } else if (m.type === 'readOnly') {
       applyReadOnly(m);
       opened('held');
+    } else if (m.type === 'processes') {
+      applyProcesses(m.count);
     } else if (m.type === 'historyFailed') {
       applyHistoryFailed(m);
     } else if (m.type === 'parent') {

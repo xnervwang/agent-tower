@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -71,6 +71,14 @@ test('skills: description from the front matter, scope by where the SKILL.md is'
   ], { projectDir: '/w/p', configDir: '/h/.config/opencode', home: '/h', platform: 'linux', read: (f) => files[f] });
   assert.deepEqual(rows.map((r) => [r.name, r.scope, r.description]), [['a', 'project', 'Project one'], ['c', 'global', 'Claude one'], ['g', 'global', 'Global one'],
     ['up', 'other', 'Above'], ['OpenCode', 'builtin', '']]);
+});
+
+test('skills: a built-in one, with no file on disk, takes its description from the text skill.list gives', () => {
+  const rows = S.skillRows([
+    { id: 'opencode', name: 'OpenCode', path: 'skill://opencode/SKILL.md', content: '---\nname: opencode\ndescription: How to set up and use OpenCode\n---\nbody' },
+    { id: 'bare', name: 'bare', path: 'skill://bare/SKILL.md', content: 'No front matter here' },
+  ], { read: () => { throw new Error('a built-in skill has no file to read'); } });
+  assert.deepEqual(rows.map((r) => [r.name, r.description]), [['bare', ''], ['OpenCode', 'How to set up and use OpenCode']]);
 });
 
 test('instructions: AGENTS.md, else the CLAUDE.md OpenCode reads in its place, in the folder, the folders above it and the global one', (t) => {

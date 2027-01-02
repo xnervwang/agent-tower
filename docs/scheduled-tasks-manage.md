@@ -94,19 +94,19 @@ Point at a row or move focus to it to see the buttons that apply: **Run now**, *
 
 To pause every active task, choose **Pause All** at the top of the view. Agent Tower pauses the tasks without asking for confirmation, then shows you how many it paused. Point at **Pause All** to see `Pause every active task. Resume All runs them again.`
 
-**Resume All** is the button just after **Pause All** at the top of the **Scheduled tasks** view. It resumes only the tasks still paused by the last **Pause All** and does not ask for confirmation. It leaves these tasks paused:
+**Resume All** is the button just after **Pause All** at the top of the **Scheduled tasks** view. Without asking for confirmation, it resumes only the tasks still paused from the last **Pause All**. It leaves these tasks paused:
 
 - Tasks you paused with **Pause** on their own rows.
 - Tasks the scheduler paused (see [When a task pauses itself](scheduled-tasks-runs.md#when-a-task-pauses-itself)).
-- Tasks the last **Pause All** found still paused from an earlier **Pause All**.
+- Tasks that were still paused from an earlier use of **Pause All**.
 
-You can also resume a single task that **Pause All** paused. Point at the row or move focus to it, then choose **Resume** to let the task run again. If you then choose **Pause** on that row, **Resume All** leaves the task paused.
+You can also resume any one of the tasks you paused the last time you used **Pause All**. Point at the row or move focus to it, then choose **Resume** to let the task run again.
 
-When **Pause All** pauses a task, Agent Tower records that in the task's saved state. You can still resume the same tasks with **Resume All** after you reload the window or after the background process restarts with a new version of Agent Tower.
+When you choose **Pause All**, Agent Tower marks the saved state of each newly paused task. You can still use **Resume All** for those tasks after you reload the window or the background process restarts with a new version of the extension.
 
-Point at **Resume All** to see how many tasks it can resume. If none are left to resume, the button is greyed out and its hover text is `No task the last Pause All paused is still paused`. When you choose **Resume All**, a message shows how many tasks it resumed.
+Point at **Resume All** to see how many tasks it can resume. If none are left, the greyed-out button shows `No task the last Pause All paused is still paused` when you point at it.
 
-| Action | 1 task to pause or resume | 3 tasks to pause or resume |
+| Action | 1 task | 3 tasks |
 | --- | --- | --- |
 | Choose **Pause All** | `Paused 1 scheduled task. Resume All at the top of the Scheduled tasks view runs it again.` | `Paused 3 scheduled tasks. Resume All at the top of the Scheduled tasks view runs them again.` |
 | Point at **Resume All** | Starts with `Resume the task the last Pause All paused.` | `Resume the 3 tasks the last Pause All paused. Tasks paused on their own rows, or by the scheduler, stay paused.` |
@@ -189,7 +189,7 @@ Each task card shows the task's number, name, state, next run time and last run 
 
 Each card in the list and each task row in the **Scheduled tasks** view offer the same buttons: **Run now**, **Pause** or **Resume**, **Edit** and **Delete**. See [Run, pause, edit and delete](#run-pause-edit-and-delete). Point at a greyed-out button to see why it's unavailable. [**Show All Runs**](#see-all-of-a-tasks-runs) appears only in the **Scheduled tasks** view. To add a task, choose **Schedule a task for this conversation** under the cards. The form opens with the conversation already selected.
 
-The Agent map's pill counts these tasks with the conversation's other scheduled prompts and wake-ups, as in `2 scheduled`, and its dot turns orange when any of them will run.
+The Agent map's pill counts these tasks together with the conversation's scheduled prompts and wake-ups, as in `2 scheduled`. Its dot turns orange when any of them will run.
 
 ### Over the message box
 

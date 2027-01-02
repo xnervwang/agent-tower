@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -93,16 +93,19 @@ module.exports = async ({ eq, tmp, root }) => {
     s = VM.reduce(s, { type: 'turnStart', turnId: 't1', at: 1 }, 1);
     s = VM.reduce(s, { type: 'userMessage', text: 'Hello.', at: 1 }, 1);
     s = VM.reduce(s, { type: 'turnEnd', turnId: 't1', reason: 'error', error, at: 2 }, 2);
-    return { exited: s.exited, notices: s.items.filter((it) => it.kind === 'notice').length };
+    /* `notices`, the rows in the log other than the grey line that ends a turn its program's exit cut short; `cut`, that line's words. */
+    return { exited: s.exited, notices: s.items.filter((it) => it.kind === 'notice' && it.cut !== true).length,
+      cut: s.items.filter((it) => it.kind === 'notice' && it.cut === true).map((it) => it.text) };
   };
 
   {
     const end = await endOf('code-1', 'Error: The settings file could not be read.\n', 1);
     eq([end && end.reason, end && end.error], ['error', { kind: 'exited', message: 'Error: The settings file could not be read.', exitCode: 1, stderr: 'Error: The settings file could not be read.' }],
       'a program that wrote to its error output and ended with exit code 1 ends the turn as exited, with that output and its exit code');
-    const { exited, notices } = exitedOf(end && end.error);
-    eq([exited && exited.failed, exited && exited.output, exited && exited.by, notices], [true, 'Error: The settings file could not be read.', 'exit code 1', 0],
-      'and the page tells of it as an ordinary error in the box over the log, the output open, as the Claude Code panel does, with no row in the log');
+    const { exited, notices, cut } = exitedOf(end && end.error);
+    eq([exited && exited.failed, exited && exited.output, exited && exited.by, notices, cut], [true, 'Error: The settings file could not be read.', 'exit code 1', 0,
+      ['The Claude Code process exited with code 1 before it replied.']],
+    'and the page tells of it as an ordinary error in the box over the log, the output open, as the Claude Code panel does, with no error row in the log, only the grey line that ends the turn');
   }
   {
     const end = await endOf('signal', 'Error: The settings file could not be read.\n', null, 'SIGKILL');
