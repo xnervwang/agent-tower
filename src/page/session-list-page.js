@@ -1746,7 +1746,8 @@ function noteParts(text) {
    * What's contributing to your limits usage? (`v`, the chat page's insightsView) as the chat page draws it under Usage
    * (chat/media/claude-extras.js drawInsights): its heading, that it is approximate, Day and Week with the period's span,
    * the period's advice after its share, and its skills, subagents, plugins and MCP servers after theirs, each with its
-   * kind, the first INSIGHT_SHOWN and Show N more when more than one is over that; or that nothing is over a tenth. A
+   * kind, the first INSIGHT_SHOWN and Show N more when more than one is over that, with Claude Code's small caret after
+   * its words, turned down and up on Show less (session-list-page.css); or that nothing is over a tenth. A
    * period's fix is Open session to fix here, as Claude Code's session list words it: it closes the dialog and opens the
    * Account and usage of the conversation the dialog was opened for (the host keeps that link with the dialog's number,
    * usageSeq: session-list-view.js accountOpen), whose Fix sends it.
@@ -1805,6 +1806,7 @@ function noteParts(text) {
           const more = el('button', 'sl-insight-more', insightAll ? 'Show less' : `Show ${uses.length - INSIGHT_SHOWN} more`);
           more.type = 'button';
           more.setAttribute('aria-expanded', String(insightAll));
+          more.append(icon('chevron', 'sl-icon sl-insight-caret'));
           more.addEventListener('click', () => { insightAll = !insightAll; paint(); const b = body.querySelector('.sl-insight-more'); if (b) b.focus(); });
           list.append(more);
         }

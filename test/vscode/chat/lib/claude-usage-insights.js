@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -10,13 +10,15 @@
  * look draws it: its heading, Approximate · sessions on this machine only, Day picked beside Week with Last 24h · shares
  * overlap; the day's advice, Compact before you step away at 34%, and not the kind of use under a tenth; then the
  * skills, subagents, plugins and MCP servers by their share, each with its kind after its name, a skill named /<name>,
- * the first five and Show 2 more, which shows the other two and says Show less; under the advice the day's fix, Fix this.
+ * the first five and Show 2 more with the panel's small caret after its words pointing down, which shows the other two
+ * and says Show less, its caret pointing up; under the advice the day's fix, Fix this.
  * Week shows the week's advice with its few words and its one skill, and no fix. Each row's share comes before its
  * words, clear of them, and its heading is in sight. Esc closes the dialog. Opened again at Day, Fix this closes it and
  * the conversation gets the fix's two messages in their order, /effort high first, which the program then applies, as
  * the model button says. View details in the session list's Account & usage opens the same dialog over the list with the
- * same part, its fix there Open session to fix, which closes that dialog and opens the conversation's own, with its Fix
- * this. The channel is put back and the session list's section folded again.
+ * same part, its Show 2 more with the same caret turned the same ways, its fix there Open session to fix, which closes
+ * that dialog and opens the conversation's own, with its Fix this. The channel is put back and the session list's
+ * section folded again.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
@@ -86,6 +88,31 @@ function readListInsights() {
     picked: [...part.querySelectorAll('.sl-insights-choice')].map((c) => `${text(c)}:${c.getAttribute('aria-pressed')}`).join(' '),
     fix: fix ? text(fix) : '', fixInside: !!fix && r(fix).left >= b.left - 0.5 && r(fix).right <= b.right + 0.5 && r(fix).width < r(part).width - 20 };
 }
+/* In a page: the button `sel` (Show N more), its words and marks, and for its one mark which way it points, worked out
+   from its turn (the rotate property and any transform) applied to the caret's tip, which points right as drawn; with
+   whether the mark is in sight, after the button's words and inside the button. */
+function readCaret(sel) {
+  const b = document.querySelector(sel);
+  if (!b) return null;
+  const words = (b.textContent || '').replace(/\s+/g, ' ').trim();
+  const marks = [...b.querySelectorAll('svg')];
+  if (marks.length !== 1) return { words, marks: marks.length };
+  const s = getComputedStyle(marks[0]);
+  const deg = s.rotate === 'none' ? 0 : Number((/^(-?[\d.]+)deg$/.exec(s.rotate) || [])[1]);
+  const t = s.transform && s.transform !== 'none' ? new DOMMatrix(s.transform) : new DOMMatrix();
+  const o = t.transformPoint(new DOMPoint(0, 0));
+  const tip = t.transformPoint(new DOMPoint(Math.cos(deg * Math.PI / 180), Math.sin(deg * Math.PI / 180)));
+  const dx = tip.x - o.x;
+  const dy = tip.y - o.y;
+  const points = !Number.isFinite(dx + dy) ? `unread ${s.rotate}` : Math.abs(dy) > Math.abs(dx) ? (dy > 0 ? 'down' : 'up') : (dx > 0 ? 'right' : 'left');
+  const r = marks[0].getBoundingClientRect();
+  const box = b.getBoundingClientRect();
+  const text = [...b.childNodes].find((n) => n.nodeType === 3 && n.data.trim());
+  let end = null;
+  if (text) { const range = document.createRange(); range.selectNodeContents(text); end = range.getBoundingClientRect().right; }
+  return { words, marks: 1, points, seen: r.width >= 4 && r.height >= 4, after: end !== null && r.left >= end - 0.5,
+    inside: r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5 };
+}
 /* In the page: the level the model button names, '' for none. */
 const effortShown = () => ((document.querySelector('#model .model-effort') || {}).textContent || '').trim();
 
@@ -123,14 +150,20 @@ async function run(t) {
       'the list has its heading for a screen reader alone, and % of usage over it', { heading: day.heading, share: day.share });
     check(same(day.uses, DAY_USES) && day.uses.every((u) => !u.cut && u.tip === u.words) && day.more === 'Show 2 more',
       'the skills, subagents, plugins and MCP servers by their share, each after its share with its kind after its name, a skill as /<name>: the first five, then Show 2 more', { uses: day.uses, more: day.more });
+    const shut = await f.evaluate(readCaret, '.cl-cover .cl-insight-more');
+    check(!!shut && shut.words === 'Show 2 more' && shut.marks === 1 && shut.points === 'down' && shut.seen && shut.after && shut.inside,
+      'Show 2 more has the panel\'s small caret after its words, inside the button, pointing down', shut);
     check(!!day.fix && day.fix.text === 'Fix this' && day.fix.under && day.fix.over && day.fix.inside && day.fix.narrow,
       'the day\'s fix of its one piece of advice is Fix this, a button as wide as its words under the advice and over the list', day.fix);
     await pointerAway(page, f, until);
     await shot('claude-usage-insights', { on: page, part: EDITOR, features: ['claude-usage-insights'],
-      expect: 'A Claude Code page with Account and usage open in its middle: Account with the claude.ai email and the Max plan, Usage with the 5-hour and weekly bars, then the heading "What\u2019s contributing to your limits usage?", "Approximate \u00b7 sessions on this machine only" in grey, a pair of buttons Day (raised on a fill of its own) and Week with "Last 24h \u00b7 shares overlap" beside them, the row "34%  Compact before you step away", under it a small button "Fix this" as wide as its words, then "% of usage" in grey over five rows, each its share in a column at the left, then a name with its kind in smaller grey after it: 23% /release-notes Skill, 12% Explore Subagent, 8% github MCP, 6% /deploy-check Skill, 5% agent-work-plan Plugin, and "Show 2 more" in grey. Not: the heading missing, text cut off or overlapping, a share over its words, the button stretched across the dialog or over the rows, the list running outside the dialog.' });
+      expect: 'A Claude Code page with Account and usage open in its middle: Account with the claude.ai email and the Max plan, Usage with the 5-hour and weekly bars, then the heading "What\u2019s contributing to your limits usage?", "Approximate \u00b7 sessions on this machine only" in grey, a pair of buttons Day (raised on a fill of its own) and Week with "Last 24h \u00b7 shares overlap" beside them, the row "34%  Compact before you step away", under it a small button "Fix this" as wide as its words, then "% of usage" in grey over five rows, each its share in a column at the left, then a name with its kind in smaller grey after it: 23% /release-notes Skill, 12% Explore Subagent, 8% github MCP, 6% /deploy-check Skill, 5% agent-work-plan Plugin, and "Show 2 more" in grey with a small caret after it pointing down. Not: the heading missing, Show 2 more without its caret, text cut off or overlapping, a share over its words, the button stretched across the dialog or over the rows, the list running outside the dialog.' });
     await f.click('.cl-insight-more');
     const all = await until(async () => { const y = await f.evaluate(readInsights); return y.uses.length === 7 ? y : null; }, 5000, 100) || await f.evaluate(readInsights);
     check(same(all.uses, [...DAY_USES, ...MORE_USES]) && all.more === 'Show less', 'Show 2 more shows the other two, and then says Show less', { uses: all.uses, more: all.more });
+    const less = await f.evaluate(readCaret, '.cl-cover .cl-insight-more');
+    check(!!less && less.words === 'Show less' && less.marks === 1 && less.points === 'up' && less.seen && less.after && less.inside,
+      'Show less has the same caret after its words, pointing up', less);
     await f.click('.cl-insights-choice[data-period="week"]');
     const week = await until(async () => { const y = await f.evaluate(readInsights); return y.span.startsWith('Last 7d') ? y : null; }, 5000, 100) || await f.evaluate(readInsights);
     check(week.choices.map((x) => `${x.text}:${x.pressed}`).join(' ') === 'Day:false Week:true' && week.span === 'Last 7d \u00b7 shares overlap'
@@ -172,9 +205,23 @@ async function run(t) {
       check(!!listed && listed.title === TITLE && listed.picked === 'Day:true Week:false' && listed.advice.join() === '34%Compact before you step away'
         && listed.uses.length === 5 && listed.more === 'Show 2 more' && listed.fix === 'Open session to fix' && listed.fixInside,
       'View details in the session list opens Account and usage over the list with the same part, the day\'s fix there "Open session to fix", a button as wide as its words', listed);
+      const MORE = '.sl-usage-box .sl-insight-more';
+      const listShut = await h.sl.evaluate(readCaret, MORE).catch(() => null);
+      check(!!listShut && listShut.words === 'Show 2 more' && listShut.marks === 1 && listShut.points === 'down' && listShut.seen && listShut.after && listShut.inside,
+        'Show 2 more over the list has the same small caret after its words, inside the button, pointing down', listShut);
       await h.away().catch(() => {});
       await shot('claude-usage-list-fix', { on: page, part: SIDEBAR, features: ['claude-usage-insights'],
-        expect: 'The Conversations side bar with the Account and usage dialog over the list: the account lines and the usage bars, then "What\u2019s contributing to your limits usage?", Day picked beside Week, the row "34%  Compact before you step away", under it a small button "Open session to fix", then five rows of skills, subagents, plugins and MCP servers by their share with "Show 2 more". Not: the button across the whole dialog, text cut off or running past the dialog, rows overlapping.' });
+        expect: 'The Conversations side bar with the Account and usage dialog over the list: the account lines and the usage bars, then "What\u2019s contributing to your limits usage?", Day picked beside Week, the row "34%  Compact before you step away", under it a small button "Open session to fix", then five rows of skills, subagents, plugins and MCP servers by their share with "Show 2 more" and a small caret after it pointing down. Not: the button across the whole dialog, text cut off or running past the dialog, rows overlapping, Show 2 more without its caret.' });
+      const listCaret = async (words) => await until(async () => { const x = await h.sl.evaluate(readCaret, MORE).catch(() => null); return x && x.words === words ? x : null; }, 5000, 100)
+        || await h.sl.evaluate(readCaret, MORE).catch(() => null);
+      await h.sl.click(MORE, { timeout: 10000 }).catch(() => {});
+      const listLess = await listCaret('Show less');
+      check(!!listLess && listLess.words === 'Show less' && listLess.marks === 1 && listLess.points === 'up' && listLess.seen && listLess.after && listLess.inside
+        && (await h.sl.evaluate(() => document.querySelectorAll('.sl-usage-box .sl-insight-use').length).catch(() => 0)) === 7,
+      'Show 2 more there shows the other two and says Show less, its caret pointing up', listLess);
+      await h.sl.click(MORE, { timeout: 10000 }).catch(() => {});
+      const listAgain = await listCaret('Show 2 more');
+      check(!!listAgain && listAgain.words === 'Show 2 more' && listAgain.points === 'down', 'Show less folds the list again, its caret pointing down once more', listAgain);
       await h.sl.click('.sl-usage-box .sl-insight-fix', { timeout: 10000 }).catch(() => {});
       const gone = await until(async () => (await h.sl.evaluate(() => !document.querySelector('.sl-usage-box')).catch(() => false)) || null, 5000, 100);
       const own = await until(async () => { const y = await f.evaluate(readInsights).catch(() => ({ open: false })); return y.open && y.drawn && y.fix ? y : null; }, 15000, 200);

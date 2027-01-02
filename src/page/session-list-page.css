@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* Styles for the session list (src/page/session-list-page.js). Sizes follow Claude Code's session
@@ -332,7 +332,7 @@ body.vscode-light .sl-usage-loading, body.vscode-high-contrast-light .sl-usage-l
    it: its heading, its notes in the quiet ink, Day and Week a pair of buttons on a well with the one picked raised on the
    hover fill, the period's span beside them; each row its share first, at the right of a column of its own, then its
    words, a skill, subagent, plugin or MCP server with its kind a step smaller after its name; Open session to fix a
-   button as wide as its words under the advice, and Show N more in the quiet ink. */
+   button as wide as its words under the advice, and Show N more Claude Code's fold button (below). */
 .sl-insights { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.35)); }
 .sl-insights-title { margin-top: 0; }
 .sl-insights-body { display: flex; flex-direction: column; gap: 2px; }
@@ -357,7 +357,19 @@ body.vscode-light .sl-usage-loading, body.vscode-high-contrast-light .sl-usage-l
   border: 1px solid var(--vscode-button-border, var(--vscode-contrastBorder, color-mix(in srgb, var(--vscode-foreground) 35%, transparent)));
   background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
 .sl-insight-fix:hover { background: var(--vscode-button-secondaryHoverBackground); }
-.sl-insight-fix:focus-visible, .sl-insight-more:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
-.sl-insight-more { align-self: flex-start; margin: 2px 0 0; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: .92em;
-  color: var(--vscode-descriptionForeground); }
-.sl-insight-more:hover { color: var(--vscode-foreground); }
+.sl-insight-fix:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+/* Show N more as Claude Code's new look draws its fold button under that list: the words a step smaller in the quiet ink,
+   on one line, 3px 7px inside a box with corners of 6px and an edge that takes no colour, set out 8px to the left so
+   that its words line up with the rows'; the hover fill under the pointer and the focus ring 2px inside. After the
+   words, 3px clear of them, the small caret (1px under the words' size, down to an even number) in 1.67-unit lines,
+   turned to point down, and up once it says Show less. A high contrast theme underlines the words and rings the button
+   under the pointer with a dashed line of the focus colour. */
+.sl-insight-more { align-self: flex-start; margin: 2px 0 0 -8px; padding: 3px 7px; border: 1px solid transparent; border-radius: 6px; background: none; cursor: pointer;
+  font: inherit; font-size: .92em; line-height: 1.5; white-space: nowrap; user-select: none; color: var(--vscode-descriptionForeground); }
+.sl-insight-more:hover { background: var(--vscode-toolbar-hoverBackground, color-mix(in srgb, var(--vscode-foreground) 14%, transparent)); }
+.sl-insight-more:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -2px; }
+body.vscode-high-contrast .sl-insight-more { text-decoration: underline; }
+body.vscode-high-contrast .sl-insight-more:hover:not(:focus-visible) { outline: 1px dashed var(--vscode-focusBorder); outline-offset: -1px; }
+.sl-insight-more > svg.sl-insight-caret { --sl-small: clamp(10px, round(down, var(--vscode-font-size, 13px) - 1px, 2px), 24px); width: var(--sl-small); height: var(--sl-small);
+  margin: 0 -2px 0 3px; vertical-align: round(.3em - var(--sl-small) / 2, 1px); stroke-width: 1.67; rotate: 90deg; }
+.sl-insight-more[aria-expanded="true"] > svg.sl-insight-caret { rotate: -90deg; }

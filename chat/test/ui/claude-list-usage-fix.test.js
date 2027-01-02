@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -104,6 +104,7 @@ function part(v, seq = 7) {
   const sent = [];
   let closed = 0;
   const ctx = { el: (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; },
+    icon: (name, cls = 'sl-icon') => { const s = fakeEl('svg'); s.className = cls; s.icon = name; return s; },
     send: (m) => sent.push(JSON.parse(JSON.stringify(m))), closeUsage: () => { closed += 1; }, usageSeq: seq };
   vmod.runInNewContext(`${PAGE.slice(start, end)}\nthis.insightsPart = insightsPart;`, ctx);
   const root = ctx.insightsPart(v);
@@ -129,6 +130,29 @@ test('the list\'s dialog draws the part as the chat page does, with Open session
   const none = part(viewOf({ day: { behaviors: [{ key: 'cron', pct: 3 }], fix: { keys: ['cron'], messages: ['/compact'] } }, week: { skills: [{ name: 'x', pct: 40 }] } }));
   assert.ok(none.all('sl-insights-empty').length, 'nothing over a tenth that day');
   assert.deepEqual(none.all('sl-insight-fix'), [], 'and no fix with it');
+});
+
+test('Show N more is Claude Code\'s fold button: its words and the small caret after them, turned down, and up on Show less', () => {
+  const skills = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf'].map((name, i) => ({ name, pct: 40 - i }));
+  const p = part(viewOf({ day: { skills }, week: { skills: [{ name: 'alpha', pct: 30 }] } }));
+  const caret = (b) => b.children.map((c) => [c.tagName, c.className, c.icon]);
+  const shut = p.all('sl-insight-more');
+  assert.deepEqual(shut.map((b) => [b.textContent, b.attrs['aria-expanded']]), [['Show 2 more', 'false']]);
+  assert.deepEqual(caret(shut[0]), [['SVG', 'sl-icon sl-insight-caret', 'chevron']], 'the caret in lines after the words');
+  shut[0].click();
+  const open = p.all('sl-insight-more');
+  assert.equal(p.all('sl-insight-use').length, 7, 'all seven shown');
+  assert.deepEqual(open.map((b) => [b.textContent, b.attrs['aria-expanded']]), [['Show less', 'true']]);
+  assert.deepEqual(caret(open[0]), [['SVG', 'sl-icon sl-insight-caret', 'chevron']], 'and after Show less');
+  const rule = (sel) => { const i = CSS.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return CSS.slice(i, CSS.indexOf('}', i)); };
+  const more = rule('.sl-insight-more');
+  assert.match(more, /padding: 3px 7px;/, 'room round its words, as Claude Code\'s');
+  assert.match(more, /margin: 2px 0 0 -8px;/, 'set out to the left by its padding and edge, so that its words line up with the rows\'');
+  assert.match(more, /font-size: \.92em;/, 'a step smaller');
+  assert.match(more, /color: var\(--vscode-descriptionForeground\);/, 'in the quiet ink');
+  assert.match(rule('.sl-insight-more:hover'), /background: var\(--vscode-toolbar-hoverBackground/, 'on the hover fill under the pointer');
+  assert.match(rule('.sl-insight-more > svg.sl-insight-caret'), /rotate: 90deg;/, 'the caret turned to point down');
+  assert.match(rule('.sl-insight-more[aria-expanded="true"] > svg.sl-insight-caret'), /rotate: -90deg;/, 'and up once it says Show less');
 });
 
 test('the page keeps the link the dialog was opened by and draws the part once the figures come; the part has its look', () => {
