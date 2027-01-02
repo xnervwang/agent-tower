@@ -8,10 +8,10 @@
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
-  const api = factory(node ? () => require('./slash-match.js') : () => root.SlashMatch);
+  const api = factory(node ? () => require('./slash-match.js') : () => root.SlashMatch, node ? () => require('./edit-keys.js') : () => root.EditKeys);
   if (node) module.exports = api;
   else root.ChatComposer = api;
-}(typeof self !== 'undefined' ? self : this, (matchOf) => {
+}(typeof self !== 'undefined' ? self : this, (matchOf, editKeysOf) => {
   /* The most commands the slash menu lists for one query. */
   const COMMANDS_SHOWN = 300;
 
@@ -507,14 +507,12 @@
   }
 
   /* Whether keydown `e` is the platform's Select All: Cmd+A on a Mac (`mac`), Ctrl+A elsewhere, with no other
-     modifier. VS Code's webview sends every key on to the window, and Select All comes back from there as a select
-     all of the page's own a few milliseconds later; a key typed in that moment, as an @ typed at once into a box just
-     emptied, was selected by it and replaced by the next key. So the message box lets the browser select its words
-     and keeps this key from going further. */
+     modifier, as every box of the pages reads it (edit-keys.js selectAllKey). VS Code's webview sends every key on to
+     the window, and Select All comes back from there as a select all of the page's own a few milliseconds later; a key
+     typed in that moment, as an @ typed at once into a box just emptied, was selected by it and replaced by the next
+     key. So the message box lets the browser select its words and keeps this key from going further. */
   function selectAllKey(e, mac) {
-    if (!e || e.isComposing || e.keyCode === 229 || e.altKey || e.shiftKey) return false;
-    if (mac ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey) return false;
-    return String(e.key || '').toLowerCase() === 'a';
+    return editKeysOf().selectAllKey(e, mac);
   }
 
   /* Whether keydown `e` is the Undo that removes a Pasted text card just added, as Claude Code's panel reads it: Ctrl+Z
@@ -526,14 +524,10 @@
 
   /* What keydown `e` does to the box's own history, with VS Code's bindings: 'undo' for Cmd+Z on a Mac (`mac`) and
      Ctrl+Z elsewhere; 'redo' for the same with Shift, and for Ctrl+Y off a Mac. A Codex page (`codex`) also takes Cmd+Y
-     on a Mac for redo, as Codex's composer does. '' for any other key, and while an input method composes. */
+     on a Mac for redo, as Codex's composer does. '' for any other key, and while an input method composes. As every
+     box of the pages reads it (edit-keys.js historyKey). */
   function historyKey(e, mac, codex = false) {
-    if (!e || e.isComposing || e.keyCode === 229 || e.altKey) return '';
-    if (mac ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey) return '';
-    const k = e.keyCode === 90 ? 'z' : e.keyCode === 89 ? 'y' : String(e.key || '').toLowerCase();
-    if (k === 'z') return e.shiftKey ? 'redo' : 'undo';
-    if (k === 'y' && !e.shiftKey && (!mac || codex)) return 'redo';
-    return '';
+    return editKeysOf().historyKey(e, mac, codex);
   }
 
   /* The Pasted text cards that Undo can still take off: `marks` maps a card's id to the box's words just after the

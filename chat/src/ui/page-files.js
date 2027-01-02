@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -825,6 +825,9 @@ const SCRIPTS = Object.freeze([
      it stands before kit.js too. */
   ['media', 'opencode-changes.js'],
   ['media', 'enter-keys.js'],
+  /* The editing keys and the right-click menu of the page's boxes (media/edit-keys.js), which chat.js and composer.js
+     read as window.EditKeys; it uses no other page script. */
+  ['media', 'edit-keys.js'],
   /* The timing of the keys typed into the message box (agentTower.chat.typingDelay), which chat.js makes as
      window.KeyTimes; it uses no other page script. */
   ['media', 'key-times.js'],

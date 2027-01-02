@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -74,6 +74,8 @@ const composer = require('../../media/composer.js');
 const mentions = require('./mentions');
 const { pickedDocument } = require('./picked-files');
 const engineRegistry = require('../../../src/engines/registry');
+/* Undo, Redo and Select All in the right-click menu of the home page's boxes (media/edit-keys.js). */
+const editMenu = require('../../../src/edit-menu');
 
 const VIEW = 'agentTower.chat.sidebar';
 const VIEW_SECONDARY = 'agentTower.chat.sidebarSecondary';
@@ -122,11 +124,12 @@ const GOAL_WORD = 'Goal';
 /* The information button's name, as on a conversation's page. */
 const INFO = require('../../media/composer.js').INFO_TITLE;
 /* The page files Codex's home page runs, embedded in the page: it loads no file of its own. The message box's keys are
-   those of a conversation's page (composer.js, enter-keys.js, codex-cmds.js). */
+   those of a conversation's page (composer.js, enter-keys.js, codex-cmds.js), and every box's editing keys and
+   right-click menu too (edit-keys.js). */
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 /* Sketch's entry and the home page's pictures come last: sketch.js reads the addresses of the editor's files from its
    own tag's data-sketch, as on a conversation's page. */
-const EMBEDDED = Object.freeze(['kit.js', 'codex-composer.js', 'codex-chrome.js', 'slash-match.js', 'codex-home.js', 'composer.js', 'enter-keys.js', 'codex-cmds.js', 'signin-page.js', 'codex-signin.js', 'codex-mcp-reauth.js',
+const EMBEDDED = Object.freeze(['kit.js', 'codex-composer.js', 'codex-chrome.js', 'slash-match.js', 'codex-home.js', 'edit-keys.js', 'composer.js', 'enter-keys.js', 'codex-cmds.js', 'signin-page.js', 'codex-signin.js', 'codex-mcp-reauth.js',
   'sketch.js', 'home-attach.js', 'tower-tips.js']);
 let embedded = null;
 const embeddedScripts = () => {
@@ -543,6 +546,9 @@ window.ChatVsCodeApi = () => vscode;
 const box = document.getElementById('homeInput');
 const C = window.ChatComposer, EK = window.EnterKeys;
 const MAC = /Mac/.test(navigator.platform || '');
+/* Select All, Undo and Redo in every box but the message box, whose own keydown takes them, and every box's right-click
+   menu, as VS Code's own boxes have them (media/edit-keys.js). */
+if (window.EditKeys) window.EditKeys.install(document, { mac: MAC, codex: () => document.body.dataset.look === 'codex', post: (m) => vscode.postMessage(m) });
 /* \`next\` in the box, the caret at \`caret\`, through the browser's editing so that Undo takes it back, as a conversation's
    page puts in what its lists pick (media/chat.js putBox); false where the browser would not. */
 const putIn = (next, caret) => {
@@ -793,6 +799,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   let holder = null;
   let shown = memo && typeof memo.get === 'function' ? String(memo.get(KEY, '') || '') : '';
   let blankSub = null;
+  let blankEdit = null;
   let flagged = null;
   /* Waiting for VS Code to build the view, which it does after the command that shows it has returned. */
   const builtWaiters = new Set();
@@ -875,6 +882,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   const offBlank = () => {
     homeShown = null;
     if (blankSub) { try { blankSub.dispose(); } catch (_) { /* gone */ } blankSub = null; }
+    if (blankEdit) { try { blankEdit.dispose(); } catch (_) { /* gone */ } blankEdit = null; }
     if (blankHistory) { try { blankHistory.dispose(); } catch (_) { /* gone */ } blankHistory = null; }
   };
   /* The empty view: a new conversation's page while standby.key() names one, else the home page. */
@@ -963,6 +971,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
         ...(Array.isArray(m.mentions) ? { mentions: m.mentions.slice(0, MAX_PICKED) } : {}),
       } : {};
     };
+    blankEdit = editMenu.watch(w);
     blankSub = w.onDidReceiveMessage((m) => {
       if (!m || typeof m.type !== 'string') return;
       if (m.type === 'homeReady') {
