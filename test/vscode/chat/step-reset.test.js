@@ -249,33 +249,39 @@ test('noQuickInput() says what was open and whether it went', async () => {
   assert.strictEqual((await R().noQuickInput({ page: stuck, call: async () => true, until: (f) => until(f, 50) })).closed, false);
 });
 
-test("big-image's open dialog gets Enter only once the file's row is the one in focus, and a dialog left open is closed", async () => {
+test("big-image's open dialog: the file's row ticked once the list has it, Enter only once the dialog counts it, and a dialog left open closed", async () => {
   const { pickFile } = require(path.join(LIB, 'big-image.js'));
-  const events = [];
-  let polls = 0;
-  const state = { shown: true, value: '' };
-  const field = {
-    waitFor: async () => {},
-    fill: async (v) => { state.value = v; events.push('fill'); },
-    press: async (k) => { events.push(`press ${k}`); if (polls >= 3) state.shown = false; },
+  /* A dialog that lists the file's folder on the third read after the path is typed, ticks a row clicked, and closes on
+     Enter once a row is ticked. */
+  const fake = ({ closes = true } = {}) => {
+    const events = [];
+    const d = { shown: true, reads: 0, ticked: false };
+    const field = {
+      waitFor: async () => {},
+      fill: async (v) => { events.push(`fill ${path.basename(v)}`); d.reads = 0; },
+      press: async (k) => { events.push(`press ${k}${d.ticked ? ' ticked' : ''}`); if (closes && d.ticked) d.shown = false; },
+    };
+    const page = {
+      locator: (sel) => ({
+        first: () => (/input\.input/.test(sel) ? field : null),
+        filter: ({ hasText }) => ({ first: () => ({ click: async () => { events.push(`click ${hasText}${d.reads >= 3 ? '' : ' before it is listed'}`); if (d.reads >= 3) d.ticked = true; } }) }),
+      }),
+      evaluate: async (fn, name) => {
+        d.reads++;
+        const row = d.reads >= 3 && name === 'big-screen.png' ? { ticked: d.ticked } : null;
+        return { shown: d.shown, row, count: d.ticked ? '1 Selected' : '0 Selected' };
+      },
+    };
+    return { page, events, d };
   };
-  const page = {
-    locator: (sel) => ({ first: () => (/input\.input/.test(sel) ? field : { isVisible: async () => state.shown }) }),
-    /* The row of the file comes into focus on the third read after the path is typed. */
-    evaluate: async (fn, name) => { polls++; events.push('read'); return polls >= 3 && name === 'big-screen.png'; },
-  };
-  const call = async () => true;
-  const r = await pickFile({ page, call, until, file: path.join('/x', 'big-screen.png'), ms: 2000 });
+  const a = fake();
+  const r = await pickFile({ page: a.page, call: async () => true, until, file: path.join('/x', 'big-screen.png'), ms: 2000 });
   assert.deepStrictEqual(r, { shown: true, took: true, closed: true });
-  assert.deepStrictEqual(events, ['fill', 'read', 'read', 'read', 'press Enter']);
+  assert.deepStrictEqual(a.events, ['fill big-screen.png', 'click big-screen.png', 'press Enter ticked']);
 
-  const open = { shown: true };
+  const b = fake({ closes: false });
   let closed = 0;
-  const stuck = {
-    locator: (sel) => ({ first: () => (/input\.input/.test(sel) ? { waitFor: async () => {}, fill: async () => {}, press: async () => {} } : { isVisible: async () => open.shown }) }),
-    evaluate: async () => true,
-  };
-  const r2 = await pickFile({ page: stuck, call: async (b) => { if (/closeQuickOpen/.test(b)) { closed++; open.shown = false; } return true; }, until, file: '/x/big-screen.png', ms: 50 });
+  const r2 = await pickFile({ page: b.page, call: async (body) => { if (/closeQuickOpen/.test(body)) { closed++; b.d.shown = false; } return true; }, until, file: '/x/big-screen.png', ms: 1000 });
   assert.deepStrictEqual(r2, { shown: true, took: true, closed: false });
   assert.strictEqual(closed, 1, 'the dialog that stayed open is closed');
 });

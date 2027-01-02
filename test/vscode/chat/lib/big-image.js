@@ -17,7 +17,7 @@
  *     the program an image block of no more than 5 MB;
  *   - on the side bar's home page while New Conversation starts OpenCode, the picture pasted and the file picked with
  *     the home page's Attach file go in as cards, made as small as OpenCode takes.
- * In the open dialog the file's path is typed and Enter pressed once the dialog has taken it (pickFile()). The settings
+ * In the open dialog the file's path is typed, its row ticked and Enter pressed once the dialog counts it (pickFile()). The settings
  * and tabs are put back as they were, and an open dialog that stays open is closed.
  */
 const fs = require('fs');
@@ -49,42 +49,42 @@ const PAGES = [
   { agent: 'OpenCode', open: 'return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");', bytes: 3932160, side: 2000 },
 ];
 
+/* In the page: VS Code's quick input as a file dialog shows it, for pickFile(): whether it is shown, and the row of the
+   file named `name` in its list (null while the list does not have it): whether it is ticked, with the dialog's count
+   of ticked rows. */
+function dialogNow(name) {
+  const w = document.querySelector('.quick-input-widget');
+  if (!w || !w.getClientRects().length) return { shown: false, row: null, count: '' };
+  const row = [...w.querySelectorAll('.quick-input-list .monaco-list-row')].find((r) => ((r.querySelector('.label-name') || {}).textContent || '').trim() === name);
+  return { shown: true, row: row ? { ticked: row.getAttribute('aria-checked') === 'true' } : null, count: ((w.querySelector('.quick-input-count') || {}).textContent || '').trim() };
+}
+
 /*
- * In VS Code's simple open dialog over `page`: the path `file` typed into its box, then Enter once the dialog has taken
- * it, which is when the row of the file's name is the one in focus (the dialog reads the folder as the path changes and
- * takes on Enter the row in focus; an Enter before that finds the words it had before), then the dialog gone. A dialog
- * still open after Enter is closed (workbench.action.closeQuickOpen through `call`). Resolves to { shown, took, closed }:
- * whether the dialog showed, whether it took the file before Enter, and whether Enter closed it.
+ * In VS Code's simple open dialog over `page`: the path `file` typed into its box, so that the dialog lists the file's
+ * folder, then the file's row clicked once the list has it, as a user ticks the file in a dialog that takes several
+ * (the click on a row's label ticks it) or picks it in one that takes one (the click accepts it), then Enter once the
+ * dialog counts the file as picked ("1 Selected"), and the dialog gone. Enter pressed before the dialog has taken the
+ * path can find the words it had before; a ticked row is what it accepts. A dialog still open after Enter is closed
+ * (workbench.action.closeQuickOpen through `call`). Resolves to { shown, took, closed }: whether the dialog showed,
+ * whether it took the file before Enter (or on the click), and whether it closed of itself.
  */
 async function pickFile({ page, call, until, file, ms = 10000 }) {
+  const name = path.basename(file);
   const field = page.locator('.quick-input-widget input.input').first();
   if (!(await field.waitFor({ state: 'visible', timeout: ms }).then(() => true, () => false))) return { shown: false, took: false, closed: false };
   await field.fill(file);
-  const took = !!(await until(() => page.evaluate((name) => {
-    const row = document.querySelector('.quick-input-widget .quick-input-list .monaco-list-row.focused');
-    const label = row && row.querySelector('.label-name');
-    return !!label && label.textContent.trim() === name;
-  }, path.basename(file)).catch(() => false), ms, 100));
-  const state = took ? null : await page.evaluate(() => {
-    const w = document.querySelector('.quick-input-widget');
-    if (!w) return null;
-    const i = w.querySelector('input.input');
-    const rows = [...w.querySelectorAll('.quick-input-list .monaco-list-row')];
-    const a = document.activeElement;
-    return { value: i && i.value, busy: !!w.querySelector('.monaco-progress-container.active, .quick-input-progress .active'),
-      focused: rows.filter((r) => r.classList.contains('focused')).map((r) => (r.querySelector('.label-name') || r).textContent.trim()),
-      selected: rows.filter((r) => r.classList.contains('selected')).map((r) => (r.querySelector('.label-name') || r).textContent.trim()),
-      rows: rows.length, first: rows.slice(0, 4).map((r) => (r.querySelector('.label-name') || r).textContent.trim()),
-      count: ((w.querySelector('.quick-input-count') || {}).textContent || '').trim(), active: a ? `${a.tagName}.${a.className}`.slice(0, 80) : '' };
-  }).catch((e) => ({ error: e.message }));
-  await field.press('Enter').catch(() => {});
-  const gone = async () => !(await page.locator('.quick-input-widget').first().isVisible().catch(() => false));
+  const now = () => page.evaluate(dialogNow, name).catch(() => ({ shown: true, row: null, count: '' }));
+  const listed = await until(async () => { const d = await now(); return d.row ? d : null; }, ms, 100);
+  if (listed) await page.locator('.quick-input-widget .quick-input-list .monaco-list-row .label-name').filter({ hasText: name }).first().click({ timeout: ms }).catch(() => {});
+  const took = !!(listed && await until(async () => { const d = await now(); return !d.shown || (d.row && d.row.ticked) || d.count === '1 Selected' ? true : null; }, ms, 100));
+  if ((await now()).shown) await field.press('Enter').catch(() => {});
+  const gone = async () => !(await now()).shown;
   const closed = !!(await until(async () => ((await gone()) ? true : null), ms, 100));
   if (!closed) {
     await call('await vscode.commands.executeCommand("workbench.action.closeQuickOpen"); return true;').catch(() => {});
     await until(async () => ((await gone()) ? true : null), 5000, 100);
   }
-  return { shown: true, took, closed, ...(state ? { state } : {}) };
+  return { shown: true, took, closed };
 }
 
 /* The picture as a PNG file: rows of noise, each led by filter 0. */
@@ -242,7 +242,7 @@ async function run(t) {
      the file before Enter is said in a note. */
   const pick = async () => {
     const r = await pickFile({ page, call, until, file });
-    if (r.shown && !r.took) console.log(`  note  big image: the open dialog did not show ${path.basename(file)} as its row in focus within 10 s of the path typed; Enter was pressed all the same: ${JSON.stringify(r.state)}`);
+    if (r.shown && !r.took) console.log(`  note  big image: the open dialog did not list ${path.basename(file)} or did not count it picked within 10 s of the path typed; Enter was pressed all the same`);
     return r;
   };
   const made = [];
@@ -345,4 +345,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run: sideLeftAsFound(run), noisePng, putIn, readCards, pickFile };
+module.exports = { run: sideLeftAsFound(run), noisePng, putIn, readCards, pickFile, dialogNow };
