@@ -384,6 +384,8 @@
   function run(win) {
     const doc = win.document;
     const vsapi = win.acquireVsCodeApi();
+    /* The editing keys and the right-click menu of the page's boxes (media/edit-keys.js), as on a Codex page. */
+    if (win.EditKeys) win.EditKeys.install(doc, { mac: /^Mac/.test((win.navigator && win.navigator.platform) || ''), codex: true, post: (m) => vsapi.postMessage(m) });
     const nav = doc.getElementById('nav');
     const main = doc.getElementById('main');
     const state = { section: 'general', pluginView: 'installed', query: { mcp: '', plugins: '' }, open: {}, peeked: {}, target: { channels: [], channel: '', conversation: '' }, data: {}, error: {}, notice: {}, busy: {}, draft: null,

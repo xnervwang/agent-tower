@@ -461,6 +461,21 @@
         "category": "Agent Tower"
       },
       {
+        "command": "agentTower.editUndo",
+        "title": "Undo",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.editRedo",
+        "title": "Redo",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.editSelectAll",
+        "title": "Select All",
+        "category": "Agent Tower"
+      },
+      {
         "command": "agentTower.chat.openLinkInBrowser",
         "title": "Open in Integrated Browser",
         "category": "Agent Tower"
@@ -1152,6 +1167,18 @@
           "when": "false"
         },
         {
+          "command": "agentTower.editUndo",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.editRedo",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.editSelectAll",
+          "when": "false"
+        },
+        {
           "command": "agentTower.chat.markSessionUnread",
           "when": "false"
         },
@@ -1756,6 +1783,21 @@
           "command": "agentTower.chat.copyLink",
           "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatLink",
           "group": "0_link@2"
+        },
+        {
+          "command": "agentTower.editUndo",
+          "when": "webviewId =~ /^agentTower\\./ && agentTowerEditField",
+          "group": "4_agentTower.edit@1"
+        },
+        {
+          "command": "agentTower.editRedo",
+          "when": "webviewId =~ /^agentTower\\./ && agentTowerEditField",
+          "group": "4_agentTower.edit@2"
+        },
+        {
+          "command": "agentTower.editSelectAll",
+          "when": "webviewId =~ /^agentTower\\./ && agentTowerEditField",
+          "group": "6_agentTower.edit@1"
         },
         {
           "command": "agentTower.chat.quoteSelection",

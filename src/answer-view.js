@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -43,6 +43,7 @@ const { textFor } = require('./conversations-text');
 const { page } = require('./brief');
 const { keyPart } = require('./sources');
 const { AnswerLog } = require('./answer-log');
+const editMenu = require('./edit-menu');
 
 /* How many questions' drafts are kept. A draft is only ever dropped to keep this from growing without end in a window
    left open for days, and the oldest goes first. */
@@ -63,6 +64,15 @@ const enterKeys = () => {
     try { enterKeysText = fs.readFileSync(path.join(__dirname, '..', 'chat', 'media', 'enter-keys.js'), 'utf8').replace(/<\/script/gi, '<\\/script'); } catch (_) { enterKeysText = ''; }
   }
   return enterKeysText;
+};
+/* The editing keys and the right-click menu of the box, which every page's boxes share (chat/media/edit-keys.js),
+   embedded the same way; read once. */
+let editKeysText = null;
+const editKeys = () => {
+  if (editKeysText === null) {
+    try { editKeysText = fs.readFileSync(path.join(__dirname, '..', 'chat', 'media', 'edit-keys.js'), 'utf8').replace(/<\/script/gi, '<\\/script'); } catch (_) { editKeysText = ''; }
+  }
+  return editKeysText;
 };
 
 class AnswerView {
@@ -119,7 +129,8 @@ class AnswerView {
     view.webview.options = { enableScripts: true };
     this.shownBrief = '';
     view.webview.onDidReceiveMessage((m) => this.receive(m));
-    view.onDidDispose(() => { if (this.view === view) this.view = null; });
+    const menu = editMenu.watch(view.webview);
+    view.onDidDispose(() => { menu.dispose(); if (this.view === view) this.view = null; });
     this.paint();
   }
 
@@ -689,7 +700,9 @@ class AnswerView {
   });
   try { vscode.postMessage({ type: 'tz', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || '' }); } catch (_) { /* unknown */ }
 </script>
-<script nonce="${nonce}">${enterKeys()}</script></body></html>`;
+<script nonce="${nonce}">${enterKeys()}</script>
+<script nonce="${nonce}">${editKeys()}</script>
+<script nonce="${nonce}">if (window.EditKeys) window.EditKeys.install(document, { mac: /Mac/.test(navigator.platform || ''), post: (m) => vscode.postMessage(m) });</script></body></html>`;
   }
 }
 

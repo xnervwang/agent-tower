@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -85,9 +85,11 @@
  *     dispose }
  */
 const crypto = require('crypto');
+const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const words = require('./words');
+const editMenu = require('../edit-menu');
 const registry = require('../engines/registry');
 const { nextRuns, scheduleError, zoneOk, wallOf, atLocal, instantOf } = require('./from-core');
 
@@ -708,12 +710,23 @@ window.addEventListener('message', (e) => {
   }
 });
 vscode.postMessage({ type: 'ready', zone: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { return ''; } })() });
+if (window.EditKeys) window.EditKeys.install(document, { mac: /Mac/.test(navigator.platform || ''), post: (m) => vscode.postMessage(m) });
 `;
+
+/* The editing keys and the right-click menu of the form's boxes, which every page's boxes share
+   (chat/media/edit-keys.js), embedded before the page's script; read once. */
+let editKeysText = null;
+const editKeys = () => {
+  if (editKeysText === null) {
+    try { editKeysText = fs.readFileSync(path.join(__dirname, '..', '..', 'chat', 'media', 'edit-keys.js'), 'utf8').replace(/<\/script/gi, '<\\/script'); } catch (_) { editKeysText = ''; }
+  }
+  return editKeysText;
+};
 
 function formShell(content, nonce, cspSource) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
-<style>${STYLE}</style></head><body>${content}<script nonce="${nonce}">${SCRIPT}</script></body></html>`;
+<style>${STYLE}</style></head><body>${content}<script nonce="${nonce}">${editKeys()}</script><script nonce="${nonce}">${SCRIPT}</script></body></html>`;
 }
 
 let zoneList = null;
@@ -824,6 +837,8 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
         : r && r.unsupported ? 'Not saved: the background process runs an earlier build of Agent Tower, which has no scheduled tasks.'
           : `Not saved: ${(r && r.failed) || 'the background process gave no answer'}.` });
     };
+    const menu = editMenu.watch(panel.webview);
+    panel.onDidDispose(() => menu.dispose());
     panel.webview.onDidReceiveMessage((msg) => {
       if (!msg || typeof msg !== 'object') return;
       Promise.resolve().then(async () => {

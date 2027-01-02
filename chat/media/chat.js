@@ -3967,6 +3967,12 @@
   let chordSecond = false;
   const chords = EK.chordWatch();
   document.addEventListener('keydown', (e) => { chordSecond = chords(e); }, true);
+  /* Select All, Undo and Redo in every box of the page but the message box, whose own keydown takes them, and the
+     right-click menu of every box, as VS Code's own boxes have them (media/edit-keys.js). Undo picked from the message
+     box's menu takes off a Pasted text card just added first, as its key does (undoPaste). */
+  const EDIT = window.EditKeys;
+  const EDIT_MAC = /Mac/.test(navigator.platform || '');
+  if (EDIT) EDIT.install(document, { mac: EDIT_MAC, codex: () => LOOK === 'codex', post: (m) => api.postMessage(m), own: (field, action) => field === input && action === 'undo' && undoPaste() });
   const P = window.ChatPage;
   const O = window.ChatOwn;
   const A = window.ChatAsks;
@@ -9249,7 +9255,8 @@
       save.addEventListener('click', go);
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) close(); });
       area.addEventListener('keydown', (e) => {
-        e.stopPropagation();
+        /* The page's keys are not the box's; the editing keys go on, to EditKeys and to VS Code. */
+        if (!(EDIT && EDIT.goesOn(e, EDIT_MAC, LOOK === 'codex'))) e.stopPropagation();
         if (e.key === 'Escape') { e.preventDefault(); close(); }
         else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); go(); }
       });
@@ -12027,7 +12034,8 @@
     cancel.addEventListener('click', (e) => { e.stopPropagation(); close(); });
     send.addEventListener('click', (e) => { e.stopPropagation(); go(); });
     area.addEventListener('keydown', (e) => {
-      e.stopPropagation();
+      /* The page's keys are not the box's; the editing keys go on, to EditKeys and to VS Code. */
+      if (!(EDIT && EDIT.goesOn(e, EDIT_MAC, LOOK === 'codex'))) e.stopPropagation();
       /* Alt+Enter (Option+Enter on a Mac) starts a new line, as in the editor Codex's page edits a message in. */
       if (EK.altEnterIn(e, area, document)) return;
       if (e.key === 'Escape') { e.preventDefault(); close(); }

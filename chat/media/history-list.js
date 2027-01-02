@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -339,8 +339,10 @@
   input.addEventListener('input', () => { at = -1; draw(); });
   clear.addEventListener('click', () => { input.value = ''; at = -1; draw(); input.focus(); });
   box.addEventListener('keydown', (e) => {
-    /* The page's own keys (Esc stops a turn, 1 to 9 answer a request) are not the box's. */
-    e.stopPropagation();
+    /* The page's own keys (Esc stops a turn, 1 to 9 answer a request) are not the box's; in the search field the editing
+       keys go on, to EditKeys and to VS Code (media/edit-keys.js). */
+    const edit = window.EditKeys;
+    if (!(edit && edit.fieldOf(e.target) && edit.goesOn(e, /Mac/.test(navigator.platform || ''), document.body.dataset.look === 'codex'))) e.stopPropagation();
     if (e.isComposing) return;
     const n = rowsShown().length;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mark(L.step(at, e.key === 'ArrowDown' ? 1 : -1, n)); }

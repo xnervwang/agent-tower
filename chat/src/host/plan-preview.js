@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -31,6 +31,8 @@ const path = require('path');
 const chatFonts = require('../ui/chat-fonts');
 const pageFiles = require('../ui/page-files');
 const { pageUri } = require('../../../src/page-mark');
+/* Undo, Redo and Select All in the right-click menu of the page's boxes (media/edit-keys.js). */
+const editMenu = require('../../../src/edit-menu');
 
 const VIEW_TYPE = 'agentTower.chat.planPreview';
 const DEFAULT_TITLE = 'Claude’s Plan';
@@ -133,6 +135,8 @@ class PlanPreview {
     this.refront = focus ? { by: this.now() + REFRONT_MS, seen: false } : null;
     panel.iconPath = this.iconFor(untitled);
     panel.webview.html = this.html(panel.webview);
+    const menu = editMenu.watch(panel.webview);
+    panel.onDidDispose(() => menu.dispose());
     panel.webview.onDidReceiveMessage((msg) => {
       if (!msg || typeof msg.type !== 'string') return;
       if (msg.type === 'ready') { this.ready = true; if (this.state) this.post(this.state); return; }
@@ -247,7 +251,8 @@ ${look.fonts}</head>
 </div>
 <div id="banner"><strong>Ready for review</strong> <div class="banner-hint">Select text to add comments on the plan</div></div>
 <div id="holder"><div id="content" class="md plan-md"></div></div>
-${md ? `<script src="${md}"></script>\n` : ''}${hl ? `<script src="${hl}"></script>\n` : ''}<script src="${media('composer.js')}"></script>
+${md ? `<script src="${md}"></script>\n` : ''}${hl ? `<script src="${hl}"></script>\n` : ''}<script src="${media('edit-keys.js')}"></script>
+<script src="${media('composer.js')}"></script>
 <script src="${media('chat.js')}"></script>
 <script src="${media('enter-keys.js')}"></script>
 <script src="${media('plan-notes.js')}"></script>

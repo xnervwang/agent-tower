@@ -274,6 +274,8 @@ const MAX_IMPLEMENTED_PLAN = 200000;
 const { PERMISSION_DECISIONS } = require('../contracts');
 const { ROW_NUMBER } = require('../host/plan-bar');
 const noticeTime = require('../../../src/notice-time');
+/* Undo, Redo and Select All in the right-click menu of the page's boxes (chat/media/edit-keys.js). */
+const editMenu = require('../../../src/edit-menu');
 /* What a click on a supervisor's name says when Agent Tower knows of no such conversation: on the words under a message
    it passed on, and on the plan bar's supervisor label. */
 const SUPERVISOR_UNKNOWN = "The supervisor's conversation that sent this message is not among the conversations Agent Tower knows of.";
@@ -1361,6 +1363,7 @@ class ChatPanel {
     this.subs = [
       subscribe(this.conversation, (ev) => this.dispatch(ev)),
       toOff(webview.onDidReceiveMessage((msg) => this.onPageMessage(msg))),
+      toOff(editMenu.watch(webview)),
       toOff(this.panel.onDidChangeViewState(() => {
         if (this.panel.visible) this.schedule();
         this.pauseSuggestions(false);
