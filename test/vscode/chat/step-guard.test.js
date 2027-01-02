@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -56,7 +56,7 @@ test('guardSteps wraps the run() of each module in the folder once, and leaves t
 test('run.js guards the steps of lib/ before any of them runs, counting a throw as a failed check of the step', () => {
   const at = RUN.indexOf("stepGuard.guardSteps(path.join(__dirname, 'lib'), {");
   assert.ok(at > 0, 'run.js calls guardSteps on lib/');
-  assert.ok(at < RUN.indexOf("if (step('basics'))"), 'before the first step');
+  assert.ok(at < RUN.indexOf("if (await step('basics'))"), 'before the first step');
   const body = RUN.slice(at, RUN.indexOf('\n  });\n', at));
   assert.match(body, /gone: \(\) => page\.isClosed\(\) \|\| \(!!w\.proc && w\.proc\.exitCode !== null\),/);
   assert.match(body, /check\(false, `\$\{at\}: the step ran to its end`, \(e && e\.stack\) \|\| String\(e\)\);/);

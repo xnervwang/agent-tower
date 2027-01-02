@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -162,6 +162,8 @@ function opener(src, t, o) {
  * braces. For a step, `cond` is what its if tests besides step() (empty for none, null for a test step() is not the
  * last of), `form` 'line' (its if runs one statement), 'block' (a block), 'bare' (step() is a statement of its own)
  * or 'other'; `start` and `end` span its if and that statement, and `stmt` the statement alone, as offsets in `src`.
+ * The await in front of a step() is the call's own (run.js awaits each step, which first puts back what the step
+ * before left): `if (!real && await step('x'))` tests !real, and `await step('x');` is bare.
  */
 function sites(src) {
   const { tokens: t } = code(src);
@@ -182,13 +184,16 @@ function sites(src) {
     const blocks = braces.map((o) => ({ ...opener(src, t, o), open: t[o].start, close: t[t[o].match].start }));
     const site = { kind, name, line: lineAt(src, x.start), depth: braces.length, blocks, tokenAt: k };
     if (kind === 'step') {
+      /* The call's first token: its await, when it has one. */
+      const lead = prev && prev.type === 'id' && prev.value === 'await' ? k - 1 : k;
+      const before = t[lead - 1];
       const paren = x.around[x.around.length - 1];
       const head = paren !== undefined && t[paren].value === '(' && t[paren - 1] && t[paren - 1].value === 'if' ? paren : undefined;
       if (head !== undefined && t[head].match === close + 1) {
         const ifAt = head - 1;
-        const condEnd = k > head + 1 ? t[k - 1] : null;
-        site.cond = condEnd ? src.slice(t[head].end, t[k - 1].value === '&&' ? t[k - 1].start : t[k - 1].end).trim() : '';
-        if (condEnd && t[k - 1].value !== '&&') site.cond = null;
+        const condEnd = lead > head + 1 ? before : null;
+        site.cond = condEnd ? src.slice(t[head].end, before.value === '&&' ? before.start : before.end).trim() : '';
+        if (condEnd && before.value !== '&&') site.cond = null;
         const from = t[head].match + 1;
         let to;
         if (t[from].value === '{') { to = t[from].match; site.form = 'block'; } else {
@@ -200,10 +205,10 @@ function sites(src) {
         site.start = t[ifAt].start;
         site.end = t[to].end;
         site.stmt = { start: t[from].start, end: t[to].end, from, to };
-      } else if (prev && (prev.value === ';' || prev.value === '{' || prev.value === '}') && t[close + 1] && t[close + 1].value === ';') {
+      } else if (before && (before.value === ';' || before.value === '{' || before.value === '}') && t[close + 1] && t[close + 1].value === ';') {
         site.form = 'bare';
         site.cond = '';
-        site.start = x.start;
+        site.start = t[lead].start;
         site.end = t[close + 1].end;
       } else {
         site.form = 'other';
