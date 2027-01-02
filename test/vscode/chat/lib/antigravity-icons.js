@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -20,7 +20,7 @@
 const path = require('path');
 const agy = require('./agy');
 const sessionList = require('./session-list');
-const { readIcon, wrongIn, iconName, fileOf } = require('./tab-icons');
+const { readIcon, wrongIn, iconName, fileOf, DOT_AT } = require('./tab-icons');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const { tabDrawings } = require(path.join(ROOT, 'chat', 'src', 'host', 'logo.js'));
@@ -80,7 +80,7 @@ async function run(t) {
       const file = await until(async () => (fileOf(await iconOf()) === want ? want : null), 15000, 200);
       check(!!file, `antigravity icons, ${which} theme: the tab's icon is Antigravity's stopped icon (${want})`, await iconOf());
       const url = (/url\("?([^")]+)"?\)/.exec(String(await iconOf())) || [])[1];
-      const px = url ? await page.evaluate(readIcon, url).catch((e) => ({ error: String(e && e.message) })) : { error: 'no icon URL' };
+      const px = url ? await page.evaluate(readIcon, { url, ...DOT_AT }).catch((e) => ({ error: String(e && e.message) })) : { error: 'no icon URL' };
       const wrong = wrongIn(px, 'antigravity', 'stopped', which);
       check(!wrong.length, `antigravity icons, ${which} theme: the tab's icon is drawn as a white A on a magenta square with no dot`, { wrong, px });
       await clear();

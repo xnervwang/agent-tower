@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -25,7 +25,7 @@ const path = require('path');
 const { colour } = require('../ui/palette');
 const logo = require('../../src/host/logo');
 
-const { tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, TAB_STATES, ICON_STATES, STEWARD_STATES, stewardOf, LETTERS, TAB_LETTER, TAB_DOT } = logo;
+const { tabIcons, tabDrawings, tabIconSets, towerBlocks, blocksOf, TAB_STATES, ICON_STATES, STEWARD_STATES, stewardOf, LETTERS, TAB_LETTER, TAB_DOT, letterWidth } = logo;
 /* Every icon an agent has: each state's, then a supervisor's of each state. */
 const ALL_STATES = [...ICON_STATES, ...STEWARD_STATES];
 const ROOT = path.join(__dirname, '..', '..');
@@ -63,7 +63,7 @@ const STROKE = { C: 2.897, X: 2.897, O: 2.897, A: 2.621 };
 const letterPath = (letter, colour, width) => `<path d="${LETTERS[letter]}" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const squareOf = (fill, solid, frame) => (solid ? `<rect x="0" y="0" width="24" height="24" rx="4" fill="${fill}"/>`
   : `<rect x="${frame / 2}" y="${frame / 2}" width="${24 - frame}" height="${24 - frame}" rx="${4 - frame / 2}" fill="none" stroke="${fill}" stroke-width="${frame}"/>`);
-const DOT = (dot) => `<circle cx="18.4" cy="5.6" r="5" fill="${dot}" stroke="#000000" stroke-width="1.2"/>`;
+const DOT = (dot) => `<circle cx="19.4" cy="4.6" r="4" fill="${dot}" stroke="#000000" stroke-width="1.2"/>`;
 function expected(letter, fill, solid, frame = 2.2, dot = '') {
   const figure = `${squareOf(fill, solid, frame)}<g transform="${LARGE}">${letterPath(letter, solid ? '#FFFFFF' : fill, STROKE[letter])}</g>`;
   const open = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">';
@@ -155,7 +155,7 @@ test('every icon is exactly its agent\'s letter, filled once started and in a fr
     }
   }
   /* Each letter, drawn large with its strokes 2.1 either side of their middle, stays inside the widest frame's inner
-     edge, 2.8 from the box's; the dot and its ring, reaching 5.6 from (18.4, 5.6), reach the box's top and right edges
+     edge, 2.8 from the box's; the dot and its ring, reaching 4.6 from (19.4, 4.6), reach the box's top and right edges
      and no further, and the square's top and right edges, straight from 4 to 20, go on past it. */
   assert.deepStrictEqual([TAB_LETTER.scale, TAB_LETTER.cx, TAB_LETTER.cy, TAB_LETTER.width], [1.45, 12, 12.5, 4.2], 'the letter 1.45 times its size round (12, 12.5), 4.2 wide');
   assert.deepStrictEqual(TAB_LETTER.widths, { A: 3.8 }, 'and A 3.8 wide');
@@ -165,8 +165,13 @@ test('every icon is exactly its agent\'s letter, filled once started and in a fr
     const ys = pts.map(([, y]) => y);
     assert.ok(Math.max(...ys) - Math.min(...ys) + 4.2 > 17, `${l}: drawn about 18 units tall`);
   }
-  assert.deepStrictEqual([TAB_DOT.cx, TAB_DOT.cy, TAB_DOT.r, TAB_DOT.edge], [18.4, 5.6, 5, 1.2], 'the dot 5 round with a ring 1.2 wide, at (18.4, 5.6)');
   const reach = TAB_DOT.r + TAB_DOT.edge / 2;
+  /* Laid over the O, whose stroke goes round with no end, the dot leaves at least half of it in view where it comes
+     nearest, so that the stroke is not cut through: an O whose top right the dot cut through would read as a C, Claude
+     Code's letter. Over C and X it may cover the tip of a stroke's end, which only shortens that stroke. */
+  const half = letterWidth('O') / 2;
+  const near = Math.min(...letterPoints(LETTERS.O).map(large).map(([x, y]) => Math.hypot(x - TAB_DOT.cx, y - TAB_DOT.cy)));
+  assert.ok(near + half - reach >= half, `O: ${(near + half - reach).toFixed(2)} of its stroke, ${(2 * half).toFixed(1)} wide, shows past the dot`);
   assert.ok(Math.abs(TAB_DOT.cx + reach - 24) < 1e-9 && Math.abs(TAB_DOT.cy - reach) < 1e-9, 'the dot and its ring reach the icon\'s top and right edges, and no further');
   assert.ok(TAB_DOT.cx - reach > 4 && TAB_DOT.cy + reach < 20, 'and the square\'s top and right edges go on past the dot');
   assert.deepStrictEqual(Object.keys(LETTERS), ['C', 'X', 'O', 'A'], 'a letter for each agent');
