@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -97,7 +97,7 @@ async function run(t) {
     /* What the fake backend recorded of a conversation: the messages it got. */
     const eventsOf = (id) => { try { return ((JSON.parse(fs.readFileSync(path.join(t.home, 'fake-backend.json'), 'utf8')).sessions[id] || {}).events) || []; } catch (_) { return []; } };
     const gotMessages = (id, re) => eventsOf(id).filter((e) => e.type === 'userMessage' && re.test(String(e.text || ''))).map((e) => String(e.text));
-    const failedRe = new RegExp(`^- "Nightly port" \\(${escaped(portKey)}\\): its last turn ended with an error at (\\d\\d:\\d\\d) UTC, (\\d+) minutes? ago, `
+    const failedRe = new RegExp(`^- "Nightly port" \\(${escaped(portKey)}\\) ended its last turn with an error at (\\d\\d:\\d\\d) UTC, (\\d+) minutes? ago, `
       + `and no turn has started since: "${escaped(ERROR)}"\\. Rows of its plan still in progress: 1 "${escaped(ROW)}"\\. See whether it should try again\\.$`, 'm');
     check(gotMessages(X, failedRe).length === 0, 'Error lead has no such notice before the turn fails', gotMessages(X, failedRe));
 
