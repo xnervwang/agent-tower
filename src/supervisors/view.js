@@ -359,7 +359,7 @@ function body(m) {
     const box = `<input type="checkbox" data-key="${esc(r.key)}"${r.ticked ? ' checked' : ''}${m.all || r.supervisor || locked ? ' disabled' : ''}${why ? ` aria-label="${esc(why)}"` : ' title="Managed by this conversation"'}>`;
     const env = r.unseen ? `<span class="env" title="${ENVELOPE_TEXT}" aria-label="${ENVELOPE_TEXT}">${ENVELOPE}</span>` : '';
     const twice = r.processes ? `<span class="twice" title="${esc(r.processesText)}">${r.processes} processes</span>` : '';
-    const stopOld = r.processes && r.old && r.stoppable ? `<button class="stop-old" data-stop-old="${esc(r.key)}" title="${esc(`Stops pid ${r.old.pid}${r.old.startedAt ? `, started ${stampOf(r.old.startedAt)}` : ''}, in ${r.old.where || r.old.label || 'another program'}`)}">Stop the old process</button>` : '';
+    const stopOld = r.processes && r.old && r.stoppable ? `<button class="stop-old" data-stop-old="${esc(r.key)}" title="${esc(`Stops pid ${r.old.pid}${r.old.startedAt ? `, started ${stampOf(r.old.startedAt)}` : ''}, in ${r.old.where || r.old.label || 'another program'}; the conversation itself does not stop`)}">Stop the old process</button>` : '';
     const when = `<span class="when">${esc(r.ago)}</span>`;
     const eyes = r.eyes.length ? `<span class="eyes" tabindex="0" aria-label="${esc(`${eyesText(r.eyes.length)}: ${r.eyes.map((e) => e.name + (e.lead ? ' (lead)' : '')).join(', ')}`)}">${EYE}<span class="n">${r.eyes.length}</span>`
       + `<span class="pop"><span class="pophead">${esc(eyesText(r.eyes.length))}</span>${eyeList(r.eyes)}</span></span>` : '';

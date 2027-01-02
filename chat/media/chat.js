@@ -3737,6 +3737,22 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details', help };
   }
 
+  /* The codicon at the left of the banner of a conversation open elsewhere ('readOnly' m, applyReadOnly): the info mark
+     for one that did not open (`error`); for one Agent Tower's background process has whose turn takes what the page
+     sends (`live`, not a sub-agent's), that process's icon, the one the session list's row of a conversation held
+     there ends in (src/page/session-row.js AWAY_ICONS background); the lock for any other, whose box sends nothing. */
+  function heldIconOf(m) {
+    const x = m && typeof m === 'object' ? m : {};
+    if (x.error === true) return 'info';
+    return x.live === true && x.child !== true ? 'server-process' : 'lock';
+  }
+
+  /* The words of the line at the top of a page whose conversation `count` processes have open at once, in the words of
+     its row's hover in the session list (src/process-lines.js); '' for one process or none. */
+  function processesWords(count) {
+    return Number.isInteger(count) && count > 1 ? `This conversation is open in ${count} processes at once, and what is sent to it can reach any of them.` : '';
+  }
+
   /* The hover text of Stop on a claude -p worker's card, by `os`, the system of the extension host that stops it
      (caps.hostOs, its process.platform): on Windows the worker's process is ended with what it started by taskkill once
      its creation time matches the start its session record gives (src/engines/claude/win-stop.js); elsewhere it gets
@@ -3844,6 +3860,7 @@
     gluesLanguage,
     grantPlaces,
     headFold,
+    heldIconOf,
     highlightCode,
     imageFileName,
     imageLink,
@@ -3905,6 +3922,7 @@
     planLanguage,
     planRowTitle,
     pressKeepsFocus,
+    processesWords,
     questionAsking,
     queuedCards,
     queuedPictures,
@@ -21478,7 +21496,9 @@
     heldBar.querySelector('.held-text').textContent = typeof m.text === 'string' ? m.text : '';
     const failed = m.error === true;
     heldBar.classList.toggle('held-error', failed);
-    heldBar.firstElementChild.replaceWith(icon(failed ? 'info' : 'lock'));
+    /* Its icon: the lock, or, while the background process has the conversation and its box is in use, that
+       process's icon, as the session list's row held there ends in (P.heldIconOf). */
+    heldBar.firstElementChild.replaceWith(icon(P.heldIconOf(m)));
     const retry = heldBar.querySelector('.held-retry');
     retry.textContent = LOOK === 'codex' || failed ? 'Retry' : 'Try again';
     retry.hidden = m.retry !== true;
@@ -21648,6 +21668,26 @@
     back.title = `Open the conversation that started this sub-agent${p.title ? `: ${p.title}` : ''}`;
     parentBar.querySelector('.parent-title').textContent = p.title || '';
     if (CT) CT.paintParent(parentBar, p);
+  }
+
+  /* 'processes' { count } (src/host/processes-line.js): the conversation is open in `count` processes at once, as
+     its row in the session list counts them. A line over the log says so, with no button, right over the banner of a
+     conversation open elsewhere when that banner is over the log, so that neither moves the other; at 0, once one
+     process has it again, the line goes. */
+  let twiceBar = null;
+  function applyProcesses(count) {
+    const words = P.processesWords(count);
+    if (!words) { if (twiceBar) twiceBar.hidden = true; return; }
+    if (!twiceBar) {
+      twiceBar = el('div', 'twice-bar');
+      twiceBar.id = 'twiceBar';
+      twiceBar.setAttribute('role', 'status');
+      twiceBar.append(icon('warning'), el('span', 'twice-text'));
+    }
+    twiceBar.querySelector('.twice-text').textContent = words;
+    twiceBar.hidden = false;
+    const before = heldBar && heldBar.nextElementSibling === $('middle') ? heldBar : $('middle');
+    if (twiceBar.nextElementSibling !== before) document.body.insertBefore(twiceBar, before);
   }
 
   /* ---------- messages from the extension ---------- */
@@ -21969,6 +22009,8 @@
     } else if (m.type === 'readOnly') {
       applyReadOnly(m);
       opened('held');
+    } else if (m.type === 'processes') {
+      applyProcesses(m.count);
     } else if (m.type === 'historyFailed') {
       applyHistoryFailed(m);
     } else if (m.type === 'parent') {

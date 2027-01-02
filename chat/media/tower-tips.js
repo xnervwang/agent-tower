@@ -105,9 +105,9 @@
       zh: ['回合进行中关掉标签页也没关系，它在后台接着跑。'],
       'zh-tw': ['回合進行中關閉分頁也沒關係，它會在背景繼續執行。'] }),
     tip('background-held', 'conversations.md#read-a-row', ['runInBackground'], {
-      en: ['An undimmed row with a terminal icon is open in the background.'],
-      zh: ['行尾有终端图标、标题没变暗：后台还开着这个对话，没开标签页。'],
-      'zh-tw': ['行尾有終端圖示、標題沒變暗：背景還開著這個對話，沒開分頁。'] }),
+      en: ['An undimmed row with a gears icon is open in the background.'],
+      zh: ['行尾有齿轮图标、标题没变暗：后台还开着这个对话，没开标签页。'],
+      'zh-tw': ['行尾有齒輪圖示、標題沒變暗：背景還開著這個對話，沒開分頁。'] }),
     tip('steer-plan', 'work-plan.md#steer-the-plan', ['workPlan'], {
       en: ['Say "close 3" to close row 3 of the conversation\'s work plan.'],
       zh: ['用行号指挥工作计划，比如说「close 3」或「2.1 先不做」。'],

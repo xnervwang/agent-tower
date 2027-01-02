@@ -1084,6 +1084,17 @@ function exitOf(error, engine) {
   return { by, details: d.details, ...(d.open ? { open: true } : {}), ...(d.end ? { end: true } : {}) };
 }
 
+/* The grey line at the end of turn `turnId` of `s` whose agent's program quit while it ran (exitOf's `exit`), after the
+   reply it cut short, in the words of the box over the log (chat.js exitWords): the box goes with the next message,
+   and without the line a reply cut short would then read as one that ended. For a turn that had shown nothing of its
+   own yet there is no reply to cut. A Codex page has none: its turn ends in the notice Codex's own page has. */
+function cutWords(s, turnId, exit) {
+  const agent = AGENT_NAMES[s.engine] || 'The agent';
+  const replied = s.items.some((it) => it && it.turn === turnId && it.hidden !== true && !['user', 'notice', 'figures'].includes(it.kind));
+  if (exit && exit.failed === true) return replied ? `The reply was cut off because the ${agent} process exited with code 1.` : `The ${agent} process exited with code 1 before it replied.`;
+  return replied ? `The reply was cut off because ${agent} stopped unexpectedly.` : `${agent} stopped unexpectedly before it replied.`;
+}
+
 /* Claude Code's panel ends a turn the user stopped with no line of its own: the call it stopped says Stopped. */
 /* The engines whose page ends a turn you stopped with its own Interrupted row (chat.js paintInterrupted), as the Claude
    Code panel's new look does, so that it takes no Stopped. notice besides: those of the panel look
@@ -1599,6 +1610,8 @@ function endTurn(s, ev, at) {
   const exit = ev.reason === 'error' ? exitOf(ev.error, s.engine) : null;
   if (exit) {
     s = { ...s, exited: { at, turn: turn.id, ...exit } };
+    /* And the reply it cut short ends in a grey line saying so, which stays once the box has gone (cutWords). */
+    s = append(s, { kind: 'notice', turn: turn.id, at, level: 'info', text: cutWords(s, turn.id, exit), cut: true }).s;
   } else if (!endsWithNotice(ev, s.engine)) {
     /* A Codex turn stopped for a safety reason: its page tells of it by the banner over the message box, with no row in
        the log, as Codex's page does (src/engines/codex/mapper.js errorOf); and a turn that ended as it should, or that

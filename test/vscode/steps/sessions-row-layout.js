@@ -95,7 +95,7 @@ module.exports = {
         'medium-light': (spec, at) => look('sessions-row-layout-medium-light', spec, at),
         'wide-light': (spec, at) => look('sessions-row-layout-wide-light', spec, at),
       };
-      const said = 'Its rows include Held, alarm and a question (an alarm clock before the title, a yellow 1, a terminal icon and its time), Another window, unread, waiting (dimmed, a hollow stripe, a window icon, a bell and Needs input), Worktree, two processes, held (a feature-x badge, "· 2 processes" in red, a terminal icon) and the pinned row with the long title (an alarm clock, the title, badges, a terminal icon, the purple pin, a bell and its time).';
+      const said = 'Its rows include Held, alarm and a question (an alarm clock before the title, a yellow 1, a solid icon of a window with two gears and its time), Another window, unread, waiting (dimmed, a hollow stripe, a window icon, a bell and Needs input), Worktree, two processes, held (a feature-x badge, "· 2 processes" in red, the gears icon) and the pinned row with the long title (an alarm clock, the title, badges, the gears icon, the purple pin, a bell and its time); where a row is short of room, its badges go before its title drops under its first few words.';
       for (const [theme, themeName] of [[THEMES.dark, 'dark'], [THEMES.light, 'light']]) {
         await slTheme(theme);
         for (const [name, want] of WIDTHS) {

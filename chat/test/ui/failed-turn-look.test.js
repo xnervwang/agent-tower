@@ -5,7 +5,8 @@
 'use strict';
 /*
  * Tests for how a Claude Code or OpenCode page tells of a turn that failed, as the Claude Code panel's new look does:
- * the agent's program quitting is a red box over the log with Details and Show logs, gone with the next message; any
+ * the agent's program quitting is a red box over the log with Details and Show logs, gone with the next message, and a
+ * grey line after the reply it cut short, which stays (a Tower mark Claude Code's panel does not have); any
  * other error is a row with a red dot, its time, its first words in red, Copy and the way on (Switch model, Try again);
  * neither turn has figures. A click on the log's empty room gives the log the focus, as the panel's list of messages
  * takes it. A Codex page keeps its own.

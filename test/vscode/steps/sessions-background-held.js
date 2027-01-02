@@ -4,8 +4,9 @@
 
 /* A Claude Code conversation that only Agent Tower's background process still has, as in a window where
    agentTower.chat.runInBackground is off: its place is marked `background` (chat/src/host/engine-source.js does so
-   for Agent Tower's own chat pages). The row is drawn as open somewhere else, ends in the terminal drawing named for
-   the background process, has the usual hand over it, and clicking it asks its agent to open it here. */
+   for Agent Tower's own chat pages). The row is drawn as open somewhere else, ends in the server-process codicon named
+   for the background process, filled and whole, has the usual hand over it, and clicking it asks its agent to open it
+   here. */
 module.exports = {
   order: 770,
   window: 'main',
@@ -70,7 +71,7 @@ module.exports = {
       const untitled = await slWait((r) => r.some((x) => x.section === 'ungrouped' && x.title === '(untitled)'));
       check(!!untitled, 'a conversation with no title of its own is drawn as (untitled)', untitled ? untitled.filter((x) => x.title === '(untitled)') : await slRows().catch(() => null));
       const at = await slRowLoc(HELD, 'ungrouped').boundingBox().catch(() => null);
-      await look('sessions-background-held', { expect: `A close view of a few rows of the session list in a dark theme, ${HELD} in the middle. Its row has the Claude Code logo faded to a dull orange, as on the other rows open somewhere else, a hollow stripe outlined in blue at its start and a dimmed title, like a row open in another program, and just before its time at the right a small terminal icon (a box with a prompt and a line). No row is hovered, and nothing covers the row.` },
+      await look('sessions-background-held', { expect: `A close view of a few rows of the session list in a dark theme, ${HELD} in the middle. Its row has the Claude Code logo faded to a dull orange, as on the other rows open somewhere else, a hollow stripe outlined in blue at its start and a dimmed title, like a row open in another program, and just before its time at the right a small solid icon of a window with two gears over its lower left corner, in the text's colour, not an outline drawn twice. No row is hovered, and nothing covers the row.` },
         at ? { x: at.x, y: Math.max(0, at.y - 2 * at.height), width: at.width, height: at.height * 5 } : sidebarBox());
       const before = (await calls('claude-code')).length;
       await slRowLoc(HELD, 'ungrouped').click();

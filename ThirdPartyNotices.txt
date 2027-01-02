@@ -46,7 +46,9 @@ is the ChangesPlusMinus icon of the same extension (anthropic.claude-code, versi
 Codicons
 
 node_modules/@vscode/codicons/dist/codicon.ttf and codicon.css are Codicons 0.0.45, the icons of Visual Studio Code,
-by Microsoft Corporation (https://github.com/microsoft/vscode-codicons). The chat pages use them for their buttons. The
+by Microsoft Corporation (https://github.com/microsoft/vscode-codicons). The chat pages use them for their buttons.
+src/page/session-row.js and src/page/session-list-page.js draw two of them, server-process and extensions, from their
+paths, copied unchanged, at the end of a session row. The
 icons are licensed under the Creative Commons Attribution 4.0 International license
 (https://creativecommons.org/licenses/by/4.0/) and the style sheet under the MIT license; both texts are packed with
 them, as chat/licenses/codicons.txt and chat/licenses/codicons-code.txt.

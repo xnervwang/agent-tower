@@ -30,7 +30,8 @@ test('the page draws the line over the log while the count is two or more, with 
   const body = fn.slice(0, fn.indexOf('\n  }\n'));
   assert.match(body, /const words = P\.processesWords\(count\);/);
   assert.match(body, /if \(!words\) \{ if \(twiceBar\) twiceBar\.hidden = true; return; \}/, 'gone at 0');
-  assert.match(body, /document\.body\.insertBefore\(twiceBar, \$\('middle'\)\)/, 'over the log');
+  assert.match(body, /const before = heldBar && heldBar\.nextElementSibling === \$\('middle'\) \? heldBar : \$\('middle'\);\n\s*if \(twiceBar\.nextElementSibling !== before\) document\.body\.insertBefore\(twiceBar, before\);/,
+    'over the log, right over a banner that is over it, so that neither moves the other');
   assert.doesNotMatch(body, /'button'|innerHTML/, 'no button, and its words set as text');
   const block = CSS.slice(CSS.indexOf('.twice-bar {'), CSS.indexOf('}', CSS.indexOf('.twice-bar {')));
   assert.ok(block.length > 0, 'it has a style of its own');

@@ -1747,6 +1747,10 @@ function start(context, log, gate, channel, core) {
     /* Every chat page shows the scheduled tasks that send their prompt to its conversation: whether its agent map has
        their section, and a card over the message box for each a model made or changed (src/host/scheduled-page.js). */
     panel.onDidDispose(scheduledPage.page(core && core.scheduledTasks, { key: taskKey, post: (m) => chat.post(m), webview: panel.webview }));
+    /* Every chat page says at its top while its conversation is open in more than one process at once, as its row in
+       the session list counts them (src/host/processes-line.js). */
+    panel.onDidDispose(require('./src/host/processes-line').page(core, { sourceId: engineRegistry.sourceIdOf(conv.engine), sessionId: entry.id,
+      post: (m) => chat.post(m), webview: panel.webview }));
     /* The menus' Undo and Redo are carried out on the page the focus is in (src/host/menu-undo.js). */
     panel.onDidDispose(menuUndo.page({ post: (m) => chat.post(m), panel }));
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */

@@ -154,9 +154,10 @@ async function run(t) {
       part: '#workbench\\.parts\\.editor', settle: 0 });
   }
 
-  /* The program quits while a turn runs: no notice in the log but a red box over it, OpenCode stopped unexpectedly.,
+  /* The program quits while a turn runs: no error row in the log but a red box over it, OpenCode stopped unexpectedly.,
      Send a message to continue this session., Details · SIGKILL that opens to what the engine said, Show logs and ×; the
-     reply it cut short has no figures. The next message takes the box away; × closes it too. */
+     reply it cut short has no figures and ends in a grey line saying it was cut off. The next message takes the box away
+     and leaves the line; × closes the box too. */
   const box = () => chat.evaluate(() => {
     const b = document.getElementById('exitBox');
     if (!b || b.hidden) return null;
@@ -208,7 +209,7 @@ async function run(t) {
     check(!!open && open.detail === 'OpenCode exited (SIGKILL)', 'Details opens to what the engine said', open);
     await page.mouse.move(2, 450);
     await shot('r3-exit-box', { features: ['program quit box'],
-      expect: 'Over the log, under the top of the tab, a box with a thin red border on a dark red ground: a red error mark, "OpenCode stopped unexpectedly." and under it "Send a message to continue this session.", then "Details · SIGKILL" with an arrow turned down and, under it, "OpenCode exited (SIGKILL)" in a small monospace well, then an underlined "Show logs"; × at its top right. In the log the reply about lighthouses is cut off, with no line of figures under it and no red error row after it (the red row above belongs to the turn before).',
+      expect: 'Over the log, under the top of the tab, a box with a thin red border on a dark red ground: a red error mark, "OpenCode stopped unexpectedly." and under it "Send a message to continue this session.", then "Details · SIGKILL" with an arrow turned down and, under it, "OpenCode exited (SIGKILL)" in a small monospace well, then an underlined "Show logs"; × at its top right. In the log the reply about lighthouses is cut off, with no line of figures under it and no red error row after it (the red row above belongs to the turn before); right under it a grey italic line, "The reply was cut off because OpenCode stopped unexpectedly.", whole and clear of the reply.',
       part: '#workbench\\.parts\\.editor', settle: 0 });
   }
   await send('Say: back again');

@@ -305,7 +305,7 @@ async function run(t) {
       { line: twice || await twiceLine(), procs: ((await rowOf(C)) || {}).procs });
     await pointerAway(w.page, cf, until);
     await shot('claude-other-process-05-opened', { on: w.page, features: ['claude open here anyway'],
-      expect: 'Release notes\' tab in front. The first turn as before ("Show me the three calls.", its opening line, Bash, Read, Agent with the subagent\'s answer, "All three calls ran."), then the message "[turn:claude-open-here-word] Draft the summary line." as sent, not Queued, and the reply "DRAFTED". No amber notice and no "Open here anyway" button above the message box.' });
+      expect: 'Release notes\' tab in front. The first turn as before ("Show me the three calls.", its opening line, Bash, Read, Agent with the subagent\'s answer, "All three calls ran."), then the message "[turn:claude-open-here-word] Draft the summary line." as sent, not Queued, and the reply "DRAFTED". No amber notice and no "Open here anyway" button above the message box. At the top of the page, over the log, an amber line with a warning mark: "This conversation is open in 2 processes at once, and what is sent to it can reach any of them.", with no button, its words whole.' });
   } finally {
     if (w) await w.close().catch(() => {});
     for (const c of kids) if (c.exitCode === null) { try { c.kill('SIGTERM'); } catch (_) { /* gone */ } }
