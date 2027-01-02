@@ -50,7 +50,7 @@ After each update or restart, the background process sends one notice per conver
 
 Conversations listed under your supervisor in the **Supervisor** panel also get the notice. Each supervisor that leads one or more of those conversations then gets one notice for that update or restart listing which conversations Agent Tower resumed, which it could not resume and why. If the event cut off your supervisor's own turn, it gets its notice to continue once Agent Tower knows the result for each conversation it tried to resume under that supervisor: the turn for its notice has started, or Agent Tower could not resume it.
 
-After an update, the new background process sends each notice once it has reopened the conversation. The notice gives the UTC time when the new process asked the earlier process to stop, along with their version numbers if both are known.
+After an update, the new background process sends each notice once it has reopened the conversation. The notice gives the time when the new process asked the earlier process to stop, along with their version numbers if both are known. The agent reads that time in UTC; the chat page shows it in your own time, as it does every time in an Agent Tower notice.
 
 When an update stops a turn after the agent has started answering, the conversation gets a notice if the new process cannot continue the turn. In a Codex conversation, the new process uses Codex's built-in resume feature to continue the turn. A conversation gets no notice if Codex has already resumed its turn or if work has continued with a message, whether you sent a new one or the new process delivered one you had queued behind the stopped turn.
 

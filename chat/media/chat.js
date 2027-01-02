@@ -1125,6 +1125,42 @@
     }
     return lines > NOTICE_SHORT || chars > NOTICE_SHORT_CHARS;
   }
+  /* A time Agent Tower's notice writes in UTC for the model that reads it: "02:40 UTC" (src/supervisors/table.js
+     clockOf) or "2026-12-20 02:40 UTC" (src/engines/claude/notices.js). */
+  const NOTICE_UTC = /\b(?:(\d{4})-(\d{2})-(\d{2}) )?([01]\d|2[0-3]):([0-5]\d) UTC\b/g;
+  const HALF_DAY = 12 * 3600000;
+  /* `text` with each such time in the reader's own time, as the card's head and every other time on the page are:
+     HH:MM, after MM/DD for a day other than `now`'s and after YYYY/MM/DD for another year's. A time written without its
+     date is taken on the day that puts it nearest `at`, the notice's own time, which it is at most hours before or
+     after. */
+  function noticeLocalTime(text, at, now = Date.now()) {
+    const near = Number(at) || now;
+    const two = (n) => String(n).padStart(2, '0');
+    return String(text || '').replace(NOTICE_UTC, (all, y, mo, d, h, mi) => {
+      let ms;
+      if (y) ms = Date.UTC(+y, +mo - 1, +d, +h, +mi);
+      else {
+        const r = new Date(near);
+        ms = Date.UTC(r.getUTCFullYear(), r.getUTCMonth(), r.getUTCDate(), +h, +mi);
+        if (ms - near > HALF_DAY) ms -= 2 * HALF_DAY;
+        else if (near - ms > HALF_DAY) ms += 2 * HALF_DAY;
+      }
+      if (!Number.isFinite(ms)) return all;
+      const t = new Date(ms), n = new Date(now);
+      const hm = `${two(t.getHours())}:${two(t.getMinutes())}`;
+      if (t.toDateString() === n.toDateString()) return hm;
+      return `${t.getFullYear() === n.getFullYear() ? '' : `${t.getFullYear()}/`}${two(t.getMonth() + 1)}/${two(t.getDate())} ${hm}`;
+    });
+  }
+  /* Notice `card` (noticeCard) as the page draws it, its UTC times in the reader's own (noticeLocalTime): the words sent
+     to the model keep UTC, which reads the same in every time zone, while the card sits among times in the reader's. */
+  function noticeLocalTimes(card, at, now = Date.now()) {
+    if (!card) return card;
+    const local = (t) => noticeLocalTime(t, at, now);
+    const blocks = card.blocks.map((b) => (b.kind === 'row' ? Object.assign({}, b, { status: local(b.status), more: b.more.map(local) })
+      : Object.assign({}, b, { text: local(b.text) })));
+    return { blocks, rows: blocks.filter((b) => b.kind === 'row'), summary: local(card.summary) };
+  }
   const FROM_PROGRAM = new Set(['peer', 'subagent-message', 'subagent-report']);
   /* Whether `it` is a thought with words. */
   const thoughtSaid = (it) => !!it && it.kind === 'reasoning' && !!String(it.text || '').trim();
@@ -3923,6 +3959,8 @@
     noticeAllWords,
     noticeCard,
     noticeInto,
+    noticeLocalTime,
+    noticeLocalTimes,
     noticeLong,
     noticeTitle,
     numberInCard,
@@ -8834,8 +8872,8 @@
     const lang = relayLang();
     entry.tn.name.lang = LANG_TAGS[lang] || 'en';
     put(entry.tn.name, P.noticeTitle(lang));
-    const card = P.noticeCard(item.raw || item.text || '');
-    const said = card.summary || P.towerSummary(item.text);
+    const card = P.noticeLocalTimes(P.noticeCard(item.raw || item.text || ''), item.at);
+    const said = card.summary || P.noticeLocalTime(P.towerSummary(item.text), item.at);
     put(entry.tn.words, said);
     if (entry.tn.words.title !== said) entry.tn.words.title = said;
     noticeBody(entry, card, lang);
@@ -14510,7 +14548,7 @@
       const tpl = $('towerMark');
       lead.append(tpl && tpl.content ? tpl.content.cloneNode(true) : icon('bell'));
       from = el('span', 'cx-queued-from', P.noticeTitle(relayLang()));
-      words = P.noticeCard(it.notice.raw || it.notice.text || '').summary || P.towerSummary(it.notice.text);
+      words = P.noticeLocalTime(P.noticeCard(it.notice.raw || it.notice.text || '').summary || P.towerSummary(it.notice.text), it.notice.at || it.at);
     } else if (it.sender) {
       row.classList.add('peer');
       markSender(row, it.sender);
