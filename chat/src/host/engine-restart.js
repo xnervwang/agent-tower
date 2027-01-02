@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -25,7 +25,20 @@ const brand = require('../brand');
 const engineRegistry = require('../../../src/engines/registry');
 
 const ACTION = 'Restart now';
-const textOf = (label) => `${brand.displayName} is waiting for work to finish before restarting ${label} with your changes. Restarting sooner stops work in progress across its chats.`;
+/* For each engine: what the program it restarts is called, what it waits for and what changed. The work it waits for
+   is that of every conversation the program runs, the other windows' too while it runs in the conversation host, so
+   the words say that Restart now stops it beyond this tab. */
+const WAITS = Object.freeze({
+  opencode: Object.freeze({ program: 'OpenCode', work: 'a turn, a background command or a subagent', stops: 'that work', changed: 'the settings or environment that changed' }),
+  antigravity: Object.freeze({ program: 'agy', work: 'a turn', stops: 'those turns', changed: 'the channels that changed' }),
+});
+/* The notice for engine `id`: the program restarts once no conversation of that engine runs what it waits for. */
+const textOf = (id) => {
+  const label = engineRegistry.labelOf(id) || id;
+  const w = WAITS[id] || { program: label, work: 'a turn', stops: 'those turns', changed: 'the settings that changed' };
+  return `${brand.displayName} restarts ${w.program} once no ${label} conversation is running ${w.work}, so that ${w.program} uses ${w.changed}. `
+    + `${ACTION} stops ${w.stops} in every ${label} conversation, not only this one.`;
+};
 
 function createEngineRestart({ engine, onChange = () => {}, log = () => {} } = {}) {
   const heard = new WeakSet();
@@ -49,7 +62,7 @@ function createEngineRestart({ engine, onChange = () => {}, log = () => {} } = {
       follow(id, e);
       let pending = false;
       try { pending = !!e && typeof e.restartState === 'function' && !!(e.restartState() || {}).pending; } catch (_) { pending = false; }
-      return { pending, text: pending ? textOf(label) : '', action: pending ? ACTION : '' };
+      return { pending, text: pending ? textOf(id) : '', action: pending ? ACTION : '' };
     },
     async now(id) {
       const e = engineRegistry.labelOf(id) ? engineOf(id) : null;

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -76,7 +76,7 @@ async function run(t) {
     check(!!shown && shown.status === 'working', `${label}: with the setting changed while the turn runs, the page shows the banner with Restart now and the turn goes on`, shown || await look(id));
     await w.page.mouse.move(2, 450);
     await t.shot('rw1-restart-wait', { on: w.page, part: EDITOR, features: [label],
-      expect: 'An OpenCode chat tab with a turn running: on top of the message box a warning banner that says Agent Tower is waiting for work to finish before restarting OpenCode with your changes, then Restart now as a link-styled button, on one line or wrapped cleanly; the message box under it.' });
+      expect: 'An OpenCode chat tab with a turn running: on top of the message box a warning banner that says Agent Tower restarts OpenCode once no OpenCode conversation is running a turn, a background command or a subagent, for the settings or environment that changed, and that Restart now stops that work in every OpenCode conversation; then Restart now as a link-styled button, the words wrapped cleanly; the message box under it.' });
 
     // RW2.
     await reloaded();
