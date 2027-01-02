@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -8,7 +8,7 @@
  * (lib/agy.js), whose `login --status` answers as its environment plays (test/fake-agy.js):
  *
  *   signed in    on a channel whose agy is signed in, Sign In to an Agent for Antigravity on that channel opens no
- *                terminal: a notification says Antigravity is already signed in on the channel, with Sign In Again,
+ *                terminal: a notification says which account Antigravity is signed in as, with Sign In Again,
  *                which opens the terminal "Antigravity: Sign In (<channel>)" running the channel's program with
  *                `acp --login`, as before
  *   signed out   with FAKE_AGY_SIGNED_IN=0 the same command opens that terminal at once and says nothing
@@ -19,7 +19,8 @@ const agy = require('./agy');
 const CHANNEL = 'Stand-in agy';
 /* The terminal Sign In to an Agent opens for that channel. */
 const TERMINAL = `Antigravity: Sign In (${CHANNEL})`;
-const ALREADY = `Antigravity is already signed in on the "${CHANNEL}" channel.`;
+/* What the notification says: the account the stand-in's agy login --status reports, and no channel, the step's being the only one. */
+const ALREADY = 'Antigravity is signed in as tester@example.com.';
 const AGAIN = 'Sign In Again';
 const TOAST = '.notifications-toasts .notification-toast';
 
@@ -77,7 +78,7 @@ async function run(t) {
     await k.channel({ FAKE_AGY_SIGNED_IN: '0' });
     const asked = await signIn();
     const direct = await until(async () => { const x = await terminals(); return x.length === 1 ? x[0] : null; }, 20000);
-    check(runs(direct) && !(await toasts()).some((x) => x.includes('already signed in')),
+    check(runs(direct) && !(await toasts()).some((x) => / is (?:already )?signed in\b/.test(x)),
       `not signed in on "${CHANNEL}": Sign In to an Agent for Antigravity opens "${TERMINAL}" running acp --login, and says nothing`, { asked, direct, toasts: await toasts() });
   } finally {
     await closeTerminals();

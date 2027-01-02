@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -29,8 +29,8 @@ const UNDER_PICTURE = 'click the logo at the left end of the New bar to choose t
 const LATER = [
   { title: TITLES[1], alt: 'Start a conversation', words: [],
     expect: 'The walkthrough "Get started with Agent Tower" with its second step, "Start a conversation", open on the left: its line "Click the Agent Tower button in the top right corner of the editor, or press Ctrl+Esc (Cmd+Esc on macOS, Alt+Y on Windows) in an editor, to start a conversation or go back to your last one." and a "Start a conversation" button. On the right a picture of an editor showing a Python file, report.py, whose tab bar ends in a few buttons; the first of them, a list icon, has a dashed blue ring, and a blue box under it hanging from a blue line says "Click here to open Agent Tower". No words under the picture; nothing cut off, no broken image.' },
-  { title: TITLES[2], alt: 'Chat with the agent', words: ['Claude Code, Codex and OpenCode can help you:', 'Explain what code does', 'Run terminal commands'],
-    expect: 'The walkthrough with its third step, "Chat with the agent", open on the left. On the right a picture of the foot of a chat page: the end of a reply, a Plan bar, and a message box holding "@expenses/report.py#17-26" and a question, with "10 lines selected" below it. Under the picture "Claude Code, Codex and OpenCode can help you:" and a list of five: Explain what code does, Fix bugs and errors, Write new features, Refactor existing code, Run terminal commands. No dialog over the picture; nothing cut off, no broken image.' },
+  { title: TITLES[2], alt: 'Chat with the agent', words: ['Claude Code, Codex, Antigravity and OpenCode can help you:', 'Explain what code does', 'Run terminal commands'],
+    expect: 'The walkthrough with its third step, "Chat with the agent", open on the left. On the right a picture of the foot of a chat page: the end of a reply, a Plan bar, and a message box holding "@expenses/report.py#17-26" and a question, with "10 lines selected" below it. Under the picture "Claude Code, Codex, Antigravity and OpenCode can help you:" and a list of five: Explain what code does, Fix bugs and errors, Write new features, Refactor existing code, Run terminal commands. No dialog over the picture; nothing cut off, no broken image.' },
   { title: TITLES[3], alt: 'Find your conversations', words: ['Your conversations are saved automatically', 'agentTower.chat.enableNewConversationShortcut'],
     expect: 'The walkthrough with its fourth step, "Find your conversations", open on the left with a "Show the Conversations sidebar" button. On the right a picture of the Conversations side bar: the New bar, and rows of conversations with the logos of Claude Code, OpenCode and Codex, two of them with a red dot. Under the picture "Your conversations are saved automatically, so you can pick up where you left off." and a line on enabling the Ctrl+N / Cmd+N shortcut in settings, naming agentTower.chat.enableNewConversationShortcut. Nothing cut off, no broken image.' },
 ];

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -48,7 +48,8 @@ const methodArgs = (engineId, how) => {
 
 function createSignIn({ vscode, engines, log = () => {}, onClosed = null, signedInWaitMs = SIGNED_IN_WAIT_MS }) {
   const warn = (text) => { Promise.resolve(noticeTime.warning(vscode, text)).catch(() => {}); return false; };
-  /* Whether engine `e` says its program is signed in on channel `c`; false when it cannot say, or not in time. */
+  /* Whether engine `e` says its program is signed in on channel `c`: its answer ({ signedIn, account }) when it is, else
+     false, also when it cannot say or not in time. */
   const signedInOn = async (e, c) => {
     if (typeof e.signedIn !== 'function') return false;
     let timer = null;
@@ -57,7 +58,7 @@ function createSignIn({ vscode, engines, log = () => {}, onClosed = null, signed
     clearTimeout(timer);
     /* null: an engine that has no such call, as the window's engines give it for one (src/engines/index.js engines()). */
     if (!r) return false;
-    if (r.signedIn === true) return true;
+    if (r.signedIn === true) return r;
     log(`whether ${e.label} is signed in on ${c.name}: ${r.late ? `no answer within ${signedInWaitMs / 1000} seconds` : r.failed || 'not signed in'}`);
     return false;
   };
@@ -106,9 +107,13 @@ function createSignIn({ vscode, engines, log = () => {}, onClosed = null, signed
         .then((pick) => (pick === `Install ${name}` ? vscode.commands.executeCommand('agentTower.installAgent', e.id) : undefined)).catch(() => {});
       return false;
     }
-    if (await signedInOn(e, c)) {
+    const signed = await signedInOn(e, c);
+    if (signed) {
       log(`${e.label} is signed in on ${c.name}; no sign-in opened`);
-      Promise.resolve(noticeTime.info(vscode, `${e.label} is already signed in on the "${c.name}" channel.`, AGAIN))
+      /* The account agy names, and the channel only where there is more than one to sign in on. */
+      const account = typeof signed.account === 'string' ? signed.account.trim() : '';
+      const on = channels.length > 1 ? ` on the "${c.name}" channel` : '';
+      Promise.resolve(noticeTime.info(vscode, account ? `${e.label} is signed in as ${account}${on}.` : `${e.label} is already signed in${on}.`, AGAIN))
         .then((pick) => { if (pick === AGAIN) open(e, c, l); }).catch(() => {});
       return false;
     }

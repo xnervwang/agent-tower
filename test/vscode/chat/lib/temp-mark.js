@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -193,6 +193,19 @@ async function run(t) {
         console.log(`  note  temp-mark: ${A.label}: ${E.name} with the hourglass on: ${JSON.stringify({ id, temporary: temp, label, glass: g })}`);
         check(!!id && temp === true && (E.where !== 'tab' || marked(label)) && !!g && g.pressed === 'false',
           `${A.label}: with the hourglass on, ${E.name} starts a temporary conversation with the hourglass in its title and turns the toggle off`, { id, temporary: temp, label, glass: g });
+        if (id && E.where === 'sidebar' && temp === true) {
+          /* The sidebar shows no tab title, so the hourglass is not to be seen there: the page says so at its top. */
+          const bar = await until(async () => {
+            for (const fr of page.frames()) {
+              const b = await fr.evaluate((x) => (document.getElementById('input') && document.body.dataset.conversation === x
+                ? { hidden: !document.getElementById('tempBar') || document.getElementById('tempBar').hidden, text: (document.getElementById('tempBar') || {}).textContent || '' } : null), id).catch(() => null);
+              if (b && !b.hidden) return b;
+            }
+            return null;
+          }, 10000);
+          check(!!bar && /Temporary conversation/.test(bar.text) && /Deleted \d+ minutes? after you close it/.test(bar.text),
+            `${A.label}: the temporary conversation shown in the chat sidebar says so at the top of its page`, bar);
+        }
         if (id && E.where === 'tab') await h.close(id);
         if (id && E.where === 'sidebar') await call('await vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation"); return true;').catch(() => {});
         if (g && g.pressed === 'true') await setGlass(false);

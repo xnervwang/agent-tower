@@ -947,14 +947,14 @@ async function run(t) {
         check(!place.length, `empty look, ${th.name}, a ${NAMES[agent]} page ${seen ? seen.vh : '?'} pixels high: the wordmark's top where the Claude Code panel puts its own`,
           { place, seen: seen && { vh: seen.vh, headBottom: seen.headBottom, above: seen.above, late: seen.late, welcome: seen.welcome, wordmark: seen.wordmark, chatFs: seen.chatFs } });
         if (th === LOOK_THEMES[0]) {
-          /* The ring of a conversation with nothing used yet: 6% of it drawn at its top on a Claude Code or OpenCode
-             page, as the Claude Code panel draws a new conversation's ring, and none on a Codex page. Focus view, when
+          /* The ring of a conversation with nothing used yet: its track alone on every page, no arc that reads as a
+             turn still running. Focus view, when
              off, has its glyph at 0.6 opacity on those two pages and the button itself, with its focus ring, at
              full opacity like the About button beside it. */
           const foot = await f.evaluate(readFoot).catch(() => null);
           if (agent === 'codex') check(!!foot && !foot.drawn, 'empty look: a new Codex conversation\'s context ring shows no usage', foot);
           else {
-            check(!!foot && foot.drawn && foot.dash === '6 100', `empty look: a new ${NAMES[agent]} conversation's ring draws its least share, 6 of its hundredths, before anything is used, as the Claude Code panel's`, foot);
+            check(!!foot && !foot.drawn, `empty look: a new ${NAMES[agent]} conversation's ring shows its track alone, no arc, before anything is used`, foot);
             check(!!foot && (!foot.focus || (foot.focus.pressed !== 'true' && foot.focus.glyph === '0.6' && foot.focus.opacity === '1'
               && (foot.focus.infoAt == null || foot.focus.drawnAt === foot.focus.infoAt))),
               `empty look: a new ${NAMES[agent]} conversation's Focus view button is off, its glyph at 0.6 opacity and the button itself at full opacity, so that its focus ring is as strong as the About button's beside it`, foot);

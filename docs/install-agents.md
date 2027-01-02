@@ -8,7 +8,7 @@ After installation, start a conversation from the **New** bar in the **Conversat
 
 Run **Agent Tower: Install an Agent…** in the **Command Palette** to see the four agents and which ones are installed. Choose the agent you want to install. The **New** bar's agent menu lists only installed agents.
 
-Before you install any of the four agents, the **New** bar shows one of them with a grey icon. If you try to start a conversation with it, you'll see a dialog that says `<Agent> is not installed.` The first button starts the same install as **Agent Tower: Install an Agent…**.
+Before you install any of the four agents, the **New** bar shows one of them with a grey icon. If you try to start a conversation with it, you'll see a dialog that says `<Agent> is not installed.` **Install \<Agent>** (**Download OpenCode** for OpenCode) starts the same install as **Agent Tower: Install an Agent…**. The button order depends on your system; on Linux and macOS, VS Code puts the main button at the right end.
 
 | Button | What it does |
 | --- | --- |

@@ -36,7 +36,7 @@ const TITLE = 'Stand-in Claude Code tab';
    Code's panel names a new tab. */
 const EMPTY = '9b3e6d24-7a1c-4f58-b2e0-5d8c1f7a4e93';
 const EMPTY_TITLE = 'Claude Code';
-const QUESTION = 'Open these conversations in Agent Tower?';
+const QUESTION = 'Move this tab to Agent Tower?';
 const NONE = 'There is nothing to move: no conversation is open in Claude Code\'s panel or Codex\'s page in this window.';
 /* The banner of a chat tab whose Claude Code conversation the panel of another window has open
    (chat/src/host/chat-editor.js heldText), with the folder of that window's process or without it. */
@@ -127,7 +127,7 @@ async function run(t) {
   const page = () => w.page;
   const stateOf = () => w.ext('return api.test.officialTabsState();').catch(() => null);
   const dialog = () => page().evaluate(() => { const b = [...document.querySelectorAll('.monaco-dialog-box')].find((e) => e.offsetParent); return b ? b.innerText : ''; }).catch(() => '');
-  const asked = (ms) => until(async () => { const d = await dialog(); return d.includes('Open these conversations in Agent Tower?') ? d : null; }, ms, 250);
+  const asked = (ms) => until(async () => { const d = await dialog(); return /Move (?:this tab|these tabs) to Agent Tower\?/.test(d) ? d : null; }, ms, 250);
   /* Escape answers the question as Cancel does. */
   const dismiss = async () => {
     await page().keyboard.press('Escape');

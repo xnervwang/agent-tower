@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -34,9 +34,10 @@ module.exports = async ({ eq, root }) => {
 
     const PAGE = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
     const calls = (fn) => [...PAGE.matchAll(new RegExp(`\\b${fn}\\(([^,()]+), ([^()]+)\\)`, 'g'))].map((m) => `${m[1]}, ${m[2]}`);
-    eq(calls('setLogo'), ['img, sourceId'], "the session list draws an agent's logo only for a source that gives no row icons (newLogo's fallback) and on its rows (the painter's setLogo)");
-    eq(['img, a.id', 'img, n.id', 'img, it.logo, !!it.solid'].map((c) => calls('newLogo').includes(c)), [true, true, true],
-      "an Account & usage block's head, a notice's line and an agent in a menu draw the New bar's icon, a menu's filled where its item says");
+    eq(calls('setLogo'), ['img, sourceId', 'img, n.id'], "the session list draws an agent's logo for a source that gives no row icons (newLogo's fallback), on its rows (the painter's setLogo) "
+      + "and at the start of a notice's line, where the New bar's grey icon of an agent not installed would read as a button that closes the notice");
+    eq(['img, a.id', 'img, n.id', 'img, it.logo, !!it.solid'].map((c) => calls('newLogo').includes(c)), [true, false, true],
+      "an Account & usage block's head and an agent in a menu draw the New bar's icon, a menu's filled where its item says");
     eq(/const sig = JSON\.stringify\(\[list, light\(\), Object\.keys\(model\.logos \|\| \{\}\)\.length, icons\]\);/.test(PAGE)
       && /const icons = Object\.entries\(model\.rowIcons \|\| \{\}\)\.map\(\(\[id, set\]\) => \[id, !!set, !!\(set && set\.missing\)\]\);/.test(PAGE), true,
       'Account & usage is drawn again when an agent gains or loses its row icons or its grey one, so that a head follows the New bar');

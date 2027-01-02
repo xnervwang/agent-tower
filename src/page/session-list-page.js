@@ -301,7 +301,7 @@ function noteParts(text) {
   /* Whether the source's agent is not installed: its source gives the New bar the grey icon (newBarIcon). */
   const notInstalled = (sourceId) => { const n = newBarIcon(model && model.rowIcons && model.rowIcons[sourceId]); return !!(n && n.missing); };
   /* The icon of a source where an agent and no conversation is named, as the New bar's agent button draws it
-     (newBarIcon): there, in the filter's menu of the agents shown, on a notice's line and at the head of its Account &
+     (newBarIcon): there, in the filter's menu of the agents shown and at the head of its Account &
      usage block; with `solid`, the filled one, in the New bar's agent menu and the agents of New Conversation in This
      Group; its logo when its source gives no row icons. */
   const newLogo = (img, sourceId, solid = false) => {
@@ -675,7 +675,9 @@ function noteParts(text) {
     for (const n of model.notices || []) {
       const line = el('div', 'sl-note sl-notice');
       const img = el('img', 'sl-logo-img');
-      newLogo(img, n.id);
+      /* The agent's own logo, as its rows draw it: the New bar's grey icon of an agent not installed would read, alone
+         before the words, as a button that closes the note. */
+      setLogo(img, n.id);
       line.append(img, worded(el('span', 'sl-note-text'), n.text));
       for (const a of n.actions) { const b = button('sl-note-btn', '', a.label); b.dataset.notice = n.id; b.dataset.i = String(a.i); line.append(b); }
       lines.push(line);

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -88,10 +88,14 @@ async function run(t) {
         const s = await fr.evaluate((x) => {
           const chat = !!document.getElementById('input') && document.body.dataset.conversation === x;
           const button = document.getElementById('failAction');
-          return { chat, text: document.body ? document.body.innerText : '', button: button ? button.textContent : '' };
+          const again = document.getElementById('atTryAgain');
+          const wait = document.querySelector('.at-fail-wait');
+          /* Whether the button is drawn as Try again is, a secondary one: the same background. */
+          const same = !!button && !!again && getComputedStyle(button).backgroundColor === getComputedStyle(again).backgroundColor;
+          return { chat, text: document.body ? document.body.innerText : '', button: button ? button.textContent : '', wait: wait ? wait.textContent : '', same };
         }, id);
         if (s.chat) return { f: fr, chat: true };
-        if (s.text.includes(HELD_WORDS)) return { f: fr, chat: false, text: s.text, button: s.button };
+        if (s.text.includes(HELD_WORDS)) return { f: fr, chat: false, text: s.text, button: s.button, wait: s.wait, same: s.same };
       } catch (_) { /* not ready */ }
     }
     return null;
@@ -152,11 +156,13 @@ async function run(t) {
     check(!!held && held.text.includes(`(process ${hostA})`) && /stopped answering/.test(held.text) && /hands the conversation over/.test(held.text) && /End the Earlier Background Process/i.test(held.button),
       `${label}: the conversation's tab says that an earlier background process, process ${hostA}, has it and has stopped answering, that it hands it over when it answers again, and has a button to end it`,
       held ? { text: held.text.slice(0, 600), button: held.button } : null);
+    check(!!held && held.wait === `Waiting for process ${hostA} to answer…` && held.same,
+      `${label}: a line over the buttons says the tab waits for process ${hostA}, and the button that ends it is drawn as Try again is`, held);
     const during = programsOf(conv.id);
     check(during.length === 1 && during[0] === programs[0] && alive(programs[0]) && alive(hostA) && isStopped(hostA),
       `${label}: no second claude program starts for the conversation, and the stopped host still runs it`, { programs: during, stopped: isStopped(hostA) });
     if (held) await t.shot('hg1-held', { on: w.page, part: EDITOR, features: ['host-hung'],
-      expect: `An editor tab of a Claude Code conversation whose page is a short text, not a chat: "This conversation could not be opened: it is still open in an earlier Agent Tower background process (process ${hostA}), which has stopped answering. When that process answers again it hands the conversation over, and this tab opens it then. Or end that process." Under it a button "End the Earlier Background Process". No error notice.` });
+      expect: `An editor tab of a Claude Code conversation whose page is a short text, not a chat: "This conversation could not be opened: it is still open in an earlier Agent Tower background process (process ${hostA}), which has stopped answering. When that process answers again it hands the conversation over, and this tab opens it then. Or end that process." Under it a fainter line "Waiting for process ${hostA} to answer…", then two buttons drawn alike, "End the Earlier Background Process" and "Try again". No error notice.` });
 
     goOn(hostA);
     mark(`host ${hostA} goes on (SIGCONT)`);

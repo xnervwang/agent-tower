@@ -2,7 +2,7 @@
 
 Use a temporary conversation in Claude Code, Codex, OpenCode or Antigravity (with `agy` 1.5.19 or later) for work you don't need to keep. By default, Agent Tower deletes it 10 minutes after you close it.
 
-While a temporary conversation is open, its chat tab's title starts with an hourglass (⏳). It stays out of every section of the **Conversations** list, including **Recently closed**. This applies in every VS Code window on this machine, even if you opened the same folder as a different project through a workspace file or in a multi-root workspace.
+While a temporary conversation is open, its chat tab's title starts with an hourglass (⏳). It stays out of every section of the **Conversations** list, including **Recently closed**. This applies in every VS Code window on this machine, even if you opened the same folder as a different project through a workspace file or in a multi-root workspace. A bar at the top of the chat page shows an hourglass, `Temporary conversation` and `Deleted <n> minutes after you close it`, where `<n>` is the value of `agentTower.temporaryConversations.deleteAfterMinutes`. You see the bar in a tab and in the **Agent Tower Chat** sidebar. The sidebar has no tab title, so the bar tells you the conversation is temporary. The bar goes away once you keep the conversation.
 
 If a [scheduled task](scheduled-tasks-manage.md#conversations-with-an-alarm-clock) will also send its prompt to a temporary conversation, an alarm clock follows the hourglass in its tab's title: `⏳ ⏰ Fix the parser`.
 
