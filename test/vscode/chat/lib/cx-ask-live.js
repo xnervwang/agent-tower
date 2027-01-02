@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -281,6 +281,13 @@ async function ask(t, model, chat, where, n) {
   const boxShown = () => chat.evaluate(() => { const c = document.getElementById('composer'); return !!c && c.getClientRects().length > 0; });
   const out = await until(async () => ((await boxShown()) ? null : true), 5000, 200);
   check(!!out, `${where}: while the question is waiting, the card replaces the message box and its row of buttons`);
+  /* The conversation waits for the user while the card is up, as Codex's panel lists a thread with such a question open,
+     though Codex answers it itself when nobody does: its tab's dot, its row and the status bar read this state. */
+  const convId = await chat.evaluate(() => document.body.dataset.conversation || '').catch(() => '');
+  const snap = () => t.ext('return api.test.snapshot(arg);', convId).catch(() => null);
+  const waiting = convId ? await until(async () => { const s = await snap(); return s && s.activity === 'waiting' ? s : null; }, 5000, 200) : null;
+  check(!!waiting && !!waiting.waitingFor && waiting.waitingFor.kind === 'question', `${where}: while the question waits, the conversation waits for you, for a question`,
+    waiting || { convId, snapshot: convId ? await snap() : null });
   if (where === 'tab') {
     await shot('cx-ask-live-tab', { features: ['codex-question-live'], part: '#workbench\\.parts\\.editor',
       expect: `A question card at the foot of the page where the message box would be, with only the Work locally strip under it: "${QUESTION}", the options Staging and Production with their descriptions, Submit answer, and a line saying Codex answers this itself if you do not. Nothing in the log says "Something went wrong" or "Couldn't show this part".` });
