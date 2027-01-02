@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -35,6 +35,20 @@ test('a link\'s context menu has no Rename or Mark as Unread', () => {
 
 test('with the times off the day lines go too', () => {
   assert.match(CSS, /body\[data-off~="timestamps"\] \.elapsed,\nbody\[data-off~="timestamps"\] \.day-line \{\n\s*display: none;/);
+});
+
+test('the walkthrough reads whole and ticks its steps as they are done: its introduction fits, the start step ticks for the button it names, the chat step names every agent', () => {
+  const [walk] = PKG.contributes.walkthroughs;
+  assert.ok(walk.description.length <= 70, `the introduction fits the three lines VS Code shows of it, as Claude Code's of 70 letters does: ${walk.description.length}`);
+  const [, start, chat] = walk.steps;
+  const commands = new Set(PKG.contributes.commands.map((c) => c.command));
+  const events = start.completionEvents.map((e) => e.replace(/^onCommand:/, ''));
+  assert.deepEqual(events.filter((c) => !commands.has(c)), [], 'every command the start step ticks for is one the extension has');
+  for (const c of ['agentTower.chat.openLastConversation', 'agentTower.chat.openSidebar', 'agentTower.chat.newAntigravityConversation']) {
+    assert.ok(events.includes(c), `it ticks for ${c}: the Agent Tower button the step names, or a new conversation of an agent it names`);
+  }
+  const md = (s) => fs.readFileSync(path.join(ROOT, '..', s.media.markdown), 'utf8');
+  for (const agent of ['Claude Code', 'Codex', 'Antigravity', 'OpenCode']) assert.ok(md(chat).includes(agent), `the chat step names ${agent}`);
 });
 
 test('Toggle Focus View works from a chat in the sidebar, and the sidebar\'s history button closes its list', () => {
@@ -96,7 +110,7 @@ test('as Claude Code\'s, the three steps after the first each show a picture of 
     under[name] = md.replace(/!\[[^\]]*\]\([^)]*\)/, '').trim();
   }
   assert.equal(under.start, '', 'Start a conversation shows its picture alone, as Claude Code\'s Open Claude Code');
-  assert.equal(under.chat, 'Claude Code, Codex and OpenCode can help you:\n\n- Explain what code does\n- Fix bugs and errors\n'
+  assert.equal(under.chat, 'Claude Code, Codex, Antigravity and OpenCode can help you:\n\n- Explain what code does\n- Fix bugs and errors\n'
     + '- Write new features\n- Refactor existing code\n- Run terminal commands', 'Chat with the agent lists what the agents can help with, as Claude Code\'s');
   const saved = /^Your conversations are saved automatically, so you can pick up where you left off\.\n\nYou can also enable the \*\*Ctrl\+N\*\* \/ \*\*Cmd\+N\*\* shortcut for a new conversation in settings \(`([\w.]+)`\)\.$/.exec(under.conversations);
   assert.ok(saved, 'Find your conversations says they are kept and names the setting of the Ctrl+N shortcut, as Claude Code\'s Session history');
