@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -66,7 +66,7 @@ module.exports = async ({ eq, tmp, root }) => {
 
     row.work = [{ key: 'job:7', running: false, why: 'claude --bg session "Rebuild" stopped before it finished' }];
     await step(61000); await step(61000);
-    const of = () => notices().filter((t) => /no turn has run since[^\n]*Of that work, its claude --bg session "Rebuild" stopped before it finished/.test(t));
+    const of = () => notices().filter((t) => /has run no turn since[^\n]*Of that work, its claude --bg session "Rebuild" stopped before it finished/.test(t));
     eq(of().length, 0, 'a claude --bg session that ended without finishing is not told while the conversation may still start a turn to look at it');
     await step(4 * 61000); await step(61000);
     eq(of().length, 1, 'and is told to the lead a single time once the grace has passed, as background work that ended with no turn since');

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -99,7 +99,7 @@ module.exports = async ({ eq, tmp, root }) => {
     await minutes(2);
     const after = notices().slice(1);
     eq([before, within, after.length], [1, 1, 1], 'what changes within ten minutes of a notice goes out together, in one notice, once the ten minutes are over');
-    eq([/no turn has run since/.test(after[0] || ''), /Lint/.test(after[0] || ''), /closed a top-level row/.test(after[0] || '')], [true, true, true],
+    eq([/has run no turn since/.test(after[0] || ''), /Lint/.test(after[0] || ''), /closed a top-level row/.test(after[0] || '')], [true, true, true],
       'and that notice has every change gathered meanwhile, the closed row with them');
 
     /* Only a closed row: it waits for the rest of the ten minutes, then goes out on its own. */
