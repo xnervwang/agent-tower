@@ -212,6 +212,8 @@ The log of a Codex conversation has some rows and notices that only Codex report
 | `Agent Tower notice: …`, `Codex Plus notice: …` | Agent Tower uses these messages to notify Codex. One such notice can report that a command the conversation left running has finished. Also a notice left in a conversation by Codex Plus, the extension Agent Tower replaced. Each is a small grey line in the middle of the log; click it to read the notice as it came. When a conversation led by a [supervisor](supervisor.md) changes, the notice has the same format on every chat page: one line with Agent Tower's icon and name |
 | `Scheduled wake-up` on a message | The message came from the conversation's [wake-up](#wake-ups), not from you |
 | `<N> denied actions` after `Worked for`, `Turn ended by Auto-review`, `Want fewer approval prompts?` | [Automatic review](#automatic-review) |
+| **Declined** at the right end of a command's row, its dot a hollow ring | You declined the command on its request card. The row keeps the command and shows no output |
+| `Requested permission` on an MCP tool's row | Codex asked you to approve the call. Click the row to see the question and your answer: `Accepted`, `Declined`, or `Cancelled` when the turn ended before you answered or your answer stopped it |
 | A todo list with a line under it | Codex's plan update; the line is its explanation |
 | `Diff too large to preview`, `Contents deleted` or `No changes` under a file change's row | Why the change shows no lines: Codex sent no diff, deleted the file, or left it as it was |
 | A button with the sub-agent's dot at the right of its row | Opens the sub-agent's own conversation in a tab of its own |
