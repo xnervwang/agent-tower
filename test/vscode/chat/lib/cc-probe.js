@@ -1602,7 +1602,7 @@ async function pointAt(P, sel) {
 /* queuededit: the long conversation's turn thinks until the probe lets it end; a message typed in the message box and
    sent waits behind it. Its row is read and pictured with the pointer on it, a draft is typed into the box, and the
    row's Edit is pressed where it has one: what the box then holds, whether the row is still there, and, once the turn
-   is let go, whether the message went. Claude Code's panel is taken first; Agent Tower's page then has the same
+   is let go, whether the message went (pictured as released). Claude Code's panel is taken first; Agent Tower's page then has the same
    buttons and, where the panel has Edit, does the same with it. Into <side>-queuededit.json. */
 async function queuedEditRun(P) {
   if (!(await P.open('long'))) return;
@@ -1653,12 +1653,14 @@ async function queuedEditRun(P) {
     released = true;
     await until(() => P.frame.evaluate(queueStatus, {}).then((r) => (r && !r.status ? true : null)).catch(() => null), 30000, 300);
     await P.settle(3000);
-    /* The message went if the page shows its words anywhere but in the message box. */
-    out.sentAfter = await P.frame.evaluate((w) => {
-      const boxes = [...document.querySelectorAll('#input, [contenteditable]:not([contenteditable="false"]), textarea')];
-      const inBoxes = boxes.reduce((n, b) => n + ((b.value !== undefined ? b.value : b.innerText) || '').split(w).length - 1, 0);
-      return (document.body.innerText.split(w).length - 1) - inBoxes;
-    }, QUEUED_EDIT).catch((e) => e.message);
+    /* The message went if the page shows its words once the message box's words are taken out of its text: each
+       place that shows them, as the panel's copy of the box's words beside the box does, and the box itself. */
+    const boxWords = await boxText(P);
+    out.sentAfter = await P.frame.evaluate(([w, box]) => {
+      const text = String(document.body.innerText || '');
+      return (box ? text.split(box).join('') : text).split(w).length - 1;
+    }, [QUEUED_EDIT, typeof boxWords === 'string' ? boxWords : '']).catch((e) => e.message);
+    await P.snap('released');
     save();
     P.note('queued edit', { buttons: out.queued.buttons.map((b) => b.action), hasEdit, pointed: out.hovered && out.hovered.pointed,
       drawn: out.hovered ? out.hovered.buttons.map((b) => b.drawn) : null, rowGone: out.rowGone, box: out.box, after: out.after, sentAfter: out.sentAfter });
