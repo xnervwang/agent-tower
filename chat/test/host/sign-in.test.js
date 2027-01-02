@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -135,8 +135,9 @@ test('Antigravity signed in on the channel opens no terminal: it says so, with S
   const s = windowWithAgy(t, 'Stand-in agy');
   assert.equal(await s.signIn('antigravity'), false, 'no terminal opens');
   assert.deepEqual(s.terminals.map((x) => [x.name, x.shellPath, x.shellArgs]), [], 'agy login --status said the channel is signed in, so no sign-in runs');
-  assert.deepEqual(s.control.state.said.map((x) => [x.kind, x.message, x.buttons]), [['info', 'Antigravity is already signed in on the "Stand-in agy" channel.', [AGAIN]]]);
-  s.control.state.answers.push(['already signed in', AGAIN]);
+  assert.deepEqual(s.control.state.said.map((x) => [x.kind, x.message, x.buttons]), [['info', 'Antigravity is signed in as tester@example.com.', [AGAIN]]],
+    'it names the account agy login --status reports, and no channel where it has only the one');
+  s.control.state.answers.push(['is signed in as', AGAIN]);
   assert.equal(await s.signIn('antigravity'), false);
   await flush();
   assert.deepEqual(s.terminals.map((x) => [x.name, x.shellPath, x.shellArgs]), [['Antigravity: Sign In (Stand-in agy)', process.execPath, [FAKE_AGY, 'acp', '--login']]],
@@ -161,7 +162,11 @@ test('Antigravity is asked on the channel picked or named, and one it cannot ans
   assert.equal(await s.signIn('antigravity', 'Antigravity'), true, 'not signed in on the other');
   assert.deepEqual(asked, ['Work', 'Antigravity']);
   assert.deepEqual(s.terminals.map((x) => [x.name, x.shellArgs]), [['Antigravity: Sign In (Antigravity)', ['acp', '--login']]]);
-  assert.deepEqual(s.control.state.said.map((x) => x.message), ['Antigravity is already signed in on the "Work" channel.']);
+  assert.deepEqual(s.control.state.said.map((x) => x.message), ['Antigravity is already signed in on the "Work" channel.'],
+    'with no account in the answer it says it is signed in, naming the channel among several');
+  s = setup([agyAsking(async () => ({ signedIn: true, account: 'lee@example.com', command: '/bin/agy login --status', failed: '' }))]);
+  assert.equal(await s.signIn('antigravity', 'Work'), false);
+  assert.deepEqual(s.control.state.said.map((x) => x.message), ['Antigravity is signed in as lee@example.com on the "Work" channel.'], 'and with the account');
 
   for (const [what, ask, opts] of [
     ['an engine that rejects', async () => { throw new Error('Antigravity is not installed'); }],
@@ -210,5 +215,6 @@ test("with the engines in the conversation host, the window's Antigravity asks t
   note('meta', { engines: [{ id: 'antigravity', label: 'Antigravity', loginArgs: ['acp', '--login'] }], caps: { antigravity: { remoteCalls: ['statusRows', 'mcpListing', 'signedIn'] } }, info: null, fallback: 'antigravity' });
   assert.equal(await signIn('antigravity'), false);
   assert.deepEqual(calls, [['antigravity', 'signedIn', ['Antigravity']]], "the host's engine is asked, on the window's channel");
-  assert.deepEqual([terminals.length, control.state.said.map((x) => x.message)], [1, ['Antigravity is already signed in on the "Antigravity" channel.']]);
+  assert.deepEqual([terminals.length, control.state.said.map((x) => x.message)], [1, ['Antigravity is already signed in.']],
+    'with the one channel, named after the agent, no channel is named');
 });

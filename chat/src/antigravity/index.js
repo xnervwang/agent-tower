@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -302,25 +302,27 @@ function createAntigravity(opts = {}) {
   /* Whether agy is signed in on the channel named `channelName`, for Sign In to an Agent (chat/src/host/sign-in.js):
      `agy login --status` after that channel's own arguments, with the program and environment a start of agy on it
      would have (handle.js launchFor), among the channels of where it is asked. agy exits 0 when it is signed in and 1
-     when it is not. Resolves { signedIn, command, failed }: whether it exited 0 in time, the command line ('' when no
-     channel has that name), and why not ('' when it did). Rejects with the program's EngineError when there is no agy
+     when it is not. Resolves { signedIn, command, failed, account }: whether it exited 0 in time, the command line (''
+     when no channel has that name), why not ('' when it did), and the account its output names ("Signed in as
+     <account> (Google OAuth).", '' when it names none). Rejects with the program's EngineError when there is no agy
      to run. */
   const loginStatusMs = opts.loginStatusMs > 0 ? opts.loginStatusMs : LOGIN_STATUS_MS;
   api.signedIn = function signedIn(channelName) {
     const name = typeof channelName === 'string' ? channelName : '';
     let launch;
     try { launch = name ? api.launchFor('', name) : null; } catch (e) { return Promise.reject(e); }
-    if (!launch) return Promise.resolve({ signedIn: false, command: '', failed: `there is no channel named "${name}" here` });
+    if (!launch) return Promise.resolve({ signedIn: false, command: '', failed: `there is no channel named "${name}" here`, account: '' });
     const args = [...launch.channel.args, 'login', '--status'];
     const command = [launch.found.path, ...args].join(' ');
     return new Promise((resolve) => {
-      childProcess.execFile(launch.found.path, args, { cwd: fs.existsSync(root) ? root : undefined, env: launch.env, timeout: loginStatusMs, windowsHide: true }, (err) => {
+      childProcess.execFile(launch.found.path, args, { cwd: fs.existsSync(root) ? root : undefined, env: launch.env, timeout: loginStatusMs, windowsHide: true }, (err, stdout) => {
         let failed = '';
         if (err && err.killed) failed = `did not finish within ${loginStatusMs / 1000} seconds`;
         else if (err && typeof err.code === 'number') failed = `exited with code ${err.code}`;
         else if (err && err.signal) failed = `was stopped by ${err.signal}`;
         else if (err) failed = `could not be started: ${err.message}`;
-        resolve({ signedIn: !err, command, failed });
+        const said = !err ? /^Signed in as (\S+?)(?: \([^)]*\))?\.?\s*$/m.exec(String(stdout || '')) : null;
+        resolve({ signedIn: !err, command, failed, account: said ? said[1].slice(0, 200) : '' });
       });
     });
   };
