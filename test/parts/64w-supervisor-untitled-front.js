@@ -1,12 +1,12 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
  * The Supervisor panel (src/supervisors/view.js) with a conversation in front that has no title yet. The Claude Code
  * and OpenCode sources list it under their placeholder title. The panel's heading names it as a new conversation,
- * "Managed by this new conversation: 0"; on its row and in the Supervisor box it is "New conversation", as in the
+ * "This new conversation manages no conversations"; on its row and in the Supervisor box it is "New conversation", as in the
  * session list, never its bare id; so is a conversation that has had no message yet (the session table's `empty`). A
  * conversation with a title of its own keeps it.
  */
@@ -36,8 +36,8 @@ module.exports = async ({ eq, root }) => {
   const m = view.model(svc({}), { sourceId: 'claude-code', sessionId: cid(1) }, { windows: [] });
   eq(m.front.title, '', 'the conversation in front with the placeholder title has no title in the panel');
   const h = view.body(m);
-  eq(/Managed by <\/span><b><span class="t">this new conversation<\/span>/.test(h), true, 'its heading reads "Managed by this new conversation"');
-  eq(/Managed by <\/span><b><span class="t">New conversation</.test(h), false, 'and not "Managed by New conversation"');
+  eq(/<b><span class="t">This new conversation<\/span><\/b> <span class="said">manages no conversations/.test(h), true, 'its heading reads "This new conversation manages no conversations"');
+  eq(/<span class="t">New conversation</.test(h), false, 'and not "New conversation manages …"');
   eq(m.groups.flatMap((g) => g.rows.map((r) => r.title)), ['Budget review', view.PLACEHOLDER], 'an untitled one\'s row is named New conversation, as in the session list');
   eq(m.choose.list.map((c) => [c.key, c.name]), [[cid(1), view.PLACEHOLDER], [cid(2), 'Budget review'], [oc.key, view.PLACEHOLDER]],
     'in the Supervisor box an untitled one is also New conversation, and a titled one shows its title');
@@ -67,7 +67,7 @@ module.exports = async ({ eq, root }) => {
 
   /* ── A new OpenCode conversation in front, and a titled one ── */
   const mo = view.model(svc({}), { sourceId: 'opencode', sessionId: 'ses_untitled1' }, { windows: [] });
-  eq(/Managed by <\/span><b><span class="t">this new conversation<\/span>/.test(view.body(mo)), true, 'a new OpenCode conversation in front is "this new conversation" too');
+  eq(/<b><span class="t">This new conversation<\/span>/.test(view.body(mo)), true, 'a new OpenCode conversation in front is "This new conversation" too');
   const mt = view.model(svc({}), { sourceId: 'claude-code', sessionId: cid(2) }, { windows: [] });
-  eq(/Managed by <\/span><b><span class="t">Budget review<\/span>/.test(view.body(mt)), true, 'a conversation with its own title is shown under that title');
+  eq(/<b><span class="t">Budget review<\/span>/.test(view.body(mt)), true, 'a conversation with its own title is shown under that title');
 };

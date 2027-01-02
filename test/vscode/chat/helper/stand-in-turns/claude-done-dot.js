@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -8,6 +8,7 @@
    DONE.asked and waits for the answer, asks DONE.question with AskUserQuestion and waits for that, and ends the turn
    with DONE.done once both were answered, else with DONE.refused. Every call goes through, so the turn's line in
    Focus view is one that ended well too. */
+const { DECLINED } = require('../claude-stand-in');
 const DONE = Object.freeze({
   plain: Object.freeze({ command: 'echo plain', description: 'Say plain', output: 'plain' }),
   asked: Object.freeze({ command: 'echo asked', description: 'Say asked', output: 'asked' }),
@@ -33,7 +34,7 @@ async function play(ctx) {
   const allow = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'Bash', display_name: 'Bash', input: asked, tool_use_id: askedId, description: DONE.asked.description });
   const allowed = !!allow && allow.behavior === 'allow';
   if (allowed) ran(askedId, DONE.asked.output);
-  else ctx.result(askedId, 'The user refused this call.');
+  else ctx.result(askedId, DECLINED);
 
   const input = { questions: [DONE.question] };
   const askId = call('AskUserQuestion', input);
@@ -43,7 +44,7 @@ async function play(ctx) {
     const content = `User has answered your questions: ${Object.entries(answers).map(([k, v]) => `"${k}"="${v}"`).join(', ')}. You can now continue with the user's answers in mind.`;
     ctx.result(askId, content, { questions: input.questions, answers });
   } else {
-    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: askId, content: 'The user refused this call.', is_error: true }] },
+    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: askId, content: DECLINED, is_error: true }] },
       parent_tool_use_id: null, ...ctx.base() });
   }
   const last = allowed && answers ? DONE.done : DONE.refused;

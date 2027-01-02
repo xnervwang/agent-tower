@@ -110,7 +110,7 @@ Thread 1 (Thread 0x7f4184166740 (LWP 4249) "node"):
   const repo = tmp('unit-limits-repo');
   for (const d of ['test/parts', 'test/lib', 'chat/test', 'test/vscode/chat']) fs.mkdirSync(path.join(repo, d), { recursive: true });
   fs.copyFileSync(path.join(root, 'test', 'parts', '97-chat.js'), path.join(repo, 'test', 'parts', '97-chat.js'));
-  for (const f of ['file-limits.js', 'file-limits-preload.js', 'file-limits-reporter.js']) fs.copyFileSync(path.join(root, 'test', 'lib', f), path.join(repo, 'test', 'lib', f));
+  for (const f of ['file-limits.js', 'file-limits-preload.js', 'file-limits-reporter.js', 'v8-flags.js']) fs.copyFileSync(path.join(root, 'test', 'lib', f), path.join(repo, 'test', 'lib', f));
   /* The readings of made-up /proc folders that the real preload moves into the test files' processes have no part here. */
   fs.writeFileSync(path.join(repo, 'test', 'lib', 'scan-here-preload.js'), "'use strict';\n");
   const pidFile = path.join(tmp('unit-limits-pid'), 'pid');

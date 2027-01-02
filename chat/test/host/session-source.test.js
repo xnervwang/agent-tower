@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -675,18 +675,18 @@ test('no OpenCode: no rows and a short note with a download button; another fail
   assert.equal(source.sessionsNotice(), null);
   assert.deepEqual(await source.listSessions({ folders: ['/w/p'] }), { sessions: [], cursor: null }, 'nothing to list is not a failed list');
   assert.deepEqual(source.sessionsNotice(), { text: 'OpenCode was not found. Download it with the button here, or set the path of the one you have in agentTower.chat.opencode.path.',
-    actions: [{ label: 'Download OpenCode', command: 'x.downloadOpenCode', arguments: [] }, { label: 'Show Logs', command: 'x.showLogs', arguments: [] }] });
+    actions: [{ label: 'Download OpenCode', command: 'x.downloadOpenCode', arguments: [] }, { label: 'Show logs', command: 'x.showLogs', arguments: [] }] });
   assert.equal(told, 1);
   listError.current = new Error('session.list was not JSON');
   await assert.rejects(source.listSessions({ folders: ['/w/p'] }), /not JSON/, 'a failed list still rejects, so the core reports it');
-  assert.deepEqual(source.sessionsNotice(), { text: "Couldn't list OpenCode's conversations: session.list was not JSON", actions: [{ label: 'Show Logs', command: 'x.showLogs', arguments: [] }] });
+  assert.deepEqual(source.sessionsNotice(), { text: "Couldn't list OpenCode's conversations: session.list was not JSON", actions: [{ label: 'Show logs', command: 'x.showLogs', arguments: [] }] });
   listError.current = null;
   assert.equal((await source.listSessions({ folders: ['/w/p'] })).sessions.length, 1);
   assert.equal(source.sessionsNotice(), null);
   assert.equal(told, 3);
   const nowhere = setup({ listError: { current: Object.assign(new Error('OpenCode was not found.'), { code: 'notFound' }) }, canDownload: false }).source;
   await nowhere.listSessions({ folders: ['/w/p'] });
-  assert.deepEqual(nowhere.sessionsNotice().actions, [{ label: 'Install OpenCode', command: 'x.installAgent', arguments: ['opencode'] }, { label: 'Show Logs', command: 'x.showLogs', arguments: [] }],
+  assert.deepEqual(nowhere.sessionsNotice().actions, [{ label: 'Install OpenCode', command: 'x.installAgent', arguments: ['opencode'] }, { label: 'Show logs', command: 'x.showLogs', arguments: [] }],
     'no download for a platform without a build: Install OpenCode, Install an Agent for OpenCode, which says how to install it');
   assert.equal(nowhere.sessionsNotice().text, 'OpenCode was not found. Install it with the button here, or set the path of the one you have in agentTower.chat.opencode.path.');
   assert.ok(nowhere.sessionsNotice().text.length <= 300, 'the note fits the 300 characters the list gives it');
@@ -703,7 +703,7 @@ test('an OpenCode too old to read from lists nothing, its note says how to updat
   };
   assert.deepEqual(await source.listSessions({ folders: ['/w/p'] }), { sessions: [], cursor: null }, 'nothing to list is not a failed list');
   assert.deepEqual(source.sessionsNotice(), { text: `${msg} Or download it with the button here.`, actions: [{ label: 'Download OpenCode', command: 'x.downloadOpenCode', arguments: [] },
-    { label: 'Show Logs', command: 'x.showLogs', arguments: [] }] }, 'where a download is published, the note offers it');
+    { label: 'Show logs', command: 'x.showLogs', arguments: [] }] }, 'where a download is published, the note offers it');
   assert.ok(source.sessionsNotice().text.length <= 300, 'the note fits the 300 characters the list gives it');
   assert.deepEqual(await rows(), [['OpenCode', 'Too old']]);
   assert.equal(calls.filter((c) => c[0] === 'stats').length, 0, 'no statistics are read from an OpenCode that is too old');
@@ -717,7 +717,7 @@ test('an OpenCode too old to read from lists nothing, its note says how to updat
     'once OpenCode is too old, the figures read before are not shown as current');
   const named = setup({ records: [rec('ses_a')], listError: { current: Object.assign(new Error(msg), { code: 'tooOld' }) }, configured: true }).source;
   await named.listSessions({ folders: ['/w/p'] });
-  assert.deepEqual(named.sessionsNotice(), { text: msg, actions: [{ label: 'Show Logs', command: 'x.showLogs', arguments: [] }] },
+  assert.deepEqual(named.sessionsNotice(), { text: msg, actions: [{ label: 'Show logs', command: 'x.showLogs', arguments: [] }] },
     'for the OpenCode the path setting names, the note offers no download, which would not be used in its place');
 });
 

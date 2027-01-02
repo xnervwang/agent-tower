@@ -130,6 +130,22 @@ function readEvery({ sel }) {
   return out;
 }
 
+/* In the chat sidebar's home page: what its message box says, and each row of Chats with its agent (the row's
+   data-agent) and the mark it starts with: the mark's agent, its width, whether it is before the title and centred on
+   it; `mixed`, that a row is another agent's than OpenCode's, whose home page the step shows. */
+function readWho() {
+  const box = document.getElementById('homeInput');
+  const rows = [...document.querySelectorAll('#rows .home-row')].map((b) => {
+    const m = b.firstElementChild && b.firstElementChild.classList.contains('recent-mark') ? b.firstElementChild : null;
+    const t = b.querySelector('.home-title');
+    const mr = m ? m.getBoundingClientRect() : null, tr = t ? t.getBoundingClientRect() : null;
+    return { title: t ? t.textContent : '', agent: b.getAttribute('data-agent') || '', mark: m ? m.getAttribute('data-agent') : null,
+      size: mr ? Math.round(mr.width) : 0, before: !!mr && !!tr && mr.right <= tr.left + 0.5,
+      centred: !!mr && !!tr && Math.abs((mr.top + mr.bottom) / 2 - (tr.top + tr.bottom) / 2) <= 2 };
+  });
+  return { listed: rows.length > 0, placeholder: box ? box.placeholder : '', label: box ? box.getAttribute('aria-label') : '', mixed: rows.some((r) => r.agent !== 'OpenCode'), rows };
+}
+
 /* t: { page, call, ext, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep, folder } = t;
@@ -274,6 +290,13 @@ async function run(t) {
         const h = await lineOf(home, '#homeTip', { ms: 20000 });
         check(!!h && !h.tooltip && h.shown && dayTips(since, h.day, h.skip).includes(h.tip) && HANDBOOK.test(h.href) && h.lines <= (h.width >= WIDE ? 2 : 3) && h.formTop !== null && h.bottom <= h.formTop + 1 && h.formTop - h.bottom <= 24,
           `tower tips TT5: right over the home page's message box the same tip of the day, with its link, on two lines at most where the line is ${WIDE}px wide or more (three in a narrower side bar)`, h);
+        /* The home page says whom it asks: its box names OpenCode, and once another agent's conversation is among the
+           rows of Chats, each row starts with its agent's mark, as a new conversation's Recent sessions does. */
+        const who = await until(() => home.evaluate(readWho).catch(() => null).then((x) => (x && x.listed ? x : null)), 10000);
+        check(!!who && who.placeholder === 'Ask OpenCode' && who.label === 'Ask OpenCode',
+          'tower tips TT5: the home page\'s box says Ask OpenCode, as an OpenCode page\'s does', who);
+        check(!!who && who.rows.length > 0 && who.rows.every((r) => (who.mixed ? r.mark === r.agent && r.size === 14 && r.before && r.centred : r.mark === null)),
+          'tower tips TT5: with another agent\'s conversation among the rows of Chats, each row starts with its agent\'s 14px mark, centred on its title; with none, no row has one', who);
         await shot('tower-tips-07-sidebar-home-dark', { features: ['tower-tips'], part,
           expect: `The Agent Tower Chat view in the side bar, in Dark Modern, showing its home page: "Chats" with conversation rows at the top, and right over the message box at the bottom a centred grey line, "${h ? h.text.replace(/ Learn more$/, '') : ''}", ending in a blue "Learn more". Not: the line inside or under the message box, the line cut off at the view's sides.` });
         /* Every tip, not only the day's: the day picks a different one tomorrow. */

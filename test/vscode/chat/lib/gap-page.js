@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -523,13 +523,17 @@ async function run(t) {
   await setting('agentTower.chat.foldedMessageLines', undefined);
 
   // G8. Focus view: Ctrl+Alt+F in the chat tab, and the button under the message box, show your messages and every
-  //     reply, the steps between two of them, thoughts among calls, folded into one line (media/focus-folds.js).
+  //     reply, the steps between two of them, thoughts among calls, folded into one line (media/focus-folds.js), and
+  //     the conversation's latest todo list, out of its fold, as a Claude Code page keeps its TodoWrite.
+  const todoLists = !real || v2 ? 1 : 0;
   const focusOf = () => chat.evaluate(() => {
     const seen = (e) => !!e && e.getClientRects().length > 0;
     const b = document.getElementById('focusBtn');
+    const listed = (e) => !!e.querySelector('.todo-list:not([hidden]) .todo');
+    const tools = [...document.querySelectorAll('#log .tool')].filter(seen);
     return { on: document.body.classList.contains('focus-view'), button: seen(b), pressed: b.getAttribute('aria-pressed'),
       users: [...document.querySelectorAll('#log .msg.user')].filter(seen).length, allUsers: document.querySelectorAll('#log .msg.user').length,
-      tools: [...document.querySelectorAll('#log .tool')].filter(seen).length, thinking: [...document.querySelectorAll('#log details.reasoning')].filter(seen).length,
+      tools: tools.filter((e) => !listed(e)).length, todos: tools.filter(listed).length, thinking: [...document.querySelectorAll('#log details.reasoning')].filter(seen).length,
       folds: [...document.querySelectorAll('#log .focus-line')].filter(seen).length,
       replies: [...document.querySelectorAll('#log .msg.reply')].filter(seen).length,
       early: [...document.querySelectorAll('#log .msg.reply')].filter((r) => /Making a list of the steps first/.test(r.textContent)).map(seen) };
@@ -540,12 +544,12 @@ async function run(t) {
   await viaUi('agentTower.chat.toggleFocusView', () => page.keyboard.press('Control+Alt+KeyF'));
   const on = await until(async () => { const f = await focusOf(); return f.on ? f : null; }, 10000);
   const set = await read('focusView');
-  check(!!on && set === setBefore && on.users === on.allUsers && on.tools === 0 && on.thinking === 0 && on.folds >= 1 && on.replies >= 1 && on.pressed === 'true'
+  check(!!on && set === setBefore && on.users === on.allUsers && on.tools === 0 && on.todos === todoLists && on.thinking === 0 && on.folds >= 1 && on.replies >= 1 && on.pressed === 'true'
     && (real || (before.early.join() === 'true' && on.early.join() === 'true')),
-  'Ctrl+Alt+F in the chat tab turns Focus view on in this conversation, leaving agentTower.chat.focusView as it was, which keeps your messages and every reply, a turn\'s earlier reply too, and folds the steps between them, thoughts with words among the calls, into one row each', { before, on, set, setBefore });
+  'Ctrl+Alt+F in the chat tab turns Focus view on in this conversation, leaving agentTower.chat.focusView as it was, which keeps your messages and every reply, a turn\'s earlier reply too, and the latest todo list, and folds the steps between them, thoughts with words among the calls, into one row each', { before, on, set, setBefore, todoLists });
   await toUser(3);
   await picture('g07-focus-view-dark', { features: ['focus view'], part: EDITOR,
-    expect: 'Focus view is on: the conversation shows your messages (boxes with a bar down the left) and every reply row, each with its time (the last of a turn followed by the turn\'s figures, if any), a reply written between two calls too; each run of a turn\'s steps between two replies, its thoughts among its calls, has one folded row in their place, a dot then what the calls did in the Claude Code panel\'s words (such as "Read a file" or "Edited 3 files +306 −1"), "1 tool call" for a todo list alone or "Thought for Ns" for thinking alone, and a chevron pointing right; no thinking row of its own, no open tool rows or todo list. The Focus view button under the message box shows as pressed; its icon is a line with two arrows pointing at it. A message of yours may be pinned over the top row.' });
+    expect: `Focus view is on: the conversation shows your messages (boxes with a bar down the left) and every reply row, each with its time (the last of a turn followed by the turn's figures, if any), a reply written between two calls too; each run of a turn's steps between two replies, its thoughts among its calls, has one folded row in their place, a dot then what the calls did in the Claude Code panel's words (such as "Read a file" or "Edited 3 files +306 −1") or "Thought for Ns" for thinking alone, and a chevron pointing right; no thinking row of its own and no open tool rows${todoLists ? ', but for the todo list row, open to its items, under the reply its turn began with' : ''}. The Focus view button under the message box shows as pressed; its icon is a line with two arrows pointing at it. A message of yours may be pinned over the top row.` });
   await chat.click('#focusBtn');
   await chat.hover('#log').catch(() => {});
   const off = await until(async () => { const f = await focusOf(); return !f.on ? f : null; }, 10000);

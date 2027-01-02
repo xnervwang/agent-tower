@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -261,7 +261,7 @@ test('the page loads the folds after focus-view.js and before chat.js, their she
 
 test("chat.js takes the folds in on the pages of the panel look, and on a Codex page keeps its runs of calls", () => {
   assert.match(PAGE, /const FF = LOOK === 'panel' && window\.FocusFolds \? window\.FocusFolds : null;/);
-  assert.match(PAGE, /const out = focusing \? \(FF \? FF\.folded\(items, P\.focusHidden\(items\)\) : P\.focusHidden\(items\)\) : null;/, 'every thought folds away there');
+  assert.match(PAGE, /const out = focusing \? \(FF \? FF\.folded\(items, P\.focusHidden\(items, keeps\)\) : P\.focusHidden\(items, keeps\)\) : null;/, 'every thought folds away there');
   assert.match(PAGE, /FF \? FF\.lines\(items, out, \{ busy: !!head && head\.status !== 'idle', thoughtMs: foldThoughtMs \}\) : P\.focusLines\(items, out\)/, 'one fold for every step between two kept rows');
   assert.match(PAGE, /\(e\.item\.kind === 'reasoning' && \(!!FF \|\| !P\.thoughtSaid\(e\.item\)\)\)/, 'a thought is hidden from its first drawing there');
   assert.match(PAGE, /wordsOf: FF \? \(key, calls, o\) => \{ const line = focusLinesNow\.get\(key\); return line \? FF\.words\(calls, line, o\) : null; \} : (?:CX_WORDS|null),/);

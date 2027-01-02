@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -9,6 +9,7 @@
    in the project's local settings, a grant the user may keep in any of the places Claude Code offers; for the second
    only a switch to plan mode for this session, a grant with no place to choose. Each call gives no output once allowed
    and is refused otherwise; the turn then ends. */
+const { DECLINED } = require('../claude-stand-in');
 const ARROW = Object.freeze({
   choice: { command: 'ls arrow-a1', description: 'List the first folder', rule: 'ls arrow-a1' },
   fixed: { command: 'ls arrow-b2', description: 'List the second folder', mode: 'plan' },
@@ -27,7 +28,7 @@ async function play(ctx) {
     const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'Bash', display_name: 'Bash', input, tool_use_id: toolId, description: call.description,
       permission_suggestions: suggestions });
     if (answer && answer.behavior === 'allow') ctx.result(toolId, '', { stdout: '', stderr: '', interrupted: false, isImage: false });
-    else ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
+    else ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINED, is_error: true }] },
       parent_tool_use_id: null, ...ctx.base() });
   }
   ctx.answer([{ type: 'text', text: ARROW.done }], 'end_turn');

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -64,7 +64,7 @@ test('a command Codex read as reading, searching or listing files, and an MCP ca
   assert.deepEqual(O.callHead({ mcp: m, state: 'error' }), { name: 'Budget Db', summary: 'Look up budget rows' }, 'a failed call is named by its title');
   assert.deepEqual(O.callHead({ mcp: { server: 'x', tool: 'y', serverTitle: 'X' }, state: 'done' }), { name: 'X', summary: 'y' });
   assert.match(PAGE, /const named = own \|\| \(review && review\.head\) \|\| \(problems && problems\.head\) \|\| O\.callHead\(item\) \|\| \(viewed[^\n]*\n\s*entry\.name\.textContent = asking \? 'Question' : named \? named\.name : callName\(item\);/);
-  assert.match(PAGE, /const said = inFolder\(\(plain \? plain\.words : named \? named\.summary : item\.summary\) \|\| ''\);/,
+  assert.match(PAGE, /const said = inFolder\(P\.superviseWords\(item\.name, \(plain \? plain\.words : named \? named\.summary : item\.summary\) \|\| '', titleBy\)\);/,
     'the row text comes from the matching head, or from plain on a Claude Code page only (rowPlainHead needs CALLHEAD)');
   assert.match(PAGE, /function rowPlainHead\(item\) \{\n\s*if \(!CALLHEAD \|\| /);
   assert.match(PAGE, /function callWord\(name\) \{\n\s*return Object\.prototype\.hasOwnProperty\.call\(CODEX_CALL_NAMES, name\) \? CODEX_CALL_NAMES\[name\] : '';/,

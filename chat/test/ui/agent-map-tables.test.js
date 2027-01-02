@@ -63,6 +63,24 @@ test('the rows say what the cards, chips and lines say', () => {
   for (const k of Object.keys(t)) for (const r of t[k].rows) assert.ok(r.info && r.info.kind, `${k}: each row carries what a click on it picks`);
 });
 
+test('a timer\'s row says when it comes next, or that it waits for a turn: a wake-up and a scheduled prompt', () => {
+  const at = (h, m) => { const d = new Date(NOW); d.setHours(h, m, 0, 0); return d.getTime(); };
+  const m = {
+    scheduled: [{ key: 'scheduled:0:c1', prompt: 'Look at CI again', cron: '*/20 * * * *', recurring: true, armed: true, nextMs: at(14, 40) }],
+    wakeups: [{ key: 'wakeup:0:w1', kind: 'wakeup', prompt: 'Look at the build.', everyMinutes: 1, nextMs: at(14, 5), expiresMs: at(18, 0), paused: false },
+      { key: 'wakeup:0:w2', kind: 'wakeup', prompt: 'Read the log.', everyMinutes: 30, nextMs: 0, expiresMs: at(18, 0), paused: true }],
+  };
+  const details = (lang) => T.tables(G.build({ map: m, links: { rows: [] }, me: {}, now: NOW, lang }), { lang })
+    .find((t) => t.key === 'timers').rows.map((r) => r.cells.details);
+  assert.deepStrictEqual(details('en'), ['scheduled prompt · next 14:40', 'wake-up · every 1m · next 14:05', 'wake-up · every 30m · paused until a turn starts']);
+  assert.deepStrictEqual(details('zh'), ['定时提示 · 下次 14:40', '唤醒 · 每 1 分钟 · 下次 14:05', '唤醒 · 每 30 分钟 · 暂停，等下一轮开始']);
+  /* The picture's card draws the first of its ways that fits it whole, so a narrow card still says when. */
+  const b = G.build({ map: m, links: { rows: [] }, me: {}, now: NOW });
+  const metaOf = (title) => b.cards.find((c) => c.title === title).meta;
+  assert.deepStrictEqual(metaOf('Look at the build.'), ['wake-up · every 1m · next 14:05', 'every 1m · next 14:05', 'next 14:05']);
+  assert.deepStrictEqual(metaOf('Look at CI again'), ['scheduled prompt · next 14:40', 'next 14:40']);
+});
+
 test('a subagent\'s and background work\'s time and tokens come from numbers(); what ended is in its table only with Show ended', () => {
   const asked = [];
   const numbers = (info) => { asked.push(info.kind); return info.kind === 'sub' ? ['2m 0s', '1.2k tokens'] : ['5m 0s']; };

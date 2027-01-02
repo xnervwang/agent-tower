@@ -1684,6 +1684,10 @@ function start(context, log, gate, channel, core) {
       modelPicked: (id) => pagePicked(conv, { model: id }),
       effortPicked: (value) => pagePicked(conv, { effort: value }),
       setNewDefault: startChoice.SETTINGS[conv.engine] ? () => setNewDefault(conv, chat) : undefined,
+      /* What the settings of the agent's new conversations fix, which the model menu says over that row, and opening them
+         from it. */
+      newFixed: startChoice.SETTINGS[conv.engine] ? () => newSettings.fixedOf(vscode, conv.engine) : undefined,
+      openNewFixed: startChoice.SETTINGS[conv.engine] ? () => newSettings.openFixed(vscode, conv.engine) : undefined,
       sessionExport: ocExport || undefined,
       detached: codex ? codex.detached : detaching.supported() ? () => detachedOf(entry.id) : undefined,
       recheck: false,
@@ -1867,6 +1871,10 @@ function start(context, log, gate, channel, core) {
   const towerTip = require('./src/host/tower-tip').create({ vscode, memo: context.globalState, version: extensionVersion });
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (towerTip.affects(e)) for (const c of chats) if (!c.disposed) c.settingsChanged();
+  }));
+  /* What the settings of new conversations fix goes to the pages' model menus (new-settings.js fixedOf). */
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
+    if (newSettings.affects(e)) for (const c of chats) if (!c.disposed) c.newSettingsChanged();
   }));
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (['useCtrlEnterToSend', 'ctrlJInsertsNewline', 'escapeStops', 'contextUsageThreshold', 'attachOpenFile', 'attachSelection', 'hideOnboarding', 'replyStreaming', 'codex.followUpQueueMode'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.settingsChanged();

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -885,7 +885,7 @@ async function pageStep(t) {
   check(!!news && news.title === 'Jump to bottom: new messages' && parseFloat(news.dot) > 0 && SP.near(parseFloat(news.dot), parseFloat(news.dotHigh), px, 1)
     && standsOut(news.dotColour, news.ground) && !!news.ring && news.ring !== 'none',
     'rows that come in below mark it with a round dot that stands out from the button, and its title says there are new messages', news || await chat.evaluate(readToBottom));
-  await shot('cx-composer-tobottom', { features: ['codex to bottom'], part: EDITOR,
+  await shot('cx-composer-tobottom', { given: true, features: ['codex to bottom'], part: EDITOR,
     expect: 'A Codex conversation scrolled to its top ("What does part 1 of the parser do?" and its answer). Just above the bottom area, in the middle of the page, a small round button with a down arrow and a small orange dot on its top right corner. No three dots under it and no pill with words.' });
   await chat.click('#toBottom');
   const back = await until(() => chat.evaluate(readToBottom).then((b) => (!b.shown && b.atEnd ? b : null)), 5000);
@@ -1007,7 +1007,7 @@ async function turn(t) {
   check(!!inks.effortText && !!inks.quiet && inks.effort === inks.quiet && inks.effort !== inks.words,
     "the model button's effort is in the page's quiet ink, the colour of a call row's name, and not in the model's colour, as the Claude Code panel draws it", inks);
   await page.mouse.move(2, 450);
-  await shot('cx-composer-effort-ink', { features: ['codex effort quiet ink'], part: EDITOR,
+  await shot('cx-composer-effort-ink', { given: true, features: ['codex effort quiet ink'], part: EDITOR,
     expect: `A Codex conversation of one turn: your "List the files.", a row of the command "ls" and the reply "One file.". The model button under the message box names the model and after it the effort "${inks.effortText || 'Medium'}" in a quieter grey than the model's name, the same grey as the name at the start of the command's row.` });
   await sleep(300);
   await chat.fill('#input', '').catch(() => {});

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -26,6 +26,7 @@
  * Both pages run the same program on the same input, so they show identical turns; each has a folder of gates of its
  * own (the channel's or the wrapper's T7_BG_GATES), so the step opens one page's gate without the other's.
  */
+const { DECLINED } = require('../claude-stand-in');
 const kit = require('./t7-bg-kit');
 
 const LIVE = Object.freeze({
@@ -93,7 +94,7 @@ async function play(ctx, words) {
     const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'Bash', input, tool_use_id: call });
     const allowed = !!answer && answer.behavior === 'allow';
     if (allowed) ctx.result(call, '', { stdout: '', stderr: '', interrupted: false, isImage: false });
-    else ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: call, content: 'The user refused this call.', is_error: true }] }, parent_tool_use_id: null, ...ctx.base() });
+    else ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: call, content: DECLINED, is_error: true }] }, parent_tool_use_id: null, ...ctx.base() });
     const last = allowed ? LIVE.approval.done : LIVE.approval.refused;
     ctx.answer([{ type: 'text', text: last }], 'end_turn');
     ctx.end(last);
@@ -104,7 +105,7 @@ async function play(ctx, words) {
     const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input, tool_use_id: call });
     const answers = answer && answer.behavior === 'allow' && answer.updatedInput && answer.updatedInput.answers ? answer.updatedInput.answers : null;
     if (answers) ctx.result(call, `User has answered your questions: ${Object.entries(answers).map(([k, v]) => `"${k}"="${v}"`).join(', ')}.`, { questions: LIVE.question.questions, answers });
-    else ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: call, content: 'The user refused this call.', is_error: true }] }, parent_tool_use_id: null, ...ctx.base() });
+    else ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: call, content: DECLINED, is_error: true }] }, parent_tool_use_id: null, ...ctx.base() });
     const last = answers ? LIVE.question.done : LIVE.question.refused;
     ctx.answer([{ type: 'text', text: last }], 'end_turn');
     ctx.end(last);
@@ -115,7 +116,7 @@ async function play(ctx, words) {
     const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'ExitPlanMode', input, tool_use_id: call });
     const allowed = !!answer && answer.behavior === 'allow';
     if (allowed) ctx.result(call, 'User has approved your plan. You can now start coding.', { plan: LIVE.plan.plan, isAgent: false });
-    else ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: call, content: 'The user refused this call.', is_error: true }] }, parent_tool_use_id: null, ...ctx.base() });
+    else ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: call, content: DECLINED, is_error: true }] }, parent_tool_use_id: null, ...ctx.base() });
     const last = allowed ? LIVE.plan.done : LIVE.plan.refused;
     ctx.answer([{ type: 'text', text: last }], 'end_turn');
     ctx.end(last);
