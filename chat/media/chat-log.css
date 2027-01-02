@@ -766,8 +766,15 @@ body:not([data-off~="timestamps"]) .elapsed + .call-figures::before {
 .tl.state-done::before, .tl.decision-allowOnce::before, .tl.decision-allowSession::before, .tl.decision-answered::before {
   background: var(--done-dot, var(--ok));
 }
-.tl.state-error::before, .tl.decision-deny::before, .tl.decision-dismissed::before {
+.tl.state-error::before, .tl.decision-dismissed::before {
   background: var(--fail-dot, var(--fail));
+}
+/* The row a request you denied leaves is your no, not a failure: its dot is the hollow ring of a declined call, in the
+   quiet ink (claude-row-look.css), and its Denied is in that ink. */
+.permission.settled.tl.decision-deny::before {
+  box-sizing: border-box;
+  border: 1.5px solid var(--at-ink-quiet, var(--muted));
+  background: transparent;
 }
 .tl.state-running::before {
   background: var(--vscode-progressBar-background);
@@ -1932,7 +1939,8 @@ body.vscode-high-contrast .exit-code {
 }
 /* An answered request is one row: what was asked, the answer, and View diff. The answer's dot sits in the gap before
    it, and a strip as wide as the gap just left of the row's text (--perm-in, the row's own left padding, right of its
-   dot and line) is cut away, so a line that starts with the answer shows no dot, and no line ends with one. */
+   dot and line) is cut away, so a line that starts with the answer shows no dot, and no line ends with one. Where the
+   row's own dot reaches into the gap, the strip starts right of it (--perm-cut). */
 .permission.settled {
   --perm-gap: 12px;
   --perm-in: 30px;
@@ -1940,13 +1948,14 @@ body.vscode-high-contrast .exit-code {
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: var(--perm-gap);
-  clip-path: polygon(-50px -50px, calc(var(--perm-in) - var(--perm-gap)) -50px, calc(var(--perm-in) - var(--perm-gap)) calc(100% + 50px),
+  clip-path: polygon(-50px -50px, var(--perm-cut, calc(var(--perm-in) - var(--perm-gap))) -50px, var(--perm-cut, calc(var(--perm-in) - var(--perm-gap))) calc(100% + 50px),
     var(--perm-in) calc(100% + 50px), var(--perm-in) -50px, calc(100% + 50px) -50px, calc(100% + 50px) calc(100% + 50px), -50px calc(100% + 50px));
 }
 /* The rows start 20px in on every agent's page, and the strip moves with them: else it cuts off the first letter of
-   "Permission". */
+   "Permission". The dot there ends 10px in (chat-look.css body .tl::before), so the strip starts a pixel after it. */
 body .permission.settled {
   --perm-in: 20px;
+  --perm-cut: 11px;
 }
 .permission.settled > .meta {
   float: none;
@@ -1987,8 +1996,11 @@ body .permission.settled {
   font-size: 0.9em;
   color: var(--muted);
 }
-.perm-result.decision-deny, .perm-result.decision-dismissed {
+.perm-result.decision-dismissed {
   color: var(--vscode-errorForeground);
+}
+.perm-result.decision-deny {
+  color: var(--at-ink-quiet, var(--muted));
 }
 
 /* Claude Code's question card (chat.js ccAskCard): right above the message box while it waits, framed, headed by the

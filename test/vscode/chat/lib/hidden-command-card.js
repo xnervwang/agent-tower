@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -15,7 +15,8 @@
  *   the row      the shell call's row over the card names the command so, and so does its hover
  *   opened       once allowed and the turn over, the row opened shows the command so in its box
  *   answered     a request for that command denied with no call of its own leaves a line "Permission …" that names
- *                the command so (a view the step posts to the page, as the extension posts one)
+ *                the command so (a view the step posts to the page, as the extension posts one), its dot a hollow
+ *                ring and its Denied not in the error colour, as the user's no and not a failure
  *   the page     nothing the page shows, a hover or a name for a screen reader holds one of those characters as it is,
  *                but the message box and your own messages
  * Each page's settings and tab are put back.
@@ -32,7 +33,7 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const WORDS = 'The command has unusual characters.';
 const SHOWN = "printf 'ab«U+202E»cd' && echo al«U+200B»pha && printf '«U+001B»[31mred«U+0007»'";
 const LOOK = (name, question) => `A ${name} conversation with a request card "${question}" waiting. Its command box reads ${SHOWN}, left to right as written, with no letters reversed and no part of it running right to left; each of the four «U+…» escapes has a thin yellow edge round it, and nothing else in the box has one. The call's row above the card names the same command with the same four «U+…» escapes, also left to right, with no part of it reversed.`;
-const ANSWERED = (name) => `A ${name} conversation whose log has a line beginning "Permission" for a request that was denied, naming the command with «U+202E», «U+200B», «U+001B» and «U+0007» in it, left to right as written, with no part of the line reversed.`;
+const ANSWERED = (name) => `A ${name} conversation whose log has a line beginning "Permission" for a request that was denied, naming the command with «U+202E», «U+200B», «U+001B» and «U+0007» in it, left to right as written, with no part of the line reversed. The line's dot at its left is a whole hollow grey ring, none of it cut off, and its "Denied" is grey, not red.`;
 
 /* The code points of `text` that are one of those characters, in hex. */
 const hiddenIn = (text, hidden) => [...String(text || '')].filter((ch) => hidden.includes(ch.codePointAt(0))).map((ch) => ch.codePointAt(0).toString(16));
@@ -59,7 +60,17 @@ function readRow() {
 /* In the page: the text of the last answered request's line. */
 function readAnswered() {
   const r = [...document.querySelectorAll('#log .permission.settled')].filter((e) => !e.hidden && e.getClientRects().length).pop();
-  return r ? { text: r.textContent, label: (r.querySelector('.perm-label') || {}).textContent || '' } : null;
+  if (!r) return null;
+  /* How its dot and its Denied are drawn, beside the error colour of the page's theme. */
+  const probe = document.createElement('span');
+  probe.style.color = 'var(--vscode-errorForeground)';
+  document.body.append(probe);
+  const error = getComputedStyle(probe).color;
+  probe.remove();
+  const dot = getComputedStyle(r, '::before');
+  const result = r.querySelector('.perm-result');
+  return { text: r.textContent, label: (r.querySelector('.perm-label') || {}).textContent || '', dotFill: dot.backgroundColor, dotRing: dot.borderTopWidth,
+    said: result ? result.textContent : '', saidColour: result ? getComputedStyle(result).color : '', error };
 }
 /* In the page: each element but the message box and your own messages whose own text, hover or name for a screen reader
    holds one of `hidden`, as a short path and what holds it. */
@@ -140,6 +151,8 @@ async function checkAnswered(t, f, name, engine) {
   const a = await until(async () => { const x = await f.evaluate(readAnswered).catch(() => null); return x && x.label === 'Permission' ? x : null; }, 10000, 200);
   check(!!a && a.text.includes(HC.SHOWN) && hiddenIn(a.text, HC.HIDDEN).length === 0,
     `${name}: an answered request's line "Permission …" names the command with those characters as «U+XXXX», and none of them as it is`, a && { text: a.text, raw: hiddenIn(a.text, HC.HIDDEN) });
+  check(!!a && a.said === 'Denied' && a.dotFill === 'rgba(0, 0, 0, 0)' && a.dotRing === '1.5px' && a.saidColour !== a.error,
+    `${name}: the denied request's line is your no, not a failure: its dot a hollow ring, its Denied not in the error colour`, a && { said: a.said, dotFill: a.dotFill, dotRing: a.dotRing, saidColour: a.saidColour, error: a.error });
   const left = await sweepIn(f);
   check(left.length === 0, `${name}: with that line on the page, nothing on the page holds one of those characters as it is`, left);
   return !!a;
