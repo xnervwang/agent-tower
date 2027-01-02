@@ -374,6 +374,22 @@ Use Up and Down to move between models. When you highlight the model in use, Lef
 
 ![The model list of a Claude Code conversation with the effort under it](../images/shots/claude-model-menu.png)
 
+### Ultracode, Thinking and flagged messages
+
+You see `Ultracode` at the end of the `Model` list, below the effort row, only when Claude Code offers it for the model you're using. The row shows just the name and switch, as it does in Claude Code's own panel. Hover over the row to see Claude Code's description: `Run dynamic workflows on every task (this session only)`.
+
+The `Model` section of the `/` menu has the same switch, with `Run workflows` beside `Ultracode`. Type `/ultracode` to find it. Click either row to turn Ultracode on or off for this conversation. While it's on, the model pill ends in `· Ultracode`, as in `Default Medium · Ultracode`.
+
+Agent Tower keeps your Ultracode choice with the conversation without writing it to a settings file. It applies your choice again whenever the conversation's `claude` program restarts.
+
+Type `/thinking` to find the `Thinking` switch in the `Model` section of the `/` menu. The row shows only the name and a switch; hover over it to see Claude Code's description: `Toggle extended thinking mode`. The menu hides the row when your current model reports that you can't turn thinking off. Like Claude Code's own panel, Agent Tower leaves `Thinking` out of the `Model` list.
+
+Turn `Thinking` off to stop extended thinking in this conversation, or turn it on to start it again. New Claude Code conversations start with the `Thinking` setting you last chose in a Claude Code conversation, even if that was in another VS Code window.
+
+Type `/switch-models` to find `Switch models when a message is flagged` in the same section of the `/` menu. The row shows only the name and a switch; hover over it to see Claude Code's description: `When safeguards flag a message, automatically switch to a different model to keep chatting. When off, your session will pause instead.`
+
+Agent Tower saves your choice as `switchModelsOnFlag` in Claude Code's user `settings.json`. The file is in your conversation channel's Claude Code folder (`~/.claude` or the folder named by `CLAUDE_CONFIG_DIR`). The setting applies to all Claude Code conversations that use that folder, and the running `claude` program picks up the change right away.
+
 ### Remembered model and effort
 
 Type `/model` by itself to open the model list in a Claude Code conversation. When `agentTower.chat.claudeNewConversationModel` is empty, picking a model from the list saves it as `model` in `settings.json` in the conversation channel's Claude Code folder (`~/.claude` or the folder named by `CLAUDE_CONFIG_DIR`). New Claude Code conversations start with that model. Choosing **Default** removes `model` from the file. If Claude Code refuses your choice, Agent Tower restores the file to its previous state. When `agentTower.chat.claudeNewConversationEffort` is empty, the same file keeps the effort you used last with each model. Claude Code's own panel saves your choices the same way.
