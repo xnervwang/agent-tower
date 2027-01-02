@@ -187,7 +187,7 @@ When you choose **Export session** from the `/` menu, the export dialog opens. I
 
 ### Changed files
 
-In the header of your Claude Code conversation, `+N −M` counts the lines added and removed in the files it changed, compared with what each file contained before the conversation first changed it. The count includes files changed by `Edit`, `Write`, `MultiEdit` and `NotebookEdit`. Like Claude Code's panel, Agent Tower also counts changes from Bash commands run inside a git repository in **Auto** or **Bypass permissions** mode.
+In the header of your Claude Code conversation, `+N −M` counts the lines added and removed in the files it changed, compared with what each file contained before the conversation first changed it. When the changed files have no lines added or removed, it shows the number of files instead, such as `2 files`. On a page 360 pixels wide or narrower the button shows only its icon, and at 249 pixels or narrower it stays out of sight until you reach it with the keyboard. The count includes files changed by `Edit`, `Write`, `MultiEdit` and `NotebookEdit`. Like Claude Code's panel, Agent Tower also counts changes from Bash commands run inside a git repository in **Auto** or **Bypass permissions** mode.
 
 Within that repository, Agent Tower counts new files the command creates as well as changes to tracked files, including deletions. It skips files ignored by the repository's `.gitignore` and files outside the repository. A rename counts as deleting the old name and creating the new one. A file changed only by commands doesn't count if it isn't text or if its earlier or current version is over 4 MB.
 
