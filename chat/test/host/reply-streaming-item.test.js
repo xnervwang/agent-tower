@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -72,34 +72,34 @@ test('the item shows the way in effect at the right of the status bar, by the Se
   assert.equal(items.length, 1, 'one item');
   assert.deepEqual([item.id, item.alignment, item.priority, item.name, item.command], [KEY, 2, 0, 'Agent Tower Reply Streaming', COMMAND],
     'where the item that opened the chat was, with its own id and name');
-  assert.deepEqual([item.text, item.shown], ['$(quote) By paragraphs', true], 'by paragraphs, the default');
+  assert.deepEqual([item.text, item.shown], ['$(quote) Replies: By paragraphs', true], 'by paragraphs, the default');
   assert.equal(item.tooltip, ['Reply streaming: By paragraphs', NLS[`${KEY}.description`], `Click to choose another. The setting is ${KEY}.`].join('\n'));
   assert.deepEqual(item.accessibilityInformation, { label: 'Reply streaming: By paragraphs. Click to choose another.' });
   for (const [value, words] of [['lines', 'By lines'], ['asItArrives', 'As it arrives'], ['paragraphs', 'By paragraphs'], ['sideways', 'By paragraphs'], [undefined, 'By paragraphs']]) {
     control.setConfig(KEY, value);
-    assert.equal(item.text, `$(quote) ${words}`, `the words follow the setting: ${value}`);
+    assert.equal(item.text, `$(quote) Replies: ${words}`, `the words follow the setting: ${value}`);
     assert.equal(item.tooltip.split('\n')[0], `Reply streaming: ${words}`);
   }
   control.setConfig('agentTower.chat.replyImages', false);
-  assert.equal(item.text, '$(quote) By paragraphs', 'another setting changes nothing');
+  assert.equal(item.text, '$(quote) Replies: By paragraphs', 'another setting changes nothing');
 });
 
 test('in Chinese while VS Code runs in Simplified Chinese', async () => {
   for (const language of ['zh-cn', 'zh-CN', 'zh-hans']) {
     const { control, item, s } = made(language);
-    assert.deepEqual([item.name, item.text], ['Agent Tower 回复出字方式', '$(quote) 按段'], language);
+    assert.deepEqual([item.name, item.text], ['Agent Tower 回复出字方式', '$(quote) 回复：按段'], language);
     assert.equal(item.tooltip, ['回复出字方式：按段', NLS_ZH[`${KEY}.description`], `点击换一种。设置项是 ${KEY}。`].join('\n'));
     assert.deepEqual(item.accessibilityInformation, { label: '回复出字方式：按段。点击换一种。' });
     control.setConfig(KEY, 'lines');
-    assert.equal(item.text, '$(quote) 按行');
+    assert.equal(item.text, '$(quote) 回复：按行');
     control.setConfig(KEY, 'asItArrives');
-    assert.equal(item.text, '$(quote) 逐字');
+    assert.equal(item.text, '$(quote) 回复：逐字');
     const { shown } = await pickFrom(s, control, () => undefined);
     assert.deepEqual([shown.title, shown.placeholder], ['回复出字方式', '对话页上正在写的回复怎么显示']);
     assert.deepEqual(shown.items.map((i) => [i.label, i.description, i.detail]), [
       ['按段', '', '和 Claude Code 面板一样：第一段边写边显示'], ['按行', '', '一行写完才显示，一行写了 1 秒还没写完就先显示已写的部分'], ['逐字', '$(check) 当前', '回复每来一段就显示一段']]);
   }
-  for (const language of ['en', 'zh-tw', 'ja', '']) assert.equal(made(language).item.text, '$(quote) By paragraphs', `English otherwise: ${language}`);
+  for (const language of ['en', 'zh-tw', 'ja', '']) assert.equal(made(language).item.text, '$(quote) Replies: By paragraphs', `English otherwise: ${language}`);
 });
 
 test('a click lists the three ways, the one in effect marked and under the cursor; the one picked goes to the user settings', async () => {
@@ -113,16 +113,16 @@ test('a click lists the three ways, the one in effect marked and under the curso
   assert.deepEqual(first.shown.active, ['paragraphs'], 'the cursor starts on the one in effect');
   assert.equal(first.got, 'lines');
   assert.deepEqual(control.state.configWrites, [[KEY, 'lines', 1]], 'written to the user settings (ConfigurationTarget.Global)');
-  assert.equal(item.text, '$(quote) By lines', 'and the item says so');
+  assert.equal(item.text, '$(quote) Replies: By lines', 'and the item says so');
   assert.ok(log.includes(`${KEY}: lines, chosen from the status bar`));
 
   const again = await pickFrom(s, control, (list) => list.find((i) => i.mode === 'lines'));
   assert.deepEqual([again.shown.active, again.shown.items.map((i) => i.description)], [['lines'], ['', '$(check) current', '']], 'now by lines is the one marked');
   assert.deepEqual([again.got, control.state.configWrites.length], ['', 1], 'picking the one in effect writes nothing');
   const closed = await pickFrom(s, control, () => undefined);
-  assert.deepEqual([closed.got, control.state.configWrites.length, item.text], ['', 1, '$(quote) By lines'], 'closing the list writes nothing');
+  assert.deepEqual([closed.got, control.state.configWrites.length, item.text], ['', 1, '$(quote) Replies: By lines'], 'closing the list writes nothing');
   const third = await pickFrom(s, control, (list) => list.find((i) => i.mode === 'asItArrives'));
-  assert.deepEqual([third.got, control.state.configWrites[1], item.text], ['asItArrives', [KEY, 'asItArrives', 1], '$(quote) As it arrives']);
+  assert.deepEqual([third.got, control.state.configWrites[1], item.text], ['asItArrives', [KEY, 'asItArrives', 1], '$(quote) Replies: As it arrives']);
 });
 
 test('the short names are where each value\'s description starts on the Settings editor, in both languages', () => {
@@ -148,11 +148,11 @@ test('the short names are where each value\'s description starts on the Settings
 
 test('hidden while the workspace is not trusted, shown once it is', () => {
   const { control, item } = made('en', { trusted: false });
-  assert.deepEqual([item.text, item.shown], ['$(quote) By paragraphs', false]);
+  assert.deepEqual([item.text, item.shown], ['$(quote) Replies: By paragraphs', false]);
   control.setConfig(KEY, 'lines');
   assert.equal(item.shown, false, 'a change of the setting does not show it');
   control.grantTrust();
-  assert.deepEqual([item.text, item.shown], ['$(quote) By lines', true]);
+  assert.deepEqual([item.text, item.shown], ['$(quote) Replies: By lines', true]);
 });
 
 test('a write the settings refuse is said, and the item keeps the way in effect', async () => {
@@ -160,7 +160,7 @@ test('a write the settings refuse is said, and the item keeps the way in effect'
   const real = vscode.workspace.getConfiguration;
   vscode.workspace.getConfiguration = (section) => ({ ...real(section), update: async () => { throw new Error('Unable to write into user settings.'); } });
   const { got } = await pickFrom(s, control, (list) => list.find((i) => i.mode === 'lines'));
-  assert.deepEqual([got, item.text], ['', '$(quote) By paragraphs']);
+  assert.deepEqual([got, item.text], ['', '$(quote) Replies: By paragraphs']);
   assert.deepEqual(control.state.said.map((m) => [m.kind, m.message]), [['error', 'Agent Tower could not save the reply streaming setting: Unable to write into user settings.']]);
   assert.ok(log.includes(`${KEY} could not be set to lines: Unable to write into user settings.`));
 });
@@ -175,7 +175,7 @@ test('without a status bar the list still works, and dispose() takes the item aw
   w.s.dispose();
   assert.deepEqual([w.item.disposed, w.item.shown], [true, false]);
   w.control.setConfig(KEY, 'lines');
-  assert.equal(w.item.text, '$(quote) By paragraphs', 'no longer painted');
+  assert.equal(w.item.text, '$(quote) Replies: By paragraphs', 'no longer painted');
 });
 
 test('the command is in package.json, named in English and in Chinese, and left out of the Command Palette: a click on the status bar item runs it', () => {
@@ -219,7 +219,7 @@ test('through extension.js: the item comes with trust, nothing in the status bar
   await api.test.registered;
   const item = hostItems.find((i) => i.id === KEY);
   assert.ok(item, 'the item is made');
-  assert.deepEqual([item.text, item.command, item.alignment, item.priority, item.shown], ['$(quote) By paragraphs', COMMAND, 2, 0, true]);
+  assert.deepEqual([item.text, item.command, item.alignment, item.priority, item.shown], ['$(quote) Replies: By paragraphs', COMMAND, 2, 0, true]);
   assert.deepEqual(hostItems.filter((i) => i.command === 'agentTower.chat.openLastConversation' || i.id === 'agentTower.chat.open'), [], 'no item opens the chat');
   assert.equal(typeof control.state.handlers[COMMAND], 'function', 'its command is registered');
 
@@ -242,10 +242,10 @@ test('through extension.js: the item comes with trust, nothing in the status bar
   qp.answer((list) => list.find((i) => i.mode === 'lines'));
   await done;
   assert.deepEqual(control.state.configWrites.slice(writes), [[KEY, 'lines', vscode.ConfigurationTarget.Global]]);
-  assert.equal(item.text, '$(quote) By lines');
+  assert.equal(item.text, '$(quote) Replies: By lines');
   assert.ok(await until(() => composer().replyStreaming === 'lines'), 'the page is told at once');
 
   control.setConfig(KEY, 'asItArrives');
-  assert.equal(item.text, '$(quote) As it arrives', 'a change in the Settings editor shows on the item');
+  assert.equal(item.text, '$(quote) Replies: As it arrives', 'a change in the Settings editor shows on the item');
   assert.ok(await until(() => composer().replyStreaming === 'asItArrives'));
 });

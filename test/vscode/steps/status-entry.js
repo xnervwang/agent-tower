@@ -33,7 +33,7 @@ module.exports = {
     await conversations([conv('run', 'Running a turn', 'working', 'working'), conv('bg', 'Only background work left', 'working', 'background')]);
     const idle = await until(async () => { const e = await entry('conversations'); return e && /Conversations 2/.test(e.text) && !e.error && !e.warning && e; }, 15000, 300);
     check(!!idle, 'with no question waiting it counts the running conversations instead, on no background', idle || await entry('conversations'));
-    await look('status-entry', { expect: 'The status bar at the bottom right has a speech-bubble entry Conversations 2 on the plain status bar colour, beside the token mode entry All; the Conversations view is open in the panel.' },
+    await look('status-entry', { expect: 'The status bar at the bottom right has a speech-bubble entry Conversations 2 on the plain status bar colour, beside the token mode entry Token mode: All; the Conversations view is open in the panel.' },
       page.locator('#workbench\\.parts\\.statusbar'));
     const idleTip = await hoverText(entryLoc('conversations'));
     check(idleTip === 'Agent Tower: 2 conversations running in this workspace. Click to show its conversations.',
