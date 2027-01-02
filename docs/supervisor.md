@@ -82,7 +82,7 @@ The heading names the conversation; tick the rows you want it to manage. The fir
 
 A supervisor's own row reads `a supervisor` after its title. Its box is greyed out; hovering over it shows `This conversation is a supervisor, and a supervisor is not managed by another`.
 
-You can make an OpenCode conversation a supervisor in any [token mode](token-costs.md#choose-a-token-mode). In **Interface features**, its plugin adds nothing, not even the supervisor tools. For Claude Code, Codex or Antigravity, choose a token mode other than **Interface features**. Otherwise, the Supervisor panel replaces the list of conversations to tick with the message in [When the conversation in front can't be one](#when-the-conversation-in-front-cant-be-one) when one of their conversations is in front and isn't a supervisor yet.
+For Claude Code, Codex, OpenCode or Antigravity, choose a [token mode](token-costs.md#choose-a-token-mode) other than **Interface features**. Otherwise, the Supervisor panel replaces the list of conversations to tick with the message in [When the conversation in front can't be one](#when-the-conversation-in-front-cant-be-one) when one of their conversations is in front and isn't a supervisor yet.
 
 For Codex, you also need a trusted workspace with the work plan on. Codex must have loaded Agent Tower's own copy of the work plan plugin; check that there's no warning row above the plan and that this is the only copy keeping the conversation's plans. See [Codex conversations](codex.md).
 
@@ -160,7 +160,7 @@ The new lead gets a notice saying which conversation it now leads and why, and a
 
 ## Move conversations to another supervisor
 
-To move conversations, type your request in the supervisor's own conversation and name a Claude Code conversation to receive them. A supervisor of any agent can make the move, and only for a request you typed there in the last 30 minutes. One request moves up to 100 conversations: the ones the supervisor leads, plus any on its list without a lead.
+To move conversations, type your request in the supervisor's own conversation and name a conversation of any agent to receive them. A supervisor of any agent can make the move, and only for a request you typed there in the last 30 minutes. One request moves up to 100 conversations: the ones the supervisor leads, plus any on its list without a lead.
 
 The receiving conversation becomes a supervisor if it isn't one already, then leaves every list it was on. The receiving supervisor leads the conversations moved to its list. Agent Tower sends it one notice listing those conversations. If the receiving list holds 1000 conversations, Agent Tower makes room by unticking the [inactive conversations](#conversation-limits) that have been idle longest and tells the receiving supervisor which conversations it removed from the list.
 

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -77,23 +77,31 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
       missing(made.claude, ['Claude Code, Codex, OpenCode or Antigravity conversations', '`codex:` followed by its thread id', '(codex:', 'Codex)',
         '`antigravity:` followed by its conversation id', '(antigravity:', 'Antigravity)',
         '`--close`, `--resume` and `--archive` take the key and work as they do for a Claude Code conversation',
-        'does not reach a Codex, OpenCode or Antigravity conversation', 'Agent Tower refuses a move to a Codex, OpenCode or Antigravity conversation',
-        'If the target is a Codex, OpenCode or Antigravity supervisor', 'A Codex conversation you lead cannot hand you a message this way',
+        'does not reach a Codex, OpenCode or Antigravity conversation', 'A Codex conversation you lead cannot hand you a message this way',
         'turns a conversation\'s title or session id in your reply into a link']),
       made.claude.includes('source=opencode-plus&session')],
     [true, [], [], [], [], [], false],
     'Claude Code\'s supervisor skill works through steward-relay.js and steward-peek.js, names no Python script, names none of the supervise tools, still covers every '
       + 'relay option a supervisor runs, and treats Codex and Antigravity conversations as it treats OpenCode ones: the codex: and antigravity: keys, '
-      + 'the list lines, --close, --resume and --archive by key, no SendMessage, no move to one, and the chat page\'s own link to a title or session '
+      + 'the list lines, --close, --resume and --archive by key, no SendMessage, and the chat page\'s own link to a title or session '
       + 'id; of those it leads, Antigravity and OpenCode ones hand off and Codex ones do not');
     /* Claude Code's skill has the supervisor move conversations itself with steward-relay.js --transfer, as the script
        and Agent Tower do, and nowhere tells it not to or says that only the user can. */
     const flat = made.claude.replace(/\s+/g, ' ');
     const FORBIDS = ['Do not run `steward-relay.js --transfer`', 'does not move conversations from one supervisor to another',
       'you cannot move one yourself', 'Untick those conversations in my Supervisor panel'];
+    /* Nor does any agent's skill say that a move goes only to a Claude Code conversation: Agent Tower moves them to a
+       conversation of any agent a supervisor can be (src/supervisors/relay.js). */
+    const MOVES_ONLY_TO_CLAUDE = ['refuses a move to a Codex, OpenCode or Antigravity conversation', 'moves conversations only to a Claude Code conversation',
+      'make the move in the Supervisor panels', 'is already a Claude Code supervisor', 'to a Claude Code conversation, handle the move yourself'];
+    const TARGET = { claude: 'steward-relay.js --transfer <session id or key> <session id or key>', codex: "with `to` set to the target's session id or key",
+      antigravity: 'steward-relay.js --transfer <session id or key> <session id or key>' };
+    TARGET.opencode = TARGET.codex;
+    eq(AGENTS.map((a) => [a, MOVES_ONLY_TO_CLAUDE.filter((w) => (made[a] || '').replace(/\s+/g, ' ').includes(w)), (made[a] || '').replace(/\s+/g, ' ').includes(TARGET[a])]),
+      AGENTS.map((a) => [a, [], true]), 'no supervisor skill says conversations move only to a Claude Code conversation, and each names the target by its session id or key');
     eq([FORBIDS.filter((w) => flat.includes(w)),
-      missing(made.claude, ['handle the move yourself', 'steward-relay.js --transfer <session id> <session id or key>',
-        'steward-relay.js --transfer <session id> --said-at "<time>"', 'steward-relay.js --transfer <target session id> --auto <session id or key>',
+      missing(made.claude, ['handle the move yourself', 'steward-relay.js --transfer <session id or key> <session id or key>',
+        'steward-relay.js --transfer <session id or key> --said-at "<time>"', 'steward-relay.js --transfer <target session id or key> --auto <session id or key>',
         'Moved: ...', 'Not moved: ...: <reason>', 'If the target was not a supervisor, it becomes one and leaves every list it was on'])],
     [[], []], 'Claude Code\'s supervisor skill tells it to move conversations itself with --transfer, with --said-at and with --auto, '
       + 'and nowhere tells it not to run --transfer or that only the user can move them');
@@ -101,7 +109,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
       /* The script's own account of itself: the comment at its head, without the " * " each of its lines starts with. */
       const head = (/^\/\*\n([\s\S]*?)\n \*\//m.exec(fs.readFileSync(path.join(shared, 'claude', 'steward-relay.js'), 'utf8')) || [])[1] || '';
       const doc = head.split('\n').map((l) => l.replace(/^ \*(?: |$)/, '')).join('\n');
-      const para = (doc.split('\n\n').find((p) => p.startsWith('--transfer <target session id> <session id or key>')) || '').replace(/\s+/g, ' ');
+      const para = (doc.split('\n\n').find((p) => p.startsWith('--transfer <target session id or key> <session id or key>')) || '').replace(/\s+/g, ' ');
       eq([!!para, /refuses both|does not move conversations from one supervisor/.test(doc), missing(para, ['asks Agent Tower to move up to 100 conversations',
         'The script exits 0 only if all were moved'])], [true, false, []],
       'steward-relay.js says --transfer asks Agent Tower to move the conversations, not that Agent Tower refuses it');
@@ -205,7 +213,7 @@ module.exports = async ({ ok, bad, eq, tmp, root }) => {
             'if there is none, it has no lead']],
         antigravity: [['`steward-relay.js` refuses a rename', TAB, 'If it has no tab, or it still does not load',
           'You decide whether to reopen a conversation you lead with `--resume` without asking the user', 'the prompt is waiting in that conversation',
-          '(antigravity:0f3c9b62-7d41-4e8a-9c55-2b6e1d8a4f17, Antigravity)', 'open a Claude Code conversation in the project folder they named with `--open <folder> --agent claude`',
+          '(antigravity:0f3c9b62-7d41-4e8a-9c55-2b6e1d8a4f17, Antigravity)', 'open a conversation in the project folder they named with `--open <folder>`, adding `--agent <agent>` if they named an agent',
           'Close your rows for the moved conversations as dropped', LEAD],
         ['The script refuses a rename', 'Open a conversation only if the user named it', 'waiting in that window', 'For either target',
           'You may give a conversation you have just opened', 'if there is none, it has no lead']],

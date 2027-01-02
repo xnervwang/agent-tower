@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 // Source: agent-tower shared/plugin/hooks/supervising.js; sync-shared.js copies it, so edit it there.
 
@@ -1012,9 +1012,10 @@ function request_archive(caller, ids, ...rest) {
 }
 
 /**
- * Asks to move the conversations `ids` names (at most TRANSFER_MAX) to `to`, a Claude Code conversation, which then
- * leads them; the user has to have asked for it there. With `auto`, one that New conversations brought this supervisor,
- * to a supervisor, without the user's request, `text` giving the reason.
+ * Asks to move the conversations `ids` names (at most TRANSFER_MAX) to `to`, a conversation of any agent a supervisor can
+ * be (a Claude Code session id, or a key steward_table.allowed takes), which then leads them; the user has to have asked
+ * for it there. With `auto`, one that New conversations brought this supervisor, to a supervisor, without the user's
+ * request, `text` giving the reason.
  *   request_transfer(caller, to, ids, { auto = false, text = '', via = 'tool', data = null, wait = WAIT,
  *                    claimed_wait = ACTION_CLAIMED_WAIT })
  */
@@ -1026,8 +1027,9 @@ function request_transfer(caller, to, ids, ...rest) {
   local.action = 'transfer';
   if (!me) return _no_caller(local, caller);
   const target = typeof to === 'string' ? steward_table.managed_id(strip(to)) : '';
-  if (!target || steward_table.is_other(target)) {
-    return _refused(local, 'to', pct('%s is not a Claude Code session id; conversations move only to a Claude Code conversation.', typeof to === 'string' && to ? to : py_repr(to)));
+  if (!target) return _refused(local, 'to', pct('%s is neither a Claude Code session id nor a key.', typeof to === 'string' && to ? to : py_repr(to)));
+  if (steward_table.is_other(target) && !steward_table.allowed(target)) {
+    return _refused(local, 'to', pct('a %s conversation cannot be a supervisor.', steward_table.label_of(target)));
   }
   if (target === me) return _refused(local, 'to', 'the target is this supervisor itself.');
   if (typeof text !== 'string') return _refused(local, 'text', 'the reason is text.');

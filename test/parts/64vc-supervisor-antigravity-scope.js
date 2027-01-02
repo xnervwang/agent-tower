@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -17,8 +17,8 @@
  *
  * Done: send, a rename of a Claude Code conversation (also one the user asked for), close, open, resume, archive, a move
  * to a Claude Code conversation, a draft in the Answer view, a model change, and reading a conversation and its plan.
- * Refused, with the reason pinned: a rename of an Antigravity conversation and a move to a conversation that is not a
- * Claude Code one. --open --temp opens a temporary Antigravity conversation while the window's agy deletes
+ * Refused, with the reason pinned: a rename of an Antigravity conversation and a move to a conversation of a source no
+ * supervisor can be. --open --temp opens a temporary Antigravity conversation while the window's agy deletes
  * conversations (1.5.19 on), and is refused with the reason while it does not: the script writes the request either
  * way, and the window, as src/supervisors/window.js does, asks src/sources.js temporaryWhy() before it starts one. Last, a
  * Claude Code conversation that an Antigravity supervisor leads hands off to it, and the handoff reaches that
@@ -298,9 +298,9 @@ module.exports = async ({ eq, tmp, root, claudeData }) => {
       const r = await relay(['--transfer', TARGET, M4]);
       eq([r.code, r.out.includes(`Moved: "Old branch" (${M4}).`), table.state(sup).leads[M4] && table.state(sup).leads[M4].lead],
         [0, true, TARGET], 'it moves a conversation it leads to a Claude Code conversation at the user\'s request');
-      const toAgy = await relay(['--transfer', AGM, M]);
-      eq([toAgy.code, toAgy.out], [1, `Not done: ${AGM} is not a Claude Code session id; only a Claude Code conversation can be a supervisor.`],
-        'a move to a conversation that is not a Claude Code one is refused before a request is written');
+      const toUnknown = await relay(['--transfer', 'gemini-cli:64vc', M]);
+      eq([toUnknown.code, toUnknown.out], [1, 'Not done: a gemini-cli conversation cannot be a supervisor.'],
+        'a move to a conversation of a source no supervisor can be is refused before a request is written');
     }
 
     /* ── Draft, model ── */

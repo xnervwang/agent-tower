@@ -701,19 +701,16 @@ user can tick or untick conversations in the Supervisor panel.
 ## Moving conversations to another supervisor
 
 When the user asks you here to move conversations, handle the move yourself, whether they ask you to create a
-supervisor or name an existing Claude Code conversation as the target. Run `steward-relay.js --transfer` yourself:
-Agent Tower refuses the command if a subagent ran it. For a Claude Code
-target, the user does not need to type in the target conversation or tick anything in the Supervisor panel.
-
-Agent Tower refuses a move to a Codex, OpenCode or Antigravity conversation. If the target is a Codex, OpenCode or
-Antigravity supervisor, ask the user to untick the conversations in your Supervisor panel and tick them in the target's
-Supervisor panel.
+supervisor or name an existing conversation of any agent as the target. Run `steward-relay.js --transfer` yourself:
+Agent Tower refuses the command if a subagent ran it. The user does not need to type in the target conversation or tick
+anything in the Supervisor panel.
 
 1. Find any rows in your work plan whose titles name a conversation being moved. Collect each row's title, state and
    note.
 
-2. If the user wants a new supervisor, open a conversation in the project folder they named. Give it the conversation
-   titles and session IDs, the work plan rows and the user's instructions in its first message:
+2. If the user wants a new supervisor, open a conversation in the project folder they named, adding `--agent <agent>`
+   if they named an agent. Give it the conversation titles and session IDs, the work plan rows and the user's
+   instructions in its first message:
 
    ```bash
    node <this plugin>/hooks/steward-relay.js --open <folder> <<'EOF'
@@ -739,13 +736,13 @@ Supervisor panel.
    EOF
    ```
 
-4. Move up to 100 conversations per command. Give the target's session ID first,
+4. Move up to 100 conversations per command. Give the target's session ID or key first,
    followed by the IDs or keys of the conversations to move. At the start of each turn, you get a list of the
    conversations you manage: `- "<title>" (<session id>): lead; ...`. Hover over any conversation's row in Agent
    Tower's session list to see `Session ID: <session id>`.
 
    ```bash
-   node <this plugin>/hooks/steward-relay.js --transfer <session id> <session id or key> [<session id or key> ...]
+   node <this plugin>/hooks/steward-relay.js --transfer <session id or key> <session id or key> [<session id or key> ...]
    ```
 
    You can also give one ID or key per line in a here-document. Add `--said-at` only if the user typed something else
@@ -753,7 +750,7 @@ Supervisor panel.
    `steward-peek.js --said <your own session id>`, such as `2026-01-15 09:30:00 UTC`.
 
    ```bash
-   node <this plugin>/hooks/steward-relay.js --transfer <session id> --said-at "<time>" <<'EOF'
+   node <this plugin>/hooks/steward-relay.js --transfer <session id or key> --said-at "<time>" <<'EOF'
    <session id or key>
    <session id or key>
    EOF
@@ -821,19 +818,18 @@ If the user ticked a conversation in the Supervisor panel, asked you to take it,
 
 2. If the conversation's title, messages, or folder names another supervisor's project, feature, or folder,
    and no second supervisor's summary fits (step 3 covers partial matches), check the target in the
-   "New conversations" note. If the target is a Codex, OpenCode or Antigravity supervisor, ask the user about the move as in
-   step 3. If the target is an existing Claude Code supervisor, move the conversation yourself with `--auto` without
-   asking the user. Give the reason in the here-document:
+   "New conversations" note. If the target is an existing supervisor, move the conversation yourself with `--auto`
+   without asking the user. Give the reason in the here-document:
 
    ```bash
-   node <this plugin>/hooks/steward-relay.js --transfer <target session id> --auto <session id or key> <<'EOF'
+   node <this plugin>/hooks/steward-relay.js --transfer <target session id or key> --auto <session id or key> <<'EOF'
    <why it belongs to that supervisor, in a sentence or two>
    EOF
    ```
 
    `--auto` takes exactly one conversation and no `--said-at`. The script refuses before writing a request if the
    switch did not add the conversation, the target is not a supervisor, you gave no reason, you gave more than one
-   conversation or you used `--said-at`. Agent Tower accepts the move only if the target is already a Claude Code
+   conversation or you used `--said-at`. Agent Tower accepts the move only if the target is already a
    supervisor, you lead the conversation, the switch added it to your list, and the user has not ticked, unticked,
    or moved it since.
 
@@ -845,9 +841,8 @@ If the user ticked a conversation in the Supervisor panel, asked you to take it,
 3. If you recommend a supervisor but the match is partial or two supervisors could fit, ask the user in one
    sentence: "'<title>' looks like work for '<supervisor title>'. Move it there?" Use the same question if Agent
    Tower refused the move and you still recommend it. Put the question in your work plan as a row waiting on
-   the user. If the user says yes, follow "Moving conversations to another supervisor". For a Claude Code target,
-   use `--transfer` without `--auto`. For a Codex, OpenCode or Antigravity target, ask the user to make the move in the
-   Supervisor panels.
+   the user. If the user says yes, follow "Moving conversations to another supervisor" and
+   use `--transfer` without `--auto`.
 
 4. After a move, use SendMessage to send the target your work plan rows about the conversation, as "Moving
    conversations to another supervisor" says for an existing target. Close your own rows about it as dropped

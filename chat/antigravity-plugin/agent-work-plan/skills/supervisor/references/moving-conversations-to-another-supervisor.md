@@ -1,28 +1,24 @@
 <!-- Source: agent-tower shared/plugin/skills/supervisor/SKILL.md; sync-shared.js copies it, so edit it there. -->
 ## Moving conversations to another supervisor
 
-When the user asks you here to move conversations to a Claude Code conversation, handle the move yourself. Run
-`steward-relay.js --transfer` yourself. Agent Tower refuses the command if a subagent ran it. For a Claude Code target,
-the user does not need to type in the target conversation or tick anything in the Supervisor panel.
-
-Agent Tower refuses a move to a Codex, OpenCode or Antigravity conversation. If the target is a Codex, OpenCode or
-Antigravity supervisor, ask the user to untick the conversations in your Supervisor panel and tick them in the target's
-Supervisor panel.
+When the user asks you here to move conversations to a conversation of any agent, handle the move yourself. Run
+`steward-relay.js --transfer` yourself. Agent Tower refuses the command if a subagent ran it. The user does not need to
+type in the target conversation or tick anything in the Supervisor panel.
 
 1. Find any rows in your work plan whose titles name a conversation being moved. Collect each row's title, state and
    note.
 
-2. If the user wants a new supervisor, open a Claude Code conversation in the project folder they named with `--open
-   <folder> --agent claude`. Give it the conversation titles and session IDs, the work plan rows and the user's
+2. If the user wants a new supervisor, open a conversation in the project folder they named with `--open
+   <folder>`, adding `--agent <agent>` if they named an agent. Give it the conversation titles and session IDs, the work plan rows and the user's
    instructions in its first message. Moving the conversations to it makes it a supervisor.
 
-3. Move up to 100 conversations per command. Give the target's session ID first,
+3. Move up to 100 conversations per command. Give the target's session ID or key first,
    followed by the IDs or keys of the conversations to move. At the start of each turn, you get a list of the
    conversations you manage: `- "<title>" (<session id>): lead; ...`. Hover over any conversation's row in Agent
    Tower's session list to see `Session ID: <session id>`.
 
    ```bash
-   ~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --transfer <session id> <session id or key> [<session id or key> ...]
+   ~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --transfer <session id or key> <session id or key> [<session id or key> ...]
    ```
 
    You can also give one ID or key per line in a here-document. Add `--said-at` only if the user typed something else
@@ -30,7 +26,7 @@ Supervisor panel.
    `steward-peek.js --said antigravity:$ANTIGRAVITY_CONVERSATION_ID`, such as `2026-01-15 09:30:00 UTC`.
 
    ```bash
-   ~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --transfer <session id> --said-at "<time>" <<'EOF'
+   ~/.agent-tower/bin/run-node ~/.gemini/config/plugins/agent-work-plan/hooks/steward-relay.js --transfer <session id or key> --said-at "<time>" <<'EOF'
    <session id or key>
    <session id or key>
    EOF

@@ -10,5 +10,5 @@
  },
  "status": 1,
  "stderr": "",
- "stdout": "Not done: codex:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61 is not a Claude Code session id; only a Claude Code conversation can be a supervisor.\n"
+ "stdout": "Not moved: \"Shared build\" (c0000000-0000-4000-8000-000000000003): it is led by \"Release steward\" (d0000000-0000-4000-8000-000000000004); you observe it.\n"
 }
