@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -44,12 +44,12 @@ const TICKED = 2500;
 /* The message held behind a turn as Stop Background Conversations stops the host (ST2c). */
 const HELD_WORDS = 'Say the single word heldatstop';
 
-/* In the page: the scheduled prompts' cards of the open Agent map, as [title, dot, hover]. */
+/* In the page: the scheduled prompts' cards of the open Agent map, as [title, dot, hover, its second line]. */
 function readCards() {
   return [...document.querySelectorAll('#background .map-dialog .map-card.bg-scheduled')].map((c) => {
     const dot = c.querySelector('.map-dot');
     const kind = dot ? ([...dot.classList].find((k) => k.startsWith('dot-')) || '').slice(4) : '';
-    return [(c.querySelector('.map-name') || {}).textContent || '', kind, c.title || ''];
+    return [(c.querySelector('.map-name') || {}).textContent || '', kind, c.title || '', (c.querySelector('.map-meta') || {}).textContent || ''];
   });
 }
 
@@ -129,6 +129,7 @@ async function run(t) {
     check(!!waiting, 'once its claude has exited by itself, the session-only prompt is still on the Agent map, not to be delivered', await scheduled(id));
     const grey = await until(async () => { const se = byPrompt(await cards(), TIMERS.session.prompt); return se && se[1] === 'idle' && se[2].startsWith(NOT_NOW) ? se : null; }, 15000, 250);
     check(!!grey, 'and the open map draws it with the grey dot and says the next claude takes it up', await cards());
+    check(!!grey && / · paused until a turn starts$/.test(grey[3]), 'and its second line says in words that it waits for a turn', grey);
     await sleep(TICKED);
     const still = byPrompt(await cards(), TIMERS.session.prompt);
     check(!!grey && !!still && still[2].startsWith(NOT_NOW), 'its hover text is unchanged after the map\'s times have ticked on', await cards());
@@ -178,12 +179,15 @@ async function run(t) {
       return c && c.length === 2 && se && du && se[1] === 'idle' && du[1] === 'idle' && se[2].startsWith(NOT_NOW) && du[2].startsWith(NOT_DELIVERED) ? c : null;
     }, 15000, 250);
     check(!!drawn, 'on the open map each has the grey dot; the session-only one says no process delivers it now and the next one takes it up', await cards());
+    const lineOf = (p) => ((byPrompt(drawn, p) || [])[3] || '');
+    check(!!drawn && / · paused until a turn starts$/.test(lineOf(TIMERS.session.prompt)) && / · will not be delivered$/.test(lineOf(TIMERS.durable.prompt)),
+      'and each card\'s second line says in words that it is not delivered now: the session-only one waits for a turn, the durable one will not be delivered', drawn);
     await sleep(TICKED);
     const later = await cards();
     const se2 = byPrompt(later, TIMERS.session.prompt), du2 = byPrompt(later, TIMERS.durable.prompt);
     check(!!drawn && !!se2 && !!du2 && se2[2].startsWith(NOT_NOW) && du2[2].startsWith(NOT_DELIVERED), 'both hover texts are unchanged after the map\'s times have ticked on', later);
     await shot('cst1-stopped-timers', { features: ['claude-stopped-timers'], part: EDITOR,
-      expect: `A Claude Code chat tab with the Agent map open near the top. Under the conversation's own row there are two scheduled prompts, "${TIMERS.session.prompt}" and "${TIMERS.durable.prompt}", each with a small grey dot (not orange) before it.` });
+      expect: `A Claude Code chat tab with the Agent map open near the top. Under the conversation's own row there are two scheduled prompts, "${TIMERS.session.prompt}" and "${TIMERS.durable.prompt}", each with a small grey dot (not orange) before it. The second line of "${TIMERS.session.prompt}" ends "· paused until a turn starts" and that of "${TIMERS.durable.prompt}" "· will not be delivered", after "never fired", in the card's grey.` });
     await f.click('#background .map-close').catch(() => {});
     // ST3a. The stop ended the other conversation's claude with the message still held behind its turn: that page
     //       shows nothing Queued, and its message box has the message's words back.

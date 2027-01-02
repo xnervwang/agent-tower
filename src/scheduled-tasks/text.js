@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -61,6 +61,8 @@ const EN = Object.freeze({
   },
   closedOn: 'On now.',
   closedOff: 'Off now: tasks run only while VS Code is open.',
+  /* Allowed, while the entry could not be made or is turned off in the system (view.js entryLine). */
+  closedBroken: 'Allowed, but not working now: tasks run only while VS Code is open, for the reason on the line under this row.',
   /* What goes between two sentences of a hover text. */
   gap: ' ',
 });

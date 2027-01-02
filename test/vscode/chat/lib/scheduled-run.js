@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -212,9 +212,9 @@ async function run(t) {
     // R5. Pause All.
     await k.exec('notifications.clearAll');
     await k.exec('agentTower.pauseAllScheduledTasks');
-    const said = await k.notice('Paused 1 scheduled task.', 15000);
+    const said = await k.notice('Paused 1 scheduled task. Resume it on its row to run it again.', 15000);
     const all = await k.until(f, (r) => { const x = k.row(r, task.id); return !!x && x.status === 'Paused'; }, 30000);
-    check(!!said && !!all && all.top.find((b) => b.act === 'pauseAll').disabled, `${NAME}: Pause All Scheduled Tasks pauses the active task, says so, and greys Pause All out`,
+    check(!!said && !!all && all.top.find((b) => b.act === 'pauseAll').disabled, `${NAME}: Pause All Scheduled Tasks pauses the active task, says so and how it runs again, and greys Pause All out`,
       { said, notices: await k.notices(), row: all ? k.row(all, task.id) : null });
     await k.exec('notifications.clearAll');
 

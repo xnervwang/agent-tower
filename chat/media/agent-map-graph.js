@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -73,6 +73,9 @@
       sub: 'sub-agent', bgTask: 'background task', detached: 'left running', worker: 'claude -p', bgSession: 'claude --bg', run: 'opencode run',
       exec: 'codex exec', scheduled: 'scheduled prompt', wakeup: 'wake-up', goal: 'goal', task: 'scheduled task', waits: 'waits', failed: 'failed',
       endedWord: 'ended', every: (m) => `every ${m}m`, build: 'CI or a build', someone: 'someone else', other: 'something else', messagesCount: (n) => `${n} messages`,
+      /* A scheduled prompt that will not be delivered now: a durable one, and one of its session only, which the
+         conversation's next process takes up (composer.js scheduledMeta says the same on the /tasks dialog's card). */
+      notArmed: 'will not be delivered', notArmedTurn: 'paused until a turn starts',
       /* The overlap badge's hover, templates whose {n} and {y} graph-cards.js overlapLines() fills: the Supervisor
          panel's words (src/supervisors/overlap-text.js). */
       overlap: Object.freeze({ overlapHead: 'Its changes overlap with {n} other conversations', overlapHeadOne: 'Its changes overlap with 1 other conversation',
@@ -119,6 +122,7 @@
       sub: '子 agent', bgTask: '后台任务', detached: '遗留进程', worker: 'claude -p', bgSession: 'claude --bg', run: 'opencode run',
       exec: 'codex exec', scheduled: '定时提示', wakeup: '唤醒', goal: '目标', task: '定时任务', waits: '在等', failed: '失败',
       endedWord: '已结束', every: (m) => `每 ${m} 分钟`, build: 'CI 或构建', someone: '别人', other: '别的事', messagesCount: (n) => `${n} 条消息`,
+      notArmed: '不会送达', notArmedTurn: '暂停，等下一轮开始',
       overlap: Object.freeze({ overlapHead: '改动和另外 {n} 个对话重叠', overlapHeadOne: '改动和另外 1 个对话重叠',
         overlapTree: '同一个工作区 {n}：在那里的编辑和提交可能带上对方的改动', overlapBranch: '分支 {n}，在 {y}：两个分支合并时这些文件会碰上',
         overlapWorktree: '另一个工作树 {n}：合并时这些文件会碰上', overlapBoth: '两边都改了：', overlapTheirs: '没有共同的文件；它改了：',
@@ -769,7 +773,8 @@
         Number(e.timeUsedSeconds) > 0 ? X.goalTime(lasting(Number(e.timeUsedSeconds) * 1000)) : '');
     };
     const timers = [
-      ...list(m.scheduled).map((e) => ({ kind: 'scheduled', e, title: str(e.prompt) || W.scheduled, meta: W.scheduled })),
+      ...list(m.scheduled).map((e) => ({ kind: 'scheduled', e, title: str(e.prompt) || W.scheduled,
+        meta: [W.scheduled, e.armed === false ? (e.durable ? W.notArmed : W.notArmedTurn) : ''].filter(Boolean).join(' · ') })),
       ...list(m.wakeups).map((e) => ({ kind: 'wakeup', e, title: str(e.prompt) || W.wakeup, meta: [W.wakeup, Number(e.everyMinutes) > 0 ? W.every(Number(e.everyMinutes)) : ''].filter(Boolean).join(' · ') })),
       ...list(m.schedules).map((e) => ({ kind: 'schedule', e, title: `${Number.isSafeInteger(e.number) && e.number > 0 ? `#${e.number} ` : ''}${str(e.name) || W.task}`, meta: [W.task, e.status && e.status.text ? str(e.status.text) : ''].filter(Boolean).join(' · ') })),
       ...(m.goal && typeof m.goal === 'object' ? [{ kind: 'goal', e: m.goal, title: str(m.goal.objective) || W.goal, meta: [W.goal, str(m.goal.status)].filter(Boolean).join(' · ') }] : []),

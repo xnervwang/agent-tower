@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -20,8 +20,9 @@
  * - A's chat page shows a card for each of the three, though none sends to A: Sends to names B by its title and agent,
  *   or the folder and agent of the new conversation, temporary for the third, and the two that start new conversations
  *   say what those run with, that they may run every tool, and, in a warning apart from the facts, that they run every
- *   tool without asking; B's has no warning. Expires gives B's end in its zone and says Never on the other two.
- *   Pictures of the cards at the page's width and about a side bar wide.
+ *   tool without asking; B's has no warning. Expires gives B's end in its zone and says Never on the other two. Only
+ *   the first card shows, saying that two more wait, its question and its Approve both in sight; pictures of it at the
+ *   page's width and about a side bar wide.
  * - Approve… of each shows the dialog with the same Sends to, Runs with and Allowed without asking, and Asked for by
  *   naming A; for the two that start new conversations it is a warning's dialog whose first paragraph is the warning,
  *   for B's an information dialog without it. Ends gives B's end in UTC and says never for the other two; a picture
@@ -118,17 +119,34 @@ async function run(t) {
     const bEnds = card(toB.id).facts.Expires || '';
     check(!!shown && !!ends && bEnds !== 'Never' && new RegExp(`\\b${new Date(ends).getUTCDate()}\\b`).test(bEnds) && card(fresh.id).facts.Expires === 'Never' && card(temp.id).facts.Expires === 'Never',
       `${NAME}: Expires on B's card gives the day it ends; on the other two it says Never`, shown && shown.map((c) => c.facts.Expires));
+    /* What of the cards shows: how many, the one shown, whether its question and its Approve are both inside its card
+       and inside the page, and how many it says wait after it. */
+    const inSight = () => a.f.evaluate(() => {
+      const shownNow = [...document.querySelectorAll('#dock > .task-ask-wrap')].filter((c) => getComputedStyle(c).display !== 'none');
+      const c = shownNow[0];
+      if (!c) return { shown: 0 };
+      const rect = (x) => { const b = x ? x.getBoundingClientRect() : null; return b && b.height > 0 ? { top: b.top, bottom: b.bottom } : null; };
+      const box = rect(c.querySelector('.task-ask')), title = rect(c.querySelector('.task-ask-title')), approve = rect(c.querySelector('.task-ask-approve'));
+      const within = (x) => !!x && !!box && x.top >= box.top - 1 && x.bottom <= box.bottom + 1 && x.top >= -1 && x.bottom <= innerHeight + 1;
+      return { shown: shownNow.length, id: c.dataset.id, title: within(title), approve: within(approve), more: (c.querySelector('.task-ask-more') || {}).textContent || '' };
+    }).catch(() => null);
+    const MORE = '2 more scheduled tasks wait for your approval after this one.';
+    const sight = await inSight();
+    check(!!sight && sight.shown === 1 && sight.id === toB.id && sight.title && sight.approve && sight.more === MORE,
+      `${NAME}: of the three waiting cards only the first shows, saying two more wait, its question and its Approve both in sight`, sight);
     await k.toastsAway();
     await shot('scheduled-target-00-cards', { on: w.page, features: ['scheduled-target'], part: EDITOR,
-      expect: 'An OpenCode chat tab; over its message box three cards like permission requests, each "Approve the scheduled task #<n> "<name>"?", "This conversation\'s agent made it. It runs only once you approve it.", '
-        + `its prompt and its facts. On the first, Sends to reads "${bTitle}" (OpenCode) and Expires the date and time it ends, about 45 days ahead; on the other two Expires reads Never. On the second, Sends to reads "A new conversation in <the folder> each time (OpenCode)", then Runs with and Allowed without asking. `
-        + 'On the third, Sends to reads "A new temporary conversation in <the folder> each time (OpenCode)". The second and the third have, under "This conversation\'s agent made it...", a box tinted with the theme\'s warning colour '
-        + 'reading "Its new conversations run every tool without asking: ... Approve it only if that is what you want.", apart from the facts; the first has none. Each card has Approve (filled) and Reject. Nothing cut off or overlapping; a long folder path wraps inside its card.' });
+      expect: 'An OpenCode chat tab; over its message box one card like a permission request, "Approve the scheduled task #<n> "Notes for B"?", "This conversation\'s agent made it. It runs only once you approve it." and '
+        + `"${MORE}" under it, then its prompt and its facts: Sends to reads "${bTitle}" (OpenCode) and Expires the date and time it ends, about 45 days ahead; no warning box. `
+        + 'At the card\'s bottom, Approve (filled) and Reject, in sight together with its question; what lies between them scrolls inside the card if it does not fit. Nothing cut off or overlapping; a long folder path wraps inside the card.' });
     const laid = await widthTo({ ...T, page: w.page, call: w.call }, () => a.f, NARROW);
     check(!!laid.width, `${NAME}: A's page is laid out about a side bar wide`, laid);
+    const narrowSight = await inSight();
+    check(!!narrowSight && narrowSight.shown === 1 && narrowSight.title && narrowSight.approve,
+      `${NAME}: about a side bar wide, one card still shows, its question and its Approve both in sight`, narrowSight);
     await shot('scheduled-target-01-cards-narrow', { on: w.page, features: ['scheduled-target'], part: EDITOR,
-      expect: 'The same chat page about as narrow as a side bar, its cards narrower: each fact\'s words wrap inside the card, the folder path of Sends to on more than one line where it must, '
-        + 'and the warning box\'s words wrap inside it, its tint across the card; no words cut off, nothing running past the card\'s edge, Approve and Reject still side by side or one under the other, whole.' });
+      expect: 'The same chat page about as narrow as a side bar, its one card narrower: its question and "2 more scheduled tasks wait..." wrap inside it, each fact\'s words wrap inside the card, the folder path of Sends to on more than one line where it must; '
+        + 'no words cut off, nothing running past the card\'s edge, Approve and Reject at its bottom, whole and in sight.' });
     await w.call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
 
     // T2. Approve each from the view.
