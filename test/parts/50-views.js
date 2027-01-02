@@ -90,8 +90,10 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     const afterClaude = shown();
     at(s.freshTab); await wait(10);
     const afterFresh = shown();
-    eq([afterCodex, afterFile, afterClaude, afterFresh], [[path.join(codexDir, T + '.json'), 'Codex'], [path.join(codexDir, T + '.json'), 'Codex'],
-      [path.join(claudeDir, T + '.json'), 'Claude Code'], [null, 'Codex']],
+    /* The description names the agent and, once the source has listed the conversation, its title after it; a new
+       conversation has no title yet. */
+    eq([afterCodex, afterFile, afterClaude, afterFresh], [[path.join(codexDir, T + '.json'), 'Codex \u00b7 Codex task'],
+      [path.join(codexDir, T + '.json'), 'Codex \u00b7 Codex task'], [path.join(claudeDir, T + '.json'), 'Claude Code \u00b7 Claude task'], [null, 'Codex']],
     'the work plan follows the claimed tab, keeps its place for a file, and shows nothing for a new conversation');
     s.state.focused = false;
     s.codexFocus.fire({ sessionId: T });
@@ -100,7 +102,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     s.state.focused = true;
     s.codexFocus.fire({ sessionId: T });
     await wait(20);
-    eq([ignored, shown()], [[null, 'Codex'], [path.join(codexDir, T + '.json'), 'Codex']],
+    eq([ignored, shown()], [[null, 'Codex'], [path.join(codexDir, T + '.json'), 'Codex \u00b7 Codex task']],
       'a focus report is taken only when the source still says that conversation is in front');
 
     await control.state.handlers['agentTower.openConversation']({ sourceId: 'codex', sessionId: T, title: 'Codex task', cwd: ws });
