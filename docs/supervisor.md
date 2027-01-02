@@ -218,6 +218,8 @@ If another conversation is already changing files in the repository, ask the sup
 
 A message the supervisor passes on arrives as a message from you. It starts with `Sent by the supervisor "<title>" (<key>) for the user:`.
 
+The supervisor marks each sentence it adds of its own. A task or condition of its own ends with `(the supervisor's arrangement)` (`（主管的安排）` in Chinese), and a fact it looked up itself ends with `(what the supervisor found)` (`（主管查到的）`). On the conversation's page, those sentences are on a purple fill: hover over one to see `Added by the supervisor itself, not your words` or `Found by the supervisor itself, not your words`. The supervisor passes on the other sentences as your words.
+
 Only the lead can send a conversation messages, rename it, close or resume it, change its model, or suggest an answer for it. Agent Tower refuses these requests from an observer and tells it to ask you whether it should take over. To take over from another lead, the supervisor asks you in its own conversation and takes over only after you answer there within 30 minutes of the question.
 
 ### How Agent Tower checks a request

@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* What a Codex conversation's page has around its log and message box (codex-chrome.js), drawn as Codex's own page
@@ -658,6 +658,10 @@ body[data-look="codex"] #queued .cx-queued-from {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--vscode-foreground);
+}
+/* "Sent by" and the supervisor before the user's words it passed on, in the grey of those words under its message. */
+body[data-look="codex"] #queued .cx-queued-from.cx-queued-relay {
+  color: var(--vscode-descriptionForeground);
 }
 body[data-look="codex"] #queued .cx-queued-text {
   flex: 1 1 auto;

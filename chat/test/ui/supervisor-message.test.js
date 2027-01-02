@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -104,6 +104,43 @@ test("supervisorParts cuts out each sentence the supervisor marked as its own, i
   assert.deepEqual(P.supervisorParts(''), [{ text: '', own: false }]);
   const joined = '先查日志。（主管的安排）再改代码。（主管的安排）';
   assert.equal(P.supervisorParts(joined).map((p) => p.text).join(''), joined, 'nothing is lost or repeated');
+});
+
+test("a supervisor's tool call's row names the conversation it is about by title, then what it passes on", () => {
+  const to = 'opencode:ses_0a1b2c3d4e5f6a7b';
+  assert.equal(vm.summarizeInput('supervise_relay', { to, text: 'Run the docs build.\nReply with only the word built.' }, 'opencode'),
+    `${to} \u00b7 Run the docs build. Reply with only the word built.`);
+  assert.equal(vm.summarizeInput('work_plan_supervise_take_lead', { key: SUP, ask: true }, 'codex'), SUP);
+  assert.equal(vm.summarizeInput('supervise_manage', { op: 'take', key: to }, 'opencode'), `${to} \u00b7 take`);
+  assert.equal(vm.summarizeInput('supervise_archive', { ids: `${to}  ${SUP}` }, 'opencode'), `${to} ${SUP}`);
+  assert.equal(vm.summarizeInput('supervise_list', {}, 'opencode'), '');
+  const titles = new Map([['opencode-plus:ses_0a1b2c3d4e5f6a7b', 'Docs pass'], [`claude-code:${SUP}`, 'Fleet lead']]);
+  assert.equal(P.superviseWords('supervise_relay', `${to} \u00b7 Tell ${SUP} nothing.`, titles), `"Docs pass" \u00b7 Tell ${SUP} nothing.`,
+    'the key takes its title under either of OpenCode\'s source ids, and the words passed on stay as written');
+  assert.equal(P.superviseWords('supervise_archive', `${to} ${SUP} codex:unknown1`, titles), '"Docs pass" "Fleet lead" codex:unknown1',
+    'each conversation named gets its title, and one the page has no title for keeps its key');
+  assert.equal(P.superviseWords('bash', `${to} \u00b7 x`, titles), `${to} \u00b7 x`, 'any other call is left as it is');
+});
+
+test("in Codex's queue, a supervisor's message for the user and another conversation's message keep only their words, and say who sent them", () => {
+  let s = vm.initialState('codex');
+  const peer = 'Message from "Docs pass" (opencode:ses_0a1b2c3d4e5f), not from the user:\nRun the docs build.';
+  s = vm.reduce(s, { type: 'queue', items: [{ id: 'a', text: peer }, { id: 'b', text: `${LINE}\nRun the unit tests next.` }] }, 1000);
+  const [fromPeer, passed] = vm.head(s).agentQueue.items;
+  assert.deepEqual([fromPeer.text, fromPeer.sender && fromPeer.sender.title], ['Run the docs build.', 'Docs pass']);
+  assert.deepEqual([passed.text, passed.supervisor], ['Run the unit tests next.', { sourceId: 'claude-code', sessionId: SUP, title: 'Fleet lead' }],
+    "the supervisor's first line, with its key, is not among the words");
+});
+
+test("ownTip says on the hover of a supervisor's own sentence that the supervisor wrote it, as a task of its own or a fact it found", () => {
+  const own = (text) => P.supervisorParts(text).filter((p) => p.own).map((p) => p.text);
+  const [added] = own("Run the tests next. (the supervisor's arrangement)");
+  const [found] = own('Two failed last night (what the supervisor found)');
+  assert.deepEqual([P.ownTip('en', added), P.ownTip('en', found)],
+    ['Added by the supervisor itself, not your words', 'Found by the supervisor itself, not your words']);
+  assert.deepEqual([P.ownTip('zh', own('先看日志。（主管的安排）')[0]), P.ownTip('zh', own('日志里有三次超时。(主管查到的)')[0]), P.ownTip('zh-tw', own('先看日志。（主管的安排）')[0])],
+    ['主管自己加的，不是你的原话', '主管自己查到的，不是你的原话', '主管自己加的，不是你的原話']);
+  assert.equal(P.ownTip('fr', added), 'Added by the supervisor itself, not your words', 'a language it has no words for gets English');
 });
 
 test("the badge's language: the setting, and with auto VS Code's display language", () => {
