@@ -285,8 +285,9 @@
       }
       if (!overBox(state)) return;
       if (state === FOLDED && answers(e)) { if (e.key === 'Enter') e.preventDefault(); e.stopImmediatePropagation(); return; }
+      /* Held from the box's own Shift+Tab too, which would move the permission mode on (chat.js stepMode). */
       if (shiftTab(e) && e.target === o.box) {
-        e.preventDefault();
+        routed(e);
         shiftTabLanding(firstEntry).focus();
         return;
       }
