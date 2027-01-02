@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -59,11 +59,13 @@ function read(vscode) {
 }
 
 /* The style element's text for fonts `f` (read()). The editor's font is taken over with !important, which outweighs
-   the value VS Code puts in the root's style attribute; a page in Codex's look is left out by the selector. */
+   the value VS Code puts in the root's style attribute. A page in Codex's look is left out by the selectors, of the
+   chat's font and size too: what its style sheets size by the chat's size (a row's time, say) then keeps the size it
+   has with that setting at its default, as its words keep the workbench's. */
 function css(f) {
   const code = [`  --vscode-editor-font-size: ${f.editorFontSize}px !important;`];
   if (f.editorFontFamily) code.push(`  --vscode-editor-font-family: ${f.editorFontFamily} !important;`);
-  return `:root {\n  --vscode-chat-font-size: ${f.chatFontSize}px;\n  --vscode-chat-font-family: ${f.chatFontFamily};\n}\n`
+  return `:root:not(:has(> body[data-look="codex"])) {\n  --vscode-chat-font-size: ${f.chatFontSize}px;\n  --vscode-chat-font-family: ${f.chatFontFamily};\n}\n`
     + `:root:has(> body[data-look="panel"]) {\n${code.join('\n')}\n}\n`;
 }
 
