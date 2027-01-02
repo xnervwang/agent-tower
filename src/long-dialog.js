@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -79,6 +79,12 @@ function fit(text, { lines = DETAIL_LINES, width: most = DETAIL_WIDTH, wrap = WR
   const room = Math.min((lines - 1 - used) * wrap, most - chars) - 1;
   const part = room > 0 ? head(all[i], room).trimEnd() : '';
   if (part) kept.push(`${part}…`);
+  else {
+    /* A heading kept without any of the lines under it is left out with them ("Its files:" over nothing reads as a
+       list with nothing in it), and so are the blank lines the kept text would end with. */
+    if (kept.length && /:$/.test(kept[kept.length - 1].trimEnd())) { kept.pop(); i--; }
+    while (kept.length && !kept[kept.length - 1].trim()) { kept.pop(); i--; }
+  }
   const after = all.length - i - (part ? 1 : 0);
   if (after > 0) kept.push(`… and ${plural(after, 'line')}`);
   return { text: kept.join('\n'), cut: true, left: all.length - i };
