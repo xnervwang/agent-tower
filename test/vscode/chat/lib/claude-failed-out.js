@@ -350,7 +350,7 @@ async function pages(t) {
             if (kind === 'dark') {
               await pointerAway(page, chat, until);
               await shot('claude-failed-out-07-codex', { features: ['claude-failed-out'], part: common.EDITOR,
-                expect: `A Codex conversation in Dark 2026, its page about ${WIDTH} pixels wide, with the two failed commands as Codex's own page draws them; any output shown is plain text in the text colour, each box at most 9rem high showing its last lines, the longer one's line starting "error:" in sight above Exit code 1, its top edge fading. Not: any of it in red, lines cut short with "…", "Show more" under a box, a box showing its first lines with the error below them out of sight.` });
+                expect: `A Codex conversation in Dark 2026, its page about ${WIDTH} pixels wide, with the two failed commands in Codex's own boxes, each with Exit code at the right of its row; their output drawn a line at a time in the red of a failed command's lines, as the other pages draw it, each box at most 9rem high showing its last lines, the longer one's line starting "error:" in sight near its top edge, which fades. Not: lines cut short with "…", "Show more" under a box, a box showing its first lines with the error below them out of sight.` });
             }
             continue;
           }
