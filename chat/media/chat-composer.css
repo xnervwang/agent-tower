@@ -544,6 +544,11 @@ body[data-off~="turnFigures"] .tool-clock {
   font-size: 0.9em;
   color: var(--vscode-editorWarning-foreground);
 }
+/* A line that tells of something done or of nothing there to list (chat.js showNote's `level`) is in the quiet ink of
+   a description, not in the warning colour of what could not be done. */
+#note:is([data-level="info"], [data-level="success"]) {
+  color: var(--vscode-descriptionForeground);
+}
 /* The banner at the top of the message box for files left out (chat.js leftOutEl), as Claude Code's panel draws it:
    across the box over a hairline, on a red tint, its error sign red, its first sentence brighter, and a × at the end. A
    long one scrolls. */

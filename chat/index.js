@@ -1406,7 +1406,7 @@ function start(context, log, gate, channel, core) {
         if (!how) return false;
         if (how.id === 'copy') {
           await vscode.env.clipboard.writeText(md);
-          chat.post({ type: 'note', text: 'Copied this conversation to the clipboard.' });
+          chat.post({ type: 'note', text: 'Copied this conversation to the clipboard.', level: 'success' });
           return true;
         }
         const name = `${title.replace(/[\\/:*?"<>|\n\r]+/g, ' ').trim().slice(0, 80) || 'conversation'}.md`;
@@ -1417,7 +1417,7 @@ function start(context, log, gate, channel, core) {
       try {
         await vscode.workspace.fs.writeFile(vscode.Uri.file(target), Buffer.from(md, 'utf8'));
       } catch (e) { fail('The conversation could not be saved', e); return false; }
-      chat.post({ type: 'note', text: `Saved this conversation to ${target}.` });
+      chat.post({ type: 'note', text: `Saved this conversation to ${target}.`, level: 'success' });
       return true;
     };
     /* /instructions: the folder the conversation works in, else the window's first. */
@@ -1426,7 +1426,7 @@ function start(context, log, gate, channel, core) {
        page's do, with the text written from every turn (src/host/session-export.js). */
     const ocExport = conv.engine === 'opencode' ? require('./src/host/session-export').createSessionExport({ vscode,
       post: (m) => chat.post(m), folder: instructionsFolder, title: () => String(chat.state.title || '').trim(), wholeItems: () => chat.wholeItems(),
-      note: (text) => chat.post({ type: 'note', text }), log }) : null;
+      note: (text, level) => chat.post({ type: 'note', text, ...(level ? { level } : {}) }), log }) : null;
     const openInstructions = (file) => openInstructionsFile(vscode, file).catch((e) => fail('The instructions file could not be opened', e));
     /* Its model pill names the model /persistent puts it on at once (onModel), as after a pick in its model menu. */
     const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
@@ -1462,7 +1462,7 @@ function start(context, log, gate, channel, core) {
     /* An OpenCode page's /permissions, /mcp, /skills and /instructions, read from what OpenCode keeps on disk when one
        runs (src/host/opencode-store.js); the first three on OpenCode 2, which reads them in a private server. */
     const ocStore = conv.engine === 'opencode' ? require('./src/host/opencode-store').createOpenCodeStore({ vscode, backend, cwd: () => instructionsFolder(),
-      twoHere: () => backend.canRename(entry.id) === true, log, fail, note: (text) => chat.post({ type: 'note', text }) }) : null;
+      twoHere: () => backend.canRename(entry.id) === true, log, fail, note: (text, level) => chat.post({ type: 'note', text, ...(level ? { level } : {}) }) }) : null;
     /* An OpenCode page's Review changes, read only when the user opens them (src/host/opencode-changes.js). */
     const ocChanges = conv.engine === 'opencode' ? require('./src/host/opencode-changes').createOpenCodeChanges({ vscode, conversation: conv, id: entry.id,
       post: (m) => chat.post(m), title: () => chat.state.title, hasTurns: () => chat.hasRows(), log }) : null;

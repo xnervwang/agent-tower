@@ -4749,6 +4749,11 @@
     WO = null,
     WS = null,
   } = CLK ? CLK.names : {};
+  /* The lines a read of another page of the panel look got, at its row's right, in a Claude Code Read's words
+     (claude-read-lines.js endWords): an OpenCode read's, which view-model.js counts from its result; an Antigravity
+     read's result is not counted, so its row says nothing there. Nothing goes after the file's name, which RL writes
+     from a Claude Code Read's input. */
+  const OCRL = LOOK === 'panel' && AGENT !== 'Claude Code' && window.ClaudeReadLines ? window.ClaudeReadLines : null;
   /* Sketch on every page (media/sketch.js): the editor that its "+", "@" and "/" rows open, offered while the page takes
      images, no request or question waits for its answer and a Codex page is not in goal mode. What is drawn is attached
      as an image pasted is (addImageFile). A Codex page holds the editor's keys as its own dialogs (codex-chrome.js). */
@@ -11296,8 +11301,8 @@
            failed (CEW.doneWord), drawn as a failed call's. */
         const ranFailed = CEW && !declined ? CEW.doneWord(item) : '';
         if (ranFailed) entry.state.classList.add('ef-word');
-        /* A Read's lines at its row's right (claude-read-lines.js). */
-        entry.readLines = RL ? RL.endWords(item) : '';
+        /* A Read's lines at its row's right (claude-read-lines.js), and those of another panel page's read. */
+        entry.readLines = RL ? RL.endWords(item) : OCRL ? OCRL.endWords(item) : '';
         entry.state.classList.toggle('read-lines', !!entry.readLines);
         /* What a Grep or a Glob found, at its row's right (SCT). */
         entry.countEnd = SCT && !declined ? SCT.endOf(item) : null;
@@ -19053,10 +19058,15 @@
   }
 
   /* Codex's page says these in its notifications at the top of the page, where its prompts are, each at a level
-     (`level`, or else the one its words take) as Codex's page draws its toasts (codex-mcp-reauth.js notify). */
+     (`level`, or else the one its words take) as Codex's page draws its toasts (codex-mcp-reauth.js notify). Another
+     page says them in the line over the message box, in the warning colour unless `level` says it tells of something
+     done ('success') or of nothing there ('info') (chat-composer.css #note). */
+  const QUIET_NOTES = ['info', 'success'];
   function showNote(text, level) {
     if (AGENT === 'Codex' && window.CodexMcpReauth) { window.CodexMcpReauth.notify({ el, icon }, text, level); return; }
     noteEl.textContent = text;
+    if (QUIET_NOTES.includes(level)) noteEl.dataset.level = level;
+    else delete noteEl.dataset.level;
     noteEl.hidden = !text;
     clearTimeout(noteTimer);
     if (text) noteTimer = setTimeout(() => { noteEl.hidden = true; }, 8000);

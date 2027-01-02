@@ -25,7 +25,8 @@
  *                  not there opens as a new editor of that path, written only when the user saves it.
  *
  * deps: vscode, backend (savedData, detect), cwd() the conversation's folder, twoHere() whether OpenCode 2 is the one
- * in use, log, fail(what, err) to say an error, note(text) a line on the page.
+ * in use, log, fail(what, err) to say an error, note(text, level) a line on the page: level 'success' for something
+ * done, 'info' for nothing there to list.
  */
 const os = require('os');
 const path = require('path');
@@ -164,7 +165,7 @@ function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => 
       const scope = !project ? 'every project'
         : project.id === 'global' ? 'every folder outside a git repository' : `the project at ${tilde(project.directory)}`;
       if (!got.rules.length) {
-        note(`OpenCode has no permission rules saved with Allow in this project for ${scope}.`);
+        note(`OpenCode has no permission rules saved with Allow in this project for ${scope}.`, 'info');
         return true;
       }
       const items = got.rules.map((r) => ({ label: `${r.action}: ${r.resource}`, description: 'allowed',
@@ -177,7 +178,7 @@ function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => 
         detail: `It allows this in ${scope}. Once it is removed, OpenCode asks before doing it again, in the conversations open now too.`, buttons: ['Remove'] });
       if (sure !== 'Remove') continue;
       try { await read('removePermission', { id: r.id }); } catch (e) { fail('The rule could not be removed', e); return false; }
-      note(`Removed the permission rule "${r.action}: ${r.resource}". OpenCode asks again before doing that.`);
+      note(`Removed the permission rule "${r.action}: ${r.resource}". OpenCode asks again before doing that.`, 'success');
       try { got = await read('permissions'); } catch (e) { fail('OpenCode\'s saved permission rules could not be read', e); return false; }
     }
   }
@@ -220,7 +221,7 @@ function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => 
     }
     let r;
     try { r = await read('addMcpServer', args); } catch (e) { fail(`The MCP server ${name} could not be added`, e); return false; }
-    note(`Added the MCP server ${name} to ${tilde((r && r.file) || place.file)}.`);
+    note(`Added the MCP server ${name} to ${tilde((r && r.file) || place.file)}.`, 'success');
     return true;
   }
 
@@ -235,8 +236,8 @@ function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => 
         items.push({ label: s.name, description: `${s.type === 'remote' ? 'remote' : 'local'}${s.disabled ? ', disabled' : ''}`, detail: `${what(s)}  ·  ${s.file ? tilde(s.file) : 'inline configuration'}`,
           server: s, buttons: s.file ? [button('go-to-file', 'Open the file it is set in')] : [] });
       }
-      const chosen = await pick({ title: 'MCP servers', items,
-        placeholder: got.servers.length ? 'As OpenCode\'s configuration sets them; each conversation connects them itself' : 'OpenCode\'s configuration sets no MCP servers' });
+      const chosen = await pick({ title: `MCP servers for ${tilde(folder()) || 'OpenCode'}`, items,
+        placeholder: got.servers.length ? 'Set in OpenCode\'s configuration; each conversation connects to them itself' : 'OpenCode\'s configuration sets no MCP servers' });
       if (!chosen) return true;
       if (chosen.item.add) { await addServer(got); continue; }
       if (chosen.item.server && chosen.item.server.file) return openFile(chosen.item.server.file);
@@ -248,7 +249,7 @@ function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => 
   async function skills() {
     let got;
     try { got = await read('skills'); } catch (e) { fail('OpenCode\'s skills could not be read', e); return false; }
-    if (!got.skills.length) { note('OpenCode lists no skills for this folder.'); return true; }
+    if (!got.skills.length) { note('OpenCode lists no skills for this folder.', 'info'); return true; }
     const items = [];
     let at = '';
     for (const s of got.skills) {
@@ -272,12 +273,12 @@ function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => 
     if (got.folders.length) {
       items.push(sep('Project'));
       const [first, ...rest] = got.folders;
-      items.push({ ...row(first), description: first.standsIn ? 'OpenCode reads it here, as this folder has no AGENTS.md' : first.exists ? 'This folder' : 'This folder: none yet, a new file' });
+      items.push({ ...row(first), description: first.standsIn ? 'OpenCode reads it here, as this folder has no AGENTS.md' : first.exists ? 'This folder' : 'This folder; none yet, so it opens as a new file' });
       for (const r of rest) items.push({ ...row(r), description: r.standsIn ? 'A folder above, read in place of its AGENTS.md' : 'A folder above' });
     }
     if (got.global) {
       items.push(sep('Global'));
-      items.push({ ...row(got.global), description: got.global.standsIn ? 'OpenCode reads it, as it has no global AGENTS.md' : got.global.exists ? 'Every folder' : 'Every folder: none yet, a new file' });
+      items.push({ ...row(got.global), description: got.global.standsIn ? 'OpenCode reads it, as it has no global AGENTS.md' : got.global.exists ? 'Every folder' : 'Every folder; none yet, so it opens as a new file' });
     }
     const chosen = await pick({ title: `Instructions for ${tilde(folder()) || 'OpenCode'}`, placeholder: 'Pick the file to edit', items });
     if (chosen && chosen.item.file) return openFile(chosen.item.file);
