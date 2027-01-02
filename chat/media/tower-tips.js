@@ -392,6 +392,10 @@
       en: ['Drag a queued Codex message, or use Move up, to reorder it.'],
       zh: ['拖动 Codex 排队的消息，或用 Move up、Move down 调整顺序。'],
       'zh-tw': ['拖曳 Codex 佇列中的訊息，或用 Move up、Move down 調整順序。'] }),
+    tip('supervisor-move', 'supervisor.md#move-conversations-to-another-supervisor', ['workPlan'], {
+      en: ['A supervisor can hand its conversations to any agent.'],
+      zh: ['主管可以把它领的对话移交给任何一种 agent 的对话。'],
+      'zh-tw': ['主管可以把它領的對話移交給任何一種 agent 的對話。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 
