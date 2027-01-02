@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -38,6 +38,8 @@
  *                                         (their texts kept in <id>.proposed/), `changes` what differs from those the
  *                                         user last approved
  *   schedules.pauseAll {}                 { paused: n }
+ *   schedules.resumeAll {}                { resumed: n }: resumes the tasks the last pauseAll paused that are still
+ *                                         paused so (scheduler.js resumeAll); schedules.list's `pausedAll` counts them
  *   schedules.markSeen { id, runIds }     {}
  *   schedules.history { id, page?, anchor? }   page `page` (from 1) of the task's whole history, newest first, the
  *                                         page numbers standing on `anchor` runs (scheduler.js history, store.js
@@ -659,6 +661,7 @@ function create(opts = {}) {
       api.handle('schedules.reject', changing((a) => rejected(a || {}))),
       api.handle('schedules.commandView', (a) => commandView(a || {})),
       api.handle('schedules.pauseAll', changing(() => scheduler.pauseAll())),
+      api.handle('schedules.resumeAll', changing(() => scheduler.resumeAll())),
       api.handle('schedules.markSeen', (a) => scheduler.markSeen(a || {})),
       api.handle('schedules.history', (a) => historyWithTemps(scheduler.history(a || {}))),
       api.handle('schedules.retitle', (a) => scheduler.retitle(a || {})),

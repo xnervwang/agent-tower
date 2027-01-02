@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -216,11 +216,18 @@ function readView() {
       };
     }),
   }));
-  /* The toggle button Run While Closed: whether it is pressed, and which of its words and its icon shows. */
+  /* The toggle button Run While Closed: whether it is pressed, which of its words, its icon and its check mark show, the
+     icon (its codicon's name), whether the codicon font it is drawn in has loaded, whether it is on the line of the
+     button before it, and how many lines the top row takes. */
   const tg = document.querySelector('#body > .top button.toggle');
   const showing = (n) => !!n && getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;
+  const before = tg && tg.previousElementSibling;
+  const lines = new Set([...document.querySelectorAll('#body > .top button')].map((x) => Math.round(x.getBoundingClientRect().top))).size;
   const toggle = tg ? { act: tg.dataset.act || '', pressed: tg.getAttribute('aria-pressed'), label: tg.getAttribute('aria-label') || '', title: tip(tg), disabled: tg.disabled,
-    words: showing(tg.querySelector('.label')), icon: showing(tg.querySelector('.ico')), sameLine: Math.abs(tg.getBoundingClientRect().top - document.querySelector('#body > .top button').getBoundingClientRect().top) < 2,
+    words: showing(tg.querySelector('.label')), icon: showing(tg.querySelector('.ico')), mark: showing(tg.querySelector('.mark')),
+    iconName: ((tg.querySelector('.ico') || { className: '' }).className.match(/codicon-[a-z-]+/) || [''])[0],
+    glyphs: [...document.fonts].some((x) => x.family.replace(/["']/g, '') === 'codicon' && x.status === 'loaded'),
+    sameLine: !!before && Math.abs(tg.getBoundingClientRect().top - before.getBoundingClientRect().top) < 2, lines,
     width: Math.round(tg.getBoundingClientRect().width), view: document.documentElement.clientWidth } : null;
   return {
     banners: [...document.querySelectorAll('#body .banner')].map((b) => ({ tone: tone(b), text: text(b), buttons: buttons(b, 'button') })),

@@ -13,7 +13,9 @@
  * it sends its prompt to, its next time in the task's own zone, how often it runs (words.js frequencyOf), and how its
  * last run ended; a one-time task that has run, or was missed, says how long it stays before the scheduler removes it
  * (schedules.list removeAt; agentTower.chat.scheduledTasksRemoveOneTimeAfterDays). Each task can be run now,
- * paused or resumed, edited and deleted; Pause All at the top pauses every one. A task that waits for the user's
+ * paused or resumed, edited and deleted; Pause All at the top pauses every one, and Resume All beside it resumes the
+ * ones the last Pause All paused that are still paused so (schedules.list pausedAll), greyed out with why while there
+ * are none. A task that waits for the user's
  * approval, as one a model asked for does, has Approve and Reject under it. A task's arrow shows its latest runs,
  * and showing them marks them seen. Runs nobody has seen yet are counted on the task, and a run that failed, was
  * skipped or whose end is not known, or a task the scheduler paused by itself, is drawn in the theme's warning or error
@@ -52,14 +54,15 @@
  *
  * Above the list, while agentTower.chat.runInBackground is off, the view says that no task runs. While no host answers
  * it says so, and why when it knows: the user stopped the background conversations, or the host runs a build with no
- * scheduler; the tasks it listed last stay on the page with their buttons greyed out.
+ * scheduler, each with Restart Background Process; the tasks it listed last stay on the page with their buttons greyed
+ * out.
  *
- * The top row has, after New Task and Pause All, the toggle button Run While Closed (closedToggle): pressed while the
+ * The top row has, after New Task, Pause All and Resume All, the toggle button Run While Closed (closedToggle): pressed while the
  * user allows Agent Tower to have the system start the host while VS Code is closed (src/agent-host/autostart.js), the
  * answer the window keeps; a click gives the other answer. Its hover text says how the system starts the host there.
  * While a task wants that entry and it could not be made, a line of its own right under the row says why, with Try
- * Again (entryLine); there is no line otherwise. In a view too narrow for the row the button shows an icon in place of
- * its words. The button's words, its hover text, how often a task runs and how long a one-time task stays follow VS
+ * Again (entryLine); there is no line otherwise. Pressed, a check mark comes before its words. In a view too narrow for
+ * the row the button shows an icon in place of its words, the codicon server-process (CLOSED_ICON). The button's words, its hover text, how often a task runs and how long a one-time task stays follow VS
  * Code's display language (text.js); the rest of the view is English.
  *
  * What it draws comes from model(), which the tests read too; body() makes the page's HTML from it; create() registers
@@ -73,6 +76,8 @@ const { textFor } = require('./text');
 const { FORMAT, nextRuns } = require('./from-core');
 
 const VIEW = 'agentTower.scheduledTasks';
+/* The folder of the codicon font and its style sheet, which the package ships (build/pack.sh): the toggle's icons. */
+const CODICONS = path.join(__dirname, '..', '..', 'node_modules', '@vscode', 'codicons', 'dist');
 /* How much of a command a row shows. */
 const COMMAND_SHOWN = 60;
 /* How many of a task's runs its arrow shows (the scheduler gives the latest five). */
@@ -267,7 +272,7 @@ function runOf(r, task, now, title = '') {
  *          reason, whether a task wants it, the user's answer), or null
  *   consent: the user's answer about that entry (true, false, or null before one), else the entry's
  *   lang: VS Code's display language as text.js langOf() gives it ('en' when not given)
- * Returns { host, background, trusted, loaded, active, unseen, attention, entry, closed, groups: [{ key, name, folder, here,
+ * Returns { host, background, trusted, loaded, active, unseen, attention, pausedAll, entry, closed, groups: [{ key, name, folder, here,
  * folded, look, rows }] }, `look` what the group's head says waits to be looked at while folded (lookOf), `entry` the line about an entry that failed ({ tone, text, act, label }) or null, `closed` the toggle button
  * ({ pressed, act, label, title }).
  * A row: { id, number (0 for none), name, revision, target: { title, sourceId, sessionId }, next: { text, zone }, freq: { text, title },
@@ -420,10 +425,14 @@ function model(list, ctx = {}) {
   out.groups.sort((a, b) => (b.here - a.here) || a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
   /* Whether the host runs tasks that run a command, for what the empty list says a task does. */
   out.commands = !!list && list.commands === true && Array.isArray(list.kinds) && list.kinds.includes('command');
+  /* How many tasks the last Pause All paused are still paused, which Resume All resumes; null before a list, or from a
+     host of a build that does not count them. */
+  out.pausedAll = list && Number.isSafeInteger(list.pausedAll) && list.pausedAll >= 0 ? list.pausedAll : null;
   return out;
 }
 
-/* Icons at 16px in the colour of the text around them, drawn rather than taken from a font the page does not load. */
+/* The tasks' icons at 16px in the colour of the text around them, drawn here; only the toggle's come from the codicon
+   font (CLOSED_ICON). */
 const ICON = {
   run: '<path d="M5 3.2v9.6L12.6 8z" fill="currentColor" stroke="none"/>',
   pause: '<path d="M5 3.5h2v9H5zM9 3.5h2v9H9z" fill="currentColor" stroke="none"/>',
@@ -472,7 +481,7 @@ function banners(m) {
   const list = m.loaded ? 'no task runs, and the list below is as it was last read' : 'no task runs and the list cannot be read';
   if (h.state === 'stopped') {
     out.push(`<div class="banner warn">The background conversations are stopped (Stop Background Conversations), so ${list}. `
-      + 'The background process starts again when you open a conversation.</div>');
+      + 'The background process starts again when you open a conversation. <button data-act="restartHost">Restart Background Process</button></div>');
   } else if (h.state === 'gone') {
     out.push(`<div class="banner warn">The background process is not running, so ${list}. It starts when a conversation opens. `
       + '<button data-act="retry">Try Again</button></div>');
@@ -502,8 +511,13 @@ const runHtml = (x, id) => `<li class="run${x.unseen ? ' unseen' : ''}"><span cl
   + `${(x.notes || []).map((n) => `<div class="note">${esc(n)}</div>`).join('')}</li>`;
 
 const PAUSE_COMMAND = 'Pause: a command already running goes on until it ends; Stop ends it';
-/* Pause All, at once with no question, as a task's Pause is; its hover text says how a task it paused runs again. */
-const PAUSE_ALL = 'Pause every active task. Resume each on its row to run it again.';
+/* Pause All, at once with no question, as a task's Pause is; its hover text says how the tasks it paused run again. */
+const PAUSE_ALL = 'Pause every active task. Resume All runs them again.';
+/* Resume All's hover text: which tasks it resumes, `n` of them (model().pausedAll), and which stay paused; greyed out,
+   why: none of them is still paused, or the host is of a build that keeps no count of them (no `pausedAll` in its list). */
+const resumeAllTitle = (n) => `Resume ${n === 1 ? 'the task' : `the ${n} tasks`} the last Pause All paused. Tasks paused on their own rows, or by the scheduler, stay paused.`;
+const RESUME_NONE = 'No task the last Pause All paused is still paused';
+const RESUME_OLD = 'The background process runs an earlier build of Agent Tower, which does not keep the tasks Pause All paused';
 /* Why Show All Runs cannot be used: only while no host answers, as it changes nothing. */
 const historyOff = (m) => `${hostWhy(m)}, so the runs cannot be read now`;
 
@@ -548,16 +562,20 @@ function row(m, r) {
     + `${ro ? `<div class="l3">${ro}</div>` : ''}${decide}${runs}</li>`;
 }
 
-/* The toggle's icon: a clock, the tasks' times kept with no window open. */
-const CLOSED_ICON = '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M8 4.8V8l2.3 1.6"/></svg>';
+/* The toggle's icon, which a narrow view shows in place of its words: the codicon server-process, the background
+   process that runs the tasks with no window open; not a clock, which Show All Runs' icon on each row is. Pressed, the
+   codicon check comes before its words and its icon. Both are glyphs of the codicon font (CODICONS). */
+const CLOSED_ICON = '<i class="codicon codicon-server-process ico" aria-hidden="true"></i>';
+const CLOSED_CHECK = '<i class="codicon codicon-check mark" aria-hidden="true"></i>';
 
 function body(m) {
   const lock = lockWhy(m);
   const c = m.closed;
   const toggle = c ? `<button class="toggle" data-act="${esc(c.act)}" aria-pressed="${c.pressed ? 'true' : 'false'}" aria-label="${esc(c.label)}" title="${esc(c.title)}"${m.trusted ? '' : ' disabled'}>`
-    + `${CLOSED_ICON}<span class="label">${esc(c.label)}</span></button>` : '';
+    + `${c.pressed ? CLOSED_CHECK : ''}${CLOSED_ICON}<span class="label">${esc(c.label)}</span></button>` : '';
   const head = `<div class="top"><button class="primary" data-act="new"${m.trusted ? '' : ' disabled'} title="${esc(m.trusted ? 'New Scheduled Task' : lock)}">New Task</button>`
-    + `<button data-act="pauseAll"${m.active && !lock ? '' : ' disabled'} title="${esc(lock || (m.active ? PAUSE_ALL : 'No task is active'))}">Pause All</button>${toggle}</div>`
+    + `<button data-act="pauseAll"${m.active && !lock ? '' : ' disabled'} title="${esc(lock || (m.active ? PAUSE_ALL : 'No task is active'))}">Pause All</button>`
+    + `<button data-act="resumeAll"${m.pausedAll > 0 && !lock ? '' : ' disabled'} title="${esc(lock || (m.pausedAll > 0 ? resumeAllTitle(m.pausedAll) : m.pausedAll === 0 ? RESUME_NONE : RESUME_OLD))}">Resume All</button>${toggle}</div>`
     + entryBanner(m);
   if (!m.loaded) {
     const wait = m.host.state === 'loading' ? '<p class="empty">Reading the scheduled tasks…</p>' : '';
@@ -587,9 +605,10 @@ function body(m) {
    smaller for it: Dark Modern gives a secondary button no background of its own, only that border, and a high-contrast
    theme marks a button only with its contrast border. A task's buttons show while the pointer is over it or it has the
    focus, as a tree row's actions do; a narrow view keeps them on the name's line, which gives way first. The toggle
-   button is drawn as VS Code draws a toggle that is on (its input option colours) while pressed; in a view narrower than
-   the top row needs with its words, about 25 times the font size, it shows its icon alone, and its hover text and
-   accessible name stay. A group's head is a button drawn as the Conversations list draws a section's head: no button
+   button is drawn as VS Code draws a toggle that is on (its input option colours) while pressed, with its check mark; in
+   a view narrower than the top row needs with its words, about 32 times the font size, it shows its icon alone, and its
+   hover text and accessible name stay. Its icons are the codicon font's, whose style sheet the page loads (shell()) before
+   this one, which hides the icon in a wide view. A group's head is a button drawn as the Conversations list draws a section's head: no button
    colours of its own, the list's hover colour under the pointer, the focus outline inside its edge, and the arrow at
    12px, turned down while the group is open; the folder's name gives way first in a narrow view. A disabled control
    with hover text takes no pointer events, so that the page's hover text (shell()) finds it by its box under the
@@ -602,9 +621,9 @@ button:focus-visible,a:focus-visible{outline:1px solid var(--vscode-focusBorder)
 button.primary{color:var(--vscode-button-foreground);background:var(--vscode-button-background);border-color:var(--vscode-button-border,transparent)}button.primary:hover{background:var(--vscode-button-hoverBackground)}
 .top{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
 button.toggle{display:inline-flex;align-items:center;gap:4px;margin-left:auto;white-space:nowrap}
-.toggle .ico{display:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
+button.toggle .ico{display:none}
 .toggle[aria-pressed="true"]{color:var(--vscode-inputOption-activeForeground,var(--vscode-button-secondaryForeground));background:var(--vscode-inputOption-activeBackground,var(--vscode-button-secondaryBackground));border-color:var(--vscode-inputOption-activeBorder,var(--vscode-focusBorder))}
-@container (max-width: 25em){.toggle .label{display:none}.toggle .ico{display:inline-block}}
+@container (max-width: 32em){button.toggle .label{display:none}button.toggle .ico{display:inline-block}}
 .banner{margin:0 0 8px;padding:6px 8px;border-radius:2px;border:1px solid var(--vscode-widget-border,transparent);background:var(--vscode-editorWidget-background);overflow-wrap:anywhere}
 .banner.warn{background:var(--vscode-inputValidation-warningBackground,var(--vscode-editorWidget-background));border-color:var(--vscode-inputValidation-warningBorder,var(--vscode-editorWarning-foreground,#cca700))}
 .banner.bad{background:var(--vscode-inputValidation-errorBackground,var(--vscode-editorWidget-background));border-color:var(--vscode-inputValidation-errorBorder,var(--vscode-errorForeground,#f14c4c))}
@@ -666,10 +685,11 @@ const kitScript = () => {
 /* How long the pointer rests on a control before its hover text shows, as on the Conversations list's buttons. */
 const TIP_MS = 400;
 
-function shell(content, nonce, cspSource) {
+/* `icons` the page's address of the codicons' style sheet (CODICONS), '' for none. */
+function shell(content, nonce, cspSource, icons = '') {
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
-<style>${STYLE}</style></head><body><div id="body">${content}</div>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'unsafe-inline'; font-src ${cspSource}; script-src 'nonce-${nonce}';">
+${icons ? `<link rel="stylesheet" href="${esc(icons)}">` : ''}<style>${STYLE}</style></head><body><div id="body">${content}</div>
 <script nonce="${nonce}">${kitScript()}</script>
 <script nonce="${nonce}">
 const vscode = acquireVsCodeApi();
@@ -777,13 +797,14 @@ document.addEventListener('click', (e) => {
    visible(), onDidShow(fn), badge(n, tooltip), dispose }. */
 function create({ vscode, model: current, onMessage, say = () => {} }) {
   let view = null, shown = null, badge = null;
+  const iconsOf = (webview) => { try { return typeof webview.asWebviewUri === 'function' ? String(webview.asWebviewUri(vscode.Uri.file(path.join(CODICONS, 'codicon.css')))) : ''; } catch (_) { return ''; } };
   const showListeners = new Set();
   const paint = () => {
     if (!view || !view.visible) return;
     let html = '';
     try { html = body(current()); } catch (e) { say(`scheduled tasks view: ${(e && e.message) || e}`); return; }
     if (shown === null) {
-      view.webview.html = shell(html, crypto.randomBytes(16).toString('hex'), view.webview.cspSource);
+      view.webview.html = shell(html, crypto.randomBytes(16).toString('hex'), view.webview.cspSource, iconsOf(view.webview));
       shown = html;
     } else if (html !== shown) {
       shown = html;
@@ -795,7 +816,8 @@ function create({ vscode, model: current, onMessage, say = () => {} }) {
     resolveWebviewView(v) {
       view = v;
       shown = null;
-      v.webview.options = { enableScripts: true };
+      /* The page reads no file but the codicons' style sheet and font. */
+      v.webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.file(CODICONS)] };
       v.webview.onDidReceiveMessage((msg) => { Promise.resolve().then(() => onMessage(msg)).catch((e) => say(`scheduled tasks view: ${(e && e.message) || e}`)); });
       v.onDidChangeVisibility(() => { shown = null; paint(); if (v.visible) for (const fn of [...showListeners]) fn(); });
       v.onDidDispose(() => { view = null; });
@@ -815,4 +837,4 @@ function create({ vscode, model: current, onMessage, say = () => {} }) {
   };
 }
 
-module.exports = { PAUSE_COMMAND, offOf, TIP_MS, entryLine, closedToggle, create, model, body, shell, groupKeyOf, lookOf, agoOf, dueOf, lockWhy, runOf, runHtml, conversationName, targetText, newRunText, askerText, unaskedWarning, UNASKED_APPROVE, WAKE_UNASKED_APPROVE, WAKE_NEW_UNASKED_APPROVE, esc, VIEW, RUNS_SHOWN, COMMAND_SHOWN, STYLE, REMOVE_SETTING };
+module.exports = { CODICONS, PAUSE_COMMAND, offOf, TIP_MS, entryLine, closedToggle, create, model, body, shell, groupKeyOf, lookOf, agoOf, dueOf, lockWhy, runOf, runHtml, conversationName, targetText, newRunText, askerText, unaskedWarning, UNASKED_APPROVE, WAKE_UNASKED_APPROVE, WAKE_NEW_UNASKED_APPROVE, esc, VIEW, RUNS_SHOWN, COMMAND_SHOWN, STYLE, REMOVE_SETTING };

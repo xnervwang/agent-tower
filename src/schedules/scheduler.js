@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -56,6 +56,13 @@
  * targetGone() says it is gone. A one-time
  * task paused so is given its slot again when the user resumes it (the state's `retrySlot`): it runs at its time, or,
  * that time gone, is caught up or discarded as a slot missed while no host ran; one whose run went already is done.
+ *
+ * Pause All (pauseAll()) pauses every active task of this machine as each one's Pause does, and marks each in its state
+ * as its own (`pausedAll`, when it ran), taking the mark off the tasks an earlier Pause All paused; a task's own Pause or
+ * Resume takes it off too. Resume All (resumeAll()) resumes, as each one's Resume does, the tasks that have the mark and
+ * are still paused by the user: not one paused on its own row, nor one the scheduler paused by itself, nor one an
+ * earlier Pause All paused that the last one found paused already. The mark is in the state's file, so a host made
+ * again knows it; schedules.list tells the user's windows how many tasks have it (`pausedAll`).
  *
  * Run now on a one-time task, active or paused by the user, is its one run: the state keeps that run's slot
  * (`runNowSlot`) in place of its time, so its time starts no run, and that run ends it as a run at its time would (`once`
@@ -1485,7 +1492,9 @@ function createScheduler(deps = {}) {
     }
     /* `kinds`: the kinds of task this host makes, for a window to offer only those; `commands` whether command tasks run;
        `wakes` what a command task may wake. */
-    return { tasks, on, newConversations: newOn, commands: cmdOn, kinds: ['prompt', 'command'], wakes: ['none', 'conversation', 'new'], machine, ...(on ? { removeOneTimeAfterDays: days } : {}), ...(blockedWhy ? { blocked: blockedWhy } : {}) };
+    return { tasks, on, newConversations: newOn, commands: cmdOn, kinds: ['prompt', 'command'], wakes: ['none', 'conversation', 'new'], machine, ...(on ? { removeOneTimeAfterDays: days } : {}), ...(blockedWhy ? { blocked: blockedWhy } : {}),
+      /* How many tasks Resume All would resume, for the user's list alone: a model's sees only its own tasks. */
+      ...(model ? {} : { pausedAll: pausedByAll().length }) };
   }
 
   function create(args, by = { kind: 'user' }) {
@@ -1818,16 +1827,20 @@ function createScheduler(deps = {}) {
     return { state: s };
   }
 
-  const pause = (args) => change(args, (s, task) => {
+  /* A task's own Pause; Pause All's marks the task as one of its own (`batch`, pauseAll()). */
+  const pauseWith = (args, batch) => change(args, (s, task) => {
     if (s.status !== 'active') return null;
     s.status = 'paused';
     s.pausedReason = 'user';
+    if (batch) s.pausedAll = batch; else delete s.pausedAll;
     dropQueued(task.id);
     return null;
   });
+  const pause = (args) => pauseWith(args, 0);
 
   const resume = (args) => change(args, (s, task) => {
     if (s.status !== 'paused') return null;
+    delete s.pausedAll;
     const why = wordOf(s.pausedReason);
     if (String(s.pausedReason || '').startsWith('failures')) s.failures = { class: null, count: 0 };
     /* The wakes held go as soon as it runs again, their failures counted from none. */
@@ -1924,16 +1937,39 @@ function createScheduler(deps = {}) {
     });
   }
 
+  /* The tasks of this machine this host changes, with their states: [{ id, task, s }]. */
+  const ownStates = () => store.ids().map((id) => ({ id, task: store.task(id), s: store.state(id) })).filter((x) => x.task && x.s && !readOnlyOf(x.task, x.s));
+  /* The ids of the tasks the last Pause All paused that are paused so still: paused by the user, with its mark. */
+  const pausedByAll = () => ownStates().filter((x) => x.s.status === 'paused' && wordOf(x.s.pausedReason) === 'user' && Number(x.s.pausedAll) > 0).map((x) => x.id);
+
+  /* Pauses every active task of this machine, each marked in its state as this Pause All's (`pausedAll`, its time), and
+     takes the mark off the tasks an earlier one paused, so that only the last Pause All's tasks have it. */
   function pauseAll() {
+    const batch = Math.max(1, now());
+    for (const x of ownStates()) {
+      if (!('pausedAll' in x.s)) continue;
+      const s = plainState(x.s);
+      delete s.pausedAll;
+      writeState(x.id, s);
+      emit(x.id);
+    }
     let paused = 0;
-    for (const id of store.ids()) {
-      const task = store.task(id);
-      const s = store.state(id);
-      if (!task || !s || readOnlyOf(task, s) || s.status !== 'active') continue;
-      const r = pause({ id });
+    for (const x of ownStates()) {
+      if (x.s.status !== 'active') continue;
+      const r = pauseWith({ id: x.id }, batch);
       if (r && r.state && r.state.status === 'paused') paused++;
     }
     return { paused };
+  }
+
+  /* Resumes the tasks the last Pause All paused that are still paused so, as each one's Resume does. */
+  function resumeAll() {
+    let resumed = 0;
+    for (const id of pausedByAll()) {
+      const r = resume({ id });
+      if (r && r.state && r.state.status !== 'paused') resumed++;
+    }
+    return { resumed };
   }
 
   /* Keeps `mode` as task `id`'s permission mode when its revision `revision` has none: the mode its first run found, for
@@ -2054,6 +2090,7 @@ function createScheduler(deps = {}) {
     approve: guard((a) => decide(a, true)),
     reject: guard((a) => decide(a, false)),
     pauseAll: guard(pauseAll),
+    resumeAll: guard(resumeAll),
     markSeen: guard(markSeen),
     markTold: guard(markTold),
     stopRun: guard((a) => stopRun(a, 'stop-run')),

@@ -6,7 +6,8 @@
 /*
  * The scheduled tasks in this window, while agentTower.chat.scheduledTasks is on: the Scheduled tasks view (view.js),
  * the form that makes and changes a task (form.js), the commands New Scheduled Task, Show Scheduled Tasks and Pause
- * All Scheduled Tasks, and the notification about what ran while nobody looked (summary.js). Only the conversation
+ * All Scheduled Tasks, the view's Resume All (resumeAll), and the notification about what ran while nobody looked
+ * (summary.js). Only the conversation
  * host's scheduler keeps the tasks; this window reads and changes them through its requests (client.js) on a link to
  * the host of its own, made while the setting is on (remote.js connectWindow, which never starts a host: a host runs
  * while a conversation does).
@@ -762,6 +763,7 @@ function create(deps) {
     const a = msg.act, item = itemOf(msg.id);
     if (a === 'new') { await newTask(); return; }
     if (a === 'pauseAll') { await pauseAll(); return; }
+    if (a === 'resumeAll') { await resumeAll(); return; }
     if (a === 'retry') { await ask().running(); await refresh(); return; }
     if (a === 'openBackground') { await Promise.resolve(vscode.commands.executeCommand('workbench.action.openSettings', 'agentTower.chat.runInBackground')).catch(() => {}); return; }
     if (a === 'restartHost') { await Promise.resolve(vscode.commands.executeCommand('agentTower.chat.restartBackgroundHost')).catch(() => {}); await refresh(); return; }
@@ -958,13 +960,27 @@ function create(deps) {
     if (!trusted()) return noticeTime.info(vscode, 'Trust this workspace to pause the scheduled tasks.');
     const r = await ask().pauseAll();
     if (r && Number.isInteger(r.paused)) {
-      noticeTime.info(vscode, r.paused === 1 ? 'Paused 1 scheduled task. Resume it on its row to run it again.'
-        : r.paused ? `Paused ${r.paused} scheduled tasks. Resume each on its row to run it again.` : 'No scheduled task was active.');
+      noticeTime.info(vscode, r.paused === 1 ? 'Paused 1 scheduled task. Resume All at the top of the Scheduled tasks view runs it again.'
+        : r.paused ? `Paused ${r.paused} scheduled tasks. Resume All at the top of the Scheduled tasks view runs them again.` : 'No scheduled task was active.');
     }
-    else noticeTime.warning(vscode, `The scheduled tasks were not paused: ${r && r.gone ? 'the background process is not running' : r && r.unsupported ? 'the background process runs an earlier build of Agent Tower' : (r && r.failed) || 'no answer'}.`);
+    else noticeTime.warning(vscode, `The scheduled tasks were not paused: ${whyNot(r)}.`);
     await refresh();
     return r;
   }
+  /* Resume All: the tasks the last Pause All paused that are still paused so (the host's schedules.resumeAll). */
+  async function resumeAll() {
+    if (!on()) return offNotice();
+    if (!trusted()) return noticeTime.info(vscode, 'Trust this workspace to resume the scheduled tasks.');
+    const r = await ask().resumeAll();
+    if (r && Number.isInteger(r.resumed)) {
+      noticeTime.info(vscode, r.resumed === 1 ? 'Resumed 1 scheduled task.' : r.resumed ? `Resumed ${r.resumed} scheduled tasks.` : 'No task the last Pause All paused is still paused.');
+    }
+    else noticeTime.warning(vscode, `The scheduled tasks were not resumed: ${whyNot(r)}.`);
+    await refresh();
+    return r;
+  }
+  /* Why a request of Pause All or Resume All was not done, from the client's answer. */
+  const whyNot = (r) => (r && r.gone ? 'the background process is not running' : r && r.unsupported ? 'the background process runs an earlier build of Agent Tower' : (r && r.failed) || 'no answer');
   const show = () => (on() ? showView() : offNotice());
 
   /* ── The chat pages ── */
@@ -1035,7 +1051,7 @@ function create(deps) {
   if (on()) { ask(); ask().running().then(() => refresh()); }
 
   return {
-    newTask, show, pauseAll, refresh, act, model, view, forms, reviewEntry, entry: () => entry, page, alarms, approvals,
+    newTask, show, pauseAll, resumeAll, refresh, act, model, view, forms, reviewEntry, entry: () => entry, page, alarms, approvals,
     dispose() {
       closed = true;
       pageHeard.clear();

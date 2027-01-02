@@ -114,8 +114,22 @@ module.exports = async ({ eq, root }) => {
 
   /* ── The page ── */
   const h = V.body(m);
-  eq([/<button class="primary" data-act="new" title="New Scheduled Task">New Task<\/button>/.test(h), /<button data-act="pauseAll" title="Pause every active task\. Resume each on its row to run it again\.">Pause All<\/button>/.test(h)], [true, true],
-    'New Task and Pause All at the top, whose hover text says how a paused task runs again');
+  eq([/<button class="primary" data-act="new" title="New Scheduled Task">New Task<\/button>/.test(h), /<button data-act="pauseAll" title="Pause every active task\. Resume All runs them again\.">Pause All<\/button>/.test(h)], [true, true],
+    'New Task and Pause All at the top, whose hover text says that Resume All runs the tasks again');
+  /* Resume All, after Pause All: usable while the list says tasks the last Pause All paused are still paused. */
+  const resumeAll = (l, c) => (/<button data-act="resumeAll"[^>]*>Resume All<\/button>/.exec(V.body(V.model(l, ctx(c)))) || [''])[0];
+  eq([resumeAll({ ...list, pausedAll: 2 }), resumeAll({ ...list, pausedAll: 1 })],
+    ['<button data-act="resumeAll" title="Resume the 2 tasks the last Pause All paused. Tasks paused on their own rows, or by the scheduler, stay paused.">Resume All</button>',
+      '<button data-act="resumeAll" title="Resume the task the last Pause All paused. Tasks paused on their own rows, or by the scheduler, stay paused.">Resume All</button>'],
+    'Resume All follows Pause All, and its hover text says which tasks it resumes and which stay paused');
+  eq([resumeAll({ ...list, pausedAll: 0 }), resumeAll(list), resumeAll({ ...list, pausedAll: 2 }, { host: { state: 'gone' } }), resumeAll({ ...list, pausedAll: 2 }, { trusted: false })],
+    ['<button data-act="resumeAll" disabled title="No task the last Pause All paused is still paused">Resume All</button>',
+      '<button data-act="resumeAll" disabled title="The background process runs an earlier build of Agent Tower, which does not keep the tasks Pause All paused">Resume All</button>',
+      '<button data-act="resumeAll" disabled title="The background process is not running, so the task cannot be changed now">Resume All</button>',
+      '<button data-act="resumeAll" disabled title="Trust this workspace to change scheduled tasks">Resume All</button>'],
+    'greyed out, it says why: none of those tasks is still paused, the host is of a build that does not keep them, no host answers, or the workspace is not trusted');
+  eq((/<div class="top">([\s\S]*?)<\/div>/.exec(h) || ['', ''])[1].match(/data-act="[^"]+"/g), ['data-act="new"', 'data-act="pauseAll"', 'data-act="resumeAll"', 'data-act="allowClosed"'],
+    'the top row: New Task, Pause All, Resume All, then Run While Closed');
   eq([/<span class="gname">budget<\/span><span class="here">this window<\/span><span class="count">2<\/span>/.test(h), /title="\/w\/other"><svg [^>]*>.*?<\/svg><span class="gname">other<\/span><span class="count">1<\/span>/.test(h)], [true, true],
     'each group with its folder\'s name, its path on hover and its count, this window\'s marked');
   eq([/<li class="task attention unseen" data-task="aaaaaaaaaaa1">/.test(h), /<span class="new" title="1 run result not seen yet">1<\/span>/.test(h),
@@ -145,6 +159,8 @@ module.exports = async ({ eq, root }) => {
     /data-act="run" data-id="aaaaaaaaaaa1" title="Run now: The background process is not running, so the task cannot be changed now"[^>]*disabled/.test(gone),
     /<button data-act="pauseAll" disabled/.test(gone), /Morning triage/.test(gone)], [true, true, true, true],
   'with no host answering it says so; the tasks it read last stay with their buttons greyed out');
+  eq(/<div class="banner warn">The background conversations are stopped \(Stop Background Conversations\), so no task runs, and the list below is as it was last read\. The background process starts again when you open a conversation\. <button data-act="restartHost">Restart Background Process<\/button><\/div>/.test(banner({ host: { state: 'stopped' } })),
+    true, 'with the background conversations stopped, the banner has Restart Background Process, as the banner of a host of an earlier build has');
   eq([/The background conversations are stopped \(Stop Background Conversations\), so no task runs/.test(banner({ host: { state: 'stopped' } })),
     /runs an earlier build of Agent Tower, which has no scheduled tasks\. <button data-act="restartHost">Restart Background Process<\/button>/.test(banner({ host: { state: 'unsupported' } })),
     /<div class="banner bad">The scheduled tasks could not be read: disk full\. <button data-act="retry">Try Again<\/button><\/div>/.test(banner({ host: { state: 'failed', reason: 'disk full' } }))],

@@ -18,11 +18,14 @@
  *   until it is answered the top row's toggle button Run While Closed is not pressed, no line is drawn about it, and no
  *   entry is written.
  * - Only While VS Code Is Open: the button stays unpressed; enabled.json keeps the answer, and still no entry.
- * - A click on the button: pressed, with its words beside New Task and Pause All and its hover text saying when the
- *   system starts the host; the entry is written, its two lines for this home's id and the launcher beside them, and no
- *   line is drawn under the row. Clicked again it is not pressed and the entry and the launcher go; again, they are back.
- * - In a narrow view (the panel moved to the right and dragged to about 240 pixels) the button shows its icon in place
- *   of its words, on the same row, nothing cut off or overlapping, its hover text as before.
+ * - A click on the button: pressed, a check mark before its words, beside New Task, Pause All and Resume All, and its
+ *   hover text saying when the system starts the host; the check mark and its icon are glyphs of the codicon font, which
+ *   has loaded; the entry is written, its two lines for this home's id and the launcher beside them, and no line is drawn
+ *   under the row. Clicked again it is not pressed and has no check mark, and the entry and the launcher go; again, they
+ *   are back.
+ * - In a narrow view (the panel moved to the right and dragged to about 240 pixels) the button shows its check mark and
+ *   its icon, the codicon server-process, in place of its words; the top row takes two lines at most there, the button
+ *   at the right end of the last, nothing cut off or overlapping, its hover text as before.
  * - The entry failing (a folder where the launcher goes): pressed, the button has a line of its own right under the
  *   row that says the entry could not be written, with Try Again, and its hover text says it is allowed but not
  *   working; the folder gone, Try Again writes it and the line goes.
@@ -56,7 +59,7 @@ async function run(t) {
   const offTitle = closedToggle(null, false, process.platform, 'en').title;
   /* The toggle as the view should draw it: pressed or not, its words, its hover text, and no line under the row. */
   const toggled = (r, pressed) => !!r && !!r.toggle && r.toggle.pressed === String(pressed) && r.toggle.label === 'Run While Closed' && r.toggle.act === (pressed ? 'onlyOpen' : 'allowClosed')
-    && r.toggle.title === (pressed ? onTitle : offTitle) && r.toggle.sameLine && !r.under && !r.banners.length;
+    && r.toggle.title === (pressed ? onTitle : offTitle) && r.toggle.mark === pressed && r.toggle.iconName === 'codicon-server-process' && !r.under && !r.banners.length;
   console.log(`  note  ${NAME}: the entry goes to ${realEntry ? "this test machine's own crontab" : `a stand-in table, ${prof.table}`}`);
   /* The entry as the system holds it: { state, lines } with the lines of this home's id, and whether the launcher is
      there. */
@@ -105,10 +108,10 @@ async function run(t) {
     // E3. The button pressed.
     if (!f) return;
     await k.closedToggle(f);
-    const allowed = await k.until(f, (r) => toggled(r, true) && r.toggle.words && !r.toggle.icon, 45000);
+    const allowed = await k.until(f, (r) => toggled(r, true) && r.toggle.words && !r.toggle.icon && r.toggle.glyphs && r.toggle.sameLine && r.toggle.lines === 1, 45000);
     const written = await until(async () => { const e = await entryNow(); return e.state === 'installed' && e.lines.length === 2 && e.launcher ? e : null; }, 30000);
     check(!!allowed && !!written && written.lines[0].startsWith('@reboot ') && written.lines[1].startsWith('* * * * * '),
-      `${NAME}: a click on Run While Closed presses it, with its words on the row and the hover text "${onTitle}"; the entry is written, its two lines and the launcher, and no line is drawn under the row`,
+      `${NAME}: a click on Run While Closed presses it, a check mark from the loaded codicon font before its words, the four buttons on one row, and the hover text "${onTitle}"; the entry is written, its two lines and the launcher, and no line is drawn under the row`,
       { view: allowed || await k.read(f), entry: await entryNow() });
     check(((store.enabled() || {}).autostart) === true, `${NAME}: and enabled.json says the user allowed it`, store.enabled());
     await k.toastsAway();
@@ -116,7 +119,7 @@ async function run(t) {
     const rough = await k.look(f);
     check(rough.length === 0, `${NAME}: nothing of the top row is cut off, overlaps or reaches past its edge`, rough);
     await shot('scheduled-entry-01-allowed', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
-      expect: `The bottom panel on its Scheduled tasks tab, the view across it: a top row with New Task (filled), Pause All and, at its right end, a button "Run While Closed" drawn pressed `
+      expect: `The bottom panel on its Scheduled tasks tab, the view across it: a top row with New Task (filled), Pause All, Resume All and, at its right end, a button with a check mark before "Run While Closed", drawn pressed `
         + `(a highlighted background and border, as VS Code draws a toggle that is on); no box under the row; then the task "${TASK}" under "ws". Nothing is cut off or overlaps.` });
 
     // E3b. Clicked again it is not pressed, and the entry goes; again, it is back.
@@ -132,17 +135,17 @@ async function run(t) {
     // E3n. A narrow view: the button's icon in place of its words.
     const narrowAt = await k.panelWidth(240);
     f = (await k.frame(10000)) || f;
-    const narrow = narrowAt > 0 ? await k.until(f, (r) => toggled(r, true) && r.toggle.icon && !r.toggle.words, 30000) : null;
+    const narrow = narrowAt > 0 ? await k.until(f, (r) => toggled(r, true) && r.toggle.icon && !r.toggle.words && r.toggle.glyphs && r.toggle.lines <= 2, 30000) : null;
     await k.toastsAway();
     await k.away();
     const tight = await k.look(f);
     check(narrowAt > 0 && narrowAt <= 300 && !!narrow && tight.length === 0,
-      `${NAME}: in a view about 240 pixels wide the button shows its icon in place of its words, on the same row, its hover text as before; nothing is cut off or overlaps`,
+      `${NAME}: in a view about 240 pixels wide the button shows its check mark and the codicon server-process in place of its words, the top row in two lines at most, its hover text as before; nothing is cut off or overlaps`,
       { width: narrowAt, view: narrow || await k.read(f), rough: tight });
     await k.toastsAway();
     await shot('scheduled-entry-02-narrow', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
-      expect: 'The panel at the right of the window, about 240 pixels wide, on its Scheduled tasks tab: one top row with New Task (filled), Pause All and a small square button with a clock icon, '
-        + 'drawn pressed (highlighted), no words on it; none of the three buttons is cut off or touches another. Under the row the task, its words wrapping inside the narrow view.' });
+      expect: 'The panel at the right of the window, about 240 pixels wide, on its Scheduled tasks tab: the top row in one or two lines, New Task (filled), Pause All and Resume All, and at the right end of the last line '
+        + 'a small button with a check mark and a window-with-gears icon (not a clock), drawn pressed (highlighted), no words on it; none of the four buttons is cut off or touches another. Under the row the task, its words wrapping inside the narrow view.' });
     await k.panelBottom();
     f = (await k.frame(10000)) || f;
 
@@ -162,7 +165,7 @@ async function run(t) {
     await k.toastsAway();
     await k.away();
     await shot('scheduled-entry-03-failed', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
-      expect: 'The bottom panel on its Scheduled tasks tab: the top row with New Task, Pause All and Run While Closed drawn pressed; right under it a red-edged box "Tasks run only while VS Code '
+      expect: 'The bottom panel on its Scheduled tasks tab: the top row with New Task, Pause All, Resume All and Run While Closed drawn pressed with its check mark; right under it a red-edged box "Tasks run only while VS Code '
         + 'is open: the entry that starts the background process could not be written (...)." with a Try Again button; then the task. The box\'s words wrap inside it; nothing is cut off.' });
     fs.rmSync(blocker, { recursive: true, force: true });
     await f.locator('.banner button[data-act="entryRetry"]').first().click({ timeout: 5000 }).catch(() => {});
