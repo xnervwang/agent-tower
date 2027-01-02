@@ -2176,6 +2176,27 @@ function changeView(kind, path, rows, rough = false, engine = '') {
 const pick = (o, keys) => { for (const k of keys) if (typeof o[k] === 'string') return o[k]; return undefined; };
 const PATH_KEYS = ['filePath', 'file_path', 'filepath', 'path'];
 
+/* The agents whose patch calls a page in the Claude Code panel's look draws (panelPatchRows); a Codex page draws a
+   patch as Codex's own page does. */
+const PANEL_PATCHES = new Set(['opencode', 'antigravity']);
+/* Patch rows `rows` (patchOps) as such a page draws them under the call's row, which names the patch's file: a patch of
+   one file it updates has no row naming that file again, and a hunk's "@@" line with nothing after its marks is no line
+   of words, only the gap between two hunks (a '@' row with no text), none before a file's first line. */
+function panelPatchRows(rows) {
+  const heads = rows.filter((r) => r.k === 'f');
+  const one = heads.length === 1 && rows[0] === heads[0] && /^Update /.test(heads[0].t);
+  const out = [];
+  for (const r of one ? rows.slice(1) : rows) {
+    if (r.k === '@' && /^@@\s*(?:@@\s*)?$/.test(r.t)) {
+      const last = out[out.length - 1];
+      if (last && last.k !== 'f' && last.k !== '@') out.push({ k: '@', t: '' });
+      continue;
+    }
+    out.push(r);
+  }
+  return out;
+}
+
 /*
  * The change an edit, write or patch call makes, worked out from its arguments: old and new strings (edit, multiedit),
  * the whole content (a write), or a patch's text, for the page of agent `engine` (changeView). null for any other call.
@@ -2208,7 +2229,8 @@ function changeOf(name, input, engine = '') {
   const patch = pick(input, ['patchText', 'patch_text', 'patch']);
   if (patch !== undefined) {
     const p = patchOps(patch);
-    return p.rows.length ? changeView('patch', where || p.path, p.rows, false, engine) : null;
+    const rows = PANEL_PATCHES.has(engine) ? panelPatchRows(p.rows) : p.rows;
+    return rows.length ? changeView('patch', where || p.path, rows, false, engine) : null;
   }
   const content = pick(input, ['content']);
   if (content !== undefined && /write|create/i.test(String(name || ''))) return changeView('write', where, textLines(content).map((t) => ({ k: '+', t })), false, engine);
