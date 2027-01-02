@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -54,5 +54,5 @@ test("Choose Model lists Antigravity's models after Codex's and before OpenCode'
     m('codex/gpt-6', 'Codex'), m('claude/opus', 'Claude Code')] });
   await models.pick();
   const rows = control.state.picks[0].list.map((i) => (i.kind === vscode.QuickPickItemKind.Separator ? `# ${i.label}` : i.description));
-  assert.deepStrictEqual(rows, ['# Claude Code', 'claude/opus', '# Codex', 'codex/gpt-6', '# Google', 'antigravity/gemini-pro', '# Amazon Bedrock', 'amazon-bedrock/us.xai.grok-4.7']);
+  assert.deepStrictEqual(rows, ['# Claude Code', 'claude/opus', '# Codex', 'codex/gpt-6', '# Antigravity', 'antigravity/gemini-pro', '# OpenCode · Amazon Bedrock', 'amazon-bedrock/us.xai.grok-4.7']);
 });

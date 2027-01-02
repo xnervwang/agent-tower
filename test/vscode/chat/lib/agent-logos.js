@@ -648,8 +648,12 @@ async function run(t) {
       const seenEngines = [...new Set(engines)];
       check(seenEngines.length >= 2 && engines.every((e, i) => i === 0 || LISTED.indexOf(e) >= LISTED.indexOf(engines[i - 1])),
         `order: Choose Model for New Conversations lists each agent's models together, in the order ${LISTED_NAMES.join(', ')}`, picked);
+      /* Each heading names the agent whose setting a pick under it changes, OpenCode's with the provider after it. */
+      const modelHeads = (picked || []).filter((r) => r.separator && r.description).map((r) => ({ head: r.separator, agent: REG.ofModel(r.description) }));
+      check(modelHeads.length >= 2 && modelHeads.every((h) => h.head === REG.labelOf(h.agent) || (h.agent === 'opencode' && h.head.startsWith(`${REG.labelOf('opencode')} · `))),
+        'Choose Model for New Conversations heads each agent\'s models with the agent\'s name, OpenCode\'s with the provider after it', modelHeads);
       await shot('agent-order-04-models', { on: page, features: ['agent order'],
-        expect: "The model picker at the top of the window, titled Choose a model: Claude Code's models (claude/...) first, under their group's heading, then Codex's (codex/...), then OpenCode's, as far as the list shows." });
+        expect: "The model picker at the top of the window, titled Choose a model, its box reading in grey that picking a model also selects its agent on the New bar: Claude Code's models (claude/...) first, under the heading Claude Code, then Codex's (codex/...) under Codex, then OpenCode's under headings that start with OpenCode and name the provider, as far as the list shows." });
       await page.keyboard.press('Escape');
       await call('await vscode.commands.executeCommand("workbench.action.openSettings", "@id:agentTower.chat.engine"); return true;');
       const values = await until(() => page.evaluate(() => {
