@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.30.7 - 2027-01-01
 
 ### Fixes
 
