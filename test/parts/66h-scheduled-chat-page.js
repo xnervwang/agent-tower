@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -67,8 +67,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const locked = P.pageOf(list(), KEY, ctx({ trusted: false })).tasks[0].off;
   eq(locked, { run: 'Trust this workspace to change scheduled tasks', pause: 'Trust this workspace to change scheduled tasks', edit: 'Trust this workspace to change scheduled tasks',
     remove: 'Trust this workspace to change scheduled tasks' }, 'in Restricted Mode every button says why it is off');
-  eq(P.pageOf(list(), KEY, ctx({ host: { state: 'gone', reason: '' } })).tasks[0].off.edit, 'The background process does not answer, so the task cannot be changed now',
-    'nor can a task be changed while no host answers');
+  eq(['gone', 'stopped', 'failed'].map((state) => P.pageOf(list(), KEY, ctx({ host: { state, reason: '' } })).tasks[0].off.edit),
+    ['The background process is not running, so the task cannot be changed now', 'The background conversations are stopped, so the task cannot be changed now',
+      'The background process does not answer, so the task cannot be changed now'],
+    'nor can a task be changed while no host answers, for the reason the Scheduled tasks view gives');
 
   eq(page.asks.map((a) => a.id), ['a8a8a8a8a8a8', 'a7a7a7a7a7a7'], 'the tasks that wait for approval, in the map\'s order, not one approved nor one rejected');
   const [changed, made] = page.asks;
