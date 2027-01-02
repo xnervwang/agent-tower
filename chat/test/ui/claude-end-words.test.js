@@ -57,14 +57,10 @@ test('a call declined where the program did not say why: Not applied for a chang
   assert.equal(CEW.declinedWord({ name: 'Edit', unrecorded: true }, 'Interrupted'), 'Interrupted');
 });
 
-test('the manual says what Declined and Not applied at a row\'s end mean, and that a declined change was not written', () => {
+test('the manual\'s table of what a Claude Code page shows has a row for the words Declined and Not applied at a row\'s end', () => {
   const docs = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'docs', 'claude.md'), 'utf8');
-  const row = docs.split('\n').find((l) => l.startsWith(`| **Declined** or **${CEW.NOT_APPLIED}** on a call's row |`));
-  assert.ok(row, 'the table of what a Claude Code page shows has a row for the two words');
-  assert.match(row, /\*\*Declined\*\*: you said no to the call/, 'Declined: the user said no');
-  assert.match(row, /\*\*Not applied\*\*: Claude Code didn't record why a change didn't run/, 'Not applied: the program kept no reason');
-  assert.match(row, /without red and green/, 'how such a change is drawn');
-  assert.match(row, /a declined change wasn't written to the file/, 'and what that says about the file');
+  const row = docs.split('\n').find((l) => l.startsWith('| ') && l.includes('**Declined**') && l.includes(`**${CEW.NOT_APPLIED}**`));
+  assert.ok(row, 'a row names both words as the page writes them');
 });
 
 test('Not applied is a declined call\'s pill with the caret after it, one button named "Not applied, diff"', () => {

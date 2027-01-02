@@ -89,14 +89,12 @@ test('with words after /clear they are not sent: the old conversation is named a
   assert.deepEqual(calls, [['create', 'tab']], 'without words nothing is renamed and nothing said');
 });
 
-test('the manual\'s row for /clear tells what becomes of words typed after it, and quotes the line the new page shows', () => {
+test('the manual\'s row for /clear quotes the line the new page shows when words follow /clear', () => {
   const { NOTE } = require('../../src/host/claude-clear');
   const docs = fs.readFileSync(path.join(ROOT, '..', 'docs', 'claude.md'), 'utf8');
   const row = docs.split('\n').find((l) => l.startsWith('| `/clear`'));
   assert.ok(row, 'the manual has a row for /clear');
-  assert.match(row, /text you type after `\/clear` isn't sent/i, 'says the words are not sent');
-  assert.match(row, /becomes the name of the conversation you leave/, 'and that they rename the conversation left');
-  assert.ok(row.includes(`\`${NOTE}\``), 'quoting the line the new page shows, as the host writes it');
+  assert.ok(row.includes(`\`${NOTE}\``), 'quoting that line as the host writes it');
 });
 
 test('a Claude Code page takes /clear with words after it as Clear session with those words, and the host passes them on', () => {

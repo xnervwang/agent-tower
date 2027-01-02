@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* The rules of chat.css for the bottom of the page: the status row and the message box, and the popups over the message
@@ -511,6 +511,11 @@ body[data-off~="turnFigures"] .tool-clock {
 .queue-resume {
   padding: 0 8px;
   line-height: 20px;
+}
+/* Switch now keeps its words on one line: the line's words beside it wrap instead. */
+.send-wait-switch {
+  flex: none;
+  white-space: nowrap;
 }
 /* The line over messages that wait while another process has a Claude Code conversation open, once it offers Open
    here anyway: Claude Code's notice for a session open somewhere else, a warning-tinted block with its words over its

@@ -24,6 +24,7 @@ const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = chatText.script();
+const CSS = chatText.style();
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const posted = (panel, type) => panel.posted.filter((m) => m.type === type);
 const lastHead = (panel) => panel.posted.filter((m) => m.head).pop().head;
@@ -87,6 +88,7 @@ test('the line over messages held for a stale program says plainly why they wait
   const fn = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
   assert.match(fn, /SEND_WAIT\.words\(w, AGENT\)/, 'the line says those words');
   assert.match(fn, /b\.title = SEND_WAIT\.titleOf\(w\);/, 'and its button has that title');
+  assert.match(CSS, /\n\.send-wait-switch \{\n\s*flex: none;\n\s*white-space: nowrap;\n\}/, 'the button keeps its words on one line while the line\'s words wrap beside it');
 });
 
 test('the page draws the line above the held rows like the queue-paused line', () => {

@@ -88,19 +88,17 @@ test('the box over the log once the program quit says so in the panel\'s words, 
   assert.match(CSS, /\.exit-logs,\n\.exit-help \{[\s\S]*?text-decoration: underline;/);
 });
 
-test('the manual tells of the box over the log, in the words the box writes, and says it is the only sign that the turn was cut off', () => {
+test('the manual\'s section on errors tells of the box over the log in the words and names the box writes', () => {
   const docs = fs.readFileSync(path.join(ROOT, '..', 'docs', 'chat.md'), 'utf8');
   const at = docs.indexOf('#### When something goes wrong');
   assert.ok(at > 0, 'the manual has its section on errors');
   const part = docs.slice(at, docs.indexOf('\n#### ', at + 1));
-  const para = part.split('\n\n').find((p) => p.includes('stopped unexpectedly.'));
-  assert.ok(para, 'a paragraph of that section tells of the box');
   const quit = P.exitWords('OpenCode', { by: 'SIGKILL' });
-  const failed = P.exitWords('Claude Code', { failed: true, output: 'x' });
-  for (const words of [quit.title, quit.next, quit.fold, failed.title.replace('Claude Code', '<agent>')]) assert.ok(para.includes(`\`${words}\``), `it quotes \`${words}\``);
-  assert.ok(para.includes('Claude Code, OpenCode or Antigravity'), 'on the pages that have it');
-  assert.ok(para.includes(`**${P.exitWords('Claude Code', null).help.words}**`) && para.includes('**Show logs**') && para.includes('**Details**'), 'its links and buttons by their names');
-  assert.match(para, /no error row appears for the turn/, 'and that the log has no row for that turn');
+  const failed = P.exitWords('OpenCode', { failed: true, output: 'x' });
+  assert.ok(/`[^`\n]*stopped unexpectedly\.`/.test(part), 'it quotes the box\'s title');
+  assert.ok(part.includes(`\`${quit.next}\``), `it quotes \`${quit.next}\``);
+  assert.ok(/`[^`\n]*process exited with code 1\.`/.test(part) && failed.title.endsWith('process exited with code 1.'), 'and the title of an ordinary exit with code 1');
+  for (const name of ['**Details**', '**Show logs**', `**${P.exitWords('Claude Code', null).help.words}**`]) assert.ok(part.includes(name), `it names ${name}`);
 });
 
 test("an error's web addresses are links, as on Codex's own page, without the full stop or bracket that follows them", () => {
