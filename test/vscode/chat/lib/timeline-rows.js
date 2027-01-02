@@ -227,14 +227,16 @@ async function run(t) {
     const main = await pick('main');
     const child = await pick('child');
     const back = await pick('all');
-    /* Showing one subagent, the pill has its title, which it may cut, so the title comes whole before the words. */
+    /* The pill says what it shows after "Show: ". Showing one subagent, it has its title, which it may cut, so the
+       pill's words come whole before the name. */
     const named = (p, title) => !!p && p.title === (title ? `${title}\n${SUB_FILTER}` : SUB_FILTER) && p.label === p.title;
-    check(named(all) && named(main.pill) && named(back.pill) && !!child.view && !!child.name && !!child.pill && child.pill.text === child.name && named(child.pill, child.name),
-      'the subagent filter\'s pill is named and hovered "Whose messages to show: …" whether it shows All, Main or one subagent, after the subagent\'s whole title when it shows one', { all, main, child, back });
+    check(named(all) && named(main.pill) && named(back.pill) && !!child.view && !!child.name && !!child.pill && child.pill.text === `Show: ${child.name}` && named(child.pill, `Show: ${child.name}`)
+      && all.text === 'Show: All' && main.pill.text === 'Show: Main' && back.pill.text === 'Show: All',
+      'the subagent filter\'s pill reads Show: All, Show: Main or Show: and the subagent\'s title, and is named and hovered "Whose messages to show: …" after those words when it shows one subagent', { all, main, child, back });
     check(!!all && all.margin === '0px', 'the pill has no margin of its own, as on a Claude Code page (claude-sub-rows.css)', all);
     await f.click('#subBtn');
     await shot('tt04-subagent-pill', { features: ['subagent filter'], part: EDITOR,
-      expect: 'Under the message box the subagent filter\'s pill reads "Agents · 1" (or with the count of subagents), and its menu is open above it, listing All, Main and the subagent "Look through the notes".' });
+      expect: 'Under the message box the subagent filter\'s pill reads "Show: All", and its menu is open above it, listing All, Main and the subagent "Look through the notes".' });
     await f.press('#input', 'Escape').catch(() => {});
     await f.evaluate(() => { const m = document.getElementById('subMenu'); if (m && !m.hidden) document.getElementById('subBtn').click(); });
 

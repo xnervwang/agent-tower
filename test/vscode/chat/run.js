@@ -1762,7 +1762,7 @@ async function main() {
             { id: 'zz5', kind: 'subagent', at: now, childId: 'ses_childfake11111111111111', title: 'Second helper', status: 'running', entries: [], dropped: 0, last: 'Reading notes.txt' },
           ] }, '*');
         }, SUB);
-        const subShown = await until(async () => { const v = await subagentView(chat); return v.button && v.text === 'Agents · 2' ? v : null; }, 5000);
+        const subShown = await until(async () => { const v = await subagentView(chat); return v.button && v.text === 'Show: All' ? v : null; }, 5000);
         /* A place in the middle of the whole log, to come back to once the subagents show again. */
         const placeBefore = await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = Math.floor((l.scrollHeight - l.clientHeight) / 2); return { top: l.scrollTop, room: l.scrollHeight - l.clientHeight }; });
         /* Scrolled away from the end, the subagent's open request stays right above the message box, over the rows the
@@ -1778,20 +1778,20 @@ async function main() {
         check(!quiet.button && !!subShown && subShown.folded.every((x) => x.card && x.child) && subShown.hidden.every(Boolean)
           && !!menuRows && menuRows.map((r) => r.view).join() === `all,main,${SUB.childId},ses_childfake11111111111111` && menuRows[0].current
           && menuRows[2].text === 'Look around' && menuRows[3].text === 'Second helper'
-          && !!subHidden && subHidden.text === 'Main' && subHidden.folded.length === 1 && subHidden.folded.every((x) => x.card && !x.child)
+          && !!subHidden && subHidden.text === 'Show: Main' && subHidden.folded.length === 1 && subHidden.folded.every((x) => x.card && !x.child)
           && subHidden.hidden.length === 2 && subHidden.hidden.every((x) => !x) && subHidden.waiting.length === 1 && subHidden.waiting.every(Boolean),
         "the subagent filter shows only once a subagent did something; its menu lists All, Main and each subagent; Main hides the subagents' boxes, calls and answered requests, folds the call that started each subagent, and leaves a subagent's request that still waits",
           { quiet, subShown, menuRows, subHidden });
         await chat.evaluate(() => { const t = document.querySelector('#log [data-id="zz1"]'), l = document.getElementById('log'); if (t) l.scrollTop += t.getBoundingClientRect().top - l.getBoundingClientRect().top - 8; });
         await shot('04t-subagents-hidden', { features: ['subagent filter'],
-          expect: 'In the row of buttons under the message box a lit pill "Main". In the log, a task row "Look around the repository" with no Subagent box under it, then, right above the message box, the open permission box for "rm -rf build" tagged "#from subagent Look around" with its numbered Allow once, Allow in this project and Deny rows; no bash row and no "Second helper" box. The conversation\'s own edit_file row stays.',
+          expect: 'In the row of buttons under the message box a lit pill "Show: Main". In the log, a task row "Look around the repository" with no Subagent box under it, then, right above the message box, the open permission box for "rm -rf build" tagged "#from subagent Look around" with its numbered Allow once, Allow in this project and Deny rows; no bash row and no "Second helper" box. The conversation\'s own edit_file row stays.',
           part: '#workbench\\.parts\\.editor' });
         /* One subagent's entry: only that subagent's card, and the other one's request that still waits. */
         await pickSubView(chat, 'ses_childfake11111111111111');
         const subOne = await until(() => chat.evaluate(() => {
           const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && !!e.getClientRects().length;
           const b = document.getElementById('subBtn');
-          if (b.textContent !== 'Second helper') return null;
+          if (b.textContent !== 'Show: Second helper') return null;
           return { ids: [...document.querySelectorAll('#log [data-id]')].filter(shown).map((e) => e.dataset.id), users: [...document.querySelectorAll('#log .msg.user')].filter(shown).length };
         }), 5000);
         check(!!subOne && subOne.ids.includes('zz5') && subOne.ids.includes('zz4') && !subOne.ids.includes('zz1') && !subOne.ids.includes('zz2') && subOne.users === 0,
@@ -1997,7 +1997,7 @@ async function main() {
             part: '#workbench\\.parts\\.editor' });
           // 3z3. On OpenCode 1 the outline and the Subagents button behave as on OpenCode 2.
           await outlineStep(chat, () => shot('04z3-v1-outline', { features: ['conversation outline'], part: '#workbench\\.parts\\.editor',
-            expect: 'The chat page of OpenCode 1.19.6 with the framed list of its user messages open over the top right, each with its time, and its date only for another day; the middle button of the rail on the right edge is pressed; no subagent filter pill ("Agents · n") under the message box.' }));
+            expect: 'The chat page of OpenCode 1.19.6 with the framed list of its user messages open over the top right, each with its time, and its date only for another day; the middle button of the rail on the right edge is pressed; no subagent filter pill ("Show: All") under the message box.' }));
           const v1Subs = await subagentView(chat);
           check(!v1Subs.button, 'with no subagent in the conversation there is no subagent filter', v1Subs);
         }
@@ -2175,7 +2175,7 @@ async function main() {
             const subOn = await subagentView(chat);
             await pickSubView(chat, 'main').catch(() => {});
             const subOff = await until(async () => { const v = await subagentView(chat); return v.pressed === 'true' ? v : null; }, 5000);
-            check(subOn.button && subOn.folded.length + subOn.cards.length > 0 && !!subOff && subOff.text === 'Main'
+            check(subOn.button && subOn.folded.length + subOn.cards.length > 0 && !!subOff && subOff.text === 'Show: Main'
               && subOff.folded.every((x) => x.card && !x.child) && subOff.cards.every((x) => !x) && subOff.hidden.every((x) => !x),
             "the filter's Main hides what the subagent did and folds the row of the call that started it, which stays", { subOn, subOff });
             const hiddenLines = await chat.evaluate(() => {
@@ -2222,7 +2222,7 @@ async function main() {
               "below a folded subagent call's box the next reply's dot and another row's are as far down as below an open call's box", foldGaps);
             await chat.evaluate(() => { const t = document.querySelector('#log .tool.sub-fold') || document.querySelector('#log .tool'), l = document.getElementById('log'); if (t) l.scrollTop += t.getBoundingClientRect().top - l.getBoundingClientRect().top - 8; });
             await shot('04f3-subagents-hidden', { features: ['subagent filter'],
-              expect: 'Under the message box a lit pill "Main". The log scrolled up toward the subagent\'s task row, as far as it goes: the row keeps its framed IN and OUT box, with no times, "Finished" line or steps under it; the subagent\'s shell row and its permission row are gone; the parent\'s own messages, replies and notice are there.',
+              expect: 'Under the message box a lit pill "Show: Main". The log scrolled up toward the subagent\'s task row, as far as it goes: the row keeps its framed IN and OUT box, with no times, "Finished" line or steps under it; the subagent\'s shell row and its permission row are gone; the parent\'s own messages, replies and notice are there.',
               part: '#workbench\\.parts\\.editor' });
             await pickSubView(chat, 'all').catch(() => {});
             const subAgain = await until(async () => { const v = await subagentView(chat); return v.pressed === 'false' && v.folded.every((x) => x.child) && v.hidden.every(Boolean) ? v : null; }, 5000);
@@ -2268,7 +2268,7 @@ async function main() {
             check(!!bar && (bar.bubbles.join() === 'doing 1' || /All rows done/.test(bar.text)) && bar.gap >= 0 && bar.gap <= 12 && Math.abs(bar.width - bar.box) <= 2,
               'once the plan has a row, the plan bar counts it right above the input box, the same width as the box', bar);
             await shot('04b2-plan-bar', { features: ['plan bar'],
-              expect: 'Right above the message box and the same width, a one-line bar: a list icon and "Plan", one small rounded bubble with a blue triangle and "1" on a light blue tint (or a green check and "All rows done"), and an arrow at the right end.',
+              expect: 'Right above the message box and the same width, a one-line bar: a list icon and "Work plan", one small rounded bubble with a blue triangle and "1" on a light blue tint (or a green check and "All rows done"), and an arrow at the right end.',
               part: '#workbench\\.parts\\.editor' });
             /* With agentTower.chat.planBar off the page drops the bar, and puts it back when the setting returns. */
             await setting('agentTower.chat.planBar', false);
@@ -2330,12 +2330,13 @@ async function main() {
                 { title: 'Docs', state: 'todo' }, { title: 'Tests', state: 'todo' }, { title: 'Refunds later', state: 'parked' }]);
               const parts = () => chat.evaluate(() => {
                 const b = document.querySelector('[data-agent-tower-plan-bar]');
-                const q = b && b.querySelector('.apb-q');
-                return b ? { compact: b.getAttribute('data-compact'), plan: !!b.querySelector('.apb-name'), chevron: !!b.querySelector('.apb-chev'),
+                const q = b && b.querySelector('.apb-q'), n = b && b.querySelector('.apb-name'), c = b && b.querySelector('.apb-chev');
+                return b ? { compact: b.getAttribute('data-compact'), plan: !!n, name: n ? n.textContent : '', named: !!n && n.getClientRects().length > 0, chevron: !!c,
+                  width: Math.round(b.getBoundingClientRect().width), over: b.scrollWidth - b.clientWidth, chevronIn: !!c && c.getBoundingClientRect().right <= b.getBoundingClientRect().right - 1,
                   bubbles: [...b.querySelectorAll('.apb-b')].map((x) => `${x.dataset.state} ${x.textContent}`), ask: q ? q.textContent : '' } : null;
               });
               const counted = await until(async () => { const p = await parts(); return p && p.ask === '2 to decide' && p.bubbles.length === 5 ? p : null; }, 20000);
-              check(!!counted && counted.bubbles.join() === 'doing 1,handoff 1,waiting 1,discussing 1,todo 2' && counted.plan && counted.chevron,
+              check(!!counted && counted.bubbles.join() === 'doing 1,handoff 1,waiting 1,discussing 1,todo 2' && counted.plan && counted.name === 'Work plan' && counted.named && counted.chevron,
                 'the plan bar counts the two rows waiting for the answer only in "2 to decide", the row handed to another conversation in a bubble of its own before the clock, and the other doing, waiting, discussing and todo rows in a bubble per state', counted);
               const tabIcon = async (re) => (await until(async () => { const t = await tabOf(sessionId); const i = t ? await iconOf(t.label) : ''; return re.test(i) ? i : null; }, 10000))
                 || `not ${re}: ${await iconOf((await tabOf(sessionId) || {}).label || '')}`;
@@ -2418,7 +2419,7 @@ async function main() {
                 if (name) {
                   const hc = /High Contrast/.test(theme);
                   await shot(name, { features: ['plan bar', 'plan bar bubbles', ...(hc ? ['context ring in high contrast'] : [])],
-                    expect: `In ${words}, the one-line bar right above the message box: a list icon, "Plan", then five small rounded bubbles, each with an icon and a number: a blue triangle 1, an arrow leaving an open box and 1 both in that blue inside a thin blue outline with no fill, a grey clock 1, an amber speech bubble 1 and a purple circle 2, the four filled ones on a light tint of the icon's colour, the grey one's the palest. Far right a solid pill in the amber of the speech bubble, with a question mark and "2 to decide" in dark words (white in the light high contrast theme), then an arrow. In the light high contrast theme the amber of the speech bubble and of "to decide" is a deep brown; the other bubbles keep the theme's own colours, as in the light theme. The five bubbles must be easy to tell apart, the two blue ones by the outline and their icons, and only the speech bubble and "to decide" share the amber. In the tab row the chat tab's OpenCode mark has a red dot at its top right, for the plan's question to the user.${hc ? ' In the row of buttons under the message box, the context ring\'s used part, a short arc, is in the theme\'s accent colour, the edge of the focused message box (orange in the dark high contrast theme, blue in the light one); the rest of the circle is a thin line in the theme\'s contrast border colour.' : ''}`,
+                    expect: `In ${words}, the one-line bar right above the message box: a list icon, "Work plan", then five small rounded bubbles, each with an icon and a number: a blue triangle 1, an arrow leaving an open box and 1 both in that blue inside a thin blue outline with no fill, a grey clock 1, an amber speech bubble 1 and a purple circle 2, the four filled ones on a light tint of the icon's colour, the grey one's the palest. Far right a solid pill in the amber of the speech bubble, with a question mark and "2 to decide" in dark words (white in the light high contrast theme), then an arrow. In the light high contrast theme the amber of the speech bubble and of "to decide" is a deep brown; the other bubbles keep the theme's own colours, as in the light theme. The five bubbles must be easy to tell apart, the two blue ones by the outline and their icons, and only the speech bubble and "to decide" share the amber. In the tab row the chat tab's OpenCode mark has a red dot at its top right, for the plan's question to the user.${hc ? ' In the row of buttons under the message box, the context ring\'s used part, a short arc, is in the theme\'s accent colour, the edge of the focused message box (orange in the dark high contrast theme, blue in the light one); the rest of the circle is a thin line in the theme\'s contrast border colour.' : ''}`,
                     part: '#workbench\\.parts\\.editor' });
                 }
                 if (status) {
@@ -2463,12 +2464,23 @@ async function main() {
               check(looks.filter((l) => l.entry).length === 3 && looks.filter((l) => l.entry).every((l) => /rgba\(0, 0, 0, 0\)|transparent/.test(l.entry.background))
                 && barsJudged.length === 2 && barsJudged.every((l) => l.entry.contrast >= 4.5) && !!blueBar && blueBar.entry.contrast >= 3,
                 "Agent Tower's entry for a conversation that needs the user has no background of its own and is readable on dark and light status bars, Dark+'s blue one too", looks.map((l) => [l.theme, l.entry]));
+              /* 410 pixels wide the bar is full, with no room for Work plan beside its five bubbles and "2 to decide": the
+                 words give way, leaving the list icon, rather than the arrow being cut off at the bar's end. */
+              await chat.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = '410px'; });
+              /* The bar fits itself to its new width in its ResizeObserver's callback, after the width is set: wait for that. */
+              const tight = await until(async () => { const p = await parts(); return p && p.compact === '0' && p.width <= 411 && p.chevronIn && p.over <= 1 ? p : null; }, 10000)
+                || await parts();
+              check(!!tight && tight.compact === '0' && tight.chevron && tight.chevronIn && tight.over <= 1 && tight.bubbles.length === 5 && tight.ask === '2 to decide',
+                '410 pixels wide the full bar runs past nothing: its arrow is whole inside it, Work plan giving way where it has no room', tight);
+              await shot('04b8a-plan-bar-bubbles-410', { features: ['plan bar', 'plan bar bubbles'],
+                expect: 'The bar above the message box, about 410 pixels wide: a list icon, then the five bubbles (blue 1, blue outlined arrow 1, grey clock 1, amber 1, purple 2), the solid amber pill with a question mark and "2 to decide", and the arrow at the right end, whole inside the bar\'s border. The words Work plan after the list icon are there only where the bar has room for them, whole. Nothing is cut off at the right.',
+                part: '#workbench\\.parts\\.editor' });
               await chat.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = '340px'; });
               const narrow = await until(async () => { const p = await parts(); return p && p.compact === '1' ? p : null; }, 10000);
               check(!!narrow && !narrow.plan && !narrow.chevron && narrow.bubbles.length === 5 && narrow.ask === '2',
-                'narrower than 400 pixels the bar drops Plan and the arrow, keeps its bubbles, and "to decide" keeps only its number', narrow);
+                'narrower than 400 pixels the bar drops Work plan and the arrow, keeps its bubbles, and "to decide" keeps only its number', narrow);
               await shot('04b8-plan-bar-bubbles-narrow', { features: ['plan bar', 'plan bar bubbles'],
-                expect: 'The bar above the message box, here only about 340 pixels wide: a list icon, then the five bubbles (blue 1, blue outlined arrow 1, grey clock 1, amber 1, purple 2) and at the right a solid amber pill with a question mark and "2"; no "Plan" and no arrow.',
+                expect: 'The bar above the message box, here only about 340 pixels wide: a list icon, then the five bubbles (blue 1, blue outlined arrow 1, grey clock 1, amber 1, purple 2) and at the right a solid amber pill with a question mark and "2"; no "Work plan" and no arrow.',
                 part: '#workbench\\.parts\\.editor' });
               await chat.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = ''; });
               await until(async () => { const p = await parts(); return p && p.compact === '0' ? p : null; }, 10000);
@@ -2487,7 +2499,7 @@ async function main() {
               await shot('04b9b-plan-bar-handoff-hover', { features: ['plan bar', 'plan bar hover'],
                 expect: 'Above the plan bar, a small framed list with "1 row handed to another conversation" and under it one row, a blue arrow leaving an open box and "3 Hand the docs over"; the bubble under the pointer is the grey one with the same arrow, just left of the grey clock.',
                 part: '#workbench\\.parts\\.editor' });
-              /* Only the list icon and Plan open the list of every open row: off the bubble onto the space between the
+              /* Only the list icon and Work plan open the list of every open row: off the bubble onto the space between the
                  parts the list goes, and none opens there. */
               const listHead = () => chat.evaluate(() => { const h = document.querySelector('[data-agent-tower-plan-bar-list] .apb-head'); return h ? h.textContent : null; }).catch(() => null);
               const room = await require('./lib/plan-bar-hover').roomPoint(chat);
@@ -2498,7 +2510,7 @@ async function main() {
               await chat.hover('[data-agent-tower-plan-bar] .apb-plan');
               const onPlan = await until(async () => { const h = await listHead(); return h === '9 rows not done' ? h : null; }, 5000);
               check(!!room && !!offGone && offAfter === null && onPlan === '9 rows not done',
-                "moved off the bubble onto the space between the bar's parts its list goes and no list opens there; the list icon and Plan open the list of every open row", { room, offGone, offAfter, onPlan });
+                "moved off the bubble onto the space between the bar's parts its list goes and no list opens there; the list icon and Work plan open the list of every open row", { room, offGone, offAfter, onPlan });
               await chat.hover('#input');
 
               await page.mouse.move(5, 5);

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -190,7 +190,7 @@ async function run(t) {
         console.log(`  note  run as a command from the side bar's message box, Back to the Editor ${(await until(back, 5000)) ? 'does' : 'does not'} put the focus in the editor`);
       }
       await shot('claude-y6-misc-02-side-esc', { features: ['claude-y6-misc'],
-        expect: 'The VS Code window with claude-y6-misc.txt open in an editor, its cursor on line 1 there, and the secondary side bar titled Agent Tower Chat showing a new Claude Code chat page (the wordmark and an empty message box); where the side bar is narrow its title bar shows its close button and the ... menu, which holds the history button and the +.',
+        expect: 'The VS Code window with claude-y6-misc.txt open in an editor, its cursor on line 1 there, and the secondary side bar titled Agent Tower Chat showing a new Claude Code chat page (the wordmark and an empty message box); its title bar has the history button and the +, or the ... menu holding them where the side bar is narrow, and no close button of the view\'s.',
         avoid: 'No focus ring on the side bar\'s message box; the editor is not dimmed as unfocused.' });
     }
   } finally {

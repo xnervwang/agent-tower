@@ -234,12 +234,12 @@ test('chat.js makes it on every page and draws the section in the agent map, wit
     'its style sheet after chat.css, and before dock-yield.css, which hides it while a request waits');
 });
 
-test('the pill counts the tasks with the timers, and is orange while one will run', () => {
+test('the pill counts the tasks with what else is scheduled, and is orange while one will run', () => {
   const map = (o) => ({ shown: true, me: { title: 'T', dot: 'stopped' }, background: [], detached: [], runs: [], subagents: [], ...o });
-  assert.equal(C.mapSummary(map({ schedules: [{ dot: 'timer' }] })), '1 timer');
-  assert.equal(C.mapSummary(map({ wakeups: [{}], schedules: [{ dot: 'idle' }] }), 'Codex'), '2 timers', 'with a wake-up');
-  assert.equal(C.mapSummary(map({ scheduled: [{}], schedules: [{ dot: 'timer' }, { dot: 'timer' }] }), 'Claude Code'), '3 timers', 'with Claude Code\'s own scheduled prompts');
-  assert.equal(D.pillWords(map({ scheduled: [{}], schedules: [{ dot: 'timer' }] })), '2 timers', 'a Claude Code page\'s words too');
+  assert.equal(C.mapSummary(map({ schedules: [{ dot: 'timer' }] })), '1 scheduled');
+  assert.equal(C.mapSummary(map({ wakeups: [{}], schedules: [{ dot: 'idle' }] }), 'Codex'), '2 scheduled', 'with a wake-up');
+  assert.equal(C.mapSummary(map({ scheduled: [{}], schedules: [{ dot: 'timer' }, { dot: 'timer' }] }), 'Claude Code'), '3 scheduled', 'with Claude Code\'s own scheduled prompts');
+  assert.equal(D.pillWords(map({ scheduled: [{}], schedules: [{ dot: 'timer' }] })), '2 scheduled', 'a Claude Code page\'s words too');
   assert.equal(C.mapDot(map({ schedules: [{ dot: 'timer' }] })), 'timer');
   assert.equal(C.mapDot(map({ schedules: [{ dot: 'idle' }] })), 'idle', 'a paused task sends nothing');
   assert.equal(C.mapDot(map({ detached: [{}], schedules: [{ dot: 'timer' }] })), 'working', 'running work before the timer');

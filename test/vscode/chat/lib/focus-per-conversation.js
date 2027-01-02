@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -133,12 +133,12 @@ async function pass(t, engine, marks) {
     check(!!aOn && !!p1 && p1.join() === 'true,false', `focus per conversation (${label}): the Focus button in A turns Focus view on in A, and B stays off`, { a: aOn || await read(a), states: p1 });
     // P1b. Main picked in B's subagent filter: B shows Main, A still All.
     const filters = await Promise.all([read(a), read(b)]);
-    if (!check(filters.every((r) => /^Agents\b/.test(r.filter)), `focus per conversation (${label}): A and B both have the subagent filter, at All`, filters)) return;
+    if (!check(filters.every((r) => r.filter === 'Show: All'), `focus per conversation (${label}): A and B both have the subagent filter, at All`, filters)) return;
     await b.f.click('#subBtn');
     await b.f.click('#subMenu .sub-view[data-view="main"]');
     const bMain = await until(async () => { const r = await read(b); return r.main ? r : null; }, 10000, 150);
     const caught = await caughtUp([a, b]);
-    check(!!bMain && !!caught && !caught[0].main && /^Agents\b/.test(caught[0].filter) && caught[1].main,
+    check(!!bMain && !!caught && !caught[0].main && caught[0].filter === 'Show: All' && caught[1].main && caught[1].filter === 'Show: Main',
       `focus per conversation (${label}): Main picked in B's subagent filter shows Main in B, and A stays at All`, { b: bMain || await read(b), now: caught });
     // P1c. A's reply bookmarked.
     await a.f.evaluate(() => { const l = [...document.querySelectorAll('#log .reply-mark')]; if (l.length) l[l.length - 1].click(); });
@@ -162,7 +162,7 @@ async function pass(t, engine, marks) {
     }, 10000, 150);
     if (pastes) check(!!pasted, `focus per conversation (${label}): a long paste in A's message box becomes a Pasted text card, and the draft keeps it`, pasted || await read(a));
     const look = { features: ['focus per conversation'], part: EDITOR,
-      expect: `Two ${label} chat tabs side by side, each with a turn that asked a subagent. In the left one Focus view is on: its Focus button under the message box shows as pressed, and the turn's calls are folded into one row with its words on one line (a small line with the row's time over those words is part of the same row); its subagent filter button shows all of the conversation's rows, which it says as "Agents · 1" (the number of subagents). The right one is not in Focus view (its Focus button not pressed), and its subagent filter button says "Main": the subagent's own rows are left out.` };
+      expect: `Two ${label} chat tabs side by side, each with a turn that asked a subagent. In the left one Focus view is on: its Focus button under the message box shows as pressed, and the turn's calls are folded into one row with its words on one line (a small line with the row's time over those words is part of the same row); its subagent filter button shows all of the conversation's rows, which it says as "Show: All". The right one is not in Focus view (its Focus button not pressed), and its subagent filter button says "Show: Main": the subagent's own rows are left out.` };
     if (engine === 'claude') await shot('focus-each-01-claude', look);
     else await shot('focus-each-01-opencode', look);
 

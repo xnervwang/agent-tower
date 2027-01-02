@@ -13,10 +13,12 @@
  * leave out, how the 100 active conversations of a supervisor's list limit it, what the background pill says when a
  * Claude Code conversation's subagent failed, and how a Claude Code command left running in the background looks once
  * it ends; what the background pill says with only subagents that ended, that settings.md names no button for Open
- * Codex, what the New bar's halves are named while the hourglass for a temporary conversation is on, and that a Claude
- * Code conversation asks to sign in with its sign-in page, not a card; the words on a supervisor's own message, that New
- * conversations leaves out the conversations open when it is turned on, the words before a call's count, and the
- * parts of Agent Tower's notices that come in Chinese.
+ * Codex, what the New bar's halves are named while the hourglass for a temporary conversation is on, what the subagent
+ * filter's pill reads, that the Agent Tower Chat view has no close button, the plan bar's word at its start, the name of
+ * the Supervisor panel's button that archives closed plan rows, and that a Claude Code conversation asks to sign in with
+ * its sign-in page, not a card; the words on a supervisor's own message, that New conversations leaves out the
+ * conversations open when it is turned on, the words before a call's count, and the parts of Agent Tower's notices that
+ * come in Chinese.
  */
 const fs = require('fs');
 const path = require('path');
@@ -172,6 +174,38 @@ module.exports = async ({ eq, root }) => {
   const startTemp = section(doc('temporary-conversations.md'), 'Start a temporary conversation');
   eq([tempNames.filter((n) => !listPage.includes(`'${n}'`)), tempNames.filter((n) => !startTemp.includes(`\`${n}\``))], [[], []],
     "the New bar's halves say they start a temporary conversation while the hourglass is on, as temporary-conversations.md quotes them");
+
+  /* The subagent filter's pill says what it shows after "Show:" (chat/media/composer.js subagentViewLabel), leaving the
+     word Agents to the background pill beside it, as chat.md quotes it. */
+  const views = [{ childId: 'sub-1', title: 'Look through the notes', status: 'done' }];
+  eq(['all', 'main', 'sub-1'].map((v) => C.subagentViewLabel(v, views)), ['Show: All', 'Show: Main', 'Show: Look through the notes'],
+    'the subagent filter reads Show: All, Show: Main, or Show: and the subagent it shows');
+  const filterDoc = section(doc('chat.md'), 'Thinking rows and the subagent filter');
+  eq(['Show: All', 'Show: Main'].filter((w) => !filterDoc.includes(`\`${w}\``)), [], 'chat.md quotes what the subagent filter reads');
+
+  /* The Agent Tower Chat view's title bar has no close button at any width, as the Claude Code panel's sidebar has none
+     (package.json): Close the Sidebar's Conversation is in the Command Palette whenever the view shows a conversation, and
+     no page of the handbook points at a close button of the view. */
+  const closeId = 'agentTower.chat.closeSidebarConversation';
+  const closeRow = (doc('settings.md').split('\n').find((l) => l.startsWith("| **Close the Sidebar's Conversation** |")) || '').split('|').map((x) => x.trim());
+  eq([runsFrom(closeId), (pkg.contributes.menus.commandPalette.find((m) => m.command === closeId) || {}).when, closeRow.length > 4, /400 pixels/.test(closeRow[2] || ''), closeRow[3]],
+    [false, 'agentTower.chat.sidebarShows && isWorkspaceTrusted', true, false, ''],
+    "Close the Sidebar's Conversation is in the Command Palette at any width and on no button, as settings.md says");
+  const sideClose = docs.flatMap((f) => doc(f).split('\n').filter((l) => /close button/i.test(l) && /Sidebar's Conversation|Agent Tower Chat|the view/.test(l)).map((l) => `${f}: ${l.slice(0, 80)}`));
+  eq(sideClose, [], 'no page of the handbook points at a close button of the Agent Tower Chat view');
+
+  /* The plan bar's word at its start is Work plan, the view's and the commands' name for the plan, not Plan, the mode's
+     (shared/page/plan-bar.js), as plan-bar.md quotes it. */
+  const planBar = read('shared/page/plan-bar.js');
+  eq([/part\(doc, 'span', 'apb-name', 'Work plan'\)/.test(planBar), /`Work plan`/.test(doc('plan-bar.md')), /`Plan`/.test(doc('plan-bar.md'))], [true, true, false],
+    'the plan bar starts with Work plan, as plan-bar.md quotes it');
+
+  /* The Supervisor panel's button that archives the closed rows of the listed conversations' plans is named for those
+     plan rows (src/supervisors/view.js), the panel's own rows being conversations, as supervisor.md and settings.md name it. */
+  const supView = read('src/supervisors/view.js');
+  eq([supView.includes("'Archive closed plan rows</button>"), supView.includes('>Archive closed rows<') || supView.includes("'Archive closed rows</button>"),
+    ['supervisor.md', 'settings.md'].filter((f) => !doc(f).includes('**Archive closed plan rows**') || doc(f).includes('**Archive closed rows**'))],
+  [true, false, []], 'the Supervisor panel names its button Archive closed plan rows, as supervisor.md and settings.md do');
 
   /* A Claude Code conversation with no sign-in, or one whose turn was refused for want of one, shows the sign-in page
      over the whole conversation, as Claude Code's panel does (chat/media/claude-signin.js cover); no card over the

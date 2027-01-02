@@ -217,7 +217,7 @@
       {
         "command": "agentTower.filterSessions",
         "title": "Agent Tower: Choose the Agents Shown",
-        "icon": "$(filter)"
+        "icon": "$(hubot)"
       },
       {
         "command": "agentTower.newSession",
@@ -317,8 +317,8 @@
         "title": "New Codex Conversation in a Tab",
         "category": "Agent Tower",
         "icon": {
-          "light": "chat/images/editor-title-codex-light.svg",
-          "dark": "chat/images/editor-title-codex-dark.svg"
+          "light": "chat/images/editor-title-codex-new-light.svg",
+          "dark": "chat/images/editor-title-codex-new-dark.svg"
         }
       },
       {
@@ -423,8 +423,7 @@
       {
         "command": "agentTower.chat.closeSidebarConversation",
         "title": "Close the Sidebar's Conversation",
-        "category": "Agent Tower",
-        "icon": "$(close)"
+        "category": "Agent Tower"
       },
       {
         "command": "agentTower.chat.showHistory",
@@ -1035,11 +1034,6 @@
           "command": "agentTower.chat.sidebarNewSession",
           "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && isWorkspaceTrusted && !agentTower.chat.sidebarSignIn",
           "group": "navigation@1"
-        },
-        {
-          "command": "agentTower.chat.closeSidebarConversation",
-          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarShows && !agentTower.chat.sidebarNarrow",
-          "group": "navigation@2"
         }
       ],
       "view/item/context": [
@@ -1436,7 +1430,7 @@
         },
         {
           "command": "agentTower.chat.closeSidebarConversation",
-          "when": "agentTower.chat.sidebarShows && agentTower.chat.sidebarNarrow && isWorkspaceTrusted"
+          "when": "agentTower.chat.sidebarShows && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.showHistory",
