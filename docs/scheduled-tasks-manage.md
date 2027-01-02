@@ -90,7 +90,27 @@ Point at a row or move focus to it to see the buttons that apply: **Run now**, *
 - For a repeating task, **Run now** adds one run and leaves the next scheduled time unchanged.
 - For a one-time task, including one you've paused, **Run now** uses up its only run. Its scheduled time does not start a second run, even if the first is still waiting or under way. When the run ends, the task shows **Ran once; finished**, or **Missed: too late to catch up** if the prompt was not sent. The wait before automatic deletion starts then.
 
-**Pause** stops new runs of a task until you choose **Resume**. On a task that runs a command, point at **Pause** to see `Pause: a command already running goes on until it ends; Stop ends it`. To pause every active task, choose **Pause All** at the top of the view. Agent Tower pauses the tasks without asking for confirmation, then shows you how many it paused. The message and the hover text for **Pause All** tell you to resume each task on its own row. Point at the row or move focus to it, then choose **Resume** to let the task run again.
+**Pause** stops new runs of a task until you choose **Resume**. On a task that runs a command, point at **Pause** to see `Pause: a command already running goes on until it ends; Stop ends it`.
+
+To pause every active task, choose **Pause All** at the top of the view. Agent Tower pauses the tasks without asking for confirmation, then shows you how many it paused. Point at **Pause All** to see `Pause every active task. Resume All runs them again.`
+
+**Resume All** is the button just after **Pause All** at the top of the **Scheduled tasks** view. It resumes only the tasks still paused by the last **Pause All** and does not ask for confirmation. It leaves these tasks paused:
+
+- Tasks you paused with **Pause** on their own rows.
+- Tasks the scheduler paused (see [When a task pauses itself](scheduled-tasks-runs.md#when-a-task-pauses-itself)).
+- Tasks the last **Pause All** found still paused from an earlier **Pause All**.
+
+You can also resume a single task that **Pause All** paused. Point at the row or move focus to it, then choose **Resume** to let the task run again. If you then choose **Pause** on that row, **Resume All** leaves the task paused.
+
+When **Pause All** pauses a task, Agent Tower records that in the task's saved state. You can still resume the same tasks with **Resume All** after you reload the window or after the background process restarts with a new version of Agent Tower.
+
+Point at **Resume All** to see how many tasks it can resume. If none are left to resume, the button is greyed out and its hover text is `No task the last Pause All paused is still paused`. When you choose **Resume All**, a message shows how many tasks it resumed.
+
+| Action | 1 task to pause or resume | 3 tasks to pause or resume |
+| --- | --- | --- |
+| Choose **Pause All** | `Paused 1 scheduled task. Resume All at the top of the Scheduled tasks view runs it again.` | `Paused 3 scheduled tasks. Resume All at the top of the Scheduled tasks view runs them again.` |
+| Point at **Resume All** | Starts with `Resume the task the last Pause All paused.` | `Resume the 3 tasks the last Pause All paused. Tasks paused on their own rows, or by the scheduler, stay paused.` |
+| Choose **Resume All** | `Resumed 1 scheduled task.` | `Resumed 3 scheduled tasks.` |
 
 Choose **Edit** to open the form with the task's current values, then choose **Save** when you finish. If the task changed elsewhere while the form was open, the form tells you that nothing was saved. **Open It Again** reopens the task with its latest values. What you typed is not kept.
 

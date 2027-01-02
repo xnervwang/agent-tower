@@ -20,6 +20,8 @@ Run **Agent Tower: Stop Background Conversations** to see which conversations ar
 
 A Claude Code conversation's session-only scheduled prompts stay on its [Agent map](chat.md#agent-map) with a grey dot. The prompts are sent only while a `claude` process runs the conversation. The conversation's next `claude` process takes the prompts up again. A `/loop` wake-up ends with the process.
 
+While the background conversations are stopped, the yellow box at the top of the **Scheduled tasks** view has a **Restart Background Process** button. Choose it to run **Agent Tower: Restart Background Process**. If `agentTower.chat.runInBackground` is on, opening a conversation also starts the background process again.
+
 ## After you update Agent Tower
 
 Reload the VS Code window or restart VS Code. Your VS Code windows connect to the new version's background process once it starts. Conversations you start from then on run in that process. If you reload the window without an update, turns keep running in the background process.
@@ -35,6 +37,8 @@ Once the conversation reopens, the new background process sends any message you 
 If a conversation takes more than 3 seconds to open, you can see what the tab is waiting for below **Opening…**. The **Agent Tower Chat** log gives the same reason and names the conversation. If the conversation still hasn't opened after 10 seconds, you can select **Try again**. If your tab couldn't open the conversation while the background process was being replaced, it retries once on its own as soon as the new process answers. See [While a conversation opens](chat.md#while-a-conversation-opens).
 
 To restart the background process at once, run **Agent Tower: Restart Background Process**. The command asks you to confirm first if the restart would stop work in progress, or if you queued a message behind an OpenCode turn, which the new process sends again. Open chat tabs reconnect within seconds, and Claude Code, Codex, Antigravity and OpenCode turns keep running.
+
+If `agentTower.chat.runInBackground` is on and no background process is running, the command starts one just as opening a conversation does. When the process starts, you see `Started the background process.` If it does not start, you see `The background process did not start. Open a conversation to start it.`
 
 ## Resume stopped turns
 
