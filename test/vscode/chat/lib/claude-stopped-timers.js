@@ -10,8 +10,10 @@
  * schedules a session-only prompt and a durable one, followed in the transcript by more than 8 MB, and its Agent map
  * has both, to be delivered. Both fire once: each card's second line starts with when it fires ("once at" and its
  * time), as the Claude Code panel's row for the CronCreate call says, not with the cron expression that pins that time,
- * on the map opened first and again after the Stop. When its claude then exits by itself, the open map keeps the
- * session-only prompt, with a grey dot and "Not delivered while no Claude Code process runs this conversation: its
+ * on the map opened first and again after the Stop. Their CronCreate rows in the log say under them, in place of the
+ * program's words, when each fires, session-only for the one its session alone keeps, and its id, as the Claude Code
+ * panel writes them, with no cron expression and no recurring or durable field. When its claude then exits by
+ * itself, the open map keeps the session-only prompt, with a grey dot and "Not delivered while no Claude Code process runs this conversation: its
  * next process takes it up again." over it, which stays its hover text as the map's times tick on, and a message sent
  * then starts a claude that takes it
  * up from the transcript, to be delivered again. After Stop, with the host and its claude gone and no other session of
@@ -56,6 +58,20 @@ function readCards() {
     const dot = c.querySelector('.map-dot');
     const kind = dot ? ([...dot.classList].find((k) => k.startsWith('dot-')) || '').slice(4) : '';
     return [(c.querySelector('.map-name') || {}).textContent || '', kind, c.title || '', (c.querySelector('.map-meta') || {}).textContent || ''];
+  });
+}
+
+/* In the page: each CronCreate call's row in the log: its prompt, the words at its right, whether its input shows, the
+   words its result's box shows, and all the words of the row that show. */
+function readJobs() {
+  const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden';
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  return [...document.querySelectorAll('#log .tool.tl[data-tool="CronCreate"]')].map((r) => {
+    const state = r.querySelector('.tool-state');
+    const inPre = r.querySelector(':scope > .tool-body > .tool-in pre');
+    const outPre = r.querySelector(':scope > .tool-body > .tool-out pre');
+    return { summary: text(r.querySelector('.tool-summary')), state: shown(state) ? text(state) : '', inShown: shown(inPre), out: shown(outPre) ? text(outPre) : '',
+      seen: r.innerText.replace(/\s+/g, ' ').trim() };
   });
 }
 
@@ -119,6 +135,21 @@ async function run(t) {
     const both = [[TIMERS.session.id, true], [TIMERS.durable.id, true]];
     const armed = await until(async () => { const s = await scheduled(id); return s && same([...s].sort(), [...both].sort()) ? s : null; }, 30000, 250);
     if (!check(!!armed, 'the turn\'s two scheduled prompts are on the Agent map, both to be delivered', await scheduled(id))) return;
+    /* Their CronCreate rows, as the Claude Code panel's new look draws them: the line under each in place of the
+       program's words says when it fires, from the call's account (its next run, to the minute, as "Fri, Jan 1 at 11:06
+       AM", the year after the day in another year), session-only for the one its session alone keeps, and its id. */
+    const WHEN = /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), [A-Z][a-z]{2} \d{1,2}(, \d{4})? at \d{1,2}:\d{2} [AP]M$/;
+    const jobs = await until(async () => { const j = await f.evaluate(readJobs).catch(() => null); return j && j.length === 2 && j.every((x) => x.out) ? j : null; }, 15000, 250)
+      || await f.evaluate(readJobs).catch(() => null);
+    const jobOk = (t) => {
+      const j = (jobs || []).find((x) => x.summary === t.prompt);
+      const [when, ...rest] = j ? j.out.split(' · ') : [];
+      return !!j && j.state === '' && !j.inShown && WHEN.test(when || '') && JSON.stringify(rest) === JSON.stringify(t.durable ? [t.id] : ['session-only', t.id])
+        && !/\d+ \d+ \d+ \d+ \*/.test(j.seen) && !/\b(recurring|durable)\b/.test(j.seen);
+    };
+    check([TIMERS.session, TIMERS.durable].every(jobOk),
+      'each job\'s row is "Schedule" and its prompt, nothing at its right, and under it, in place of the program\'s words, one line of when it fires, as the Claude Code panel writes it from the call\'s account, session-only for the one its session alone keeps, and its id; neither its cron expression nor its recurring and durable fields show',
+      jobs);
     const cards = () => f.evaluate(readCards).catch(() => null);
     await f.fill('#input', '/tasks');
     await f.press('#input', 'Enter');

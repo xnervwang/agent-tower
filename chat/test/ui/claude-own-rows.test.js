@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -90,7 +90,7 @@ test('Focus view keeps what a command printed and the conversation\'s latest tod
   assert.ok(P.focusHidden([{ id: 'e', kind: 'tool', turn: 't', name: 'TodoWrite', state: 'done', todos: [] }]).has('e'));
 });
 
-test('a todo list, a wake-up and a scheduled job are named in the panel\'s words, with the time or the count at the row\'s right', () => {
+test('a todo list, a wake-up and a scheduled job are named in the panel\'s words, with the time or the count at the row\'s right and a job\'s schedule under it', () => {
   const todos = [{ content: 'a', status: 'completed' }, { content: 'b', status: 'pending' }];
   assert.deepEqual(CS.rowOf({ kind: 'tool', name: 'TodoWrite', state: 'done', todos }), { name: 'Update todos', summary: '', end: '1 of 2 done', fields: undefined, opens: false, listsResult: false });
   assert.equal(CS.rowOf({ kind: 'tool', name: 'TodoWrite', state: 'done', todos: [{ content: 'a', status: 'pending' }] }).end, '', 'none done says nothing');
@@ -102,13 +102,34 @@ test('a todo list, a wake-up and a scheduled job are named in the panel\'s words
   assert.deepEqual([wake('Wake-up scheduled in 600 seconds.').end, wake('Wake-up scheduled in 600 seconds.').opens], ['', true]);
   assert.equal(wake('Loop stopped (no wakeup was pending).').end, 'Loop stopped');
   assert.equal(CS.wakeWords('Next wakeup scheduled for 10:00:00 (in 30s)'), '1m · until 10:00', 'under a minute is a minute');
-  const job = (result, input = { cron: '0 9 * * *', prompt: 'Summarise the notes.', recurring: true }) => CS.rowOf({ kind: 'tool', name: 'CronCreate', state: 'done', result, input: JSON.stringify(input) });
+  /* A job's row, as the Claude Code panel's new look draws a CronCreate call: its name and prompt, nothing at the right,
+     and under it, in place of the program's words, one line of when it runs, "session-only" for one its session alone
+     keeps, and its id; its input without the fields that line says. `nextRun` is the program's account's next run
+     (display.nextRun), which a one-shot task's line writes as the panel does, in UTC here. */
+  const job = (result, input = { cron: '0 9 * * *', prompt: 'Summarise the notes.', recurring: true }, nextRun) => CS.rowOf({ kind: 'tool', name: 'CronCreate', state: 'done', result,
+    input: JSON.stringify(input), ...(nextRun ? { display: { nextRun } } : {}) }, { timeZone: 'UTC', now: Date.UTC(2027, 0, 1, 8, 0) });
   const recurring = 'Scheduled recurring job c7f3 (Every day at 9:00 AM). Session-only (not written to disk, dies when Claude exits). Auto-expires after 7 days. Use CronDelete to cancel sooner.';
-  assert.deepEqual(job(recurring), { name: 'Schedule', summary: 'Summarise the notes.', end: 'Every day at 9:00 AM', fields: '', opens: true, listsResult: false }, 'a recurring job says its schedule');
+  assert.deepEqual(job(recurring), { name: 'Schedule', summary: 'Summarise the notes.', end: '', fields: '', opens: true, listsResult: false, line: 'Every day at 9:00 AM · session-only · c7f3' },
+    'a recurring job says its schedule in the line under its row, with session-only and its id');
   const once = 'Scheduled one-shot task t1 (0 15 18 12 *). Next run: Dec 18 at 3:00 PM. Persisted to .claude/scheduled_tasks.json. It will fire once then auto-delete.';
-  assert.equal(job(once, { cron: '0 15 18 12 *', prompt: 'Look again.', recurring: false }).end, 'Dec 18 at 3:00 PM', 'a one-shot task its next run');
-  assert.deepEqual([job('Scheduled job c-7f3 (0 9 * * *).').end, job('Scheduled job c-7f3 (0 9 * * *).').fields], ['', JSON.stringify({ cron: '0 9 * * *', recurring: true })],
+  assert.equal(job(once, { cron: '0 15 18 12 *', prompt: 'Look again.', recurring: false }).line, 'Dec 18 at 3:00 PM · t1', 'a one-shot task its next run as the program wrote it, and a kept one no session-only');
+  const bare = 'Scheduled one-shot task st1 (6 11 1 1 *). Session-only (not written to disk, dies when Claude exits). It will fire once then auto-delete.';
+  const input = { cron: '6 11 1 1 *', prompt: 'Check the build again', recurring: false, durable: false };
+  const at = Date.UTC(2027, 0, 1, 11, 6, 20);
+  assert.deepEqual(job(bare, input, at), { name: 'Schedule', summary: 'Check the build again', end: '', fields: '', opens: true, listsResult: false, line: 'Fri, Jan 1 at 11:06 AM · session-only · st1' },
+    'a one-shot task whose words name no next run says the account\'s, to the minute, as the panel writes it, and lists none of the fields that line says');
+  assert.equal(job(bare, input, Date.UTC(2028, 0, 3, 15, 30)).line, 'Mon, Jan 3, 2028 at 3:30 PM · session-only · st1', 'a run in another year has its year');
+  assert.equal(job(once, { cron: '0 15 18 12 *', prompt: 'Look again.', recurring: false }, Date.UTC(2027, 11, 18, 23, 0)).line, 'Sat, Dec 18 at 11:00 PM · t1',
+    'the account\'s next run over the one the words name, as the panel prefers it');
+  assert.ok(![job(bare, input, at), job(recurring), job(once, input)].some((r) => /\d+ \d+ \d+ \d+ \*/.test(`${r.line} ${r.fields}`) || /recurring|durable/.test(r.fields)),
+    'no row whose job the program named shows its cron expression, nor its recurring and durable fields');
+  assert.deepEqual([job(bare, input).line, job(bare, input).fields], ['', JSON.stringify({ cron: '6 11 1 1 *', recurring: false, durable: false })],
+    'a one-shot task with no next run in its words or its account lists its fields, with the program\'s words, as the panel does then');
+  assert.deepEqual([job('Scheduled job c-7f3 (0 9 * * *).').line, job('Scheduled job c-7f3 (0 9 * * *).').fields], ['', JSON.stringify({ cron: '0 9 * * *', recurring: true })],
     'a result worded otherwise lists every field except the prompt');
+  assert.equal(CS.rowOf({ kind: 'tool', name: 'CronCreate', state: 'running', input: JSON.stringify(input), display: { nextRun: at } }).line, '', 'no line before the call is done');
+  assert.match(PAGE, /const job = !began && typeof CSAY !== 'undefined' && CSAY && it\.name === 'CronCreate' \? CSAY\.rowOf\(it\)\.line : '';\n\s*if \(job\) result = job;/,
+    'the page draws a job\'s line in place of the program\'s words, as the one line the box shows');
   assert.deepEqual(CS.rowOf({ kind: 'tool', name: 'CronDelete', state: 'done', input: '{"id":"c7f3"}' }).name, 'Cancel schedule');
   assert.equal(CS.rowOf({ kind: 'tool', name: 'Bash', state: 'done', input: '{}' }), null);
   assert.match(PAGE, /const says = CSAY \? CSAY\.rowOf\(item, \{ taskTitle \}\) : null;\n\s*if \(says\) return \{ name: says\.name, summary: says\.summary, says \};/);
