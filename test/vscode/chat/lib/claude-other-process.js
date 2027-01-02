@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -225,7 +225,7 @@ async function run(t) {
     try { message = line ? JSON.parse(line.trim().split('\n')[0]) : null; } catch (_) { message = null; }
     const content = message && message.message ? String(message.message.content || '') : '';
     check(!!stopped && alive(term.pid) && !!message && message.type === 'user' && message.from === 'agent-tower' && line.trim().split('\n').length === 1
-      && /^Agent Tower notice, not a message from the user: another process was also running this conversation and has been stopped\./.test(content)
+      && /^Agent Tower notice, not a message from the user: Stopped: another process that was also running this conversation\./.test(content)
       && content.includes(WORK.id) && content.includes(WORK.description),
     'claude-other-process: the button stops Agent Tower\'s program, and the terminal\'s process gets, on its inbox socket, one user message from Agent Tower listing the background work that stopped with it',
     { stopped: !!stopped, terminal: alive(term.pid), line: (line || '').slice(0, 600) });

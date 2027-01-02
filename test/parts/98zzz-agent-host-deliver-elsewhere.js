@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -27,7 +27,7 @@ module.exports = async ({ eq, root }) => {
     send: (key, text) => { sent.push([key, text]); },
     actions: { run: async () => ({ outcome: 'noWindow' }) },
   });
-  const text = 'Agent Tower notice, not a message from the user: another process was also running this conversation and has been stopped.';
+  const text = 'Agent Tower notice, not a message from the user: Stopped: another process that was also running this conversation.';
   const d1 = await api.deliver(rec.key, text);
   eq([d1.outcome, d1.reason, d1.waiting, sent], ['notReceived', 'it is open in a terminal, which has to let it go first', true, []],
     'while a terminal has the conversation open and no program of the conversation runs in this host, what the host hands on is not received, and nothing is sent');

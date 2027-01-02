@@ -285,6 +285,35 @@ test("Agent Tower's notice to any conversation is the same card, opened without 
   assert.ok(textOf(entry.el).includes('News of a `claude --bg` session this conversation started.'), 'its other words stay');
 });
 
+test("the one line of a notice of work that stopped starts with what happened, so a narrow log that cuts the line at its end still shows it", async () => {
+  const claude = require('../../../src/engines/claude/notices.js');
+  const codex = require('../../../src/engines/codex/background.js');
+  const opencode = require('../../src/host/detached-ends.js');
+  const processStop = require('../../../src/supervisors/process-stop.js');
+  const cmd = (pid) => ({ type: 'detached', pid, command: `sleep ${pid}`, startedAt: T - 60000, goneAt: T, endedAt: T });
+  const work = [{ id: 'b1', type: 'shell', description: 'Watch the build', command: 'npm run watch' }];
+  const sent = [];
+  await processStop.tellAbout('button', { key: 'claude-code:00000000-0000-4000-8000-0000000000c9', proc: { pid: 4100 }, windows: [], work,
+    send: (k, t) => { sent.push(t); return { outcome: 'submitted' }; } });
+  const GONE = 'No longer running: a command this conversation left running detached.';
+  const BOTH = 'No longer running: 2 commands this conversation left running detached.';
+  const STOPPED = 'Stopped: another process that was also running this conversation.';
+  const cases = [
+    ['claude', claude.noticeText([cmd(101)]), GONE], ['claude', claude.noticeText([cmd(101), cmd(102)]), BOTH],
+    ['claude', claude.noticeText([{ type: 'stopped', pid: 4100, window: 'deploy', goneAt: T, work }]), STOPPED],
+    ['codex', codex.noticeText([cmd(101)]), GONE], ['codex', codex.noticeText([cmd(101), cmd(102)]), BOTH],
+    ['opencode', opencode.noticeText([cmd(101)]), GONE], ['opencode', opencode.noticeText([cmd(101), cmd(102)]), BOTH],
+    ['claude', sent[0] || '', STOPPED],
+  ];
+  for (const [engine, text, line] of cases) {
+    const s = reduceAll([{ type: 'turnStart', turnId: 't1', at: T }, { type: 'userMessage', text, at: T, synthetic: true }], engine);
+    const item = s.items.find((it) => it.kind === 'aside');
+    assert.equal(item && item.label, 'Agent Tower notice', `${engine}: ${text.slice(0, 80)}`);
+    const words = page({ agent: engine === 'codex' ? 'Codex' : engine === 'opencode' ? 'OpenCode' : 'Claude Code' }).aside(item).el.querySelector('.tn-words');
+    assert.equal(words && words.textContent, line, `${engine}: the card's one line is the notice's first sentence, what happened first`);
+  }
+});
+
 /* ---------- messages and hand-offs ---------- */
 
 test("a message from another conversation and a hand-off are that conversation's message queued and held, without their first line", () => {

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -80,7 +80,7 @@ module.exports = async ({ eq, tmp, root }) => {
         post: (at, t) => { posted.push([at, t]); return post ? post() : true; } });
       return { told, sent, posted };
     };
-    const NOTICE = /^Agent Tower notice, not a message from the user: another process was also running this conversation and has been stopped\.[\s\S]*\n- shell b7 - `npm run watch`\n\[End of this Agent Tower notice\. [^\n]+\]$/;
+    const NOTICE = /^Agent Tower notice, not a message from the user: Stopped: another process that was also running this conversation\.[\s\S]*\n- shell b7 - `npm run watch`\n\[End of this Agent Tower notice\. [^\n]+\]$/;
 
     const viaService = await tell({ send: () => ({ outcome: 'submitted' }), inbox: 'uds:/run/fake/inbox.sock' });
     eq([viaService.sent.length, viaService.posted.length, viaService.told.length], [1, 0, 1],

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -126,13 +126,14 @@ function stoppedPart(stops) {
       lines.push(`- ${w.type || 'task'} ${w.id}${what ? ` - ${what}` : ''}`);
     }
   }
-  return 'Another process was also running this conversation and has been stopped. The background work below was running in it and stopped with it; '
+  return 'Stopped: another process that was also running this conversation. The background work below was running in it and stopped with it; '
     + `this process does not have it. Start again whatever is still needed.\n${lines.join('\n')}`;
 }
 
 /* The notice for `ends`, oldest first: the work that stopped with another process, the `claude --bg` sessions' news,
    then the detached commands that stopped; its last line says where it ends (withEnd), since the program joins it with
-   a message the user typed while it waited. */
+   a message the user typed while it waited. Each part about work that stopped says so first ("Stopped:", "No longer
+   running:"), since the chat page folds the notice to its first sentence and a narrow log cuts that line at its end. */
 function noticeText(ends) {
   const list = ends.slice().sort((a, b) => a.goneAt - b.goneAt);
   const sessions = list.filter((e) => e.type === 'session'), cmds = list.filter((e) => e.type === 'detached');
@@ -146,7 +147,7 @@ function noticeText(ends) {
   }
   if (cmds.length) {
     const one = cmds.length === 1;
-    parts.push(`${one ? 'A command' : 'Commands'} this conversation left running detached ${one ? 'is' : 'are'} no longer running. `
+    parts.push(`No longer running: ${one ? 'a command' : `${cmds.length} commands`} this conversation left running detached. `
       + `${one ? 'Its exit code' : 'Their exit codes'} cannot be known; look at ${one ? 'its' : 'their'} output if you need the result.\n${cmds.map(detachedLine).join('\n')}`);
   }
   return withEnd(`${NOTICE_HEAD} ${parts.join('\n\n')}`);

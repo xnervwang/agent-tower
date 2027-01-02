@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -107,7 +107,10 @@ test('the end of a command the conversation started is reported once it is gone,
   await s.c.advance(SETTLE_MS);
   assert.equal(s.conv.sent.length, 1);
   const text = s.conv.sent[0];
-  assert.equal(text.startsWith(`${NOTICE_HEAD} A command this conversation left running detached is no longer running.`), true, text);
+  /* What happened comes right after the head: the page folds the notice to its first sentence, and a narrow log cuts
+     that line at its end. */
+  assert.equal(text.startsWith(`${NOTICE_HEAD} No longer running: a command this conversation left running detached. `
+    + 'Its exit code cannot be known; look at its output if you need the result.\n'), true, text);
   assert.equal(text.includes('`python3 server.py` (pid 4242'), true);
   assert.equal(text.endsWith(NOTICE_END), true);
   s.ends.saw(SID, []);
@@ -163,7 +166,8 @@ test('ends close together share one notice; nothing is reported while the notice
   s.ends.saw(SID, []);
   await s.c.advance(BATCH_QUIET_MS + SETTLE_MS);
   assert.equal(s.conv.sent.length, 1);
-  assert.equal(s.conv.sent[0].includes('Commands this conversation left running detached are no longer running.'), true);
+  assert.equal(s.conv.sent[0].startsWith(`${NOTICE_HEAD} No longer running: 2 commands this conversation left running detached. `
+    + 'Their exit codes cannot be known;'), true, s.conv.sent[0]);
   s.conv.finish();
   on = false;
   const c2 = { pid: 8003, command: 'python3 server.py --third', startedAt: s.started };

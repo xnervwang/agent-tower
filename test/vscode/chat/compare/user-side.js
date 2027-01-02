@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -117,7 +117,7 @@ function cases({ cwd, now }) {
   /* What Agent Tower, and the extensions before it, put into a conversation. */
   add('tower-notice', (t) => {
     ask(t, 'Start the dev server in the background.', 'Started `make serve`.');
-    ask(t, `Agent Tower notice, not a message from the user: a command this conversation left running detached is no longer running. Its exit code cannot be known; look at its output if you need the result.\n- make serve (pid 4242, started 2026-12-15 09:00:00 UTC, ran for about 12 minutes)\n${NOTICE_END}`,
+    ask(t, `Agent Tower notice, not a message from the user: No longer running: a command this conversation left running detached. Its exit code cannot be known; look at its output if you need the result.\n- make serve (pid 4242, started 2026-12-15 09:00:00 UTC, ran for about 12 minutes)\n${NOTICE_END}`,
       'The dev server stopped; its log ends with a port clash.');
   }, { ready: 'Start the dev server in the background.' });
   const S = idOf(990), B = idOf(991);
@@ -290,7 +290,7 @@ const CHECKS = {
   'hook-context': [{ what: 'what a hook adds to the context is not shown', has: ['Push the fix.'], hasNot: ['Repository policy'] }],
   'hook-prompt-blocked': [{ what: 'a turn whose prompt a hook blocked shows nothing, not even a line of figures', has: ['In src/sync/retry.ts.'], hasNot: ['ctx 9%', 'The prompt was blocked'] }],
   'tower-notice': [{ what: 'an Agent Tower notice is folded to Agent Tower\'s card, its title and one line of what changed, not your message',
-    has: ['Agent Tower notice', 'a command this conversation left running detached is no longer running.'],
+    has: ['Agent Tower notice', 'No longer running: a command this conversation left running detached.'],
     hasNot: ['[End of this Agent Tower notice', 'not a message from the user'], count: { [USER]: 1, 'details.aside.tower-notice': 1 } }],
   'supervisor-notices': [{ what: 'supervisor notices are drawn as Agent Tower\'s messages, as on every agent\'s page, each one line of what happened, and the quiet reply is not shown',
     has: ['Agent Tower', '"Release checks" has been idle for 31 minutes'], hasNot: ['Supervisor notice from Agent Tower:'], count: { [USER]: 1, 'details.aside.tower-notice': 2 } }],

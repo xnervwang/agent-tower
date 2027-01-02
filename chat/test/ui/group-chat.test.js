@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -66,7 +66,7 @@ test('an OpenCode conversation: the user\'s and the relayed messages are the use
 });
 
 test('a Codex conversation: a message from another conversation through Agent Tower is that conversation\'s, a notice of work left running the program\'s, live and replayed alike', () => {
-  const left = 'Agent Tower notice, not a message from the user: a command this conversation left running detached is no longer running. '
+  const left = 'Agent Tower notice, not a message from the user: No longer running: a command this conversation left running detached. '
     + 'Its exit code cannot be known; look at its output if you need the result.';
   /* Codex gives a turn's message before the turn starts; a replay marks the notice it finds synthetic, as it was live
      (src/engines/codex/conversation.js markNotices). */
