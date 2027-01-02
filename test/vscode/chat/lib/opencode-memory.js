@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -13,7 +13,8 @@
  *        as it was, and agentTower.chat.openCodeNewConversationModel as the user set it; the menu's last row, Set as
  *        default for new conversations, writes the model in use into that setting; the pairs of model and effort picked
  *        are listed under Recent models, the latest first, as Codex's page lists its own, leaving out a pair whose
- *        model the list no longer has until the list has it again; the / list has none of them
+ *        model the list no longer has until the list has it again; the Effort label goes on past the last level back to
+ *        OpenCode's Default, which is no mark of the slider; the / list has none of them
  *   LM2  agentTower.chat.opencode.askPermissions (machine scope) off turns the page's mode into Bypass permissions, on
  *        brings Ask before edits and Edit automatically back
  *   LM3  the settings of the OpenCode program and of Amazon Bedrock are of machine scope, and no setting holds the
@@ -265,7 +266,24 @@ async function run(t) {
       }
       check(!!dropped && !!without && !!again, 'a combination whose model the list no longer has is left out of Recent models, and comes back once the list has the model again',
         { dropped: dropped && dropped.m ? dropped.m.id : null, without, again, now: await recentOf(x.f).catch(() => null) });
-      await effortTo(x.f, 'default').catch(() => {});
+      /* Back to Default with the Effort label, which goes up the levels and after the last one to OpenCode's 'default'
+         (chat/media/composer.js nextEffort): Default is no mark of the slider, whose knob is then on the first level. */
+      const effortWords = (f) => f.evaluate(() => (document.querySelector('#modelMenu .model-effort-now') || {}).textContent || '');
+      let back = null;
+      await menuOpen(x.f);
+      for (let i = 0; i < 8; i++) {
+        const was = await effortWords(x.f);
+        if (was === '(Default)') { back = was; break; }
+        await x.f.click('#modelMenu .model-effort-label').catch(() => {});
+        await until(async () => ((await effortWords(x.f)) !== was || null), 10000);
+      }
+      const drawn = await x.f.evaluate(() => {
+        const s = document.querySelector('#modelMenu .model-effort-steps');
+        return { marks: s ? [...s.querySelectorAll('.effort-step')].map((m) => m.dataset.effort) : null, at: s ? s.getAttribute('aria-valuenow') : null,
+          pill: (document.querySelector('#model .model-effort') || {}).textContent || '' };
+      }).catch(() => null);
+      check(back === '(Default)' && !!drawn && Array.isArray(drawn.marks) && drawn.marks.length > 1 && !drawn.marks.includes('default') && drawn.at === '1' && /Default/.test(drawn.pill),
+        "the Effort label goes on past the last level back to OpenCode's Default, which is no mark of the slider: its knob is on the first level", { back, drawn });
       await page.keyboard.press('Escape').catch(() => {});
       if (!(await x.f.evaluate(() => document.getElementById('modelMenu').hidden))) await x.f.click('#model').catch(() => {});
       await x.f.fill('#input', '/');
