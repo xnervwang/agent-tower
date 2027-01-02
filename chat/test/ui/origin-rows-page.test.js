@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -88,7 +88,7 @@ test('a scheduled prompt\'s box has a clock before its time and what fired it af
   assert.equal(P.firedHead(meta, time, ''), false);
   assert.deepEqual(parts(meta), ['time=04:04:00', 'wake-badge='], 'a wake-up with no such words, as Codex sends, keeps its row as it was');
   assert.match(PAGE, /const fired = item\.wakeup && typeof item\.fired === 'string' \? item\.fired : '';/);
-  assert.match(PAGE, /if \(AGENT === 'Claude Code' && fired\) \{\n\s*paintFired\(entry, task \? \(zh \? LM\.taskLabel\(item\.scheduled, true\) : fired\) : zh \? '定时唤醒' : fired, task \? tip : `\$\{fired\} · \$\{tip\}`\);/,
+  assert.match(PAGE, /if \(AGENT === 'Claude Code' && fired\) \{\n\s*paintFired\(entry, task \? \(zh \? LM\.taskLabel\(item\.scheduled, zh\) : fired\) : zh \? wake\('WAKE', fired\) : fired, task \? tip : `\$\{fired\} · \$\{tip\}`\);/,
     'a Claude Code page heads its own scheduled prompt as before, and a scheduled task\'s with the task');
   assert.match(PAGE, /paintFired\(entry, ''\);\n\s*if \(!item\.wakeup\) \{/, 'the other pages draw no such head: they fold the message to its line');
   assert.match(PAGE, /entry\.el\.classList\.toggle\('fired', P\.firedHead\(entry\.meta, entry\.time, words, tip\)\);/);
