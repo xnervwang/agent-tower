@@ -97,8 +97,8 @@ async function run(t) {
     const ends = Number(tasks[0].expiresAt) || 0;
     check(ends >= asked45[0] && ends <= asked45[1] && tasks[1].expiresAt === null && tasks[2].expiresAt === null,
       `${NAME}: B's task ends 45 days after it was asked for; the two that name no end have none`, { ends: tasks.map((x) => x.expiresAt), asked45 });
-    /* B's end as the approval dialog writes it, in UTC. */
-    const endsUtc = ends ? `${new Date(ends).toISOString().slice(0, 16).replace('T', ' ')} UTC` : '';
+    /* B's end as the approval dialog and the card write it, in the task's zone. */
+    const endsUtc = ends ? require(path.join(__dirname, '..', '..', '..', '..', 'src', 'scheduled-tasks', 'words')).timeText(ends, String(tasks[0].tz || 'UTC'), Date.now()) : '';
 
     // T1. A's page shows the three cards.
     const cards = () => a.f.evaluate(() => [...document.querySelectorAll('#dock > .task-ask-wrap')].map((c) => ({ id: c.dataset.id,
@@ -169,13 +169,13 @@ async function run(t) {
       if (x === fresh && d) {
         await shot('scheduled-target-02-dialog', { on: w.page, features: ['scheduled-target'],
           expect: 'A modal dialog over the window with a warning icon: "Approve the scheduled task #<n> "Fresh look"?", then first, as a paragraph of its own, "Its new conversations run every tool without asking: ... Approve it only if that is what you want.", '
-            + 'then the lines "Sends to: A new conversation in <the folder> each time (OpenCode)", "Runs with: OpenCode\'s own default model, effort and permission mode", "Allowed without asking: Every tool", When, "Ends: never", '
-            + '"Asked for by: the model of "<A\'s title>" (OpenCode)", Revision and the prompt, with Approve and Cancel. Nothing cut off.' });
+            + 'then the lines "Sends to: A new conversation in <the folder> each time (OpenCode)", "Runs with: OpenCode\'s own default model, effort and permission mode", "Allowed without asking: Every tool", When, "Expires: Never", '
+            + '"Asked for by: the model of "<A\'s title>" (OpenCode)" and the prompt, with Approve and Cancel. Nothing cut off.' });
       }
       if (x === toB && d) {
         await shot('scheduled-target-03-dialog-ends', { on: w.page, features: ['scheduled-target'],
-          expect: `A modal dialog over the window with an information icon: "Approve the scheduled task #<n> "Notes for B"?", then the lines "Sends to: "${bTitle}" (OpenCode)", When, "Ends: ${endsUtc}", `
-            + '"Asked for by: the model of "<A\'s title>" (OpenCode)", Revision and the prompt, with Approve and Cancel; no warning paragraph. Nothing cut off.' });
+          expect: `A modal dialog over the window with an information icon: "Approve the scheduled task #<n> "Notes for B"?", then the lines "Sends to: "${bTitle}" (OpenCode)", When, "Expires: ${endsUtc}", `
+            + '"Asked for by: the model of "<A\'s title>" (OpenCode)" and the prompt, with Approve and Cancel; no warning paragraph. Nothing cut off.' });
       }
       if (d) await k.pressDialog('Approve');
       await k.until(f, (r) => { const row = k.row(r, x.id); return !!row && !row.decide.length; }, 30000);
@@ -192,9 +192,9 @@ async function run(t) {
     check(lines[fresh.id][0] === UNASKED_APPROVE && lines[temp.id][0] === UNASKED_APPROVE && !lines[toB.id].includes(UNASKED_APPROVE)
       && icons[fresh.id] === 'warning' && icons[temp.id] === 'warning' && icons[toB.id] === 'info',
     `${NAME}: the dialogs of the two whose new conversations run every tool without asking are a warning's, the warning first; B's is an information's without it`, { icons, first: [lines[fresh.id][0], lines[temp.id][0]] });
-    const endLine = (id) => lines[id].find((l) => l.startsWith('Ends: ')) || '';
-    check(!!endsUtc && endLine(toB.id) === `Ends: ${endsUtc}` && endLine(fresh.id) === 'Ends: never' && endLine(temp.id) === 'Ends: never',
-      `${NAME}: Ends in B's dialog gives its end in UTC; in the other two it says never`, { toB: endLine(toB.id), fresh: endLine(fresh.id), temp: endLine(temp.id), endsUtc });
+    const endLine = (id) => lines[id].find((l) => l.startsWith('Expires: ')) || '';
+    check(!!endsUtc && endLine(toB.id) === `Expires: ${endsUtc}` && endLine(fresh.id) === 'Expires: Never' && endLine(temp.id) === 'Expires: Never' && ![toB, fresh, temp].some((x) => lines[x.id].some((l) => /^(Ends|Revision): /.test(l))),
+      `${NAME}: Expires in B's dialog gives its end in the task's zone, as its card does; in the other two it says Never; no dialog has Ends or Revision`, { toB: endLine(toB.id), fresh: endLine(fresh.id), temp: endLine(temp.id), endsUtc });
     check([toB, fresh, temp].every((x) => (store.state(x.id) || {}).status === 'active'), `${NAME}: approved, each is active`, [toB, fresh, temp].map((x) => store.state(x.id)));
 
     // T3. At their time the runs go where they send.

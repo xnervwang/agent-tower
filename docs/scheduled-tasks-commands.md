@@ -302,7 +302,7 @@ Just before handing over the message, Agent Tower records that it has started se
 
 The first time Agent Tower holds back the same failure, you get a warning, for example `Scheduled task #4 "Nightly build" failed again with the same result, so it no longer wakes "Build triage" until the result changes.`
 
-If Agent Tower gives up on a result, it warns you once, for example `The result of scheduled task #4 "Nightly build" did not reach "Build triage": <reason>.` When a window opens again, the notification counts those runs: `While you were away, scheduled tasks ran 12 times; 2 did not succeed, and the results of 3 runs did not reach their conversation.` If the conversation no longer exists or is temporary and awaiting deletion, the warning ends with `The task keeps running; edit it to wake another conversation.` A supervisor conversation that leads the target receives the same text as a notice. You see the warning in a VS Code window only if no lead accepts it.
+If Agent Tower gives up on a result, it warns you once, for example `The result of scheduled task #4 "Nightly build" did not reach "Build triage": <reason>.` When a window opens again, the notification counts those runs: `While you were away, scheduled tasks ran 12 times; 2 did not succeed (#4 "Nightly build"), and the results of 3 runs did not reach their conversation (#4 "Nightly build").` If the conversation no longer exists or is temporary and awaiting deletion, the warning ends with `The task keeps running; edit it to wake another conversation.` A supervisor conversation that leads the target receives the same text as a notice. You see the warning in a VS Code window only if no lead accepts it.
 
 ### What reaches the agent
 

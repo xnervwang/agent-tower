@@ -291,7 +291,9 @@
       const head = el('div', 'task-ask-head');
       head.append(el('div', 'task-ask-title', title), el('div', 'task-ask-desc', madeBy(a)), card.more);
       const body = el('div', 'task-ask-body');
-      body.append(...[warn, el('pre', 'task-ask-prompt', a.prompt), facts, ...more].filter(Boolean));
+      /* The prompt, or for a command the words that go before its result, named over it as the Approve… dialog names
+         it (src/scheduled-tasks/window.js approvalText). */
+      body.append(...[warn, el('div', 'task-ask-key task-ask-prompt-key', c ? 'Message before the result' : 'Prompt'), el('pre', 'task-ask-prompt', a.prompt), facts, ...more].filter(Boolean));
       box.append(head, body, acts);
       wrap.append(box);
       card.wrap = wrap;

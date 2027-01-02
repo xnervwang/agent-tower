@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -15,10 +15,12 @@
  * given up (the record's wake.state given-up), not told already: a run both failed and not delivered is in both counts,
  * and once among the runs.
  *
- *   summaryOf(list, told)   null, or { runs, unsuccessful, undelivered, paused: [label], ids, keys }: `paused` each such task as
- *                           words.js labelOf names it (#3 "Morning triage"), `ids` the tasks it is about,
- *                           `keys` what it tells that `told` (a Set) does not have yet
- *   textOf(s)               its sentence
+ *   summaryOf(list, told)   null, or { runs, unsuccessful, undelivered, paused: [label], failed: [label], lost: [label], ids,
+ *                           keys }: `paused` each such task as words.js labelOf names it (#3 "Morning triage"), `failed`
+ *                           the tasks of the runs that did not succeed and `lost` those of the results that did not reach
+ *                           their conversation, each once, `ids` the tasks it is about, `keys` what it tells that `told`
+ *                           (a Set) does not have yet
+ *   textOf(s)               its sentence, each count followed by the tasks it counts while there are at most NAMED of them
  *   remember(memo, keys)    adds `keys` to what is kept as told
  *   launcherNews(file, since)   what the launcher wrote to its log (src/agent-host/launcher.js, run/<host>/launcher.log)
  *                           after time `since`: { problems: [{ at, word, detail }], started, latest }, `started` how many
@@ -46,11 +48,13 @@ const PROBLEMS = Object.freeze({
 const ENTRY = Object.freeze({ darwin: 'its LaunchAgent', win32: 'its scheduled task' });
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/;
 const TOLD_MAX = 500;
+/* How many tasks the sentence names after a count; more are only counted. */
+const NAMED = 3;
 
 function summaryOf(list, told = new Set()) {
   const items = list && Array.isArray(list.tasks) ? list.tasks.filter((x) => x && x.task && typeof x.task.id === 'string') : [];
   let runs = 0, unsuccessful = 0, undelivered = 0;
-  const paused = [], ids = new Set(), keys = [];
+  const paused = [], failed = [], lost = [], ids = new Set(), keys = [];
   for (const item of items) {
     const lastRuns = Array.isArray(item.lastRuns) ? item.lastRuns.filter(Boolean) : [];
     const unseen = Number.isInteger(item.unseen) ? item.unseen : lastRuns.filter((r) => r.seen === false && r.outcome !== 'dispatched').length;
@@ -59,11 +63,13 @@ function summaryOf(list, told = new Set()) {
     const warned = lastRuns.filter((r) => r.seen === false && r.told === true && words.unsuccessful(r)).length;
     runs += Math.max(unseen, counted + warned);
     unsuccessful += counted;
+    if (counted > 0) failed.push(words.labelOf(item.task.name, item.number));
     for (const r of bad) { const k = `run:${String(r.runId || '')}`; if (r.runId && !told.has(k)) { keys.push(k); ids.add(item.task.id); } }
     /* Results that did not reach their conversation. */
-    const lost = lastRuns.filter((r) => r.seen === false && r.told !== true && r.wake && typeof r.wake === 'object' && r.wake.state === 'given-up');
-    undelivered += lost.length;
-    for (const r of lost) { const k = `wake:${String(r.runId || '')}`; if (r.runId && !told.has(k)) { keys.push(k); ids.add(item.task.id); } }
+    const gone = lastRuns.filter((r) => r.seen === false && r.told !== true && r.wake && typeof r.wake === 'object' && r.wake.state === 'given-up');
+    undelivered += gone.length;
+    if (gone.length) lost.push(words.labelOf(item.task.name, item.number));
+    for (const r of gone) { const k = `wake:${String(r.runId || '')}`; if (r.runId && !told.has(k)) { keys.push(k); ids.add(item.task.id); } }
     const st = item.state || {};
     if (words.statusOf(item.task, st).auto) {
       const k = `paused:${item.task.id}:${String(st.pausedReason || '')}`;
@@ -71,14 +77,17 @@ function summaryOf(list, told = new Set()) {
       if (!told.has(k)) { keys.push(k); ids.add(item.task.id); }
     }
   }
-  return keys.length ? { runs, unsuccessful, undelivered, paused, ids: [...ids], keys } : null;
+  return keys.length ? { runs, unsuccessful, undelivered, paused, failed, lost, ids: [...ids], keys } : null;
 }
 
 function textOf(s) {
   const parts = [];
+  /* The tasks a count is of, after it, while there are few enough to read. */
+  const of = (names) => (Array.isArray(names) && names.length && names.length <= NAMED ? ` (${names.join(', ')})` : '');
   if (s.runs > 0) {
-    const lost = Number(s.undelivered) > 0 ? `the result${s.undelivered === 1 ? ' of 1 run' : `s of ${s.undelivered} runs`} did not reach ${s.undelivered === 1 ? 'its' : 'their'} conversation` : '';
-    const after = s.unsuccessful && lost ? `; ${s.unsuccessful} did not succeed, and ${lost}` : s.unsuccessful ? ` and ${s.unsuccessful} did not succeed` : lost ? `; ${lost}` : '';
+    const lost = Number(s.undelivered) > 0 ? `the result${s.undelivered === 1 ? ' of 1 run' : `s of ${s.undelivered} runs`} did not reach ${s.undelivered === 1 ? 'its' : 'their'} conversation${of(s.lost)}` : '';
+    const bad = s.unsuccessful ? `${s.unsuccessful} did not succeed${of(s.failed)}` : '';
+    const after = bad && lost ? `; ${bad}, and ${lost}` : bad ? ` and ${bad}` : lost ? `; ${lost}` : '';
     parts.push(`While you were away, scheduled tasks ran ${s.runs} time${s.runs === 1 ? '' : 's'}${after}.`);
   }
   if (s.paused.length === 1) parts.push(`${s.paused[0]} paused itself.`);

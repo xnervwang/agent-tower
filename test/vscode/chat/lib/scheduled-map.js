@@ -56,6 +56,8 @@ function read() {
       return !!p && !!n && p.getBoundingClientRect().left >= n.getBoundingClientRect().left - 1; })(),
     dot: (it.querySelector('.map-dot') || { className: '' }).className,
     buttons: [...it.querySelectorAll('button.map-act[data-act]')].map((b) => ({ act: b.dataset.act, text: text(b), off: b.classList.contains('off'), title: b.title })),
+    /* Its card's and its buttons' boxes, top and bottom, to tell which card a row of buttons is nearer. */
+    box: (() => { const c = it.querySelector('.map-card'), a = it.querySelector('.map-acts'); const r = (n) => { const b = n && n.getBoundingClientRect(); return b ? { top: b.top, bottom: b.bottom } : null; }; return { card: r(c), acts: r(a) }; })(),
   })) : [];
   /* The Scheduled table's rows: their buttons, by the task's key. */
   const table = [...document.querySelectorAll('#mapView .mv-tables section[data-table="timers"] tr.mv-row')].map((tr) => ({ name: text(tr.querySelector('td.mv-col-name')),
@@ -168,6 +170,11 @@ async function run(t) {
       "scheduled-map: each card shows its task's number before its name, and its hover text starts with both", [mine && [mine.num, mine.name, mine.title.split('\n')[0]], model && [model.num, model.name]]);
     check(!!mine && mine.freq === 'Weekdays at 09:03 · 3 9 * * 1-5' && mine.freqWhole && mine.lines[0] === mine.freq && mine.title.split('\n')[1] === `Cron: 3 9 * * 1-5 · Time zone: ${ZONE}`,
       'scheduled-map: each card says how often its task runs on a line under its name, and its hover text names the whole cron line and the zone', mine || null);
+    /* A card's buttons read as its own: the next card is clearly farther under them than they are under their card. */
+    const gaps = listed ? listed.rows.slice(0, -1).map((x, i) => { const n = listed.rows[i + 1]; return x.box.card && x.box.acts && n.box.card
+      ? { own: x.box.acts.top - x.box.card.bottom, next: n.box.card.top - x.box.acts.bottom } : null; }) : [];
+    check(gaps.length === 1 && gaps.every((g) => !!g && g.own >= 0 && g.next >= 2 * g.own && g.next - g.own >= 6),
+      "scheduled-map: each card's buttons sit close under it, and the next card clearly farther under them, so that the buttons read as the card's over them", gaps);
     check(!!model && model.lines.some((l) => /Waiting for your approval/.test(l)) && model.buttons.filter((b) => b.off).map((b) => b.act).join() === 'run,pause',
       "scheduled-map: the model's task waits for approval and cannot run or pause yet", model || null);
     await shot('scheduled-map-00-map', { features: ['scheduled-map'], part: oc.EDITOR,

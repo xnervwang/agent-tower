@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -26,8 +26,8 @@
  *   pageModel(answer, { now, name, number, sendsTo }) -> what the page shows for `answer`, the host's answer to
  *     schedules.history (or null while it is read): { state, name, number, sendsTo, text, page, pages, total, newer,
  *     rows: [runOf()], taskId }, `number` the task's (0 for none), the answer's when it gives one,
- *     `sendsTo` the name of the task's conversation, or where the new conversation it starts each time is (window.js
- *     gives view.js targetText of it); `state` 'ok',
+ *     `sendsTo` the name of the task's conversation, which the page gives in quotes, or where the new conversation it
+ *     starts each time is (window.js gives view.js targetText of it); `state` 'ok',
  *     'loading', 'gone' (no host answers), 'refused' (the task is not there) or 'failed', with `text` saying so
  *   pageHtml(m) -> its HTML
  *   titleOf(name, number) -> the tab's title
@@ -56,11 +56,14 @@ function pageModel(answer, { now = Date.now(), name = '', number = 0, sendsTo = 
   /* A command that wakes a new conversation each time: `sendsTo` says where it starts, and its runs name it so. */
   const wakesNew = !!task && task.kind === 'command' && !!task.target && task.target.kind === 'new';
   const where = String(sendsTo || '') || (wakesNew ? viewPart.targetText(task.target) : '');
-  const base = { name: named, number: a && Number.isInteger(a.number) ? numbered(a.number) : numbered(number), sendsTo: String(sendsTo || ''), page: 1, pages: 1, total: 0, newer: 0, rows: [],
+  /* A conversation's title in quotes, as the approval dialog and the cards name it, so that its own punctuation does
+     not run into the sentence; where a new conversation starts is words of their own. */
+  const title = (s) => (s && !(task && task.target && task.target.kind === 'new') ? `"${s}"` : s);
+  const base = { name: named, number: a && Number.isInteger(a.number) ? numbered(a.number) : numbered(number), sendsTo: title(String(sendsTo || '')), page: 1, pages: 1, total: 0, newer: 0, rows: [],
     taskId: task ? String(task.id || '') : '', runs: task && task.kind === 'command' && task.command ? String(task.command.line || '') : '',
     /* Whom a command wakes, and when. */
     wakes: wakesNew ? `${where.charAt(0).toLowerCase()}${where.slice(1)}, ${words.wakeWhenText(task.wake && task.wake.when)}`
-      : task && task.kind === 'command' && task.target && task.target.kind === 'conversation' ? `${String(sendsTo || '') || viewPart.conversationName(task.target)}, ${words.wakeWhenText(task.wake && task.wake.when)}` : '' };
+      : task && task.kind === 'command' && task.target && task.target.kind === 'conversation' ? `${title(String(sendsTo || '') || viewPart.conversationName(task.target))}, ${words.wakeWhenText(task.wake && task.wake.when)}` : '' };
   if (!a) return Object.assign(base, { state: 'loading', text: 'Reading the runs…' });
   if (!Array.isArray(a.rows)) {
     if (a.gone) return Object.assign(base, { state: 'gone', text: 'The background process is not running, so the runs cannot be read. It starts when a conversation opens.' });

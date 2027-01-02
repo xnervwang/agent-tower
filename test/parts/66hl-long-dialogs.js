@@ -127,7 +127,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
     await act('approve', 'ddddddddddd1', L.MORE, 'Approve');
     longAsked(eq, p, { label: 'Approve of a task with a long prompt', whole: [long, name, 'Sends to: "Budget desk" (Claude Code)'] });
-    eq([p.calls[0].detail.split('\n').slice(0, 2), sent('approve')], [['Sends to: "Budget desk" (Claude Code)', 'When: cron "0 9 * * 1-5", in UTC'], [['approve', { id: 'ddddddddddd1', revision: 2 }]]],
+    eq([p.calls[0].detail.split('\n').slice(0, 2), sent('approve')], [['Sends to: "Budget desk" (Claude Code)', 'When: Weekdays at 09:00 (UTC)'], [['approve', { id: 'ddddddddddd1', revision: 2 }]]],
       'Approve: its first lines are the task\'s facts, and Approve on the dialog asked again approves the revision shown');
     await act('approve', 'ddddddddddd1', L.MORE);
     eq([p.calls.length, sent('approve').length], [2, 1], 'Approve: Show Details then Cancel approves nothing');

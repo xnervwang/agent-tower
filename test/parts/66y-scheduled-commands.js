@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -159,7 +159,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'a time limit reached is said once, with the minutes');
     const emptyOn = V.body(V.model({ on: true, kinds: ['prompt', 'command'], commands: true, tasks: [] }, ctx));
     const emptyOff = V.body(V.model({ on: true, kinds: ['prompt', 'command'], commands: false, tasks: [] }, ctx));
-    eq([/sends a prompt to one of your conversations, or runs a command, at the times/.test(emptyOn), /conversations at the times/.test(emptyOff)], [true, true],
+    eq([/a task sends a prompt to one of your conversations or runs a command\./.test(emptyOn), /a task sends a prompt to one of your conversations\./.test(emptyOff)], [true, true],
       'with no task yet, the view says a task can run a command while command tasks are on');
     eq(/<span class="wakes"><span class="sep">→<\/span><span class="target">wakes nobody<\/span><\/span>/.test(html), true, 'the arrow keeps to what it points at');
     eq([Wd.durationText(300), Wd.durationText(12e3), Wd.durationText(72e3), Wd.durationText(3780e3), Wd.durationText(0)], ['<1 s', '12 s', '1 min 12 s', '1 h 3 min', ''], 'how long a command ran, under a second said so');

@@ -16257,11 +16257,16 @@
     return box;
   }
   /* The top of a Claude Code or OpenCode conversation's map, as the Claude Code panel's new look lays it out: how many
-     subagents there are, or, with no subagent and no background task, that they show here while they run; then this
-     conversation's row with its subagents' rows under it, joined to it by lines, without a section heading. */
+     subagents there are, or, with no subagent and nothing else listed, that they show here while they run; then this
+     conversation's row with its subagents' rows under it, joined to it by lines, without a section heading. What the
+     list has besides the panel's own rows (scheduled prompts, wake-ups, a goal, the scheduled tasks, detached commands,
+     background sessions) counts as the panel's tasks do, so that the sentence never sits over rows it says are not
+     there. */
   function mapTree(m, subs) {
     const out = [];
-    const words = subs.length ? `${subs.length} ${subs.length === 1 ? 'agent' : 'agents'}` : listOf(m.background).length ? '' : MAP_EMPTY;
+    const listed = ['background', 'detached', 'runs', 'codexExec', 'claudeWorkers', 'claudeBg', 'workers', 'sessions', 'scheduled', 'wakeups', 'schedules']
+      .some((k) => listOf(m[k]).length) || !!(m.goal && typeof m.goal === 'object');
+    const words = subs.length ? `${subs.length} ${subs.length === 1 ? 'agent' : 'agents'}` : listed ? '' : MAP_EMPTY;
     if (words) out.push(el('div', 'map-intro', words));
     const tree = el('div', 'map-section map-me map-tree');
     tree.append(meItem(m));

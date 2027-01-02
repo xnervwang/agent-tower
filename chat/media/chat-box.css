@@ -1047,7 +1047,13 @@ body.cx-tl #log details.aside.cx-hook > .aside-text > .aside-fold {
 #log .msg.user.line-msg .wake-badge, #log .msg.user.line-msg .fold-more, #log .msg.user.line-msg .fold-less {
   display: none !important;
 }
+/* Opened, the well holds the whole message with no scroll of its own: the row is unfolded once it is a line
+   (chat.js paintLineMsg), which would otherwise give its box the height cap and scroll bar of an opened long message of
+   yours (claude-own-message.css), a box that keeps the wheel while the log stays still. */
 #log .msg.user.line-msg .user-box {
+  max-height: none;
+  overflow: visible;
+  scrollbar-gutter: auto;
   margin: 4px 0 0;
   text-align: left;
   padding: 6px 10px;

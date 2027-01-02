@@ -642,7 +642,7 @@ In Codex, OpenCode and Antigravity conversations, `/tasks` and `/workflows` do n
 
 In Claude Code, OpenCode and Antigravity conversations, the list shows these items in order:
 
-- A line below the dialog title shows the subagent count, such as `2 agents`, or reads `Agents and tasks show here while they run.` if there are no subagents or background tasks.
+- A line below the dialog title shows the subagent count, such as `2 agents`, or reads `Agents and tasks show here while they run.` if the list has nothing under the conversation's row: no subagents, background tasks, scheduled prompts, wake-ups, goal or scheduled tasks.
 - The conversation's own row shows its title (`This session` if it has no title yet), the label `Main agent`, the model, and the number of tokens in context (`0 tokens in context` before the first reply).
 - Subagent rows follow the conversation's row without a section heading. In Claude Code, a working subagent's row shows the last step Claude Code reported for it, such as `Reading src/a.js` or `Bash · Run the tests`.
 - In Claude Code, background tasks come next under a line that shows their count, such as `1 background task`; other kinds of work left running after the turn have their own sections.

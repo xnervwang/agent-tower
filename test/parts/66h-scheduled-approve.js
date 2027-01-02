@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -73,9 +73,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await view.got({ type: 'act', act: 'approve', id: 'ccccccccccc1' });
     await wait(40);
     eq([decisions().length, dialogs.length], [0, 1], 'Approve asks first, and a dialog closed without its button approves nothing');
-    eq(dialogs[0], ['Approve the scheduled task "Build log"?', ['Sends to: "Budget desk" (Claude Code)', `When: cron "0 9 * * 1-5", in ${LA}`, 'Ends: 2026-12-26 20:00 UTC',
-      'Asked for by: the model of "Budget desk" (Claude Code), the conversation it sends to', 'Revision: 2', '', 'Prompt:', 'Read the overnight build log.\nSay which tests failed.'].join('\n')],
-    'the dialog shows the conversation by its title and agent, the times, the end, the conversation that asked for it, the revision and the whole prompt');
+    eq(dialogs[0], ['Approve the scheduled task "Build log"?', ['Sends to: "Budget desk" (Claude Code)', `When: Weekdays at 09:00 (${LA})`, 'Expires: Sat, Dec 26, 12:00 PST',
+      'Asked for by: the model of "Budget desk" (Claude Code), the conversation it sends to', '', 'Prompt:', 'Read the overnight build log.\nSay which tests failed.'].join('\n')],
+    'the dialog shows the conversation by its title and agent, the times and when it expires in the words and the zone of the card over the message box, the conversation that asked for it and the whole prompt');
     control.answer('Approve the scheduled task', 'Approve');
     await view.got({ type: 'act', act: 'approve', id: 'ccccccccccc1' });
     await wait(40);
