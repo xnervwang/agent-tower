@@ -151,7 +151,8 @@ async function checkAnswered(t, f, name, engine) {
   const a = await until(async () => { const x = await f.evaluate(readAnswered).catch(() => null); return x && x.label === 'Permission' ? x : null; }, 10000, 200);
   check(!!a && a.text.includes(HC.SHOWN) && hiddenIn(a.text, HC.HIDDEN).length === 0,
     `${name}: an answered request's line "Permission …" names the command with those characters as «U+XXXX», and none of them as it is`, a && { text: a.text, raw: hiddenIn(a.text, HC.HIDDEN) });
-  check(!!a && a.said === 'Denied' && a.dotFill === 'rgba(0, 0, 0, 0)' && a.dotRing === '1.5px' && a.saidColour !== a.error,
+  /* The ring is 1.5px as drawn, which a screen of one device pixel to the CSS pixel draws a pixel wide. */
+  check(!!a && a.said === 'Denied' && a.dotFill === 'rgba(0, 0, 0, 0)' && parseFloat(a.dotRing) >= 1 && a.saidColour !== a.error,
     `${name}: the denied request's line is your no, not a failure: its dot a hollow ring, its Denied not in the error colour`, a && { said: a.said, dotFill: a.dotFill, dotRing: a.dotRing, saidColour: a.saidColour, error: a.error });
   const left = await sweepIn(f);
   check(left.length === 0, `${name}: with that line on the page, nothing on the page holds one of those characters as it is`, left);
