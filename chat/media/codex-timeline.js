@@ -1079,7 +1079,11 @@
           else if (a.type === 'search') n.searched += 1;
           else n.listed += 1;
         });
-      } else if (kind === 'edit') edited.add(String((it.change && it.change.path) || (it.file && it.file.path) || it.id));
+      } else if (kind === 'edit') {
+        /* A patch of several files counts each of them (view-model.js patchFiles). */
+        const files = Array.isArray(it.patchFiles) && it.patchFiles.length ? it.patchFiles : [(it.change && it.change.path) || (it.file && it.file.path) || it.id];
+        for (const f of files) edited.add(String(f));
+      }
       else if (kind) n[kind === 'command' ? 'commands' : kind === 'web' ? 'web' : 'tools'] += 1;
     }
     return { ...n, edited: edited.size, read: read.size };
@@ -1153,7 +1157,8 @@
       const ran = focusElapsed(focusRan(it));
       return `Ran ${c || 'command'}${ran ? ` in ${ran}` : ''}`;
     }
-    if (kind === 'edit') { const f = focusBase((it.change && it.change.path) || (it.file && it.file.path)); return f ? `Edited ${f}` : ''; }
+    /* One of several files says how many it edited instead (focusCounts). */
+    if (kind === 'edit') { const f = Array.isArray(it.patchFiles) && it.patchFiles.length > 1 ? '' : focusBase((it.change && it.change.path) || (it.file && it.file.path)); return f ? `Edited ${f}` : ''; }
     if (kind === 'web') { const q = String(inputOf(it.input).query || '').trim(); return q ? `Searched the web for ${q}` : 'Searched the web'; }
     return '';
   }

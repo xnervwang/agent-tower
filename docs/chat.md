@@ -539,7 +539,7 @@ If a tool call's **IN** or **OUT** box cuts off text, contains a line wider than
 
 On a Codex, Antigravity or OpenCode page, the tab uses the tool's own name, as in `bash output`. If a tab with that name is already open, the new tab's name gets a number, for example `Bash output (2)`. Clicking a command or its output in Codex opens no editor tab, just as in its own panel. To read a long output in an editor tab, select **Open in editor** beneath it.
 
-In Claude Code and OpenCode, select **Open diff** on a successful edit or write to see the change in VS Code's diff editor. The diff opens in the same group as a [request's diff](#where-a-requests-diff-opens) would.
+In Claude Code and OpenCode, point at an open edit or write row and select **Open diff**, the icon at the row's right end, to see the change in VS Code's diff editor. The diff opens in the same group as a [request's diff](#where-a-requests-diff-opens) would.
 
 #### When something goes wrong
 

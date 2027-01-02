@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -159,7 +159,8 @@ test("an OpenCode request's diff has the card's three answers in its title bar: 
     assert.deepEqual(whenOf(pkg.contributes.menus.commandPalette, id), ['false'], 'left out of the Command Palette: the diff\'s title bar runs it');
   }
   assert.deepEqual(whenOf(title, 'agentTower.chat.diffAllowInProject'), [`${scheme} && resourcePath in agentTower.chat.grantDiffs`]);
-  assert.deepEqual(ids.map((id) => title.filter((m) => m.command === id).map((m) => m.group)), [['navigation@1'], ['navigation@2'], ['navigation@3']]);
+  assert.deepEqual(ids.map((id) => title.filter((m) => m.command === id).map((m) => m.group)), [['navigation@-20'], ['navigation@-19'], ['navigation@-18']],
+    'first in the title bar (title-order.test.js)');
   assert.equal(title.filter((m) => /^agentTower\.chat\.diff/.test(m.command)).length, 3, 'and no other set of answers');
   assert.ok(!pkg.contributes.commands.some((c) => /^agentTower\.chat\.diff(Yes|YesAlways|No)$/.test(c.command)), 'no Yes, Yes always or No of its own');
   assert.doesNotMatch(INDEX, /\.diff(Yes|YesAlways|No)`/);

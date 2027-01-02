@@ -2102,8 +2102,20 @@ function patchOps(text) {
     else rows.push({ k: ' ', t: line.startsWith(' ') ? line.slice(1) : line });
   }
   named();
-  return { rows, path: files[0] || '' };
+  return { rows, path: files[0] || '', files };
 }
+
+/* The paths a call's patch changes, in its order and each once, where it changes more than one; null otherwise. Its
+   row names each of them, as Codex's page has a row of each file a change writes, rather than only the first. */
+const PATCH_FILES_MAX = 50;
+function patchFilesOf(input) {
+  const patch = input && typeof input === 'object' ? pick(input, ['patchText', 'patch_text', 'patch']) : undefined;
+  if (patch === undefined) return null;
+  const files = [...new Set(patchOps(patch).files.filter((p) => typeof p === 'string' && p && !/[\n\0]/.test(p)))];
+  return files.length > 1 ? files.slice(0, PATCH_FILES_MAX).map((p) => p.slice(0, FILE_PATH_MAX)) : null;
+}
+/* Those paths as a call's row writes them: each by its name. */
+const patchFilesSummary = (files) => oneLine(files.map((p) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p).join(', '), FILE_PATH_MAX);
 
 /* Row `r` of a change with its line clipped for a page of agent `engine`: on a Claude Code page to its first
    DIFF_LINE_CLAUDE characters, not half of a pair of code units, `gone` adding those left out; elsewhere to DIFF_LINE
@@ -3035,16 +3047,19 @@ function reduce(s, ev, now) {
       const todos = todosOf(ev.name, ev.input) || (task && task.todos) || null;
       const actions = actionsOf(ev.name, ev.input);
       const mcp = mcpOf(ev.mcp);
-      const file = fileOf(ev.input, change) || actionFile(actions);
+      /* A patch of several files has no one file for its row to open or whose folder to show. */
+      const patchFiles = change && change.kind === 'patch' ? patchFilesOf(ev.input) : null;
+      const file = patchFiles ? null : fileOf(ev.input, change) || actionFile(actions);
       const prompt = SUBAGENT_CALLS.has(ev.name) && ev.input && typeof ev.input.prompt === 'string' ? clip(ev.input.prompt) : null;
       const described = shellDescription(ev.name, ev.input);
       const figures = callFigures(s);
       const r = append(s, {
         kind: 'tool', turn: s.turn.id, at, toolId: ev.id, name: ev.name || 'tool',
         /* A patch names its files only inside its text, whose first line says nothing. */
-        summary: task ? task.summary : todos ? todoSummary(todos) : change && change.kind === 'patch' && change.path ? oneLine(change.path, FILE_PATH_MAX) : summarizeInput(ev.name, ev.input, s.engine), input: inputText(ev.input),
+        summary: task ? task.summary : todos ? todoSummary(todos) : patchFiles ? patchFilesSummary(patchFiles)
+          : change && change.kind === 'patch' && change.path ? oneLine(change.path, FILE_PATH_MAX) : summarizeInput(ev.name, ev.input, s.engine), input: inputText(ev.input),
         state: 'running', result: '', doneAt: null,
-        ...(change ? { change } : {}), ...(todos ? { todos } : {}), ...(file ? { file } : {}), ...(prompt != null ? { prompt } : {}),
+        ...(change ? { change } : {}), ...(todos ? { todos } : {}), ...(file ? { file } : {}), ...(patchFiles ? { patchFiles } : {}), ...(prompt != null ? { prompt } : {}),
         ...(described ? { description: described.slice(0, 2000) } : {}),
         ...(figures.callFigures ? { callFigures: figures.callFigures } : {}), ...(figures.callFacts ? { callFacts: figures.callFacts } : {}),
         ...(actions ? { actions } : {}), ...(mcp ? { mcp } : {}),

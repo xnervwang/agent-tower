@@ -1685,27 +1685,27 @@
         {
           "command": "agentTower.chat.acceptProposedDiff",
           "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.proposedDiffs",
-          "group": "navigation@1"
+          "group": "navigation@-20"
         },
         {
           "command": "agentTower.chat.rejectProposedDiff",
           "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.proposedDiffs",
-          "group": "navigation@2"
+          "group": "navigation@-19"
         },
         {
           "command": "agentTower.chat.diffAllowOnce",
           "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs",
-          "group": "navigation@1"
+          "group": "navigation@-20"
         },
         {
           "command": "agentTower.chat.diffAllowInProject",
           "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.grantDiffs",
-          "group": "navigation@2"
+          "group": "navigation@-19"
         },
         {
           "command": "agentTower.chat.diffDeny",
           "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs",
-          "group": "navigation@3"
+          "group": "navigation@-18"
         },
         {
           "command": "agentTower.chat.refreshSessionChanges",
