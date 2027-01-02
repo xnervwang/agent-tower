@@ -1769,6 +1769,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     });
   }
 
+  /* How many processes have conversation `id` of source `sourceId` open at once, as its row's red "N processes"
+     says: 2 or more, or 0 for one open in a single process, in none, or not listed; a row the list hides counts too. */
+  function processesFor(sourceId, id) {
+    const r = typeof sourceId === 'string' && typeof id === 'string' && id ? rows.get(keyOf(sourceId, id)) : null;
+    return r && Number.isInteger(r.processes) && r.processes > 1 ? r.processes : 0;
+  }
+
   /* A conversation's title as the Claude Code panel's dialogs give it: in curly quotes, each run of white space one space,
      cut at a word to at most TITLE_MAX characters, with an ellipsis. One with no title, which the list shows as
      (untitled), is named by its agent as src/untitled-name.js words it ("an untitled Codex conversation"; with `agent`
@@ -2891,6 +2898,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     closeFor,
     markUnreadFor,
     unreadFor,
+    processesFor,
     dispose() {
       closed = true;
       if (timer) clearTimeout(timer);

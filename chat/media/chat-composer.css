@@ -224,6 +224,21 @@ body #queued .msg.user.queued-msg:not(.peer) > .queued-state {
 .queued-act .codicon {
   font-size: 14px;
 }
+/* Send all now's two triangles (chat.js sendAllGlyph), as large as the codicons beside them, and in a page of the
+   panel's look as large as Send now's arrow (claude-footer-marks.css). */
+.queued-act .send-all-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+}
+body[data-look="panel"] .queued-act .send-all-mark {
+  width: var(--cc-icon, 16px);
+  height: var(--cc-icon, 16px);
+}
 /* A small icon button on a chip or bar (a goal's, a hook's, the trust bar's). */
 .chip-act {
   display: inline-flex;
@@ -543,6 +558,11 @@ body[data-off~="turnFigures"] .tool-clock {
   margin-bottom: 4px;
   font-size: 0.9em;
   color: var(--vscode-editorWarning-foreground);
+}
+/* A line that tells of something done or of nothing there to list (chat.js showNote's `level`) is in the quiet ink of
+   a description, not in the warning colour of what could not be done. */
+#note:is([data-level="info"], [data-level="success"]) {
+  color: var(--vscode-descriptionForeground);
 }
 /* The banner at the top of the message box for files left out (chat.js leftOutEl), as Claude Code's panel draws it:
    across the box over a hairline, on a red tint, its error sign red, its first sentence brighter, and a × at the end. A
@@ -2072,6 +2092,10 @@ button.ctx-compact {
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
+}
+/* The list beside the agent map view has no title, and its Close alone keeps to the right end (chat.js listTop). */
+.map-top.map-untitled {
+  justify-content: flex-end;
 }
 .map-title {
   flex: 1;

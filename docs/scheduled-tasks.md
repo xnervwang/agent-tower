@@ -24,7 +24,7 @@ Only Agent Tower's background process runs tasks, so `agentTower.chat.runInBackg
 | What the top of the view says | What does not work | What to do |
 | --- | --- | --- |
 | `Scheduled tasks do not run.` Background running is off | No task runs | Choose **Open the Setting** and turn on `agentTower.chat.runInBackground` |
-| The background conversations are stopped (**Stop Background Conversations**) | No task runs. You can't change a task, and the list shows the tasks as they were last read, or none if it was never read | Choose **Restart Background Process**, or open a conversation: either starts the background process again |
+| The background conversations are stopped (**Stop Background Conversations**) | No task runs. You can't change a task, and the list shows the tasks as they were last read, or none if it was never read | Choose **Restart Background Process**, or open a conversation |
 | The background process is not running | No task runs. You can't change a task, and the list shows the tasks as they were last read, or none if it was never read | Open a conversation, then choose **Try Again** |
 | The background process runs an earlier build of Agent Tower, which has no scheduled tasks | No task runs | Choose **Restart Background Process** |
 | This workspace is not trusted | The tasks are listed, but you cannot make, change or pause them from this window | Trust the workspace |

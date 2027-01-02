@@ -1,12 +1,13 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
  * The Conversations view's title bar ends with the two buttons of the Claude Code panel's Sessions view, New Session
  * and New Group, with its icons and words. New Session starts a conversation as the New bar's half in the button
- * colour would; New Group is no longer in the view's "..." menu.
+ * colour would; New Group is no longer in the view's "..." menu. Its filter of the agents shown is a robot head, so that
+ * it does not look like the status filter's funnel under the New bar.
  */
 const fs = require('fs');
 const path = require('path');
@@ -33,6 +34,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(/'newSessionGroup', 'newSession',/.test(commandList), true, 'agentTower.newSession is registered with the others');
 
   const page = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
+  /* The title bar's filter of the agents shown has an icon of its own, VS Code's robot head, not the funnel that the
+     status filter under the New bar draws (the page's ICONS.filter, as Claude Code's Sessions view has it), so the two
+     filters are told apart. */
+  eq([cmd('agentTower.filterSessions').icon, /\n\s+filter: \['M2\.5 3h11L9\.5 8v4\.5l-3 1V8z'\],\n/.test(page)], ['$(hubot)', true],
+    'the agents\' filter in the title bar is a robot head, and the status filter under the New bar keeps its funnel');
   eq(/else if \(msg\.type === 'newSession'\) \{ if \(!model\) send\(\{ kind: 'newSessionMissed' \}\); else startNew\(\[newTab, newSide\]\.find\(\(b\) => b\.classList\.contains\('sl-primary'\)\) \|\| \[newTab, newSide\]\.find\(\(b\) => !b\.disabled\)\); \}/.test(page), true,
     'the page starts New Session from the New bar\'s half in the button colour, or the other half when that one is disabled; with no model yet it tells the host, which starts it');
   eq(/if \(half && !half\.disabled\) \{ if \(!\(e\.detail > 1\)\) startNew\(half\); return; \}/.test(page), true,

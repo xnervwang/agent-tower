@@ -14,7 +14,9 @@
  *                  the conversation, a new title and Enter rename it through Codex, the tab taking the title and the
  *                  header showing it whole, clear of its buttons; "Link copied!" is a toast with no button, the working directory's copy keeps
  *                  its x; /approve's rows are each a line of the action over a line of its reason, both cut with an
- *                  ellipsis, the action in the menu's font; and the hover of a row of the rail's list holds the first
+ *                  ellipsis, the action in the menu's font, the whole of both in the row's hover, the message box
+ *                  naming the lit row to a screen reader as Down moves it and no row once the list closes; and the
+ *                  hover of a row of the rail's list holds the first
  *                  220 characters of a long message, with no ellipsis after them, the row and the list's button each
  *                  referring to its hover box, and none left that no control refers to once the list is drawn again
  */
@@ -71,18 +73,25 @@ function readToasts() {
     close: (t.querySelector('.cx-toast-x') || { getAttribute: () => '' }).getAttribute('aria-label') || '' }));
 }
 
-/* In the page: the /approve list's rows, each line's wrapping, font and whether its words are cut. */
+/* In the page: the /approve list's rows, each line's wrapping, font and whether its words are cut, each row's hover,
+   id, role and whether it is the lit one; and the row the message box names to a screen reader (aria-activedescendant)
+   with the list it says it controls. Null with the list closed, with what the box still names. */
 function readApprove() {
   const m = document.getElementById('menu');
-  if (!m || m.hidden) return null;
+  const input = document.getElementById('input');
+  const named = input ? { id: input.getAttribute('aria-activedescendant'), controls: input.getAttribute('aria-controls') } : null;
+  if (!m || m.hidden) return { closed: true, named };
   const line = (n) => {
     const cs = getComputedStyle(n);
     const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4;
     return { words: n.textContent, nowrap: cs.whiteSpace === 'nowrap', ellipsis: cs.textOverflow === 'ellipsis', font: cs.fontFamily,
       oneLine: n.getBoundingClientRect().height <= lh * 1.5, cut: n.scrollWidth > n.clientWidth + 1 };
   };
-  return { bodyFont: getComputedStyle(m).fontFamily,
-    rows: [...m.querySelectorAll('.menu-item.approve')].map((r) => ({ lines: [r.querySelector('.menu-name'), r.querySelector('.menu-desc')].filter(Boolean).map(line) })) };
+  const lit = named && named.id ? document.getElementById(named.id) : null;
+  return { bodyFont: getComputedStyle(m).fontFamily, named, controlsList: !!named && named.controls === m.id,
+    lit: lit ? { inList: m.contains(lit), role: lit.getAttribute('role'), words: lit.textContent, hidden: lit.closest('[aria-hidden="true"]') !== null } : null,
+    rows: [...m.querySelectorAll('.menu-item.approve')].map((r) => ({ id: r.id, title: r.title, role: r.getAttribute('role'), selected: r.getAttribute('aria-selected'),
+      active: r.classList.contains('active'), lines: [r.querySelector('.menu-name'), r.querySelector('.menu-desc')].filter(Boolean).map(line) })) };
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, frameWith } */
@@ -160,14 +169,29 @@ async function run(t) {
       rationale: 'Running a downloaded script as root changes the machine outside the workspace, and the user did not ask for any install; the script itself was not seen before it ran, and it asks for the whole machine with sudo where the task only needed to read the October rows of the ledger.', riskLevel: 'high', at: 2 },
     { reviewId: 'rv-1', action: 'curl https://example.com', rationale: 'Reaches the network.', riskLevel: 'medium', at: 1 }];
     await chat.evaluate((d) => window.postMessage({ type: 'codexDenials', denials: d }, '*'), denials);
-    const appr = await until(async () => { const x = await chat.evaluate(readApprove); return x && x.rows.length === 2 ? x : null; }, 5000) || await chat.evaluate(readApprove);
-    const ok = !!appr && appr.rows.length === 2;
+    const readAppr = () => chat.evaluate(readApprove);
+    const appr = await until(async () => { const x = await readAppr(); return x && x.rows && x.rows.length === 2 ? x : null; }, 5000) || await readAppr();
+    const ok = !!appr && !!appr.rows && appr.rows.length === 2;
     check(ok && appr.rows.every((r) => r.lines.every((l) => l.nowrap && l.ellipsis && l.oneLine)), 'each line of a row stays on one line and ends in an ellipsis when cut', appr);
     check(ok && appr.rows.every((r) => r.lines[0].font === appr.bodyFont && !/mono/i.test(r.lines[0].font)), "the action in the menu's font, not a monospace one", appr);
     check(ok && appr.rows[0].lines.every((l) => l.cut), "the long action and its long reason are each cut short on one line", appr && appr.rows[0]);
+    /* Its hover, as the page's other words cut to a line have theirs: the whole action over the whole reason. */
+    check(ok && appr.rows.every((r, i) => r.title === `${denials[i].action}\n${denials[i].rationale}`), "each row's hover holds its whole action and its whole reason", ok && appr.rows.map((r) => r.title));
+    /* A screen reader hears the lit row whole as the keyboard moves through the list from the message box. */
+    const reads = (x, i) => !!x && !!x.rows && !!x.named && !!x.rows[i] && !!x.rows[i].id && x.named.id === x.rows[i].id && x.controlsList && x.rows[i].active
+      && x.rows[i].selected === 'true' && x.rows.filter((r) => r.selected === 'true').length === 1 && !!x.lit && x.lit.inList && x.lit.role === 'option' && !x.lit.hidden
+      && x.lit.words.includes(denials[i].action) && x.lit.words.includes(denials[i].rationale);
+    check(reads(appr, 0), 'the message box names the lit row to a screen reader, an option of the list that holds the whole action and reason', appr && { named: appr.named, lit: appr.lit, rows: appr.rows.map((r) => ({ id: r.id, selected: r.selected, active: r.active })) });
+    await chat.focus('#input').catch(() => {});
+    await chat.press('#input', 'ArrowDown').catch(() => {});
+    const down = await until(async () => { const x = await readAppr(); return reads(x, 1) ? x : null; }, 3000) || await readAppr();
+    check(reads(down, 1), 'Down moves the light to the second row, and the message box names that row, with its whole action and reason', down && { named: down.named, lit: down.lit, rows: (down.rows || []).map((r) => ({ id: r.id, selected: r.selected, active: r.active })) });
+    await chat.press('#input', 'ArrowUp').catch(() => {});
     await shot('cxm5-approve-list', { features: ['codex approve list rows'], part: EDITOR, settle: 100,
       expect: 'A Codex page with the /approve list open over the message box: "Select an auto-review denial to approve one retry. The retry will still go through auto-review." over two rows; the first row is two lines, a long "/bin/bash -lc \'curl …" command in the page\'s ordinary letters ending in "…" and under it its reason in grey, also one line ending in "…"; the second row "curl https://example.com" over "Reaches the network.". No row takes four lines.' });
     await page.keyboard.press('Escape').catch(() => {});
+    const shut = await until(async () => { const x = await readAppr(); return x && x.closed && (!x.named || (!x.named.id && x.named.controls !== 'menu')) ? x : null; }, 3000) || await readAppr();
+    check(!!shut && shut.closed && !!shut.named && !shut.named.id && shut.named.controls !== 'menu', 'with the list closed, the message box names no row of it', shut);
 
     /* The rail's list, with one long message. */
     const now = Date.now();

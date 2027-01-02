@@ -363,14 +363,13 @@ test('the page maps each row\'s id through `moves`, its reader, its thoughts and
   assert.match(PAGE, /P\.awayMarks\(awayList, \{ [^}]*moves, next:/);
 });
 
-test('the line is drawn as a note of the panel\'s, asks for the steps back when pressed, and find says older steps are not searched', () => {
-  assert.match(PAGE, /if \(item\.olderSteps === true\) olderStepsLine\(entry\);/);
-  const fn = /function olderStepsLine\(entry\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+test('the line is drawn as a note of the panel\'s, its Show older steps asks for the steps back, and find says older steps are not searched', () => {
+  assert.match(PAGE, /else if \(item\.olderSteps === true\) olderStepsLine\(entry, item\);/);
+  const fn = /function olderStepsLine\(entry, item\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(fn, /entry\.el\.classList\.add\('older-steps'\);/);
-  assert.match(fn, /entry\.el\.setAttribute\('role', 'button'\);/);
+  assert.match(fn, /const show = el\('button', 'older-steps-show', 'Show older steps'\);/, 'a button of its own, which Enter and Space press');
   assert.match(fn, /api\.postMessage\(\{ type: 'olderSteps' \}\);/);
-  assert.match(fn, /e\.key === 'Enter' \|\| e\.key === ' '/);
-  assert.match(CSS, /\.notice\.older-steps \{\n\s*cursor: pointer;/);
+  assert.match(CSS, /\.notice\.older-steps \.older-steps-show \{[^}]*cursor: pointer;/);
   assert.match(FIND, /cl\.contains\('older-steps'\)\) return 'skip';/, 'the line itself is not searched');
   assert.match(FIND, /const steps = none && !earlier && rowsNow\(\)\.some\(\(r\) => has\(r, 'older-steps'\)\);/);
   assert.match(FIND, /earlier \? 'Older messages are not searched' : 'Older steps are not searched'/);

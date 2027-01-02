@@ -1,11 +1,11 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
  * The lines a Claude Code Read reads, on its row, as the Claude Code panel's new look writes them (claude-read-lines.css
- * draws them). The page writes them in chat.js's fill(); the tests require this file; the page loads it as
+ * draws them), and the lines an OpenCode read got, at its row's right in the same words. The page writes them in chat.js's fill(); the tests require this file; the page loads it as
  * window.ClaudeReadLines before chat.js.
  *
  * - After the file's name, the range the call asked for, from its input: " (lines 10-13)" for an offset and a limit,
@@ -60,8 +60,25 @@
     return isRead(item) ? rangeOf(item.input).words : '';
   }
 
-  /* The words at the right of Read call `item`'s row, '' for none and for any other call. */
+  /* An OpenCode read, its tool named read. For a read of part of a file (an offset or a limit in its input), once it is
+     done, the words at its row's right are the lines its result gave (display.lines, counted from the result's numbers
+     by src/ui/view-model.js openCodeReadLines); a whole read says nothing there. Nothing goes after its file's name:
+     what OpenCode's offset counts from is its own, while its result's numbers are the file's. */
+  const isOpenCodeRead = (item) => !!item && item.kind === 'tool' && item.name === 'read';
+  function partWords(item) {
+    if (item.state !== 'done') return '';
+    const input = inputOf(item.input);
+    if (whole(input.offset) === undefined && whole(input.limit) === undefined) return '';
+    const lines = item.display && typeof item.display === 'object' ? item.display.lines : null;
+    const from = lines ? lines.from : NaN;
+    const count = lines ? lines.count : 0;
+    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(count) || count < 1) return '';
+    return count === 1 ? `line ${from}` : `lines ${from}-${from + count - 1}`;
+  }
+
+  /* The words at the right of Read call `item`'s row, or of an OpenCode read's, '' for none and for any other call. */
   function endWords(item) {
+    if (isOpenCodeRead(item)) return partWords(item);
     if (!isRead(item) || item.state !== 'done') return '';
     const range = rangeOf(item.input);
     if (range.words && range.end !== undefined) return '';

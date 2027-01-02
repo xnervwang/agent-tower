@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -65,14 +65,15 @@ const { pick } = require('../channels');
 
 const KEY = 'hasTrustDialogAccepted';
 const TRIES = 3;
-/* Claude Code's panel's own words (2.1.346). */
+/* Claude Code's panel's own words (2.1.346), except where its Review trust is: above the message box of an Agent
+   Tower chat page (media/chat.js), not in the panel. */
 const DIALOG = Object.freeze({
   title: 'Trust this folder in Claude Code?',
   trust: 'Trust folder',
   dontTrust: 'Don\u2019t trust',
   inRepository: (root) => `This folder is part of the repository at ${root}. Trusting it trusts the whole repository.`,
   reads: 'Claude Code reads the folder\u2019s .claude/settings.json and .mcp.json before each session, and any .mcp.json in the folders above it. They can run programs on your computer: hooks, environment variables, helper commands, and MCP servers. Trust the folder only if you created it or know who did.',
-  declined: 'If you don\u2019t trust it, Claude Code doesn\u2019t start a session in this folder. To be asked again, choose Review trust in the Claude Code panel or reload the window.',
+  declined: 'If you don\u2019t trust it, Claude Code doesn\u2019t start a session in this folder. To be asked again, choose Review trust above the message box or reload the window.',
   home: 'Claude Code doesn\u2019t keep this answer for your home folder, so it asks again in each new window.',
 });
 /* The setting sources a program reads in a trusted folder and in another; the variable that has it ignore the trust

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -186,8 +186,8 @@ async function whileRuns(t, theme) {
         `${tag}: the subagent's time and tokens end before the chevron, which is just inside the row's right edge`, { card: s.sub.card, nums: s.sub.nums, go: s.sub.go });
       const fb = s.filter;
       /* Its height 1.2 to 2.2 times the chat's size. */
-      check(!!fb && fb.label === 'Agents · 1' && fb.runs && fb.h >= s.chat * 1.2 && fb.h <= s.chat * 2.2 && (hc || fb.fill !== 'rgba(0, 0, 0, 0)') && fb.margin === '0px',
-        `${tag}: while the subagent runs the filter's button "Agents · 1" has its fill, holds its words, and no margin of its own`, { ...fb, chat: s.chat });
+      check(!!fb && fb.label === 'Show: All' && fb.runs && fb.h >= s.chat * 1.2 && fb.h <= s.chat * 2.2 && (hc || fb.fill !== 'rgba(0, 0, 0, 0)') && fb.margin === '0px',
+        `${tag}: while the subagent runs the filter's button "Show: All" has its fill, holds its words, and no margin of its own`, { ...fb, chat: s.chat });
       if (tag === 'dark') {
         await shot('claude-map-layout-05-running', { features: ['claude-map-layout', 'claude-filter-running'], part: common.EDITOR,
           expect: `A Claude Code chat tab in a dark theme with the Agent map near the top: the title "Agent map" and a grey close cross; "1 agent"; this conversation's row with a small green ring (not a solid grey dot) and a grey chevron; under it, joined by a bent line, the row "${RUN.description}" with a small green mark of three dots in a row, the middle one larger, before it, "${RUN.step.description}" under it, its time and tokens at the right just before a grey chevron. The dialog is a little lighter than the page and has a soft shadow.` });

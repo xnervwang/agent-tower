@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -74,14 +74,15 @@ test('the output shown leaves out the log lines, keeps those of ERROR and WARN a
   assert.equal(out('    Error: one\n      at two'), 'Error: one\n  at two', 'the indent its lines share is taken off');
 });
 
-test('the page\'s state of such a turn is the box, with no row in the log', () => {
+test('the page\'s state of such a turn is the box, and in the log no error row, only the grey line that ends the turn', () => {
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' }, 1);
   s = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: 1 }, 1);
   s = vm.reduce(s, { type: 'userMessage', text: 'Say hi.', at: 1 }, 1);
   s = vm.reduce(s, { type: 'turnEnd', turnId: 't1', reason: 'error', error: exited('Error: boom'), at: 2 }, 2);
   assert.equal(s.exited.failed, true);
   assert.equal(s.exited.output, 'Error: boom');
-  assert.equal(s.items.filter((it) => it.kind === 'notice').length, 0);
+  assert.deepEqual(s.items.filter((it) => it.kind === 'notice').map((it) => [it.level, it.cut === true, it.text]),
+    [['info', true, 'The Claude Code process exited with code 1 before it replied.']], 'the box\'s words for it, as nothing was replied');
   assert.equal(vm.reduce(s, { type: 'turnStart', turnId: 't2', at: 3 }, 3).exited, null, 'the next turn takes it away');
 });
 

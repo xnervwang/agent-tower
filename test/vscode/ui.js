@@ -43,6 +43,7 @@ const steps = require('./lib/steps');
 const shards = require('./lib/shards');
 const pixels = require('./lib/pixels');
 const deadline = require('./chat/lib/run-deadline');
+const stepReset = require('./chat/lib/step-reset');
 
 const { sleep, until } = win;
 const SOURCE = path.join(__dirname, 'source');
@@ -181,12 +182,19 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
   /* Set for a run whose steps show the stand-ins' conversations only: each step starts with the chat pages' own sources
      given up, as a window reloaded by an earlier step has registered them again. */
   let quietChat = false;
+  /* What a step changes in the user's settings and leaves open over the window is put back as it ends
+     (chat/lib/step-reset.js), unless a step of this run needs it; with no window open, the settings file alone. */
+  const keepLeft = new Set();
+  for (const [x, ns] of Object.entries(steps.table().needs)) if (!picked || picked.has(x)) for (const y of ns) keepLeft.add(y);
+  const reset = stepReset.createStepReset({ page: () => (w ? page : null), call: () => (w ? call : null), until,
+    files: stepReset.settingsFiles({ user: profile.user, folder: profile.folder }), keep: keepLeft, say: (line) => console.log(`  note  ${line}`) });
   const step = async (name, fn) => {
     if (picked && !picked.has(name)) return;
     console.log(`\n── ${name}`);
     current = name;
     used.clock.start(name);
     if (quietChat) await chatSources('dispose').catch(() => {});
+    await reset.begin(name);
     const failedBefore = failedChecks;
     try { await fn(); done.add(name); } catch (e) {
       check(false, `${name}: ran to its end`, String((e && e.stack) || e).split('\n').slice(0, 4).join(' | '));
@@ -195,6 +203,7 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
       await page.screenshot({ path: path.join(shotsDir, `failed-${name}.png`) }).catch(() => {});
       await keepState(name);
     }
+    await reset.end().catch((e) => console.log(`  note  what ${name} left was not put back: ${(e && e.message) || e}`));
     used.clock.stop();
     saveTimes({ out, note, look: looking }, used);
   };
@@ -869,8 +878,8 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     marks: [...r.querySelectorAll('.sl-marks, .sl-procs')].map((x) => x.textContent).join(' ') })));
   /* For each row of an open section: whether each badge is whole on the row's line, left out (wrapped below the line,
      out of view) or cut; whether the count of processes is whole; whether the first mark left out is one that would
-     not fit beside the title at its narrowest; and the room left unused at the end of the line, after the title and
-     the marks on it. */
+     not fit beside the room the title keeps, about six of its letters or its whole width when shorter; and the room
+     left unused at the end of the line, after the title and the marks on it. */
   const slMarkStates = () => sl.evaluate(() => [...document.querySelectorAll('.sl-section.sl-open:not([data-key="closed"]) .sl-row')].filter((r) => r.offsetParent).map((r) => {
     const line = r.querySelector('.sl-name').getBoundingClientRect(), t = r.querySelector('.sl-title'), tb = t.getBoundingClientRect();
     const state = (m) => {
@@ -882,7 +891,9 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
     const outer = (m) => m.getBoundingClientRect().width + parseFloat(getComputedStyle(m).marginLeft);
     const marks = [...r.querySelectorAll('.sl-marks > *')].map((m) => ({ m, s: state(m) }));
     const on = marks.filter((x) => x.s !== 'out'), out = marks.find((x) => x.s === 'out');
-    const min = parseFloat(getComputedStyle(t).minWidth), text = t.querySelector('.sl-title-main') || t;
+    const text = t.querySelector('.sl-title-main') || t, end = t.querySelector('.sl-title-end');
+    const words = text === t ? t.scrollWidth : text.scrollWidth + (end ? end.getBoundingClientRect().width : 0);
+    const min = Math.max(parseFloat(getComputedStyle(t).minWidth) || 0, Math.min(6 * parseFloat(getComputedStyle(t).fontSize), words));
     const p = r.querySelector('.sl-procs:not(.sl-hidden)');
     return { title: t.textContent, badges: [...r.querySelectorAll('.sl-badge')].map((b) => [b.textContent, state(b)]),
       procs: p ? { text: p.textContent, whole: p.getBoundingClientRect().width > 0 && p.scrollWidth <= p.clientWidth + 1 } : null,

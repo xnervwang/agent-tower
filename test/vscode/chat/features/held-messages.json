@@ -1,13 +1,18 @@
 {
   "id": "held-messages",
-  "what": "A message of your own sent during a turn, held at the end of the conversation with Queued: Remove from queue, Edit and Send now on hover, Edit putting its words back in the box, Send now stopping the turn so that it goes at once and turns into the message, Esc dropping it with its words back in the empty box and a line saying it was not sent",
+  "what": "A message of your own sent during a turn, held at the end of the conversation with Queued: Remove from queue, Edit, Send now, which sends that message alone where the agent can, and on the last of two or more Send all now, which sends them all in the order queued; Edit putting its words back in the box, Send now stopping the turn so that it goes at once and turns into the message, Esc dropping it with its words back in the empty box and a line saying it was not sent; in Codex's queue Steer on each line, Move up and Move down under its …, a line dragged by its mark, and Send all now on the last",
   "steps": [
+    "queued-send-order",
     "supervisor-message"
   ],
   "looks": [
     "sm2b-own-queued-hover",
     "sm2c-own-sent-now",
-    "sm2d-own-unsent-back"
+    "sm2d-own-unsent-back",
+    "qo-opencode-queue",
+    "qx-codex-queue",
+    "qc-claude-queue",
+    "qa-antigravity-no-queue"
   ],
   "settings": [],
   "commands": [],

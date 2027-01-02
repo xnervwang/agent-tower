@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -365,8 +365,8 @@ function lockPage(agent) {
   const $ = (id) => (id === 'middle' ? middle : null);
   const sent = [];
   const api = { postMessage: (m) => sent.push(m) };
-  const fns = new Function('document', 'window', 'el', 'icon', 'api', '$', 'form', 'AGENT', 'placeholder',
-    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${src}\nreturn { applyReadOnly, releaseReadOnly };`)(doc, {}, mk, (n) => mk('i', `codicon codicon-${n}`), api, $, form, agent, () => {});
+  const fns = new Function('document', 'window', 'el', 'icon', 'api', '$', 'form', 'AGENT', 'placeholder', 'P',
+    `const LOOK = AGENT === 'Codex' ? 'codex' : 'panel';\n${src}\nreturn { applyReadOnly, releaseReadOnly };`)(doc, {}, mk, (n) => mk('i', `codicon codicon-${n}`), api, $, form, agent, () => {}, P);
   return { ...fns, body, middle, dock, form, where, sent };
 }
 const HELD = 'This is open in another app\nClose it there to continue here.';

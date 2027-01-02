@@ -685,7 +685,7 @@ function start(context, log, gate, channel, core) {
   const reopensAfterDownload = (f) => (f.code === 'notFound' || f.code === 'tooOld') && (!f.engine || f.engine === 'opencode');
   /* Whether the path setting names the OpenCode to use, which a download does not take the place of. */
   const openCodeConfigured = () => !!String(vscode.workspace.getConfiguration(brand.prefix).get('opencode.path') || '').trim();
-  const models = createModels({ vscode, listModels: () => backend.listModels(), memo: context.globalState, kept: startKept, log });
+  const models = createModels({ vscode, listModels: () => backend.listModels(), startModels: () => backend.startModels({ cwd: folder() }), memo: context.globalState, kept: startKept, log });
   const locks = createLocks({ dir: path.join(paths.root(), 'locks'), window: windowToken(context.workspaceState, WINDOW_KEY), log });
   subs.push(locks);
   /* The chat pages' part of the record of the answers sent from Agent Tower's Answer view (src/answer-log.js): a page
@@ -1406,7 +1406,7 @@ function start(context, log, gate, channel, core) {
         if (!how) return false;
         if (how.id === 'copy') {
           await vscode.env.clipboard.writeText(md);
-          chat.post({ type: 'note', text: 'Copied this conversation to the clipboard.' });
+          chat.post({ type: 'note', text: 'Copied this conversation to the clipboard.', level: 'success' });
           return true;
         }
         const name = `${title.replace(/[\\/:*?"<>|\n\r]+/g, ' ').trim().slice(0, 80) || 'conversation'}.md`;
@@ -1417,7 +1417,7 @@ function start(context, log, gate, channel, core) {
       try {
         await vscode.workspace.fs.writeFile(vscode.Uri.file(target), Buffer.from(md, 'utf8'));
       } catch (e) { fail('The conversation could not be saved', e); return false; }
-      chat.post({ type: 'note', text: `Saved this conversation to ${target}.` });
+      chat.post({ type: 'note', text: `Saved this conversation to ${target}.`, level: 'success' });
       return true;
     };
     /* /instructions: the folder the conversation works in, else the window's first. */
@@ -1426,7 +1426,7 @@ function start(context, log, gate, channel, core) {
        page's do, with the text written from every turn (src/host/session-export.js). */
     const ocExport = conv.engine === 'opencode' ? require('./src/host/session-export').createSessionExport({ vscode,
       post: (m) => chat.post(m), folder: instructionsFolder, title: () => String(chat.state.title || '').trim(), wholeItems: () => chat.wholeItems(),
-      note: (text) => chat.post({ type: 'note', text }), log }) : null;
+      note: (text, level) => chat.post({ type: 'note', text, ...(level ? { level } : {}) }), log }) : null;
     const openInstructions = (file) => openInstructionsFile(vscode, file).catch((e) => fail('The instructions file could not be opened', e));
     /* Its model pill names the model /persistent puts it on at once (onModel), as after a pick in its model menu. */
     const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
@@ -1462,7 +1462,7 @@ function start(context, log, gate, channel, core) {
     /* An OpenCode page's /permissions, /mcp, /skills and /instructions, read from what OpenCode keeps on disk when one
        runs (src/host/opencode-store.js); the first three on OpenCode 2, which reads them in a private server. */
     const ocStore = conv.engine === 'opencode' ? require('./src/host/opencode-store').createOpenCodeStore({ vscode, backend, cwd: () => instructionsFolder(),
-      twoHere: () => backend.canRename(entry.id) === true, log, fail, note: (text) => chat.post({ type: 'note', text }) }) : null;
+      twoHere: () => backend.canRename(entry.id) === true, log, fail, note: (text, level) => chat.post({ type: 'note', text, ...(level ? { level } : {}) }) }) : null;
     /* An OpenCode page's Review changes, read only when the user opens them (src/host/opencode-changes.js). */
     const ocChanges = conv.engine === 'opencode' ? require('./src/host/opencode-changes').createOpenCodeChanges({ vscode, conversation: conv, id: entry.id,
       post: (m) => chat.post(m), title: () => chat.state.title, hasTurns: () => chat.hasRows(), log }) : null;
@@ -1730,7 +1730,8 @@ function start(context, log, gate, channel, core) {
     /* A tab VS Code brings back gets its page after the tab came forward: the context keys of the tab in front now know
        its page. */
     noteRename();
-    /* Why the settings' model or effort was passed over as it started (newConversationId), on its first page. */
+    /* Why the settings' model or effort, or the model used last, was passed over as it started (newConversationId), on
+       its first page. */
     const startSaid = startNotes.get(entry.id);
     if (startSaid) { startNotes.delete(entry.id); for (const t of startSaid) chat.noteLine(t); }
     /* A Codex page says so while a message to its conversation, the window's or one sent from its own box, waits for the
@@ -1753,6 +1754,10 @@ function start(context, log, gate, channel, core) {
     /* Every chat page shows the scheduled tasks that send their prompt to its conversation: whether its agent map has
        their section, and a card over the message box for each a model made or changed (src/host/scheduled-page.js). */
     panel.onDidDispose(scheduledPage.page(core && core.scheduledTasks, { key: taskKey, post: (m) => chat.post(m), webview: panel.webview }));
+    /* Every chat page says at its top while its conversation is open in more than one process at once, as its row in
+       the session list counts them (src/host/processes-line.js). */
+    panel.onDidDispose(require('./src/host/processes-line').page(core, { sourceId: engineRegistry.sourceIdOf(conv.engine), sessionId: entry.id,
+      post: (m) => chat.post(m), webview: panel.webview }));
     /* The menus' Undo and Redo are carried out on the page the focus is in (src/host/menu-undo.js). */
     panel.onDidDispose(menuUndo.page({ post: (m) => chat.post(m), panel }));
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
@@ -3107,8 +3112,8 @@ function start(context, log, gate, channel, core) {
     usedEngine(engine);
     if (!s || !s.id) { fail('A new conversation could not be started', 'OpenCode returned no session'); return ''; }
     noteVersion();
-    /* Why the model or effort set for new conversations was passed over (src/engines/start-choice.js notes): said on
-       its page once it opens, as a grey line. */
+    /* Why the model or effort set for new conversations, or the model used last, was passed over
+       (src/engines/start-choice.js notes): said on its page once it opens, as a grey line. */
     if (Array.isArray(s.startNotes) && s.startNotes.length) startNotes.set(s.id, s.startNotes.slice());
     if (!standby && !waiting) titleRecords.noteCreated(s.id);
     made.set(s.id, s);

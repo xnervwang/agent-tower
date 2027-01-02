@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -212,11 +212,11 @@ async function run(t) {
           expect: `A Claude Code conversation in Dark Modern with a turn running: the reply "${HOLD.HOLDING}", under it the working line with its three dots and a verb, and at that line's right end, in small grey words, "Esc to stop" with Esc drawn as a key. The message box holds "${QUEUED}" and has one button in the send button's place, the up arrow; there is no square stop button beside it.` });
         await f.press('#input', 'Enter');
         const queued = await until(async () => { const x = await f.evaluate(readRunning); return x.queued.length === 1 && x.queued[0].length > 0 && !x.input ? x : null; }, 10000, 200);
-        check(!!queued && JSON.stringify(queued.queued[0]) === JSON.stringify(['Remove from queue', 'Send now']) && queued.stop && !queued.send && queued.hint === null && queued.said === null,
-          'the message sent while the turn runs waits in the queue with two buttons, Remove from queue and Send now, as in the panel, not Edit; with the box empty again the stop button is back and "Esc to stop" is gone', queued || await f.evaluate(readRunning));
+        check(!!queued && JSON.stringify(queued.queued[0]) === JSON.stringify(['Remove from queue', 'Edit', 'Send now']) && queued.stop && !queued.send && queued.hint === null && queued.said === null,
+          'the message typed and sent while the turn runs waits in the queue with three buttons, Remove from queue, Edit and Send now, as in the panel; with the box empty again the stop button is back and "Esc to stop" is gone', queued || await f.evaluate(readRunning));
         await f.hover('#queued .queued-msg').catch(() => {});
         await shot('claude-composer-row-04-queued', { features: ['claude-composer-row'],
-          expect: `The same conversation, its turn still running, with the pointer over the queued message "${QUEUED}" at the end of the conversation: at the queued row's right there are exactly two small buttons, a bin (Remove from queue) and an up arrow (Send now); no pencil (Edit). The message box is empty and the square stop button is back in the send button's place; the working line has no "Esc to stop".` });
+          expect: `The same conversation, its turn still running, with the pointer over the queued message "${QUEUED}" at the end of the conversation: at the queued row's right there are exactly three small buttons, a bin (Remove from queue), a pencil (Edit) and an up arrow (Send now). The message box is empty and the square stop button is back in the send button's place; the working line has no "Esc to stop".` });
       }
       fs.writeFileSync(release, '');
       const done = await until(async () => {

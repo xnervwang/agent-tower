@@ -29,7 +29,7 @@ For an existing Antigravity conversation, the chat page shows the earlier messag
 
 ## Models, effort and mode
 
-The models you can choose on the chat page depend on the Google account or API key you use to sign in to `agy`. For each model, `agy` offers effort levels that control how much the model reasons before it answers (over ACP, `agy` calls them thinking levels). Under the message box, the model button shows the model name and current effort side by side. Click it to open the model list and choose a different level.
+The models you can choose on the chat page depend on the Google account or API key you use to sign in to `agy`. For each model, `agy` offers effort levels that control how much the model reasons before it answers (over ACP, `agy` calls them thinking levels). Under the message box, the model button shows the model name and current effort side by side. Click it to open the model list and choose a different level. The `/effort` command opens the same list with keyboard focus on the effort levels.
 
 The mode picker next to the send button lists the modes `agy` offers: Default, Accept edits, Auto and Plan. When you open the mode picker, each mode's description appears under its name. Press Shift+Tab in the message box to switch to the next mode. What you choose in either picker during a turn applies from your next message.
 

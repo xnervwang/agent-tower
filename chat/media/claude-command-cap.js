@@ -9,8 +9,9 @@
  * tests require this file; the page loads it as window.ClaudeCommandCap before chat.js.
  *
  * - The card is given the height it may take (`--view` on it, viewFor, which media/claude-box-cap.js gives a card
- *   without a command too): the log's, with the strip over the log the panel lets a card rise into, at most the
- *   page's, less the blocks shown in the bar under the log (underOf), as the panel takes away its message box's stack
+ *   without a command too; chat.js paints every page's request cards with it): the log's, with the strip over the log
+ *   the panel lets a card rise into (none on a Codex page, whose card stands in the log and is cut at its top), at most
+ *   the page's, less the blocks shown in the bar under the log (underOf), as the panel takes away its message box's stack
  *   and not the room around it, and less the button to the latest message inside its edge (jumpOf), which the panel
  *   lays out among those blocks even while it is hidden, but only in a conversation with something in it: while the log
  *   holds nothing but requests waiting for their answer (asksOnly), the panel has no such button. The view is worked out
@@ -54,10 +55,13 @@
   const END_CUT = '\u2026\u2060';
 
   /* The height a card may take on a page `pageHeight` tall whose log is `logHeight` tall with `under` of it taken by what
-     is under the card (underOf, jumpOf). */
-  function viewOf(logHeight, pageHeight, under) {
-    return Math.max(0, Math.min(logHeight + OVER_TOP, pageHeight) - under);
+     is under the card (underOf, jumpOf), and `over` px over the log it may reach into. */
+  function viewOf(logHeight, pageHeight, under, over = OVER_TOP) {
+    return Math.max(0, Math.min(logHeight + over, pageHeight) - under);
   }
+  /* How far over the log a card on page `doc` may reach: none on a Codex page, whose card stands in the log under the
+     page's header and is cut at the log's top. */
+  const overOf = (doc) => (doc && doc.body && doc.body.dataset && doc.body.dataset.look === 'codex' ? 0 : OVER_TOP);
   /* How much of the page the bar `bar` under the log takes from a card, as the panel reckons the blocks of its message
      box's stack: the height of each block of the bar that is shown and in its flow, inside its edges; not the bar's own
      room around them (the fade over the log, the space under the message box), nor what floats over it. */
@@ -133,8 +137,9 @@
     return watch;
   }
   /* The view of request card `card` on page `doc`, with a command or not, as the panel works it out for a card over its
-     message box: the log's height and the strip over it, at most the page's (its body's when that is more, as the panel
-     takes its root's), less the blocks of the bar under the log, and the button to the latest message unless the log
+     message box: the log's height and the strip over it (none on a Codex page, overOf), at most the page's (its body's
+     when that is more, as the panel takes its root's), less the blocks of the bar under the log, and the button to the
+     latest message unless the log
      holds only requests (asksOnly). A Claude Code card folded to its title or in the message box's place
      (data-card-state, claude-card-states.js) has the whole of it, as the panel takes nothing off there. */
   function viewFor(doc, card) {
@@ -142,9 +147,9 @@
     const log = doc.getElementById('log');
     const page = Math.max(win.innerHeight, (doc.body && doc.body.offsetHeight) || 0);
     const state = card && typeof card.getAttribute === 'function' ? card.getAttribute('data-card-state') : null;
-    if (state === 'folded' || state === 'opened') return viewOf(log ? log.clientHeight : win.innerHeight, page, 0);
+    if (state === 'folded' || state === 'opened') return viewOf(log ? log.clientHeight : win.innerHeight, page, 0, overOf(doc));
     const jump = asksOnly(log) ? 0 : jumpOf(doc.getElementById('toBottom'), win);
-    return viewOf(log ? log.clientHeight : win.innerHeight, page, underOf(doc.getElementById('bottom'), win) + jump);
+    return viewOf(log ? log.clientHeight : win.innerHeight, page, underOf(doc.getElementById('bottom'), win) + jump, overOf(doc));
   }
   /* Whether a command `full` pixels tall is given more room on a card of view `view` whose text is `scale` times 13px. */
   function wantsRoom(full, view, scale = 1) {

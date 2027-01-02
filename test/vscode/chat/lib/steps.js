@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -91,7 +91,8 @@ function outOfStep() {
 /*
  * What runs run.js's steps that have files with a run(): before(name) runs those that come before the step `name` and
  * have not run yet, rest() all those left. Each runs on the backends of its runs (`real` says which this run has), only
- * where `picked` has it when it is onlyPicked, and when step(name) of run.js starts it; its run() is given `context`.
+ * where `picked` has it when it is onlyPicked, and when step(name) of run.js, awaited, resolves to true, once it has put
+ * back what the step before left (lib/step-reset.js); its run() is given `context`.
  */
 function runner({ step, real, picked, context, steps = STEPS }) {
   const files = Object.values(steps).filter((s) => !s.inline);
@@ -101,7 +102,7 @@ function runner({ step, real, picked, context, steps = STEPS }) {
       const s = files[next++];
       if (!s.runs.includes(real ? 'real' : 'fake')) continue;
       if (s.onlyPicked && !(picked && picked.has(s.name))) continue;
-      if (step(s.name)) await s.run(context);
+      if (await step(s.name)) await s.run(context);
     }
   };
   return {

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -518,6 +518,34 @@ test('the mark, its rule and the fold button on a Codex page: the box and its ro
   assert.match(OWN_CSS, /body\[data-look="codex"\] #bottom\[data-cx-approval\] #composer \{\n\s*display: none;\n\}/, 'the box and its row of buttons, out of the page but not of the document');
   assert.match(OWN_CSS, /body\[data-look="codex"\] #bottom\[data-cx-approval\] \.cx-where \{\n\s*margin-bottom: 0;[\s\S]*?border-radius: 16px;\n\}/, 'Work locally on its own');
   assert.doesNotMatch(SHARED_CSS, /data-cx-approval/, 'nothing in the pages\' shared sheet');
+});
+
+test('Work locally gives way to the card of a waiting approval only where the card would not show whole under the header with it, and comes back once the card would', () => {
+  /* The card shows whole with Work locally under it: Work locally stays, as Codex's own page keeps its run location
+     under a request. */
+  assert.equal(CH.whereGivesWay({ card: 200, room: 240, where: 40, away: false }), false);
+  assert.equal(CH.whereGivesWay({ card: 240, room: 240, where: 40, away: false }), false, 'just room for it');
+  /* It would be cut: Work locally gives way. */
+  assert.equal(CH.whereGivesWay({ card: 128.6, room: 113, where: 40, away: false }), true);
+  /* Gone, the room has Work locally's height in it: it stays away while the card would be cut with it back, and comes
+     back once the card would show whole with it. */
+  assert.equal(CH.whereGivesWay({ card: 128.6, room: 153, where: 40, away: true }), true, 'the same page with Work locally gone');
+  assert.equal(CH.whereGivesWay({ card: 128.6, room: 169, where: 40, away: true }), false, 'the page 16px taller');
+  /* The same page gives the same answer whether Work locally is there or gone, so the two never take turns. */
+  for (const card of [90, 128.6, 160, 200]) {
+    for (const room of [80, 113, 129, 160, 200]) {
+      assert.equal(CH.whereGivesWay({ card, room, where: 40, away: false }), CH.whereGivesWay({ card, room: room + 40, where: 40, away: true }), `a card ${card}px high in ${room}px`);
+    }
+  }
+  /* No card laid out: nothing to give way to. */
+  assert.equal(CH.whereGivesWay({ card: 0, room: 10, where: 40, away: false }), false);
+  assert.equal(CH.whereGivesWay({ card: NaN, room: 10, where: 40, away: true }), false);
+  assert.equal(CH.WHERE_GIVES, 'data-cx-where-gives');
+  /* The rule takes Work locally out of the page only while an approval covers the box too, and a goal bar over it then
+     ends the panel with corners of its own. */
+  assert.match(OWN_CSS, /body\[data-look="codex"\] #bottom\[data-cx-approval\]\[data-cx-where-gives\] \.cx-where \{\n\s*display: none;\n\}/);
+  assert.match(OWN_CSS, /body\[data-look="codex"\] #bottom\[data-cx-approval\]\[data-cx-where-gives\] \.goal-bar:not\(\[hidden\]\) \{\n\s*margin-bottom: 0;\n\s*border-bottom: 1px solid transparent;\n\s*border-radius: 16px;\n\}/);
+  assert.doesNotMatch(SHARED_CSS, /data-cx-where-gives/, 'nothing in the pages\' shared sheet');
 });
 
 test('while an approval has the message box out of the page, its row keeps its layout, and any layout it missed runs as the box comes back, before that frame is drawn', () => {
