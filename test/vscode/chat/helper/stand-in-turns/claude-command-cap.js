@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -8,6 +8,7 @@
    after another and each once the one before is answered, the commands the message's words name: `tall=<n>`, `echo`
    and a run of n letters (CAP.tall); `many`, a heredoc of CAP.lines lines (CAP.many); `mid=<m>`, `echo` and a run of m
    letters (CAP.mid). An allowed command gives no output, a denied one the refusal; then the turn ends. */
+const { DECLINED } = require('../claude-stand-in');
 const CAP = Object.freeze({
   letters: 'abcdefghij',
   lines: 42,
@@ -45,7 +46,7 @@ async function play(ctx, words) {
     const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'Bash', input, tool_use_id: toolId, display_name: 'Bash', description });
     if (answer && answer.behavior === 'allow') ctx.result(toolId, '', { stdout: '', stderr: '', interrupted: false, isImage: false });
     else {
-      ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
+      ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINED, is_error: true }] },
         parent_tool_use_id: null, ...ctx.base() });
     }
   }

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -8,6 +8,7 @@
    while the focus is in them (lib/claude-hc-box-ring.js). The model asks to call the editor's getDiagnostics tool
    (RING.tool), whatever the answer then asks the one question of RING.questions with AskUserQuestion, and ends the turn
    with RING.done followed by the answer it was given, or with RING.refused when the question card is cancelled. */
+const { DECLINED } = require('../claude-stand-in');
 const RING = Object.freeze({
   tool: 'mcp__claude-vscode__getDiagnostics',
   questions: [
@@ -24,7 +25,7 @@ async function play(ctx) {
   const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: RING.tool, input: {}, tool_use_id: callId });
   if (answer && answer.behavior === 'allow') ctx.result(callId, [{ type: 'text', text: '[]' }], [{ type: 'text', text: '[]' }]);
   else {
-    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: callId, content: 'The user refused this call.', is_error: true }] },
+    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: callId, content: DECLINED, is_error: true }] },
       parent_tool_use_id: null, ...ctx.base() });
   }
 
@@ -38,7 +39,7 @@ async function play(ctx) {
     const content = `User has answered your questions: ${Object.entries(answers).map(([k, v]) => `"${k}"="${v}"`).join(', ')}. You can now continue with the user's answers in mind.`;
     ctx.result(askId, content, { questions: RING.questions, answers });
   } else {
-    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: askId, content: 'The user refused this call.', is_error: true }] },
+    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: askId, content: DECLINED, is_error: true }] },
       parent_tool_use_id: null, ...ctx.base() });
   }
   const last = answers ? `${RING.done} ${Object.values(answers).join(', ')}` : RING.refused;

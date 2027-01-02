@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -19,6 +19,10 @@
  *                            is one
  *   four features' words     the count's button, the folds of a waiting row, Open in editor on a declined Write and a
  *                            stopped request opened again are told as the steps check them
+ *   the side fork's rename   the stand-in turn of claude-side-fork writes the custom-title record of its /rename, as
+ *                            Claude Code does, so that the conversation and its copy go by the new name
+ *   the focus given back     claude-deny-box-lit reads the card after the focus comes back only once the page holds
+ *                            the focus, so that a page VS Code left without it is not judged for where the focus is
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -206,4 +210,21 @@ test('the features of the count\'s button, the folds of a waiting row, Open in e
   assert.doesNotMatch(stopped, /and the same once/);
   const again = /const AGAIN = \[([\s\S]*?)\];/.exec(source('claude-stopped-request.js'));
   assert.ok(again && (again[1].match(/state: 'Declined'/g) || []).length === 2 && !/Interrupted/.test(again[1]), 'opened again the step wants both rows Declined');
+});
+
+test('the stand-in turn of claude-side-fork writes the custom-title record of its /rename after what the rename printed', async () => {
+  const side = require('./helper/stand-in-turns/claude-side-fork');
+  const done = [];
+  const ctx = { answer: () => {}, end: () => {}, keep: (r) => done.push(['keep', r.type, r.subtype || '']), retitle: (t) => done.push(['retitle', t]) };
+  await side.play(ctx, 'Say one word');
+  assert.deepEqual(done.slice(-2), [['keep', 'system', 'local_command'], ['retitle', side.SIDE_FORK.name]],
+    'the rename\'s custom-title record comes after what it printed, as Claude Code writes them');
+});
+
+test('claude-deny-box-lit judges where the focus lands only once the page holds the focus again', () => {
+  const src = source('claude-deny-box-lit.js');
+  const body = src.slice(src.indexOf('const comeBack = async (how) => {'), src.indexOf('const windowFocus = async'));
+  assert.ok(body.length > 0, 'comeBack is there');
+  assert.match(body, /return read\(\(r\) => r\.hasFocus,/, 'the card it hands on is read with the page holding the focus');
+  assert.doesNotMatch(body, /return read\(\(\) => true\)/, 'not whatever the card is when the wait for the focus ends');
 });

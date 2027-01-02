@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -7,6 +7,7 @@
    of the request card's box for other words lit as its fourth answer (lib/claude-deny-box-lit.js). The model asks to
    call the editor's getDiagnostics tool (LIT.tool) with no arguments, waits for the answer and ends the turn saying
    what the answer was (said): allowed, denied with the words it carried, or denied as the turn was stopped. */
+const { DECLINED } = require('../claude-stand-in');
 const LIT = Object.freeze({
   tool: 'mcp__claude-vscode__getDiagnostics',
   opening: 'I will read the problems of the editor.',
@@ -29,7 +30,7 @@ async function play(ctx) {
     permission_suggestions: [{ type: 'addRules', rules: [{ toolName: LIT.tool }], behavior: 'allow', destination: 'localSettings' }] });
   if (answer && answer.behavior === 'allow') ctx.result(toolId, [{ type: 'text', text: '[]' }], [{ type: 'text', text: '[]' }]);
   else {
-    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
+    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINED, is_error: true }] },
       parent_tool_use_id: null, ...ctx.base() });
   }
   const words = `${LIT.done} ${said(answer)}.`;

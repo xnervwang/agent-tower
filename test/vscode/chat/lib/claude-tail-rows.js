@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -195,7 +195,7 @@ async function run(t) {
               check(gaps.length === CALLS.length - 1 - wantBoxed.length && Math.max(...gaps) - Math.min(...gaps) <= 1.5,
                 `${where}: from each row's last line of words to the next row's first line the room is the same${ended ? ' under every row with no box' : ''} (${gaps.join(', ')}px; ${two} rows of two lines or more)`, r);
               if (w === 300 && !ended && kind === 'dark') {
-                await shot('ctr4-claude-calls-narrow', { features: ['claude-call-row-room'], part: EDITOR,
+                await shot('ctr4-claude-calls-narrow', { given: true, features: ['claude-call-row-room'], part: EDITOR,
                   expect: 'A Claude Code conversation about 300 pixels wide in a dark theme, a text file on the right: the reply "I will look at the readers…" and under it six rows with orange dots running at once, Read, Grep, Glob, Web fetch (its address on a second line), Web search (its words on two lines) and Tracker MCP. The rows are evenly spaced: after a row of two lines the next row is as far below its second line as single rows are from each other. Not: a wider empty band under the Web fetch or Web search row.' });
               }
               if (w) await closeFile();
@@ -231,7 +231,7 @@ async function run(t) {
               }
             }
             if (kind === 'dark' && !w) {
-              await shot('ctr5-claude-agent-caret', { features: ['claude-agent-caret'], part: EDITOR,
+              await shot('ctr5-claude-agent-caret', { given: true, features: ['claude-agent-caret'], part: EDITOR,
                 expect: `A Claude Code conversation in a dark theme with the row "Agent ${AGENT.description}" opened: one small down-pointing caret after "follow", a little apart from it, and under the row the box with "Prompt". Not: two carets, or a caret touching the last letter.` });
             }
             if (w) await closeFile();
