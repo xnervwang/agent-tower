@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * More words of the screen that the handbook quotes, each read against the code that shows them: OpenCode's Restart now
- * notice, the two headings of a scheduled prompt's box on a Claude Code page, the two buttons of a scheduled task's
+ * More words of the screen that the handbook quotes, each read against the code that shows them: OpenCode's and
+ * Antigravity's Restart now notice, the two headings of a scheduled prompt's box on a Claude Code page, the two buttons of a scheduled task's
  * confirmation for a mode that runs every tool unasked, the brief's name for a row still to do, the agents whose page
  * marks your own messages, and the items of the Conversations sidebar's title bar that sit in its `...` menu.
  * Only the quoted words and the facts are read, not how the handbook words the sentences around them.
@@ -26,8 +26,12 @@ module.exports = async ({ eq, root }) => {
   };
 
   /* The notice over an OpenCode page's message box while OpenCode waits to restart with changed settings. */
-  const { textOf } = require(path.join(root, 'chat', 'src', 'host', 'engine-restart.js'));
+  const { textOf, ACTION } = require(path.join(root, 'chat', 'src', 'host', 'engine-restart.js'));
   eq(section(doc('opencode.md'), 'The Restart now notice').includes(`\`${textOf('opencode')}\``), true, "opencode.md quotes the Restart now notice as OpenCode's pages show it");
+  /* The same notice on an Antigravity page while agy waits to restart with changed channels, and its button. */
+  const agy = section(doc('antigravity.md'), 'When Agent Tower starts and stops agy');
+  eq([agy.includes(`\`${textOf('antigravity')}\``), agy.includes(`**${ACTION}**`)], [true, true],
+    "antigravity.md quotes the Restart now notice and names its button as Antigravity's pages show them");
 
   /* A Claude Code page heads a prompt Claude Code scheduled by what fired it, and an Agent Tower task's by the task. */
   const vm = read('chat/src/ui/view-model.js');
