@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- A new OpenCode conversation now uses the first nonblank line of your first message as its temporary title, skipping lines that open code blocks. Until OpenCode supplies its title, the page header and Conversations list show that line cut to 32 characters with an ellipsis if needed. Previously, the page header and Conversations list showed the full temporary title, up to 80 characters from the first line.
 - With `agentTower.sessions.hideBackground` on (the default), the Conversations list hides background runs, sub-agents and empty conversations. When Agent Tower's checks automatically archive or delete conversations, the notification still lists visible conversations by title and now counts hidden ones by agent and kind (for example, "4 Codex background runs"). Previously, the notification included titles from hidden conversations, so when a check archived several threads Codex had started to review approval requests, their shared title appeared several times. See [**Get notified when the list archives or deletes**](docs/archive-and-delete.md#get-notified-when-the-list-archives-or-deletes).
 
 ## 2.30.6 - 2027-01-01
