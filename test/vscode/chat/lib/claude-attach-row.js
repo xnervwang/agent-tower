@@ -36,6 +36,8 @@ const CARDS = [
    edges and its gap, and each card's box, its own width (its width plus what its name is cut by), the full and shown
    widths of its name, its name's end and the widths of its icon and ×. */
 async function readRow(width) {
+  /* NEAR, in the page, where the step's own names are not known. */
+  const near = 0.5;
   const row = document.getElementById('attachments');
   if (!row) return null;
   row.style.width = width ? `${width}px` : '';
@@ -52,18 +54,18 @@ async function readRow(width) {
     return { name: n ? n.textContent : '', top: b.top, bottom: b.bottom, left: b.left, right: b.right, width: b.width,
       full: cut ? cut.scrollWidth : 0, shown: cut ? cut.clientWidth : 0, own: b.width + (cut ? Math.max(0, cut.scrollWidth - cut.clientWidth) : 0),
       ellipsis: cut ? getComputedStyle(cut).textOverflow : '',
-      end: end ? { text: end.textContent, full: end.scrollWidth, shown: end.clientWidth, whole: !!e && !!nr && e.right <= nr.right + NEAR && (!sr || e.left >= sr.right - NEAR) } : null,
+      end: end ? { text: end.textContent, full: end.scrollWidth, shown: end.clientWidth, whole: !!e && !!nr && e.right <= nr.right + near && (!sr || e.left >= sr.right - near) } : null,
       icon: i ? i.getBoundingClientRect().width : 0, iconSize: i ? parseFloat(getComputedStyle(i).fontSize) : 0, remove: x ? x.getBoundingClientRect().width : 0 };
   });
   /* The lines the cards are on, by their tops, and where each line's last card ends. */
   const lines = [];
   for (const c of cards) {
-    let l = lines.find((x) => Math.abs(x.top - c.top) <= NEAR);
+    let l = lines.find((x) => Math.abs(x.top - c.top) <= near);
     if (!l) lines.push(l = { top: c.top, bottom: c.bottom, end: c.right });
     l.end = Math.max(l.end, c.right);
   }
   return { width: r.width, left: r.left, right: r.right, inner, gap: parseFloat(s.columnGap) || 0, wrap: s.flexWrap, overflow: s.overflowX, scrollWidth: row.scrollWidth, clientWidth: row.clientWidth,
-    wide: row.hasAttribute('data-wide-chips'), lines, seen: lines.filter((l) => l.top >= inner.top - NEAR && l.bottom <= inner.bottom + NEAR).length, cards };
+    wide: row.hasAttribute('data-wide-chips'), lines, seen: lines.filter((l) => l.top >= inner.top - near && l.bottom <= inner.bottom + near).length, cards };
 }
 
 /* The cards of reading `v` whose names are cut short while their line has room left for more of them. */
