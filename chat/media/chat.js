@@ -14494,21 +14494,31 @@
     state.after(acts);
   }
   /* The line over the messages the agent holds before it writes them anywhere (head.sendWait). It says why they wait,
-     and while the old program's turn or prompt keeps them it offers Switch now, which has a new program take them at
-     once. While another process has the conversation open, once the messages have waited as long as Claude Code's
+     and while the old program's turn or prompt keeps them it offers Switch now, which stops that turn and has a new
+     program take them at once; the line says so. While another process has the conversation open, once the messages have waited as long as Claude Code's
      panel waits before its notice (`openHere`), it is that notice: a warning block with the panel's caution and its
      Open here anyway, which has the agent start its program here anyway. While the conversation goes on in a program
      an earlier host left, which nothing here reaches (`left`), it names that program, and Switch now stops it. */
   const SEND_WAIT = Object.freeze({
-    turn: (a) => `${a} takes these messages in a new process once the turn it is running ends: another process added to this conversation, which this process does not know.`,
-    answer: (a) => `${a} takes these messages in a new process once you answer what it asks above: another process added to this conversation, which this process does not know.`,
-    going: (a) => `${a} is starting a new process for these messages: another process added to this conversation.`,
+    turn: (a) => `Another program added to this conversation. These messages go to a new ${a} process once the current turn ends.`,
+    answer: (a) => `Another program added to this conversation. These messages go to a new ${a} process once you answer what it asks above.`,
+    going: (a) => `Another program added to this conversation. A new ${a} process is starting for these messages.`,
+    /* What Switch now does, said after `turn` and `answer` while the line offers it: it stops the turn as Stop does. */
+    switching: 'Switch now stops the current turn and sends them at once.',
     elsewhere: (where) => `This conversation is open in ${where}. These messages go once you close it there.`,
     left: (where) => `This conversation goes on in ${where}. No window here can reach that process, so these messages go once it is stopped.`,
     held: (where) => `This conversation is open in ${where}. Using it in two places at once can mix up its messages. These messages go once you close it there or choose Open here anyway.`,
     openHere: 'Open here anyway',
     button: 'Switch now',
     title: 'Stop this process now and send these messages in a new one',
+    staleTitle: 'Stop the current turn now and send these messages in a new process',
+    /* The words of the line for wait `w` (head.sendWait) on agent `a`'s page. */
+    words: (w, a) => (w.reason === 'left' ? SEND_WAIT.left(w.where || 'another Claude Code process')
+      : w.reason === 'elsewhere' ? SEND_WAIT.elsewhere(w.where || 'another process')
+        : w.waitsFor === 'turn' || w.waitsFor === 'answer' ? `${SEND_WAIT[w.waitsFor](a)}${w.canSwitch ? ` ${SEND_WAIT.switching}` : ''}`
+          : SEND_WAIT.going(a)),
+    /* The title of Switch now for wait `w`: it stops the program an earlier host left, or the stale program's turn. */
+    titleOf: (w) => (w.reason === 'left' ? SEND_WAIT.title : SEND_WAIT.staleTitle),
   });
   /* The agent has answered Switch now or Open here anyway without doing it (chat-panel.js sendWaitSettled): the line,
      whose button the press turned off and which is drawn again only once the wait changes, is drawn again now, its
@@ -14529,14 +14539,11 @@
     }
     const line = el('div', 'queue-paused send-wait');
     line.setAttribute('role', 'status');
-    const words = w.reason === 'left' ? SEND_WAIT.left(w.where || 'another Claude Code process')
-      : w.reason === 'elsewhere' ? SEND_WAIT.elsewhere(w.where || 'another process')
-      : w.waitsFor === 'turn' ? SEND_WAIT.turn(AGENT) : w.waitsFor === 'answer' ? SEND_WAIT.answer(AGENT) : SEND_WAIT.going(AGENT);
-    line.append(icon('watch'), el('span', 'queue-paused-text send-wait-text', words));
+    line.append(icon('watch'), el('span', 'queue-paused-text send-wait-text', SEND_WAIT.words(w, AGENT)));
     if (w.canSwitch) {
       const b = el('button', 'secondary queue-resume send-wait-switch', SEND_WAIT.button);
       b.type = 'button';
-      b.title = SEND_WAIT.title;
+      b.title = SEND_WAIT.titleOf(w);
       b.addEventListener('click', () => { b.disabled = true; api.postMessage({ type: 'switchNow' }); });
       line.append(b);
     }

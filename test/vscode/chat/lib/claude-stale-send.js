@@ -169,8 +169,10 @@ async function run(t) {
     await say('Say the single word staletwo');
     const waits = await until(async () => { const s = await state(); return s && s.queued.some((q) => q.includes('staletwo')) && /turn/i.test(s.wait) && s.switchNow ? s : null; }, 15000, 300);
     check(!!waits, 'claude-stale-send: the message is Queued under a line saying it waits for the program\'s current turn, with a Switch now button', await state());
+    check(!!waits && waits.wait.includes('Another program added to this conversation. These messages go to a new Claude Code process once the current turn ends. Switch now stops the current turn and sends them at once.'),
+      'claude-stale-send: the line says another program added to the conversation, that the messages go once the current turn ends, and that Switch now stops that turn', waits);
     await shot('cl1-stale-wait', { features: ['claude-stale-send'], part: EDITOR,
-      expect: 'A Claude Code chat tab. At the end of the log a message "Say the single word staletwo" in a dashed box with Queued; over it a line saying Claude Code takes it in a new process once the turn it runs ends, with a Switch now button.' });
+      expect: 'A Claude Code chat tab. At the end of the log a message "Say the single word staletwo" in a dashed box with Queued; over it a line "Another program added to this conversation. These messages go to a new Claude Code process once the current turn ends. Switch now stops the current turn and sends them at once.", wrapped whole words at the line\'s end and not over the button, then a Switch now button.' });
     await say('Say the single word staleremoved');
     check(!!await until(async () => { const s = await state(); return s && s.queued.some((q) => q.includes('staleremoved')) ? s : null; }, 15000, 300),
       'claude-stale-send: a second message is Queued too', await state());
