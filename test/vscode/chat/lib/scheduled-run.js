@@ -222,6 +222,11 @@ async function run(t) {
     check(!!rb && rb.title === 'Resume the task the last Pause All paused. Tasks paused on their own rows, or by the scheduler, stay paused.',
       `${NAME}: Resume All is there to be used, its hover text saying which task it resumes and which stay paused`, all && all.top);
     await k.exec('notifications.clearAll');
+    await k.toastsAway();
+    await k.away();
+    await shot('scheduled-run-05-paused-all', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
+      expect: `The bottom panel on its Scheduled tasks tab, the view across it: the top row with New Task (filled), Pause All greyed out, Resume All drawn as an ordinary button (not greyed out) `
+        + `and Run While Closed at the right end of the row; then the task "${EDITED}" under "ws", its state Paused. Nothing is cut off or overlaps.` });
 
     // R5b. Resume All.
     await f.locator('#body > .top button[data-act="resumeAll"]').first().click({ timeout: 5000 }).catch(() => f.evaluate(() => { const x = document.querySelector('#body > .top button[data-act="resumeAll"]'); if (x) x.click(); }).catch(() => {}));
