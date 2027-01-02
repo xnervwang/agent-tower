@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -111,6 +111,16 @@ test('the view is the log and the 35px over it, at most the page, less the bar\'
   assert.equal(C.viewFor(p.doc), 799 - 76 - 26, 'not the page less the bar\'s height, 683');
   /* A block the bar shows over the message box comes off too, as one over the panel's message box does. */
   assert.equal(C.viewFor(page({ status: 20 }).doc), 677);
+});
+
+test('on a Codex page, whose card stands in the log under the page\'s header, the view is the log alone, less the bar\'s blocks', () => {
+  const codex = (o) => { const p = page(o); p.doc.body.dataset = { look: 'codex' }; return p; };
+  assert.equal(C.viewFor(codex().doc), 764 - 76 - 26, 'not the 35px over the log, which the log cuts such a card at');
+  /* The short tab of the window step: a log of 269px on a page 300px high, the bar's blocks 147.7px high. */
+  assert.equal(C.viewFor(codex({ innerHeight: 300, log: 269, dock: 121.7 }).doc), 269 - 121.7 - 26);
+  assert.equal(C.viewFor(page({ innerHeight: 300, log: 269, dock: 121.7 }).doc), 300 - 121.7 - 26, 'a Claude Code or OpenCode page keeps the strip');
+  assert.equal(C.viewOf(764, 799, 102, 0), 662);
+  assert.equal(C.viewOf(764, 799, 102), 697, 'the strip by default');
 });
 
 test('the page\'s height is its body\'s when that is more, as the panel takes its root\'s', () => {
