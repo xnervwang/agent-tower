@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -57,7 +57,7 @@ test('on the narrow box\'s lines the pill goes up last, after the selection\'s p
   const menu = orderOf(CHAT_CSS, 'body[data-agent] #tools[data-lowered~="menu"] #subBtn');
   const ctx = orderOf(CHAT_CSS, 'body[data-agent] #tools[data-lowered] .ctx-pill');
   assert.ok(menu >= ctx, `chat.css: the pill (${menu}) no earlier than the selection's pill (${ctx}), which comes before it in the page`);
-  assert.doesNotMatch(CHAT_CSS, /:is\(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound, #subBtn\)/, 'not with the buttons that go up before it');
+  assert.doesNotMatch(CHAT_CSS, /:is\(#slashBtn, #infoBtn, #focusBtn, #sound, #subBtn\)/, 'not with the buttons that go up before it');
   const UP = 'body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"])';
   const up = orderOf(MAP_CSS, `${UP} > #subBtn`);
   assert.ok(up >= orderOf(MAP_CSS, `${UP} .ctx-pill`), 'with the agent map\'s pill up there too');

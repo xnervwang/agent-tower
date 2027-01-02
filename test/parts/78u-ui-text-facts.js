@@ -30,15 +30,13 @@ module.exports = async ({ eq, root }) => {
   const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const pkg = JSON.parse(read('package.json'));
 
-  /* The history button of chat.js stays hidden under the message box of every page: a page of the panel look has a
-     header (chat-panel.js), under which the button is hidden, and a Codex page Codex's chrome, which hides it too; in
-     neither has it given way to a narrow row, so the … menu does not list it (composer-fit.js). */
-  const hides = (css, selector) => new RegExp(`${escape(selector)}\\s*\\{[^}]*display:\\s*none;[^}]*--given-way:\\s*0;`).test(css);
-  eq([hides(read('chat/media/chat-box.css'), '#pageHead ~ #bottom #tools #historyBtn'),
-    hides(read('chat/media/codex-chrome.css'), 'body.cx-chrome #tools #historyBtn'),
-    /const pageHead = panelLook \? \(/.test(read('chat/src/ui/chat-panel.js')),
-    /document\.body\.classList\.add\('cx-chrome'\)/.test(read('chat/media/codex-chrome.js'))], [true, true, true, true],
-  'no page shows the history button under the message box, nor lists it in the … menu');
+  /* The row under the message box has no history button on any page, as the Claude Code panel's and Codex's have none:
+     every page of the panel look has a header (chat-panel.js), and a Codex page lists the folder's conversations from
+     its own header. No page script or style sheet makes or styles one, and the … menu names none (composer-fit.js). */
+  const media = fs.readdirSync(path.join(root, 'chat', 'media')).filter((f) => /\.(js|css)$/.test(f));
+  eq([media.filter((f) => /#?historyBtn\b/.test(read(path.join('chat', 'media', f)))),
+    /const pageHead = panelLook \? \(/.test(read('chat/src/ui/chat-panel.js'))], [[], true],
+  'no page makes a history button under the message box, nor lists one in the … menu');
   const walk = pkg.contributes.walkthroughs[0];
   const texts = [...walk.steps.flatMap((s) => [[`walkthrough ${s.id}`, s.description],
     ...(s.media && s.media.markdown ? [[s.media.markdown, read(s.media.markdown)]] : [])]),
@@ -89,6 +87,11 @@ module.exports = async ({ eq, root }) => {
   eq([labels.every(Boolean), linkRows.length, linkRows.length ? labels.filter((w) => !linkRows[0].includes(`**${w}**`)) : labels,
     codexDoc.filter((l) => /^\| `Action required` \|/.test(l)).length], [true, 1, [], 0],
   "the Codex chapter's row for an MCP server's request to open a link names its title and its buttons as the page does");
+  /* Nor does the code call that request an Action required card, which no page draws. */
+  const walkCode = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory()
+    ? walkCode(path.join(dir, e.name)) : /\.(js|css)$/.test(e.name) ? [path.join(dir, e.name)] : []));
+  eq(['src', 'chat/src', 'chat/media'].flatMap(walkCode).filter((f) => /Action required card/.test(read(f))), [],
+    'no code calls an MCP server\'s request to open a link an Action required card');
 
   /* The page's commands that every page of an agent speaking ACP has (media/chat.js: /effort, /bookmarks, /mention
      and /help), and /focus, which every page of the panel look has: a row of the handbook's table of them that names
@@ -113,4 +116,34 @@ module.exports = async ({ eq, root }) => {
   };
   eq([...acpOwn.filter((n) => n !== 'rewind').flatMap((n) => half(n, acpAgents)), ...half('focus', panelAgents)], [],
     'a row of the page\'s commands that names one agent which has the command names every other agent which has it');
+
+  /* The slash menu of every page of the panel look takes its row with Ctrl or Cmd and Enter too (media/chat.js
+     modsPick), and lights its first row as the Claude Code panel does on every page but a Codex one, whose menu always
+     lights it (media/composer.js slashLit): the section's sentences on these name every such agent. */
+  const composer = read('chat/media/composer.js');
+  const litOthers = /function slashLit\([^)]*\) \{[^}]*if \(agentName === CODEX\) return true;/.test(composer);
+  eq([/modsPick: LOOK === 'panel'/.test(chat), litOthers], [true, true],
+    'Ctrl+Enter takes the slash menu\'s row on every page of the panel look, and a page other than Codex\'s lights its first row only for a good match');
+  const slashIntro = sentences(section(read('docs/chat.md'), 'Slash commands').split('\n| ')[0]);
+  const litAgents = registry.PAGE_ENGINES.filter((id) => id !== 'codex').map((id) => registry.labelOf(id));
+  const short = (pick, agents) => slashIntro.filter(pick).flatMap((s) => {
+    const named = agents.filter((a) => s.includes(a));
+    return named.length && named.length < agents.length ? [`${s.slice(0, 60)}: ${agents.filter((a) => !named.includes(a)).join(', ')}`] : [];
+  });
+  eq([...short((s) => /Ctrl\+Enter/.test(s), panelAgents), ...short((s) => /highlighted by default/.test(s), litAgents)], [],
+    'the Slash commands section names every agent whose menu takes Ctrl+Enter or lights its first row that way');
+
+  /* A Claude Code conversation's MCP server asking to open a link is a card of the Claude Code panel's
+     (src/engines/claude/program-dialogs.js mcpFormOf), and a link it may not open gets a line in its place
+     (src/engines/claude/extras.js MCP_UNSAFE): the Claude Code chapter has one row for the card, with its buttons and
+     that line as the page words them. */
+  const dialogs = read('src/engines/claude/program-dialogs.js');
+  const claudeAsks = /title: `MCP server “\$\{serverName\}” asks you to open a link`/.test(dialogs);
+  const claudeLabels = [...((dialogs.match(/choices: \[\{ id: 'open'[^\]]*\]/) || [''])[0]).matchAll(/label: '([^']+)'/g)].map((m) => m[1]);
+  const unsafe = (read('src/engines/claude/extras.js').match(/const MCP_UNSAFE = \(s\) => `The MCP server “\$\{s\}” ([^`]+)`;/) || [])[1];
+  const claudeRows = read('docs/claude.md').split('\n').filter((l) => l.startsWith('| ') && l.includes('asks you to open a link'));
+  eq([claudeAsks, claudeLabels.length, !!unsafe, claudeRows.length,
+    claudeRows.length ? claudeLabels.filter((w) => !claudeRows[0].includes(`**${w}**`)) : claudeLabels,
+    claudeRows.length > 0 && !!unsafe && claudeRows[0].includes(unsafe)], [true, 3, true, 1, [], true],
+  "the Claude Code chapter's row for an MCP server's request to open a link names its buttons and the line for a link it may not open");
 };

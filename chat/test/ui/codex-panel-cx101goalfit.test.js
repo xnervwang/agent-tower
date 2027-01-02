@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -94,6 +94,6 @@ test('codex-chrome.css: the pill gone up sits at the right end of the model\'s l
      the ring 3. */
   const lowered = Number(decl(ruleOf(narrow, `body.cx-chrome #tools[data-map-up][data-lowered] > ${PILL}`), 'order'));
   const ide = Number(decl(ruleOf(CHROME, 'body.cx-chrome #tools[data-lowered] #ideCtx'), 'order'));
-  const ring = Number(decl(ruleOf(CSS, '  body[data-agent] #tools[data-lowered~="readings"] :is(#ring, .cl-cache),\n  body[data-agent] #tools[data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound)'), 'order'));
+  const ring = Number(decl(ruleOf(CSS, '  body[data-agent] #tools[data-lowered~="readings"] :is(#ring, .cl-cache),\n  body[data-agent] #tools[data-lowered~="menu"] :is(#slashBtn, #infoBtn, #focusBtn, #sound)'), 'order'));
   assert.ok(lowered > ring && ring > ide && ide > 1, `lowered, the pill (${lowered}) after the ring (${ring}) and IDE context (${ide})`);
 });

@@ -216,9 +216,9 @@ You can also press Alt+Enter (Option+Enter on macOS) for a new line in the page'
 
 #### Slash commands
 
-Type `/` to list commands. Enter takes the row you moved to with the arrow keys, or else the first row if it is highlighted; Tab puts that command in the message box. In Claude Code and OpenCode, you can press Ctrl+Enter (Cmd+Enter on macOS) to select the same command as Enter.
+Type `/` to list commands. Enter takes the row you moved to with the arrow keys, or else the first row if it is highlighted; Tab puts that command in the message box. In Claude Code, OpenCode and Antigravity, you can press Ctrl+Enter (Cmd+Enter on macOS) to select the same command as Enter.
 
-In Claude Code and OpenCode, the first row is highlighted by default only while the text you type matches the start of its name or of any word in it. With no row highlighted, Enter sends what you typed; with only `/` in the box, it does nothing.
+In Claude Code, OpenCode and Antigravity, the first row is highlighted by default only while the text you type matches the start of its name or of any word in it. With no row highlighted, Enter sends what you typed; with only `/` in the box, it does nothing.
 
 ![The menu that opens when you type / in the message box](../images/shots/chat-slash-menu.png)
 
