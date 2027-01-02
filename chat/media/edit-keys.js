@@ -41,8 +41,6 @@
      with the item picked. */
   const MENU_MESSAGE = 'agentTowerEditMenu';
   const COMMAND_MESSAGE = 'agentTowerEditCommand';
-  /* The class VS Code's webview puts on the page's body while VS Code's menu for the webview is open. */
-  const MENU_OPEN = 'vscode-context-menu-visible';
   /* What install() carries out in a box, from a key or from the menu. */
   const ACTIONS = Object.freeze(['selectAll', 'undo', 'redo']);
   /* The types of input that take typed text. */
@@ -130,10 +128,10 @@
   const pages = typeof WeakMap === 'function' ? new WeakMap() : null;
 
   /* Whether box `field` loses the focus only to its own right-click menu: VS Code draws the menu in the window and gives
-     it the keyboard, so the box has a blur as the menu opens. A box that ends its editing as it loses the focus keeps it
-     open through this one, as VS Code's own boxes keep the focus while their menu is open. It holds from the right
-     click on the box until the menu closes (VS Code takes MENU_OPEN off the body), the page has the focus back, or the
-     page takes a key or a press. */
+     it the keyboard, so the box has a blur as the menu opens, and after an item such as Paste VS Code can take the
+     keyboard away once more. A box that ends its editing as it loses the focus keeps it open through these, as VS
+     Code's own boxes keep the focus while their menu is open. It holds from the right click on the box until the page
+     takes a key or a press; while it holds, the box has the keyboard back whenever the page has it back. */
   function menuHolds(field) {
     const doc = field && field.ownerDocument;
     const st = doc && pages ? pages.get(doc) : null;
@@ -165,7 +163,13 @@
       e.stopPropagation();
       run(field, action, doc, own);
     });
-    doc.addEventListener('pointerdown', letGo, true);
+    /* A press elsewhere on the page gives the box the keyboard first, so that the press takes it from the box as a press
+       does, ending its editing if it ends on a blur. */
+    doc.addEventListener('pointerdown', (e) => {
+      const box = st.held;
+      letGo();
+      if (box && box.isConnected && doc.activeElement !== box && !(typeof box.contains === 'function' && box.contains(e.target))) box.focus({ preventScroll: true });
+    }, true);
     doc.addEventListener('contextmenu', (e) => {
       const field = e.defaultPrevented ? null : fieldOf(e.target);
       st.menuBox = field;
@@ -175,18 +179,13 @@
       if (typeof post === 'function') { try { post({ type: MENU_MESSAGE }); } catch (_) { /* the menu's other items still work */ } }
     });
     const win = doc.defaultView;
-    /* The menu closing: VS Code takes MENU_OPEN off the body. */
-    const watchBody = () => {
-      const body = doc.body;
-      const Observer = win && win.MutationObserver;
-      if (!body || typeof Observer !== 'function') return;
-      const open = () => !!(body.classList && body.classList.contains(MENU_OPEN));
-      let was = open();
-      new Observer(() => { const now = open(); if (was && !now) letGo(); was = now; }).observe(body, { attributes: true, attributeFilter: ['class'] });
-    };
-    if (doc.body) watchBody(); else doc.addEventListener('DOMContentLoaded', watchBody);
     if (win && typeof win.addEventListener === 'function') {
-      win.addEventListener('focus', letGo);
+      /* The page has the keyboard back: the box the menu opened on has it, before the page's own listeners give it to
+         another box. */
+      win.addEventListener('focus', () => {
+        const box = st.held;
+        if (box && box.isConnected && doc.activeElement !== box) box.focus({ preventScroll: true });
+      });
       win.addEventListener('message', (ev) => {
         const m = ev && ev.data;
         if (!m || m.type !== COMMAND_MESSAGE || !st.menuBox || !st.menuBox.isConnected) return;
@@ -196,5 +195,5 @@
     return true;
   }
 
-  return { MENU_KEY, MENU_MESSAGE, COMMAND_MESSAGE, MENU_OPEN, ACTIONS, selectAllKey, historyKey, clipboardKey, editKey, goesOn, fieldOf, run, menuHolds, install };
+  return { MENU_KEY, MENU_MESSAGE, COMMAND_MESSAGE, ACTIONS, selectAllKey, historyKey, clipboardKey, editKey, goesOn, fieldOf, run, menuHolds, install };
 }));
