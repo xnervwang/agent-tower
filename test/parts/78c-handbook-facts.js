@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -9,7 +9,9 @@
  * what /tasks opens on a Claude Code page, that a Claude Code conversation keeps its own permission mode, what a
  * supervisor's icon is in the Supervisor panel, where the chat page's scheduled task cards are and which buttons they
  * have, that a Commands table of commands left out of the Command Palette says so, which card the agent map's tables
- * leave out, and how the 100 active conversations of a supervisor's list limit it.
+ * leave out, how the 100 active conversations of a supervisor's list limit it, what the background pill says when a
+ * Claude Code conversation's subagent failed, and how a Claude Code command left running in the background looks once
+ * it ends.
  */
 const fs = require('fs');
 const path = require('path');
@@ -102,4 +104,19 @@ module.exports = async ({ eq, root }) => {
      can have more (src/supervisors/table.js). */
   eq(/one already on it that becomes active again stays/.test(read('src/supervisors/table.js')), true, 'a list can go past its active limit');
   eq(/can have at most \d+ active conversations/.test(doc('supervisor.md')), false, "supervisor.md puts the active limit on joining a list, as the table does");
+
+  /* A Claude Code conversation's pill reads "1 agent failed", its dot red, once a subagent failed after your last
+     message (chat/media/composer.js mapSummary, mapDot), which chat.md tells beside the red of a wait for you. */
+  const composer = read('chat/media/composer.js');
+  eq([/\$\{failures\} \$\{failures === 1 \? 'agent' : 'agents'\} failed/.test(composer), /if \(failures > 0\) return 'failed';/.test(composer)], [true, true],
+    "a Claude Code conversation's pill says how many agents failed, with the failed dot");
+  eq(/red[^.]*subagent failed[^.]*`1 agent failed`/.test(section(doc('chat.md'), 'Context and background work')), true,
+    'chat.md says the pill turns red and reads `1 agent failed` when a subagent failed');
+
+  /* A Claude Code command left running in the background: Failed and Stopped once it ends, and a grey dot with no word
+     when the reopened conversation does not record how it ended (chat/media/chat.js backgroundEnd bg-unknown). */
+  eq(/item\.backgroundOutcome === 'unknown' && AGENT === 'Claude Code'/.test(read('chat/media/chat.js')), true, 'a Claude Code page marks a background end it does not know');
+  const left = section(doc('claude.md'), 'Work left running');
+  eq([/`Failed`/.test(left), /`Stopped`/.test(left), /doesn't record how the command ended, its dot is grey/.test(left)], [true, true, true],
+    'claude.md says how a command left running looks once it fails, is stopped, or ended unrecorded');
 };

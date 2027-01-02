@@ -11177,7 +11177,7 @@
         const stoppedOf = hook('backgroundStopped');
         const bgStopped = !!stoppedOf && stoppedOf(item);
         entry.state.classList.toggle('bg-stop-word', bgStopped);
-        /* On a Claude Code page one that failed there says Failed in a failed call's pill, as the panel marks it. */
+        /* On a Claude Code or OpenCode page one that failed there says Failed in a failed call's pill, as the panel marks it. */
         const failedBg = hook('backgroundFailed');
         const bgFailed = !!failedBg && failedBg(item);
         if (bgFailed) entry.state.classList.add('ef-word');

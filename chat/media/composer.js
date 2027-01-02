@@ -1312,11 +1312,13 @@
    * the timers and the goal: "2 subagents · 1 detached · 1 command · 1 opencode run · 1 codex exec · 1 timer · goal".
    * The timers are the wake-ups, or a Claude Code conversation's scheduled prompts, with Agent Tower's scheduled tasks
    * that send to the conversation (`schedules`).
-   * `agent` is the page's agent. A Codex conversation's subagents are all those Codex keeps, finished ones too, counted
-   * so: "2 agents". A Claude Code conversation's work is counted with the
+   * `agent` is the page's agent. On every page the subagents counted are those still running (runsNow), as the agent
+   * map folds the others into its card of ended work: a Codex sub-agent whose dot is stopped has finished, and counts
+   * no more than an OpenCode subagent that ended. A Claude Code conversation's work is counted with the
    * subagents that run first: "1 agent · 2 detached · 1 timer · 3 tasks · 1 worker · 1 bg (1 waiting)". Its ended
    * claude --bg sessions are named only when nothing else is: "2 bg done". With nothing running and only subagents that
-   * ended, finished or stopped, the pill says "Agents", as Claude Code's own does. `inTurn` is how many commands the
+   * ended, finished or stopped, the pill says "Agents", as Claude Code's own does, and on the other pages their own word
+   * for them without a count: "Agents" on a Codex page, "Subagents" on the others. `inTurn` is how many commands the
    * running turn runs now (inTurnOf): they count with the map's background commands, the terminals of a Codex
    * conversation being every command it still runs, in its turn or after it.
    */
@@ -1336,10 +1338,12 @@
       return sessions.length ? part(sessions.length, 'bg done', 'bg done') : subs.length ? 'Agents' : '';
     }
     /* A Codex conversation's claude -p workers and claude --bg sessions come after its codex exec runs. */
-    return [agent === 'Codex' ? part(n('subagents'), 'agent', 'agents') : part(n('subagents'), 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
+    const subs = listOf(map, 'subagents'), running = subs.filter(runsNow).length;
+    const words = [agent === 'Codex' ? part(running, 'agent', 'agents') : part(running, 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
       agent === 'Codex' ? part(commands, 'terminal', 'terminals') : part(commands, 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
       part(n('claudeWorkers'), 'claude -p', 'claude -p'), part(n('claudeBg'), 'claude --bg', 'claude --bg'),
       part(n('wakeups') + n('schedules'), 'timer', 'timers'), goal].filter(Boolean).join(' · ');
+    return words || (subs.length ? (agent === 'Codex' ? 'Agents' : 'Subagents') : '');
   }
 
   /* How many commands the running turn runs now, from the page's head (head().runningInTurn): 0 when it gives none. */
