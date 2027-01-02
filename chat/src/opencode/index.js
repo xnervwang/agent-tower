@@ -144,6 +144,10 @@ const RECORD_SLACK_MS = 2000;
 /* How many folders' listings are kept for the listings that start no OpenCode. */
 const LISTED_KEPT = 20;
 const MAX_TITLE = 200;
+/* OpenCode names a conversation in a model call of its own beside the first turn, which can end after the turn, and
+   says nothing over ACP when it does: a turn that ends with the conversation still on OpenCode's default title reads
+   the title again this long after, and once more after the next wait if there is still none. */
+const TITLE_AGAIN_MS = Object.freeze([3000, 8000]);
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 /* Command lists kept for sessions not open yet: 2.4.1 sends one right after answering session/new or session/load. */
 const COMMANDS_KEPT = 50;
@@ -362,6 +366,8 @@ function bedrockHelp(major) {
  *   stopWaitMs     overrides STOP_WAIT_MS
  *   quietCheckMs, quietStallMs   override QUIET_CHECK_MS and QUIET_STALL_MS
  *   exitWaitMs     overrides EXIT_WAIT_MS
+ *   later(fn, ms)  runs `fn` in `ms`, returning a function that cancels it, in place of setTimeout: the later reads of a
+ *                  conversation's title (TITLE_AGAIN_MS)
  *   spawn          what starts `opencode acp`, in place of child_process.spawn (the conversation host's runners)
  *   baseEnv()      the environment OpenCode starts from, in place of the extension host's own
  *   openDatabase(file)  opens OpenCode's database read only, in place of node:sqlite (user-times.js)
@@ -377,6 +383,11 @@ function createOpenCode(opts = {}) {
   const idleStopMs = typeof opts.idleStopMs === 'number' ? opts.idleStopMs : 10 * 60 * 1000;
   const newSessionTimeoutMs = opts.newSessionTimeoutMs > 0 ? opts.newSessionTimeoutMs : NEW_SESSION_TIMEOUT_MS;
   const ownQuietMs = opts.ownQuietMs > 0 ? opts.ownQuietMs : OWN_QUIET_MS;
+  const later = typeof opts.later === 'function' ? opts.later : (fn, ms) => {
+    const t = setTimeout(fn, ms);
+    if (t && typeof t.unref === 'function') t.unref();
+    return () => clearTimeout(t);
+  };
   const ownAfterTextMs = opts.ownAfterTextMs > 0 ? opts.ownAfterTextMs : OWN_AFTER_TEXT_MS;
   const stopWaitMs = opts.stopWaitMs > 0 ? opts.stopWaitMs : STOP_WAIT_MS;
   const quietCheckMs = opts.quietCheckMs > 0 ? opts.quietCheckMs : QUIET_CHECK_MS;
@@ -1581,15 +1592,28 @@ function createOpenCode(opts = {}) {
       } else if (k === 'agent_message_chunk' || k === 'agent_thought_chunk' || k === 'tool_call') last.answered = true;
     }
 
-    async function refreshTitle(p) {
+    /* The later read of the title under way (TITLE_AGAIN_MS): a function that cancels it, or null. */
+    let titleAgain = null;
+    const cancelTitleAgain = () => { if (titleAgain) { const c = titleAgain; titleAgain = null; try { c(); } catch (_) { /* gone */ } } };
+    /* Reads the conversation's title as session/list gives it; while it is still OpenCode's default, reads it again
+       after each wait of `waits` in turn. */
+    async function refreshTitle(p, waits = TITLE_AGAIN_MS) {
+      cancelTitleAgain();
       if (!sessionCaps(p).list) return;
+      let t = '';
       try {
         const r = await p.conn.request('session/list', { cwd: h.cwd });
         const s = r && Array.isArray(r.sessions) ? r.sessions.find((x) => x.sessionId === id) : null;
-        const t = s ? mapper.normalizeTitle(s.title) : '';
+        t = s ? mapper.normalizeTitle(s.title) : '';
         if (t && t !== h.title) emit([{ type: 'title', title: t }]);
         fireChanged(id);
-      } catch (e) { log(`reading the title of ${id} failed: ${e.message}`); }
+      } catch (e) { log(`reading the title of ${id} failed: ${e.message}`); return; }
+      if (t || h.title || h.disposed || !waits.length) return;
+      titleAgain = later(() => {
+        titleAgain = null;
+        const q = proc;
+        if (!h.disposed && !h.title && q && !q.conn.closed) refreshTitle(q, waits.slice(1));
+      }, waits[0]);
     }
 
     async function runOne(item) {
@@ -2323,6 +2347,7 @@ function createOpenCode(opts = {}) {
         withdrawAll('unsent');
         h.abort();
         h.disposed = true;
+        cancelTitleAgain();
         subs.clear();
         handles.delete(id);
         save();
