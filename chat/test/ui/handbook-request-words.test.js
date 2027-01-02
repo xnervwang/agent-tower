@@ -21,7 +21,8 @@ const M = require(path.join(ROOT, '..', 'src', 'engines', 'claude', 'mapper.js')
 const P = require(path.join(ROOT, 'media', 'chat.js'));
 const CE = require(path.join(ROOT, 'media', 'claude-command-edit.js'));
 const CT = require(path.join(ROOT, 'media', 'codex-timeline.js'));
-const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
+/* The page scripts as the page loads them, which hold what chat.js held (page-text.js). */
+const PAGE = require('./page-text').script();
 const WEB = fs.readFileSync(path.join(ROOT, 'media', 'claude-web-search.js'), 'utf8');
 
 /* The text of section `title` (a heading of any level) of `doc`, up to the next heading of its level or above. */
