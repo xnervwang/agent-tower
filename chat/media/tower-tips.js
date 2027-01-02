@@ -368,6 +368,30 @@
       en: ['Show Archived on the archiving notice opens Archived sessions.'],
       zh: ['列表自动归档对话时会弹通知，点 Show Archived 就能去取消归档。'],
       'zh-tw': ['列表自動封存對話時會跳出通知，點 Show Archived 就能去取消封存。'] }),
+    tip('chats-model', 'chat.md#the-chats-list', [], {
+      en: ['Pick the model and mode on Chats before your first message.'],
+      zh: ['在侧栏 Chats 的输入框里，发第一条消息前就能选模型和模式。'],
+      'zh-tw': ['在側欄 Chats 的輸入框裡，傳第一則訊息前就能選模型和模式。'] }),
+    tip('resume-all', 'scheduled-tasks-manage.md#run-pause-edit-and-delete', ['scheduledTasks'], {
+      en: ['Resume All in Scheduled tasks undoes the last Pause All.'],
+      zh: ['Scheduled tasks 顶上的 Resume All，恢复上次 Pause All 暂停的任务。'],
+      'zh-tw': ['Scheduled tasks 頂端的 Resume All，恢復上次 Pause All 暫停的任務。'] }),
+    tip('choose-model', 'chat.md#commands', [], {
+      en: ['Choose Model for New Conversations marks starting models.'],
+      zh: ['Choose Model for New Conversations 会标出各家新对话用的模型。'],
+      'zh-tw': ['Choose Model for New Conversations 會標出各家新對話用的模型。'] }),
+    tip('open-twice', 'chat.md#a-conversation-open-somewhere-else', [], {
+      en: ['A tab warns you when two processes have it open at once.'],
+      zh: ['同一个对话被两个以上进程同时打开时，标签页顶上会有一行提示。'],
+      'zh-tw': ['同一個對話被兩個以上行程同時開啟時，分頁頂端會有一行提示。'] }),
+    tip('queue-send', 'chat.md#messages-sent-while-a-turn-runs', [], {
+      en: ['Hover a queued message to Edit it, Send now or Send all now.'],
+      zh: ['排队的消息可以 Edit、Send now，最后一条还有 Send all now。'],
+      'zh-tw': ['佇列中的訊息可以 Edit、Send now，最後一則還有 Send all now。'] }),
+    tip('codex-queue-order', 'codex.md#the-message-box', [], {
+      en: ['Drag a queued Codex message, or use Move up, to reorder it.'],
+      zh: ['拖动 Codex 排队的消息，或用 Move up、Move down 调整顺序。'],
+      'zh-tw': ['拖曳 Codex 佇列中的訊息，或用 Move up、Move down 調整順序。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 
