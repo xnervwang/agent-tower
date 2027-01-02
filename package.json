@@ -2168,7 +2168,7 @@
         "agentTower.chat.openCodeNewConversationModel": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Leave empty to start new OpenCode conversations with the last model you picked while this setting was empty. A model you pick on an OpenCode chat page goes to the top of **Recent models**, even when this setting has a value. To use a fixed model, enter its OpenCode ID in the form `provider/model`, such as `amazon-bedrock/<model>`. Existing conversations keep the model they last used."
+          "markdownDescription": "Without a fixed model, new OpenCode conversations start with the last model you picked while this setting was empty. Models you pick on an OpenCode chat page go to the top of **Recent models** even if this setting has a value. To use a fixed model, enter its OpenCode ID in the form `provider/model`, such as `amazon-bedrock/<model>`. Existing conversations keep the model they last used."
         },
         "agentTower.chat.openCodeNewConversationEffort": {
           "type": "string",

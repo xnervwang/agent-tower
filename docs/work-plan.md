@@ -8,7 +8,7 @@ The agent's instructions say to start a plan only when there's work to record (o
 
 ## Open the Work plan view
 
-Click the **Agent Tower** icon in the activity bar to open the **Work plan** view. It shows the plan for the conversation in front. The view follows the Agent Tower chat page you last brought forward, in an editor tab or in the **Agent Tower Chat** sidebar. You'll see the name of that conversation's agent and its title beside the view's title, such as `OpenCode · Docs pass`.
+Click the **Agent Tower** icon in the activity bar to open the **Work plan** view. It shows the plan for the conversation in front. The view follows the Agent Tower chat page you last brought forward, in an editor tab or in the **Agent Tower Chat** sidebar. Beside the view title, you'll see the agent name followed by the conversation title when available, as in `OpenCode · Docs pass`.
 
 Switching to a file or another tab that isn't a conversation leaves the same plan in view. You can also click a conversation's [plan bar](plan-bar.md#read-the-bar) to see its plan. Switching tabs again brings it back to the conversation in front.
 
