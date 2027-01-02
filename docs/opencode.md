@@ -150,6 +150,8 @@ After the first turn, **Review changes** appears as the first button at the top 
 
 Click **Review changes** to open a multi-file diff named `Changes: <title>`. The diff compares each file as it is now with the version just before the conversation first changed it. The button then shows `+N −M`, the lines added and removed. Agent Tower asks OpenCode for the changes only when you click the button, and each click starts a separate OpenCode process that runs for about a second.
 
+For each call that changes a file, the row and the card that asks you to allow it show `+N −M`, the lines that call added and removed. **Review changes** compares each file with its contents before the conversation first changed it, so the row counts can add up to a different total from the one on the button. When there are too many lines to compare one by one, the call's count starts with `Up to`. For example, `Up to +700 −700` means the call added at most 700 lines and removed at most 700.
+
 OpenCode takes snapshots of the conversation's folder at the start and end of each step in a reply. The diff also covers files changed by shell commands, but not files outside the conversation's folder. If you click while a turn is running, the count includes only the finished steps of that turn along with changes from earlier turns.
 
 When another turn ends, the button's icon reappears before the figures, which turn paler. The tooltip says they were counted before the latest turn. Click **Review changes** to count the changes again.

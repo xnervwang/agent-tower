@@ -14,7 +14,9 @@
  * Claude Code conversation's subagent failed, and how a Claude Code command left running in the background looks once
  * it ends; what the background pill says with only subagents that ended, that settings.md names no button for Open
  * Codex, what the New bar's halves are named while the hourglass for a temporary conversation is on, and that a Claude
- * Code conversation asks to sign in with its sign-in page, not a card.
+ * Code conversation asks to sign in with its sign-in page, not a card; the words on a supervisor's own message, that New
+ * conversations leaves out the conversations open when it is turned on, the words before a call's count, and the
+ * parts of Agent Tower's notices that come in Chinese.
  */
 const fs = require('fs');
 const path = require('path');
@@ -178,4 +180,34 @@ module.exports = async ({ eq, root }) => {
   const signInCard = [...docs.map((f) => [f, doc(f)]), ['README.md', read('README.md')]]
     .flatMap(([f, text]) => text.split('\n').filter((l) => /Sign in to Claude Code/.test(l) && /\bcard\b|message box/.test(l)).map(() => f));
   eq(signInCard, [], 'no page tells of a Sign in to Claude Code card over the message box');
+
+  /* A message a supervisor of the conversation sent as its own is drawn with the words chat/media/chat.js speakerTag and
+     senderWords give, in English and in Chinese, as supervisor.md quotes them. */
+  const CP = require(path.join(root, 'chat', 'media', 'chat.js'));
+  const supWords = [CP.speakerTag('en', {}, true), CP.speakerTag('zh', {}, true), CP.senderWords('en', '<title>', true).full];
+  const act = section(doc('supervisor.md'), 'Ask a supervisor to act');
+  eq(supWords.filter((w) => !act.includes(`\`${w}\``)), [], "supervisor.md quotes the words on a supervisor's own message as the page writes them");
+
+  /* New conversations leaves out the conversations listed when it was turned on (src/supervisors/service.js newBefore),
+     a new one with no message yet among them, whose row is named as the panel names it (src/supervisors/view.js). */
+  const service = read('src/supervisors/service.js');
+  const choose = section(doc('supervisor.md'), 'Choose which conversations to manage');
+  eq([/const before = new Set\(t\.newBefore \|\| \[\]\)/.test(service) && /before\.has\(k\)/.test(service), choose.includes('**New conversation**')], [true, true],
+    'New conversations skips the conversations open when it was turned on, and supervisor.md says so of a New conversation row');
+
+  /* A call's count on a Claude Code or OpenCode page writes "Up to" before the numbers of a change too large to compare
+     and "N lines · " before those of a whole text written (chat/media/claude-count-lead.js), as the two chapters quote. */
+  const CL = require(path.join(root, 'chat', 'media', 'claude-count-lead.js'));
+  const leads = [CL.labelOf({ rough: true }, () => []).lead.trim(), CL.labelOf({ whole: true, lines: 3, added: 1, removed: 2 }).lead];
+  const claudeChanged = section(doc('claude.md'), 'Changed files');
+  const openChanged = section(doc('opencode.md'), 'Changed files');
+  eq([leads[0], claudeChanged.includes(`\`${leads[0]}`), claudeChanged.includes(`\`${leads[1]}+1 −2\``), openChanged.includes(`\`${leads[0]}`)], ['Up to', true, true, true],
+    'claude.md and opencode.md quote the words a call\'s count has before its numbers');
+
+  /* The name over Agent Tower's notices, their "N updates" line and Show all follow agentTower.chat.supervisorBadgeLanguage
+     (chat/media/chat.js noticeTitle, runWords, noticeAllWords), as the table of languages in known-limits.md says. */
+  const inChinese = [CP.noticeTitle('zh') !== CP.noticeTitle('en'), CP.runWords(2, 'zh') !== CP.runWords(2, 'en'), CP.noticeAllWords('zh', false) !== CP.noticeAllWords('en', false)];
+  const languages = section(doc('known-limits.md'), 'Languages');
+  eq([inChinese, CP.runWords(2, 'en'), CP.noticeAllWords('en', false), ['`N updates`', '**Show all**', '`supervisor · not from you`'].filter((w) => !languages.includes(w))],
+    [[true, true, true], '2 updates', 'Show all', []], "known-limits.md lists the notice's name, its N updates line and Show all among the parts in Chinese");
 };
