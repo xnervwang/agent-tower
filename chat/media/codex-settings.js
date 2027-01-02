@@ -254,6 +254,36 @@
      Codex's own ones. */
   const ownMarketplaces = (list) => (Array.isArray(list) ? list : []).filter((m) => m && m.configured !== false && !m.builtIn);
 
+  /* Puts the section's new `parts` in `main` keeping its search row where it is when `main` already shows the same
+     search (the row's data-search), so that the field being typed in is never taken out of the page: the browser's
+     history of the typing, which Undo and Redo go through, belongs to that field and goes with it. The field holds
+     `words(search)`. Drawn for `typing` in the field, a part (the row's tabs among them) drawn as the one in its place
+     already is stays that one: the browser ends a run of typing as one step of that history when the page's nodes
+     change, so a letter that leaves what the section shows as it was changes no node. Otherwise the row's tabs and
+     the parts are the new ones. Whether the row was kept. */
+  function keepSearchRow(main, parts, words, typing = false) {
+    const fresh = parts.find((p) => p && p.classList && p.classList.contains('tabs-row'));
+    const was = [...main.children];
+    const old = fresh && was.find((c) => c.classList.contains('tabs-row') && c.dataset.search === fresh.dataset.search);
+    if (!old) return false;
+    const field = old.querySelector('.search input');
+    const want = words(fresh.dataset.search);
+    if (field && field.value !== want) field.value = want;
+    const tabs = old.querySelector('.tabs');
+    const next = fresh.querySelector('.tabs');
+    if (!(typing && tabs.isEqualNode(next))) tabs.replaceWith(next);
+    /* The parts before the row are those of the same places only when the row is at the same place. */
+    const same = typing && was.indexOf(old) === parts.indexOf(fresh);
+    const put = parts.map((p, i) => (p === fresh ? old : same && was[i] && was[i] !== old && was[i].isEqualNode(p) ? was[i] : p));
+    for (const c of [...main.childNodes]) if (!put.includes(c)) c.remove();
+    let at = main.firstChild;
+    for (const n of put) {
+      if (n === at) at = at.nextSibling;
+      else main.insertBefore(n, at);
+    }
+    return true;
+  }
+
   /* The counts of the tabs over MCP servers and Plugins: the plugins installed, the apps, config.toml's servers, the
      user's skills, config.toml's marketplaces; null for one whose section has not been read. */
   function tabCounts(mcp, plugins, skills) {
@@ -525,7 +555,8 @@
       return h;
     }
 
-    function draw() {
+    /* Draws the section shown; `typing` when its search field's words changed as they were typed (keepSearchRow). */
+    function draw(typing = false) {
       const s = SECTIONS.find((x) => x.id === state.section);
       const parts = [head(s)];
       const notice = state.notice[s.id];
@@ -537,7 +568,7 @@
         parts.push(box);
       } else if (!data) parts.push(el('div', 'muted', 'Loading…'));
       else parts.push(...(DRAW[s.id](data) || []));
-      main.replaceChildren(...parts);
+      if (!keepSearchRow(main, parts, (id) => state.query[id] || '', typing)) main.replaceChildren(...parts);
     }
 
     /* A row's choice of two or three as Codex's segmented control. */
@@ -646,9 +677,10 @@
       input.placeholder = id === 'mcp' ? 'Search MCP servers' : 'Search plugins';
       input.setAttribute('aria-label', input.placeholder);
       input.value = state.query[id] || '';
-      input.addEventListener('input', () => { state.query[id] = input.value; const at = input.selectionStart; draw(); const again = main.querySelector('.search input'); if (again) { again.focus(); again.setSelectionRange(at, at); } });
+      input.addEventListener('input', () => { state.query[id] = input.value; draw(true); });
       find.append(icon('search'), input);
       const r = el('div', 'tabs-row');
+      r.dataset.search = id;
       r.append(tabs, find);
       return r;
     }
@@ -1200,7 +1232,7 @@
 
   return { SECTIONS, EVENTS, eventName, needsReview, reviewReason, HOOK_LAYERS, layerOf, hooksLayer, hookGroups, pluginName, pluginGroups, serverState, serverHow, serverGroups, instructionsShown,
     INSTRUCTIONS_TITLE, SPEED_WORDS, speedChoices, userSkills, pluginSkillPath, loadIssues, loadIssueCount, ownMarketplaces,
-    SEND_CHOICES, sendChoices, sendDescription, followUpDescription, keyLabel, tabCounts, tabsShown, marketplacesOf, matchesQuery, hookLine, HOOKS_DOCS,
+    SEND_CHOICES, sendChoices, sendDescription, followUpDescription, keyLabel, tabCounts, tabsShown, keepSearchRow, marketplacesOf, matchesQuery, hookLine, HOOKS_DOCS,
     CONFIG_DOCS, AGENTS_DOCS, MEMORY_DOCS, MCP_DOCS, HOST_NAME, warningFile, visibleSections, mcpForm, mcpConfig, mcpFormTitle,
     resetsIn, resetsAtWords, windowLabel, durationWords, limitGroups, planTitle, expiresWords, resetRows, spendText, run };
 }));

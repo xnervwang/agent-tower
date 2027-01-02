@@ -167,10 +167,10 @@ async function run(t) {
     await expect('Select All selects the box\'s words and nothing else', KEYS.selectAll, all(words));
     await page.keyboard.type(TYPED, { delay: 10 });
     await expect('words typed replace them', '', (r) => r.text === TYPED);
-    /* The browser decides how much typing one Undo takes back: all of it, or a letter in a box whose page redraws as you
-       type (the list's search, the Find bar). */
-    const undone = (r) => r.text === words || (r.text.length < TYPED.length && TYPED.startsWith(r.text));
-    await expect('Undo takes them back', KEYS.undo, undone);
+    /* One Undo takes back all the letters typed: the browser keeps them one step of its history while the page changes
+       no node as they are typed (the list's titles and counts, the Find bar's count). */
+    const undone = (r) => r.text === words;
+    await expect('Undo takes them back, all the letters typed at once', KEYS.undo, undone);
     await expect('Redo brings them back', KEYS.redo, (r) => r.text === TYPED);
     if (!KEYS.mac) {
       await expect('Undo again', KEYS.undo, undone);
