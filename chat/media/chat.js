@@ -14357,11 +14357,11 @@
         b.addEventListener('click', (e) => { e.stopPropagation(); run(b); });
         return b;
       };
-      /* Edit message only on words the user typed: a notice or another conversation's message put in the message box
-         would go as the user's once sent, as the Claude Code panel offers Edit on a queued prompt the user typed
-         alone. */
+      /* Edit message only on words the user typed: a notice, another conversation's message or a supervisor's put in
+         the message box would go as the user's once sent, as the Claude Code panel offers Edit on a queued prompt the
+         user typed alone. */
       acts.append(act('remove', 'trash', W.remove, () => api.postMessage({ type: 'queueAction', action: 'delete', id: it.id })),
-        ...(it.notice || it.sender ? [] : [act('edit', 'edit', W.edit, () => api.postMessage({ type: 'queueAction', action: 'edit', id: it.id }))]),
+        ...(it.notice || it.sender || it.supervisor ? [] : [act('edit', 'edit', W.edit, () => api.postMessage({ type: 'queueAction', action: 'edit', id: it.id }))]),
         act('steer', 'arrow-up', W.steer, () => api.postMessage({ type: 'queueAction', action: 'steer', id: it.id })),
         act('more', 'ellipsis', W.more, (b) => openQueueMenu(b, it.id)));
       if (LOOK === 'codex') return cxQueuedRow(it, acts);

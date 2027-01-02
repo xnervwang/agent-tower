@@ -175,6 +175,12 @@ test("a message from another conversation and a notice in Codex's queue each fit
   for (const r of [peer, sup, notice]) {
     assert.deepEqual(actsOf(r), ['remove', 'steer', 'more'], 'with the queue\'s buttons but Edit message, which would put words the user did not type in the message box');
   }
+  page.paintAgentQueue({ paused: false, items: [
+    { id: 'q4', text: 'Sent by the supervisor "Night desk" (codex:sup-1) for the user:\nRun the tests again.', mine: true, supervisor: { sourceId: 'codex', sessionId: 'sup-1', title: 'Night desk' } },
+    { id: 'q5', text: 'then the docs', mine: true }] });
+  const [passed, own] = page.queuedEl.children;
+  assert.deepEqual(actsOf(passed), ['remove', 'steer', 'more'], 'a supervisor\'s message for the user has no Edit message either');
+  assert.deepEqual(actsOf(own), ['remove', 'edit', 'steer', 'more'], 'words the user typed keep it');
 });
 
 test("in the Claude Code panel's look too, a notice or another conversation's message in Codex's queue offers no Edit message", () => {
@@ -182,7 +188,7 @@ test("in the Claude Code panel's look too, a notice or another conversation's me
   page.paintAgentQueue({ paused: false, items: [{ id: 'q1', text: 'next', mine: true }] });
   assert.deepEqual(actsOf(page.queuedEl.children[0]), ['remove', 'edit', 'steer', 'more'], 'words the user typed keep it');
   /* The stand-in draws no box of the log (queuedBox), so the rule is read where the buttons are made, before the look is. */
-  assert.match(cut('paintAgentQueue'), /\.\.\.\(it\.notice \|\| it\.sender \? \[\] : \[act\('edit', [^\n]*\n[^\n]*\n[^\n]*\n\s*if \(LOOK === 'codex'\) return cxQueuedRow\(it, acts\);/,
+  assert.match(cut('paintAgentQueue'), /\.\.\.\(it\.notice \|\| it\.sender \|\| it\.supervisor \? \[\] : \[act\('edit', [^\n]*\n[^\n]*\n[^\n]*\n\s*if \(LOOK === 'codex'\) return cxQueuedRow\(it, acts\);/,
     'the button is left out for a notice or a sender\'s message before the row takes either look');
 });
 

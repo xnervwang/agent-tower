@@ -125,7 +125,7 @@ test('the panel takes the queue\'s buttons to the conversation, and Turn off que
   } finally { chat.dispose(); }
 });
 
-test('Edit message leaves a notice and another conversation\'s message in the queue: in the message box they would go as the user\'s', async () => {
+test('Edit message leaves a notice, another conversation\'s message and a supervisor\'s in the queue: in the message box they would go as the user\'s', async () => {
   const panel = createFakePanel();
   const conv = codexConv();
   const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond: () => {} });
@@ -137,17 +137,19 @@ test('Edit message leaves a notice and another conversation\'s message in the qu
     conv.emit({ type: 'queue', items: [
       { id: 'q1', text: 'Agent Tower notice, not a message from the user:\n"Plan review" has a question for the user in its plan.', mine: true },
       { id: 'q2', text: 'Message from "Build helper" (codex:0199a1b2-0000-7000-8000-00000000c0de), not from the user:\nThe build is green again.', mine: true },
-      { id: 'q3', text: 'then the docs', mine: true }] });
+      { id: 'q3', text: 'Sent by the supervisor "Night desk" (codex:0199a1b2-0000-7000-8000-00000000beef) for the user:\nRun the tests again.', mine: true },
+      { id: 'q4', text: 'then the docs', mine: true }] });
     await settle();
-    assert.deepEqual(chat.state.agentQueue.items.map((q) => [q.id, !!q.notice, !!q.sender]), [['q1', true, false], ['q2', false, true], ['q3', false, false]]);
-    panel.fromPage({ type: 'queueAction', action: 'edit', id: 'q1' });
-    panel.fromPage({ type: 'queueAction', action: 'edit', id: 'q2' });
+    assert.deepEqual(chat.state.agentQueue.items.map((q) => [q.id, !!q.notice, !!q.sender, !!q.supervisor]),
+      [['q1', true, false, false], ['q2', false, true, false], ['q3', false, false, true], ['q4', false, false, false]]);
+    assert.deepEqual(chat.state.agentQueue.items[2].supervisor, { sourceId: 'codex', sessionId: '0199a1b2-0000-7000-8000-00000000beef', title: 'Night desk' });
+    for (const id of ['q1', 'q2', 'q3']) panel.fromPage({ type: 'queueAction', action: 'edit', id });
     await settle(40);
-    assert.deepEqual(conv.calls, [], 'neither is taken out of the queue');
+    assert.deepEqual(conv.calls, [], 'none of them is taken out of the queue');
     assert.equal(panel.posted.filter((m) => m.type === 'compose').length, 0, 'and nothing of them goes into the message box');
-    panel.fromPage({ type: 'queueAction', action: 'edit', id: 'q3' });
+    panel.fromPage({ type: 'queueAction', action: 'edit', id: 'q4' });
     await until(() => panel.posted.some((m) => m.type === 'compose'));
-    assert.deepEqual(conv.calls, [['unqueue', 'q3']], 'words the user typed come out as before');
+    assert.deepEqual(conv.calls, [['unqueue', 'q4']], 'words the user typed come out as before');
   } finally { chat.dispose(); }
 });
 
@@ -178,7 +180,7 @@ test('a message sent while the queue waits after a stop asks first: Clear queue,
 
 test('a queued Codex message has Delete, Edit message and Steer among the box\'s buttons, only Turn off or on queueing under its …, and the send button says Queue or Steer while a turn runs', () => {
   const paint = /function paintAgentQueue\(q\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(paint, /acts\.append\(act\('remove', 'trash', W\.remove, [^\n]*\n\s*\.\.\.\(it\.notice \|\| it\.sender \? \[\] : \[act\('edit', 'edit', W\.edit, [^\n]*\n\s*act\('steer', 'arrow-up', W\.steer, [^\n]*\n\s*act\('more', 'ellipsis', W\.more, /,
+  assert.match(paint, /acts\.append\(act\('remove', 'trash', W\.remove, [^\n]*\n\s*\.\.\.\(it\.notice \|\| it\.sender \|\| it\.supervisor \? \[\] : \[act\('edit', 'edit', W\.edit, [^\n]*\n\s*act\('steer', 'arrow-up', W\.steer, [^\n]*\n\s*act\('more', 'ellipsis', W\.more, /,
     'the buttons that show on hover, as on a queued message of the Claude Code panel, Edit message on words the user typed');
   assert.ok(!PAGE.includes('queueButton('), 'no row of chips of its own');
   assert.ok(!PAGE.includes('queue-menu-edit'), 'Edit message is the box\'s own button, not a row of the … as well');

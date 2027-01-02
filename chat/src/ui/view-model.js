@@ -3599,8 +3599,11 @@ function reduce(s, ev, now) {
       const items = (Array.isArray(ev.items) ? ev.items : []).filter((q) => q && typeof q.id === 'string' && q.id).slice(0, 50)
         .map((q) => {
           const told = relayOf(q.text);
+          /* A supervisor's message for the user, which is not words the user typed (the page offers it no Edit message). */
+          const sup = told ? null : supervisorOf(q.text);
           return { id: q.id.slice(0, 200), text: clip(told && told.sender ? told.body : splitEnd(String(q.text == null ? '' : q.text))[0], 4000), mine: q.mine !== false,
             ...(told && told.notice ? { notice: told.notice } : {}), ...(told && told.sender ? { sender: told.sender } : {}),
+            ...(sup ? { supervisor: { sourceId: sup.sourceId, sessionId: sup.sessionId, title: sup.title } } : {}),
             ...(attachmentsOf(q.attachments).length ? { attachments: attachmentsOf(q.attachments) } : {}) };
         });
       const paused = ev.paused === 'interrupted';

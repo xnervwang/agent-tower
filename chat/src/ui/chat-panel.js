@@ -4970,10 +4970,10 @@ ${files.scripts}
       await c.unqueue(id);
     } else if (action === 'edit') {
       /* Edit message, as on Codex's own page: the message comes out of the queue, and its words and images go into the
-         message box after what the box holds; it is not sent until you send it again. A notice or another
-         conversation's message stays queued: in the box it would go as the user's once sent. */
+         message box after what the box holds; it is not sent until you send it again. A notice, another
+         conversation's message or a supervisor's stays queued: in the box it would go as the user's once sent. */
       const item = this.state.agentQueue ? this.state.agentQueue.items.find((q) => q.id === id) : null;
-      if (item && (item.notice || item.sender)) return;
+      if (item && (item.notice || item.sender || item.supervisor)) return;
       const got = await c.unqueue(id);
       if (!got) return;
       if (typeof got.text === 'string' && got.text) this.post({ type: 'compose', refs: [], draft: got.text });
