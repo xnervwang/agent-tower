@@ -201,9 +201,9 @@
       zh: ['标签页卡在 Opening\u2026 时点 Try again，就地重新打开，不用回列表。'],
       'zh-tw': ['分頁卡在 Opening\u2026 時點 Try again，就地重新開啟，不用回清單。'] }),
     tip('editor-graph', 'conversations.md#see-who-waits-on-whom', ['workPlan', 'tabBarButton'], {
-      en: ['Each editor\'s hierarchy button opens the dependency graph.'],
-      zh: ['每个编辑器右上角也有依赖图按钮，点开就看谁在等谁。'],
-      'zh-tw': ['每個編輯器右上角也有依賴圖按鈕，點開就看誰在等誰。'] }),
+      en: ['The ... menu atop each editor opens the dependency graph too.'],
+      zh: ['每个编辑器右上角的 ... 菜单里也能打开依赖图，看谁在等谁。'],
+      'zh-tw': ['每個編輯器右上角的 ... 選單裡也能開啟依賴圖，看誰在等誰。'] }),
     tip('scheduled-filter', 'scheduled-tasks-manage.md#conversations-with-an-alarm-clock', ['scheduledTasks'], {
       en: ['Tick Scheduled in the filter to list scheduled conversations.'],
       zh: ['标题前有闹钟的对话会收到定时任务；漏斗里勾 Scheduled 只看它们。'],
