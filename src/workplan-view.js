@@ -30,7 +30,9 @@ function waitingIcon(version) {
   return have[0] > 1 || (have[0] === 1 && have[1] >= 111) ? 'clockface' : 'watch';
 }
 
-const asksUser = (node) => !!node && node.state === 'waiting' && node.waitingOn === 'user'
+/* A row that asks the user a question, waiting on them or under discussion with them, as the plan bar and the
+   Conversations view count one (src/plan-summary.js asks, src/folders.js planQuestions). */
+const asksUser = (node) => !!node && (node.state === 'waiting' || node.state === 'discussing') && node.waitingOn === 'user'
   && typeof node.question === 'string' && node.question.trim() !== '';
 /* A waiting row handed to another conversation, which the plan bar counts in a bubble of its own (src/plan-summary.js
    handedOff). It gets that bubble's icon, an arrow out of an open box, in doing's blue, as the bar and its hover lists

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -94,7 +94,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     let yes = true;
     const forms = F.createForms({ vscode, client, choices: () => [], readerZone: () => LA, now: () => NOW, newOn: () => true, folders: () => folders,
       newChoices: async (engine) => { asked.push(engine); return { models: [{ id: 'gpt-x', name: 'GPT X' }], efforts: [], modes: [] }; },
-      confirmUnasked: async (t) => { asked.push(`confirm:${t.name}`); return yes; } });
+      confirmUnasked: async (t, editing) => { asked.push(`confirm:${t.name}`, `editing:${editing}`); return yes; } });
     forms.open(null);
     const tab = panels[0];
     await tab.send({ type: 'choices', engine: 'codex' });
@@ -103,6 +103,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await tab.send({ type: 'save', draft: d({ mode: 'full-access' }) });
     eq([calls.length, calls[0].permission, calls[1] && calls[1].permission, asked.includes('confirm:Fresh start'), tab.disposed],
       [2, undefined, { recorded: '', unasked: true }, true, true], 'one the host says would run every tool unasked is saved once the user confirms it, then with the confirmation');
+    eq(asked.includes('editing:false'), true, 'the confirmation is told that the form makes a new task');
     forms.dispose();
     const tabs2 = panels.length;
     answers.push({ refused: 'unasked-unconfirmed: its new conversations would run every tool without asking' });
@@ -115,6 +116,20 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([calls.length, tab2.said[tab2.said.length - 1], tab2.disposed],
       [1, { type: 'error', text: 'Not saved: the new conversations would run every tool without asking, which you did not confirm.' }, false], 'declined, nothing is saved');
     forms2.dispose();
+  }
+
+  /* ── The confirmation's button, as the form's own: Create for a new task, Save for a change ── */
+  {
+    const { unaskedAsk } = require(path.join(root, 'src', 'scheduled-tasks', 'window.js'));
+    const prompt = { name: 'Fresh start', kind: 'prompt' };
+    const command = { name: 'Nightly', kind: 'command', target: { kind: 'conversation' } };
+    const commandNew = { name: 'Nightly', kind: 'command', target: { kind: 'new' } };
+    eq([prompt, command, commandNew].flatMap((t) => [unaskedAsk(t, false).button, unaskedAsk(t, true).button]),
+      ['Create Anyway', 'Save Anyway', 'Create Anyway', 'Save Anyway', 'Create Anyway', 'Save Anyway'],
+      'every kind of task asks Create Anyway while the form makes it and Save Anyway while the form changes it');
+    eq([unaskedAsk(prompt, false).message, unaskedAsk(command, true).message, unaskedAsk(commandNew, false).message],
+      ['"Fresh start" runs its conversations without asking', '"Nightly" wakes a conversation that runs without asking', '"Nightly" wakes new conversations that run without asking'],
+      'the title still says what the task would let run unasked');
   }
 
   /* ── The agents agentTower.sessions.newConversationAgents offers ── */

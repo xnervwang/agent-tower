@@ -1,0 +1,16 @@
+{
+  "id": "codex-diff-title-bar",
+  "what": "A Codex request's diff, opened from its card's View diff, has the card's answers in its title bar: Allow Once, Allow All Edits and Deny, with no Allow in This Project; Allow All Edits gives Codex the card's Allow all edits, and the diff closes",
+  "steps": [
+    "cx-diff-answers"
+  ],
+  "looks": [
+    "cx-diff-01-all-edits"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.diffAllowAllEdits"
+  ],
+  "views": []
+}

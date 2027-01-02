@@ -111,10 +111,10 @@ test("the new dots, the pill's two new colours and the opened card use the theme
 const SUB_ITEM = PAGE.slice(PAGE.indexOf('  function subItem(e) {'), PAGE.indexOf('  const subDot = '));
 const CODEX_CARD = SUB_ITEM.slice(SUB_ITEM.indexOf("const row = e.source ? '' : rowOf(e);"));
 
-test("a Codex conversation's sub-agents: SUB-AGENTS, an envelope while unread, no Stop, and a click opens one in a tab", () => {
-  assert.match(PAGE, /const SUBS_LABEL = LOOK === 'codex' \? 'Sub-agents' : 'Subagents';/);
+test("a Codex conversation's sub-agents: SUBAGENTS, as Codex's own panel titles them, an envelope while unread, no Stop, and a click opens one in a tab", () => {
+  assert.match(PAGE, /const SUBS_LABEL = 'Subagents';/);
   assert.match(PAGE, /mapSection\('map-agents', SUBS_LABEL, subs\.length, SUBS_NOTE, subs\.map\(subItem\)\)/);
-  assert.match(CSS, /\.map-label \{\n\s+text-transform: uppercase;/, 'drawn in capitals: SUB-AGENTS');
+  assert.match(CSS, /\.map-label \{\n\s+text-transform: uppercase;/, 'drawn in capitals: SUBAGENTS');
   assert.match(PAGE, /const SUBS_NOTE = LOOK === 'codex' \? 'The sub-agents this conversation started\. Click one to open it in a tab\.'/, "the section's note");
   assert.ok(CODEX_CARD.length > 0);
   assert.match(CODEX_CARD, /if \(e\.unseen\) c\.querySelector\('\.map-line'\)\.append\(mapEnvelope\(\)\);/, 'the envelope after the name');

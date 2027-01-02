@@ -10,7 +10,7 @@ In Agent Tower, `claude` uses the same settings and files as it does when you wo
 
 ## The `claude` program
 
-Agent Tower first looks in the Claude Code extension for the `claude` program its panel runs. Without that extension, Agent Tower uses the first `claude` it finds on `PATH`. If it finds none there, it checks the locations where Claude Code's installers put the program. You can name another program in a channel; see [Choose how claude starts](#choose-how-claude-starts).
+Agent Tower first looks in the Claude Code extension for the `claude` program its panel runs. Without that extension, Agent Tower uses the first `claude` it finds on `PATH`. If it finds none there, it checks the locations where Claude Code's installers put the program. You can name another program in a channel, one of the ways to start `claude` you list in `agentTower.chat.claude.channels`; see [Choose how claude starts](#choose-how-claude-starts).
 
 If Agent Tower cannot find `claude`, starting a Claude Code conversation opens a dialog that offers to install it. **Install Claude Code** runs Anthropic's install script in a VS Code terminal. To install it yourself, see [Install Claude Code](install-agents.md#claude-code).
 
@@ -455,7 +455,7 @@ The result says `No problems reported` or lists one row per problem with its lin
 
 ## Background work
 
-Click the background pill under the message box to open the [Agent map](chat.md#agent-map) in place of the conversation. To open a dialog over the page, type `/tasks` or `/workflows` in the message box. The dialog lists the conversation and everything it started, with background work grouped by kind: **Background tasks**, **Detached commands** (Linux only), **Scheduled prompts**, `claude -p` sessions and `claude --bg` sessions. If nothing is running in the background, either command opens the dialog with only the conversation's own row.
+Click the [background pill](chat.md#the-buttons-under-the-message-box) under the message box to open the [Agent map](chat.md#agent-map) in place of the conversation. To open a dialog over the page, type `/tasks` or `/workflows` in the message box. The dialog lists the conversation and everything it started, with background work grouped by kind: **Background tasks**, **Detached commands** (Linux only), **Scheduled prompts**, `claude -p` sessions and `claude --bg` sessions. If nothing is running in the background, either command opens the dialog with only the conversation's own row.
 
 A durable scheduled prompt is not delivered while the conversation's `claude` process is stopped and no other running Claude Code session holds the project's scheduled-task lock. In the `/tasks` dialog, you see a grey dot on the card and `will not be delivered` at the end of its second line. On the **Agent map**, the card has no dot and shows the line `scheduled prompt · will not be delivered`. When the conversation's process stops, you still see session-only scheduled prompts in both places. In the `/tasks` dialog, each card has a grey dot and its second line ends with `paused until a turn starts`. On the **Agent map**, each card has no dot and shows the line `scheduled prompt · paused until a turn starts`. You also see them that way if you open the conversation with no process running it. No prompt is sent until the conversation's next `claude` process takes them up again. When you rewind the conversation, the map lists the session-only prompts it had at the point you chose. The next process takes up those prompts. A `/loop` wake-up ends with the process.
 
@@ -599,9 +599,9 @@ Choose **Log Out of Claude Code** to run `claude auth logout`, or choose **Log o
 
 ### Account & usage
 
-In the Conversations sidebar, the `Account & usage` section has a Claude Code block. The `Sign-in` row shows how Claude Code signs in. Hover over the row to see where Agent Tower got that information. For the current conversation, the block shows the estimated cost, API time, elapsed time and lines added and removed. With a claude.ai account, you see neither the `Sign-in` row nor the cost.
+In the Conversations sidebar, the `Account & usage` section has a Claude Code block. The `Sign-in` row shows how Claude Code signs in. Hover over the row to see where Agent Tower got that information. For the current conversation, the block shows the estimated cost, API time, elapsed time and lines added and removed. With a claude.ai account, you see neither the `Sign-in` row nor the cost: Claude Code reports no cost for a subscription, and the bars below show your plan's usage instead.
 
-Once Claude Code reports your plan's usage, the block shows a bar for each 5-hour, weekly or Fable limit in the report. Any bar near its limit stays visible while `Account & usage` is folded.
+Once Claude Code reports your plan's usage, the block shows a bar for each 5-hour, weekly or Fable limit in the report. A Fable limit is Claude Code's limit on your use of Claude's Fable models. Any bar near its limit stays visible while `Account & usage` is folded.
 
 Choose **View details** in the block to open Claude Code's `Account and usage` dialog over the Conversations list. Until Claude Code reports the figures, it shows the block's 5-hour and weekly bars with `Loading usage data…` under them. Type `/usage` to open the same dialog on the conversation's page. You see your account right away, with `Loading usage data…` in place of the bars until the figures arrive from Claude Code.
 
@@ -718,7 +718,7 @@ In the Command Palette, each title starts with `Agent Tower: `. [Commands](setti
 | **Sign In to an Agent** | Runs `claude auth login` in a terminal, for the channel you pick: [Sign in](#sign-in) |
 | **Log Out of Claude Code** | Runs `claude auth logout`, for the channel you pick, with a claude.ai account or a Console sign-in: [Sign in](#sign-in) |
 | **Claude Code Account and Usage** | Opens Claude Code's Account and usage dialog for the conversation in front |
-| **Open Claude Code in Terminal** | Starts a new `claude` in a terminal beside the editor, with the channel you pick when there are several |
+| **Open Claude Code in Terminal** | What **Open Claude in Terminal** in the `/` menu and `/terminal` run: starts a new `claude` in a terminal at the bottom of the window, in the conversation's folder and with its channel |
 | **Install the Work Plan Plugin into Claude Code** | Installs Agent Tower's work plan plugin into Claude Code, or has Claude Code load it again |
 | **Stop Loading the Work Plan Plugin in Claude Code** | Has Claude Code stop loading that plugin, after asking; the work plans stay |
 | **Accept Proposed Changes**, **Reject Proposed Changes** | In the diff a Claude Code request opens for a file, allow or deny the request, as Yes and No on its card do: [Requests to change a file](#requests-to-change-a-file) |

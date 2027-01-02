@@ -24,7 +24,7 @@ In the model list, the effort slider shows only the levels OpenCode offers for t
 
 ## Install OpenCode
 
-To install OpenCode 2, see [Install OpenCode](install-agents.md#install-opencode). If Agent Tower can't find OpenCode when you start a conversation, its dialog offers **Download OpenCode** if there's a download for your machine. To chat with OpenCode 1, install it with `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.
+Install OpenCode 2, as [Install OpenCode](install-agents.md#install-opencode) describes: OpenCode 1 conversations lack the work plan, supervising and the other features listed under [OpenCode versions](#opencode-versions). If Agent Tower can't find OpenCode when you start a conversation, its dialog offers **Download OpenCode** if there's a download for your machine. To chat with OpenCode 1, install it with `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.
 
 When `agentTower.chat.opencode.path` is empty, Agent Tower looks for `opencode` in this order:
 
@@ -124,7 +124,7 @@ Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `
 
 #### The Restart now notice
 
-While Agent Tower waits, every OpenCode chat tab shows a notice with a **Restart now** button above the message box. You see it in all VS Code windows, including those you open, reload or reconnect to the background process during the wait. The notice goes away when OpenCode restarts, or when you restore the settings OpenCode started with, which leaves OpenCode running. You don't see this notice for restarts after a terminal sign-in or a lost connection to OpenCode's own server.
+While Agent Tower waits, every OpenCode chat tab shows a notice with a **Restart now** button above the message box: `Agent Tower restarts OpenCode once no OpenCode conversation is running a turn, a background command or a subagent, so that OpenCode uses the settings or environment that changed. Restart now stops that work in every OpenCode conversation, not only this one.` You see it in all VS Code windows, including those you open, reload or reconnect to the background process during the wait. The notice goes away when OpenCode restarts, or when you restore the settings OpenCode started with, which leaves OpenCode running. You don't see this notice for restarts after a terminal sign-in or a lost connection to OpenCode's own server.
 
 **Restart now** stops each running OpenCode turn as **Stop** would and starts OpenCode again without waiting. Commands and subagents running in the OpenCode process stop with it. Messages waiting behind a turn stay in the queue and are sent after the restart.
 
@@ -136,7 +136,7 @@ On its first connection, the window leaves the background process's settings unc
 
 Agent Tower also restarts OpenCode when a turn fails because OpenCode lost the connection to its own server, for example because one of the server's events was larger than the 10 MB OpenCode reads. That turn's error says so, without the Model unavailable label. Send your message again once OpenCode has restarted.
 
-## Plan mode
+## Modes
 
 Choose a mode under the message box: **Build** or **Plan**. In **Build**, OpenCode asks before using a tool when the permission rules in your configuration say to. When `agentTower.chat.opencode.askPermissions` is on (see [Settings](#settings)), **Ask before edits** and **Edit automatically** replace **Build**. In **Plan**, OpenCode reads the code and plans the work without changing files.
 
@@ -176,7 +176,7 @@ Hover over one of your messages and click **Fork or rewind**. The menu lists the
 | **Rewind to here** | Asks what goes back, **Code and conversation** or **Conversation only**, and lists the files the first one puts back. The files stay as they are until you click **Rewind**; **Cancel** changes nothing | Waits for the turn to end |
 | **Rewind session to here** | Takes the conversation back to before this message without asking; the message goes back into the message box and the files stay as they are | Waits for the turn, and for the work it left running in the background, to end |
 
-**Rewind session to here** isn't offered on your first message. Putting files back needs the same snapshots as [Changed files](#changed-files); without them, **Rewind to here** offers only **Conversation only** and says why.
+Typing `/rewind` opens **Rewind to before…**, a list of your messages; picking one does what **Rewind to here** does on that message (see [Slash commands](chat.md#slash-commands)). **Rewind session to here** isn't offered on your first message. Putting files back needs the same snapshots as [Changed files](#changed-files); without them, **Rewind to here** offers only **Conversation only** and says why.
 
 ## Settings
 

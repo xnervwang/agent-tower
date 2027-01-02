@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -17,6 +17,9 @@ const { openFirst, OPEN_STATES } = require('./workplan');
 const STALE_MS = 5 * 60e3;
 /* How many top-level rows the summary lists when the agent has written none. */
 const TOP_ROWS = 6;
+/* A state's name where it differs from the plan file's, as the Work plan view and the plan bar show it
+   (src/workplan-view.js LOOK, chat/media/plan-bar.js WORD). */
+const STATE_WORD = Object.freeze({ todo: 'to do' });
 
 /** Whether the status was written before the conversation's latest turn (see STALE_MS). */
 function stale(brief, lastActiveAt) {
@@ -33,7 +36,7 @@ function page(b, t, age) {
     sections.push({ head: t.briefSummary, when: written(brief.summaryAt), auto: false, lines: [{ label: '', text: brief.summary }] });
   } else {
     const top = openFirst(b.top || []).slice(0, TOP_ROWS);
-    const lines = top.map((r) => ({ label: r.row + '.', text: `${r.title} (${r.state})` }));
+    const lines = top.map((r) => ({ label: r.row + '.', text: `${r.title} (${STATE_WORD[r.state] || r.state})` }));
     if ((b.top || []).length > top.length) lines.push({ label: '', text: t.briefMoreRows((b.top || []).length - top.length) });
     if (!lines.length) lines.push({ label: '', text: b.hasPlan ? t.briefNoRows : t.noPlan });
     sections.push({ head: t.briefSummary, when: '', auto: true, lines });

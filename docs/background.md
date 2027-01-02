@@ -16,7 +16,7 @@ If you close a new conversation's tab before you send the first message, the bac
 
 ## Stop the background conversations
 
-Run **Agent Tower: Stop Background Conversations** to see which conversations are busy. Confirm to stop all background conversations and the process. A message you queued behind a turn that this stops goes back to its chat tab's message box. On Windows, run the command before you update VS Code.
+Run **Agent Tower: Stop Background Conversations** to see which conversations are busy. Confirm to stop all background conversations and the process. To stop one conversation with no tab open, right-click its row in the **Conversations** sidebar and choose **Stop...** ([Stop a conversation](organize-conversations.md#stop-a-conversation)). A message you queued behind a turn that this stops goes back to its chat tab's message box. On Windows, run the command before you update VS Code.
 
 A Claude Code conversation's session-only scheduled prompts stay on its [Agent map](chat.md#agent-map) with a grey dot. The prompts are sent only while a `claude` process runs the conversation. The conversation's next `claude` process takes the prompts up again. A `/loop` wake-up ends with the process.
 
@@ -24,7 +24,7 @@ While the background conversations are stopped, the yellow box at the top of the
 
 ## After you update Agent Tower
 
-Reload the VS Code window or restart VS Code. Your VS Code windows connect to the new version's background process once it starts. Conversations you start from then on run in that process. If you reload the window without an update, turns keep running in the background process.
+Reload the VS Code window or restart VS Code. Each window that still runs the earlier version says `Agent Tower <version> is installed. Reload the window once to start it; until then this window runs <earlier version>.` and offers **Reload Window**. Your VS Code windows connect to the new version's background process once it starts. Conversations you start from then on run in that process. If you reload the window without an update, turns keep running in the background process.
 
 As soon as the new background process starts, it tells the earlier process to stop all its conversations. You don't need to click anything. Any turn in progress stops, and so does any command or subagent the conversation left running in the background. If a permission request or question in the stopped turn is still waiting for your answer, the earlier process responds with a denial. It then exits.
 

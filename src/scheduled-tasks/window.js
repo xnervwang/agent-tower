@@ -172,6 +172,19 @@ const WAKE_UNASKED_TEXT = 'The conversation it wakes runs every tool without ask
 /* And for one whose result starts new conversations that do. */
 const WAKE_NEW_UNASKED_TEXT = 'Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files '
   + 'and reaches the network as it sees fit, and what the command prints goes to it and can steer what it does. Make the task only if that is what you want.';
+/* The confirmation the form asks for `task` that would let its agent run every tool unasked: its title and words by
+   what the task lets run, and its button as the form's own, Create for a new task and Save for a change (`editing`). */
+function unaskedAsk(task, editing) {
+  const command = !!task && task.kind === 'command';
+  const fresh = command && !!task.target && task.target.kind === 'new';
+  const name = `"${String((task && task.name) || 'This task')}"`;
+  return {
+    message: fresh ? `${name} wakes new conversations that run without asking` : command ? `${name} wakes a conversation that runs without asking`
+      : `${name} runs its conversations without asking`,
+    detail: fresh ? WAKE_NEW_UNASKED_TEXT : command ? WAKE_UNASKED_TEXT : UNASKED_TEXT,
+    button: editing ? 'Save Anyway' : 'Create Anyway',
+  };
+}
 const POLL_MS = 30000;
 const SHOW = 'Show Scheduled Tasks';
 /* The button of the notification of tasks that wait for approval: for one, and for several. */
@@ -310,15 +323,9 @@ function create(deps) {
     const seen = new Set(mine.map(same));
     return mine.map((f) => ({ path: f, here: true })).concat(more.filter((f) => typeof f === 'string' && !seen.has(same(f))).map((f) => ({ path: f, here: false })));
   };
-  const confirmUnasked = async (task) => {
-    const yes = 'Create Anyway';
-    const command = !!task && task.kind === 'command';
-    const fresh = command && !!task.target && task.target.kind === 'new';
-    const name = `"${String((task && task.name) || 'This task')}"`;
-    const pick = await vscode.window.showWarningMessage(fresh ? `${name} wakes new conversations that run without asking` : command ? `${name} wakes a conversation that runs without asking`
-      : `${name} runs its conversations without asking`, { modal: true, detail: fresh ? WAKE_NEW_UNASKED_TEXT : command ? WAKE_UNASKED_TEXT : UNASKED_TEXT }, command ? 'Save Anyway' : yes);
-    if (command) return pick === 'Save Anyway';
-    return pick === yes;
+  const confirmUnasked = async (task, editing) => {
+    const ask = unaskedAsk(task, editing);
+    return (await vscode.window.showWarningMessage(ask.message, { modal: true, detail: ask.detail }, ask.button)) === ask.button;
   };
   const forms = formPart.createForms({ vscode, client: { create: (t) => ask().create(t), update: (...a) => ask().update(...a) },
     choices: () => formPart.choicesOf(allRows(), { folders: folders(), engineOf, platform }), readerZone, now, say,
@@ -1082,4 +1089,4 @@ function readerZoneOf({ file = path.join(require('../../chat/src/paths').plansDi
   try { const z = memo && memo.get(key, ''); return typeof z === 'string' ? z : ''; } catch (_) { return ''; }
 }
 
-module.exports = { create, readerZoneOf, askTextOf, entryNeeded, SETTING, NEW_SETTING, CMD_SETTING, COMMAND_DELETE_TEXT, COMMAND_RUNNING_TEXT, TEMP_SETTING, TEMP_DELETE_TEXT, REMOVE_SETTING, UNASKED_TEXT, WAKE_UNASKED_TEXT, WAKE_NEW_UNASKED_TEXT, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, FOLDED_KEY, ALLOW, ONLY_OPEN, ASK_TEXT, ASK_TEXTS };
+module.exports = { create, unaskedAsk, readerZoneOf, askTextOf, entryNeeded, SETTING, NEW_SETTING, CMD_SETTING, COMMAND_DELETE_TEXT, COMMAND_RUNNING_TEXT, TEMP_SETTING, TEMP_DELETE_TEXT, REMOVE_SETTING, UNASKED_TEXT, WAKE_UNASKED_TEXT, WAKE_NEW_UNASKED_TEXT, POLL_MS, CONSENT_KEY, LAUNCHER_SEEN_KEY, FOLDED_KEY, ALLOW, ONLY_OPEN, ASK_TEXT, ASK_TEXTS };

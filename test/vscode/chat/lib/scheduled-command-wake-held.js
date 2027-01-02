@@ -44,7 +44,7 @@ async function run(t) {
     const cwd = await w.call('return ((vscode.workspace.workspaceFolders || [])[0] || { uri: { fsPath: "" } }).uri.fsPath;');
     const c = await k.conversation();
     if (!c) return;
-    /* The conversation runs every tool without asking: Save Anyway in the dialog that says so. */
+    /* The conversation runs every tool without asking: Create Anyway in the dialog that says so. */
     await k.exec('agentTower.newScheduledTask');
     const form = await k.form('New Scheduled Task');
     if (!check(!!form, `${NAME}: New Scheduled Task opens its form`, await k.tabs())) return;

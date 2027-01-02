@@ -97,10 +97,11 @@ const FORM_LOOK = Object.freeze({
    (src/scheduled-tasks/window.js confirmUnasked), as OpenCode's do while agentTower.chat.opencode.askPermissions is off,
    as it is by default: its words, as dialog() reads them, and the button that makes the task. */
 const UNASKED = Object.freeze({ message: /^".+" runs its conversations without asking$/, detail: /^Its new conversations run every tool without asking: /, button: 'Create Anyway' });
-/* The same for a command whose result wakes a conversation that runs every tool without asking. */
-const WAKE_UNASKED = Object.freeze({ message: /^".+" wakes a conversation that runs without asking$/, detail: /^The conversation it wakes runs every tool without asking: /, button: 'Save Anyway' });
+/* The same for a command whose result wakes a conversation that runs every tool without asking, its button Create
+   Anyway as for any task Create makes (Save Anyway is a change's). */
+const WAKE_UNASKED = Object.freeze({ message: /^".+" wakes a conversation that runs without asking$/, detail: /^The conversation it wakes runs every tool without asking: /, button: 'Create Anyway' });
 /* And for one whose result starts new conversations that do. */
-const WAKE_NEW_UNASKED = Object.freeze({ message: /^".+" wakes new conversations that run without asking$/, detail: /^Its new conversations run every tool without asking: .*what the command prints goes to it/, button: 'Save Anyway' });
+const WAKE_NEW_UNASKED = Object.freeze({ message: /^".+" wakes new conversations that run without asking$/, detail: /^Its new conversations run every tool without asking: .*what the command prints goes to it/, button: 'Create Anyway' });
 
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -501,9 +502,9 @@ function kit(w, t, prof) {
     }, 30000, 250);
     return { asked, closed };
   };
-  /* Presses Create or Save, and answers Save Anyway when VS Code asks to confirm that the conversation a command wakes
-     runs every tool without asking (WAKE_UNASKED, or WAKE_NEW_UNASKED for new ones): { asked, closed } as saveAsked()
-     gives them. */
+  /* Presses Create, and answers Create Anyway when VS Code asks to confirm that the conversation a command wakes runs
+     every tool without asking (WAKE_UNASKED, or WAKE_NEW_UNASKED for new ones): { asked, closed } as saveAsked() gives
+     them. */
   k.saveWake = async (f, label) => {
     await f.click('#save');
     let asked = null;
