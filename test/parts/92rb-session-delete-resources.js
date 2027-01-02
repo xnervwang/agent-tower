@@ -5,7 +5,9 @@
 'use strict';
 /*
  * Deleting conversations that registered resources (src/session-list.js with src/resources.js). Delete... confirms in a
- * QuickPick that ticks many, with the scratch folder the source names and the registered items; cancelling it changes
+ * QuickPick that ticks many, with a row for each conversation it deletes, which stays ticked, whether or not it has
+ * items, and one for each it leaves alone, each followed by the scratch folder the source names and the registered
+ * items, as VS Code draws them; cancelling it changes
  * nothing, a conversation its source does not delete keeps its resources and its registration, and only the items left
  * ticked of one deleted go, its registration with them. With nothing to remove the modal dialog stays. A temporary
  * conversation and an archived one deleted on its own lose only the items ticked by default, with no question. The
@@ -106,10 +108,10 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(await t.list.act('delete', [JSON.stringify(['codex', A])]), 'cancelled', 'closing the box cancels');
     eq([deletes(t.s), fs.existsSync(scratch), fs.existsSync(data), fs.readFileSync(fileA, 'utf8') === before], [[], true, true, true],
       'and nothing is deleted: not the conversation, not its resources, not its registration');
-    const items = qp.items.filter((i) => i.kind !== -1);
-    eq([qp.canSelectMany, qp.title, qp.placeholder, qp.buttons.map((b) => b.tooltip), qp.items[0].kind, qp.items[0].label],
-      [true, 'Delete “Conv A”?', 'You can’t undo this. Checked items go with it.', ['Delete'], -1, 'Codex: the rollout (1 KB)'],
-      'it is a QuickPick that ticks many, titled as the dialog was, under a line saying what the agent deletes, with a Delete button');
+    const items = qp.items.filter((i) => i.it);
+    eq([qp.canSelectMany, qp.title, qp.placeholder, qp.buttons.map((b) => b.tooltip), qp.items.some((i) => i.kind === -1), drawn(qp)[0]],
+      [true, 'Delete “Conv A”?', 'You can’t undo this. Unchecked items stay; the conversation goes.', ['Delete'], false, '“Conv A” conversation · Codex: the rollout (1 KB)'],
+      'it is a QuickPick that ticks many, titled as the dialog was, with first a row for the conversation saying what its agent deletes, and a Delete button');
     eq(items.map((i) => [i.label, i.description, i.picked, i.locked]), [
       [scratch, 'scratch folder · 0 B · made by this conversation', true, false],
       [data, 'dir · 2 KB · made by this conversation', true, false],
@@ -118,7 +120,7 @@ module.exports = async ({ eq, tmp, root }) => {
       [theirs, 'dir · kept: made on another-machine', false, true],
     ].map(([p, d, picked, locked]) => [p, locked && p === theirs ? 'dir · 0 B · kept: made on another-machine' : d, picked, locked]),
     'each item is labelled with its path and says its kind, size and whose it is; one another conversation also holds names that conversation and cannot be ticked');
-    eq(qp.selectedItems.map((i) => i.label), [scratch, data], 'the scratch folder and what is in the temporary folder start ticked');
+    eq(qp.selectedItems.map((i) => i.label), ['“Conv A”', scratch, data], 'the conversation\'s row, the scratch folder and what is in the temporary folder start ticked');
     t.list.dispose();
   }
 
@@ -165,8 +167,8 @@ module.exports = async ({ eq, tmp, root }) => {
       [[[[A, B], { keepScratch: true }]], true, true, true, false, false, false],
       'the one its source refused keeps its scratch folder, its resources and its registration; the one deleted loses what was ticked');
     const qp = t.control.state.quickPicks[0];
-    eq([qp.title, qp.items.filter((i) => i.kind === -1).map((i) => i.label)], ['Delete 2 conversations?', ['“Conv A” (Codex): the rollout (1 KB)', '“Conv B” (Codex): the rollout (1 KB)']],
-      'several conversations are grouped in the one box under a line for each');
+    eq([qp.title, qp.items.map((i) => i.label)], ['Delete 2 conversations?', ['“Conv A”', sa, da, '“Conv B”', sb, db]],
+      'several conversations are in the one box, each with a row of its own followed by its items');
     t.list.dispose();
   }
 
