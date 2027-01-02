@@ -10710,16 +10710,17 @@
     const own = entry.item.editChange || null;
     const m = entry.fileMemo;
     if (m && m.req === req && m.change === change && m.review === review && m.claudes === claudes && m.own === own) return m.out;
-    const out = RC.fileCard(req, change, review, claudes, inFolder, own, winCwds.length > 0);
+    const out = RC.fileCard(req, change, review, claudes, inFolder, own, winCwds.length > 0, CWDS[0] || '');
     entry.fileMemo = { req, change, review, claudes, own, out };
     return out;
   }
   /* The lines RC.fileCard gives a file's request, over its change: its folder with, for a write, what it does to the
-     file and then the lines added and removed (for an edit those at the right of the folder); and under it what a
-     review in the diff tab rejected, with Show or Hide Claude's version. */
+     file and then the lines added and removed (for an edit those at the right of the folder); right under it, for a
+     file outside the conversation's folder, "Outside the <folder> folder." as the Claude Code panel's new look writes
+     it there; and under them what a review in the diff tab rejected, with Show or Hide Claude's version. */
   function paintFileCard(entry, file) {
     if (!file) {
-      if (entry.fileLine) { entry.fileLine.hidden = true; entry.fileNote.hidden = true; RC.paintFolder(entry.fileDir, '', document); }
+      if (entry.fileLine) { entry.fileLine.hidden = true; entry.fileOutside.hidden = true; entry.fileNote.hidden = true; RC.paintFolder(entry.fileDir, '', document); }
       return;
     }
     if (!entry.fileLine) {
@@ -10738,7 +10739,12 @@
       });
       entry.fileNote.append(entry.fileNoteText, entry.fileVersion);
       entry.cardDiff.before(entry.fileLine, entry.fileNote);
+      entry.fileOutside = el('div', 'cc-file-outside');
+      entry.fileLine.after(entry.fileOutside);
     }
+    /* Its folder's unseen characters by their code (RC.pathShown). */
+    put(entry.fileOutside, file.outside ? `Outside the ${RC.pathShown(file.outside)} folder.` : '');
+    entry.fileOutside.hidden = !file.outside;
     entry.fileLine.hidden = false;
     entry.fileLine.classList.toggle('has-words', !!file.effect);
     /* A folder line that names the file too (RC.namesFile) holds the card's title to four lines (claude-file-named.css). */
