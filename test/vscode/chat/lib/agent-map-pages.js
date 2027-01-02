@@ -187,9 +187,14 @@ async function cases(t, { f, engine, label }) {
   check(!!out.full && out.full.columns === 3 && out.full.graphCell && out.full.tableCell && out.full.pressed === 'graph' && out.full.deps && out.full.back,
     `agent map pages, ${label}: with links on every side the view draws its picture in three columns, with Graph (pressed) and Table, Dependencies and Back to conversation`, out.full);
   /* The pill's tip, which the click brought up, gone before the picture: the pages' own tips (codex-chrome.js
-     .cx-tip, claude-page-tip.js .cc-page-tip) are taken out once the pointer leaves. */
+     .cx-tip, claude-page-tip.js .cc-page-tip) go once neither the pointer nor the keyboard's focus is on the pill, as
+     after a click elsewhere. Then the map and links again until the picture is the one read above: the extension's
+     own links can come meanwhile. */
   await page.mouse.move(2, 450);
+  await f.evaluate(() => { const a = document.activeElement; if (a && a !== document.body && typeof a.blur === 'function') a.blur(); }).catch(() => {});
   await until(() => f.evaluate(() => ([...document.querySelectorAll('.cx-tip, .cc-page-tip')].some((n) => n.getClientRects().length > 0) ? null : true)).catch(() => null), 5000, 100);
+  await post(full, LINKS, false);
+  await held(full, LINKS, false, LINKED);
   await pictureOf(shot, engine, { on: page, part: EDITOR, features: ['agent-map-view'],
     expect: `A ${label} chat tab showing the agent map view in the conversation's place, above the message box: a drawing of small cards joined by thin lines in three columns, "Supervised by" and "Waiting on this" at the left, "This conversation" with its rows under way in the middle, "Started here" (two subagents, a background task, a timer) and "Waits on" at the right; at the right edge, halfway down, a column of four small buttons: a back arrow, the Graph and Table switch in one frame with Graph pressed, and Dependencies. Not: a plain list or the map's dialog in place of the drawing, a button missing from the column, a card cut off.` });
 
