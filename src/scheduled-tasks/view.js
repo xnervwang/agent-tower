@@ -74,6 +74,7 @@ const path = require('path');
 const words = require('./words');
 const { textFor } = require('./text');
 const { FORMAT, nextRuns } = require('./from-core');
+const { pageUri } = require('../page-mark');
 
 const VIEW = 'agentTower.scheduledTasks';
 /* The folder of the codicon font and its style sheet, which the package ships (build/pack.sh): the toggle's icons. */
@@ -797,7 +798,7 @@ document.addEventListener('click', (e) => {
    visible(), onDidShow(fn), badge(n, tooltip), dispose }. */
 function create({ vscode, model: current, onMessage, say = () => {} }) {
   let view = null, shown = null, badge = null;
-  const iconsOf = (webview) => { try { return typeof webview.asWebviewUri === 'function' ? String(webview.asWebviewUri(vscode.Uri.file(path.join(CODICONS, 'codicon.css')))) : ''; } catch (_) { return ''; } };
+  const iconsOf = (webview) => { try { return typeof webview.asWebviewUri === 'function' ? String(pageUri(webview, vscode.Uri.file(path.join(CODICONS, 'codicon.css')))) : ''; } catch (_) { return ''; } };
   const showListeners = new Set();
   const paint = () => {
     if (!view || !view.visible) return;
