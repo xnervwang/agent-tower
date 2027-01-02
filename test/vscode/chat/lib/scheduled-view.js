@@ -27,7 +27,9 @@
  *   running, with Try Again, and Pause All greyed out.
  * - The file goes. Once a conversation has started the host, Try Again reads the list, and the view says it has no task
  *   yet, New Task to make one, Pause All greyed out, and the toggle button Run While Closed, not pressed while the user
- *   has not allowed it, on the same row. Nothing in it is cut off or overlaps.
+ *   has not allowed it, on the same row. Its first answer already says that a task can also start a new conversation
+ *   or run a command, as enabled.json has both on, though the host's scheduler made its first pass before the window
+ *   reached it. Nothing in it is cut off or overlaps.
  * - Off again: the tab and the commands go, and enabled.json says enabled false.
  *
  * Its two pictures take the whole bottom panel, its tabs over the view, to show where the view is.
@@ -151,6 +153,14 @@ async function run(t) {
     `${NAME}: Run While Closed is not pressed while the user has not allowed it, on the row with its words, its hover text saying how the system starts the background process`, tg);
     check(!!tried && /^No scheduled tasks yet\. At the times you choose, a task sends a prompt to one of your conversations\b[^.]*\.$/.test(tried.empty) && !/VS Code/.test(tried.empty),
       `${NAME}: the empty view says what a task does, and with Run While Closed not pressed nothing of running while VS Code is closed`, tried && tried.empty);
+    /* The host that came back answers with the switches enabled.json has now, not with those of its last pass: its
+       scheduler's lines of the host's log say what it knew when. */
+    const hostSaid = () => { try { return fs.readFileSync(path.join(dirs(prof.base).run, 'host.log'), 'utf8').split('\n').filter((l) => /scheduled tasks/.test(l)).slice(-20); } catch (e) { return [e.message]; } };
+    const sw = store.enabled();
+    check(!!tried && sw.newConversations === true && sw.commands === true
+      && tried.empty === 'No scheduled tasks yet. At the times you choose, a task sends a prompt to one of your conversations, starts a new conversation with it, or runs a command.',
+    `${NAME}: with enabled.json saying tasks that start a new conversation and tasks that run a command are on, the empty view's first answer from the host that came back says a task can do those too`,
+    { empty: tried && tried.empty, enabled: sw, host: hostSaid() });
     await k.toastsAway();
     await k.away();
     const rough = await k.look(g);
@@ -158,7 +168,7 @@ async function run(t) {
     await shot('scheduled-view-01-empty', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
       expect: 'The bottom panel on its Scheduled tasks tab, after Conversations among its tabs, the view across it: New Task '
         + '(filled), a greyed Pause All, a greyed Resume All and, at the right end of the same row, a button "Run While Closed" drawn as an ordinary button (not pressed, no check mark), then "No scheduled tasks yet. At the times you choose, a task sends a prompt to one of your conversations, '
-        + '..." in grey, with nothing said of VS Code being closed. No box above the list. Nothing is cut off or overlaps.' });
+        + 'starts a new conversation with it, or runs a command." in grey, with nothing said of VS Code being closed. No box above the list. Nothing is cut off or overlaps.' });
 
     // V4b. The tab's own icon, which VS Code draws when the panel's tabs show no words.
     await k.setting('workbench.panel.showLabels', false);

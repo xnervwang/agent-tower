@@ -151,10 +151,10 @@ function commandError(d, { folders = [], platform = process.platform, isFolder =
 }
 /* What is wrong with whom a command wakes, '' when nothing is: `choice` the conversation chosen for Wake; for a new
    conversation each time, opts { folders, agents } as draftError's. */
-function wakeError(d, choice, { folders = [], agents = newAgents() } = {}) {
+function wakeError(d, choice, { folders = [], agents = newAgents(), modes = modesOf } = {}) {
   if (!d.wake || d.wake === 'none') return '';
   if (startsNew(d.wake)) {
-    const why = newError(Object.assign({}, d, { target: d.wake }), { folders, agents });
+    const why = newError(Object.assign({}, d, { target: d.wake }), { folders, agents, modes });
     if (why) return why;
   } else if (!choice) return 'Choose the conversation its result wakes.';
   if (!WAKE_WHEN.some(([v]) => v === d.wakeWhen)) return 'Choose when its result wakes the conversation.';
@@ -175,11 +175,34 @@ const NEW = 'new';
 const NEW_TEMP = 'new-temp';
 const startsNew = (target) => target === NEW || target === NEW_TEMP;
 /* What is wrong with the fields of the new conversation of `d` (its target NEW or NEW_TEMP), '' when nothing is. */
-function newError(d, { folders = [], agents = newAgents() } = {}) {
+function newError(d, { folders = [], agents = newAgents(), modes = modesOf } = {}) {
   if (!d.folder || !path.isAbsolute(d.folder) || !folders.includes(d.folder)) return 'Choose the folder the new conversation works in.';
   if (!agents.some((a) => a.engine === d.engine)) return 'Choose the agent of the new conversation.';
   if (d.target === NEW_TEMP && words.tempText(d.engine)) return `${words.tempText(d.engine)} Choose another agent, or Start a new conversation.`;
-  return '';
+  return modeError(d, modes(d.engine));
+}
+/* The modes of agent `engine` as the form knows them without its host's answer (page.js modeChoices). */
+const modesOf = (engine) => require('./page').modeChoices(String(engine || ''));
+/* The value of mode `typed` among `modes` (page.js modeChoices): one of their values as it is, or the one a name of
+   it names, whatever the case and with ' for ’; '' for nothing typed, null for neither. */
+function modeValueOf(typed, modes) {
+  const t = String(typed || '').trim();
+  if (!t) return '';
+  const list = Array.isArray(modes) ? modes : [];
+  if (list.some((m) => m.value === t)) return t;
+  const fold = (x) => String(x || '').replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
+  const hit = list.find((m) => [m.value, m.name, ...(m.names || [])].some((n) => n && fold(n) === fold(t)));
+  return hit ? hit.value : null;
+}
+/* What is wrong with the mode of the new conversation's fields `d`, '' when nothing is: a word that is no mode's
+   value or name among `modes`, where the agent can have none but those (page.js modeUnlisted); the names listed are
+   those its mode menu gives. */
+function modeError(d, modes) {
+  const t = String(d.mode || '').trim();
+  if (!t || modeValueOf(t, modes) !== null || require('./page').modeUnlisted(String(d.engine || ''), t, modes)) return '';
+  const names = modes.map((m) => m.name);
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}` : names.join('');
+  return `Mode: ${registry.labelOf(String(d.engine || '')) || 'The agent'} has no mode "${t}". Write ${list}, or leave it empty for the agent's default.`;
 }
 /* The agents a task can start a new conversation of: [{ engine, label }], in listing order. Of the agents the background
    host runs whose settings are declared, those installed here (not in `missing`, the engines whose program is not)
@@ -239,15 +262,16 @@ function scheduleOf(d) {
 /* What is wrong with the fields, '' when nothing is. opts: { choice (the conversation chosen, or null), now, folders
    (the folders a new conversation may work in, and a command run in or inside), agents (those it may be of,
    newAgents()), newFolders (those a new conversation may work in, by default `folders`), platform and isFolder(path) for
-   a command's folder }. */
-function draftError(d, { choice, now = Date.now(), folders = [], newFolders = folders, agents = newAgents(), platform = process.platform, isFolder } = {}) {
+   a command's folder, modes(engine) (the modes a new conversation of `engine` has, page.js modeChoices, by default
+   those the form knows without the host's answer) }. */
+function draftError(d, { choice, now = Date.now(), folders = [], newFolders = folders, agents = newAgents(), platform = process.platform, isFolder, modes = modesOf } = {}) {
   if (!String(d.name || '').trim()) return 'Give the task a name.';
   if (String(d.name).trim().length > NAME_MAX) return `The name is longer than ${NAME_MAX} characters.`;
   if (isCommandDraft(d)) {
-    const why = commandError(d, { folders, platform, ...(isFolder ? { isFolder } : {}) }) || wakeError(d, choice, { folders: newFolders, agents });
+    const why = commandError(d, { folders, platform, ...(isFolder ? { isFolder } : {}) }) || wakeError(d, choice, { folders: newFolders, agents, modes });
     if (why) return why;
   } else if (startsNew(d.target)) {
-    const why = newError(d, { folders: newFolders, agents });
+    const why = newError(d, { folders: newFolders, agents, modes });
     if (why) return why;
   } else if (!choice) return 'Choose the conversation it sends the prompt to.';
   if (!isCommandDraft(d) && !String(d.prompt || '').trim()) return 'Write the prompt it sends.';
@@ -262,14 +286,16 @@ function draftError(d, { choice, now = Date.now(), folders = [], newFolders = fo
   return '';
 }
 
-/* The target of a new conversation each time the fields `d` give, `kind` NEW or NEW_TEMP. */
-const newTargetOf = (d, kind) => Object.assign({ kind: 'new', engine: String(d.engine || ''), cwd: String(d.folder || ''),
-  settings: { model: String(d.model || '').trim(), effort: String(d.effort || '').trim(), permissionMode: String(d.mode || '').trim() } },
+/* The target of a new conversation each time the fields `d` give, `kind` NEW or NEW_TEMP: its mode the value the mode
+   typed is or names among `modes(engine)`, else as typed. */
+const newTargetOf = (d, kind, modes = modesOf) => Object.assign({ kind: 'new', engine: String(d.engine || ''), cwd: String(d.folder || ''),
+  settings: { model: String(d.model || '').trim(), effort: String(d.effort || '').trim(), permissionMode: modeValueOf(d.mode, modes(d.engine)) ?? String(d.mode || '').trim() } },
 kind === NEW_TEMP ? { temporary: true } : {});
 
 /* The task the fields make, for schedules.create; `choice` the conversation chosen, none for a new conversation or a
-   command; opts.platform the system a command's folder is named on. */
-function taskOf(d, choice, { platform = process.platform } = {}) {
+   command; opts.platform the system a command's folder is named on, opts.modes(engine) the modes a new conversation's
+   Mode is read among (draftError). */
+function taskOf(d, choice, { platform = process.platform, modes = modesOf } = {}) {
   if (isCommandDraft(d)) {
     /* Whom it wakes: a new conversation each time, the conversation chosen for Wake, else nobody. */
     const fresh = startsNew(d.wake);
@@ -277,7 +303,7 @@ function taskOf(d, choice, { platform = process.platform } = {}) {
     return {
       kind: 'command',
       name: String(d.name || '').trim(),
-      target: fresh ? newTargetOf(d, d.wake) : wakes ? { kind: 'conversation', key: `${choice.engine}:${choice.sessionId}`, engine: choice.engine, sessionId: choice.sessionId, cwd: choice.cwd, title: choice.title } : { kind: 'none' },
+      target: fresh ? newTargetOf(d, d.wake, modes) : wakes ? { kind: 'conversation', key: `${choice.engine}:${choice.sessionId}`, engine: choice.engine, sessionId: choice.sessionId, cwd: choice.cwd, title: choice.title } : { kind: 'none' },
       ...(wakes ? { wake: { when: WAKE_WHEN.some(([v]) => v === d.wakeWhen) ? d.wakeWhen : 'failure' }, prompt: String(d.note || '') } : {}),
       command: { line: String(d.line || ''), cwd: pathsOf(platform).resolve(String(d.cwd || '').trim()), timeoutMinutes: int(d.timeout, 1, COMMAND_MINUTES_MAX) || COMMAND_MINUTES },
       schedule: scheduleOf(d),
@@ -290,7 +316,7 @@ function taskOf(d, choice, { platform = process.platform } = {}) {
   if (startsNew(d.target)) {
     return {
       name: String(d.name || '').trim(),
-      target: newTargetOf(d, d.target),
+      target: newTargetOf(d, d.target, modes),
       prompt: String(d.prompt || ''),
       schedule: scheduleOf(d),
       tz: String(d.tz || '').trim(),
@@ -467,7 +493,7 @@ function formHtml(m) {
     + `<div class="field p-new"><label for="engine">Agent</label>${agentSelect}<p class="hint" id="temp-why"${tempWhy ? '' : ' hidden'}>${esc(tempWhy)}</p></div>`
     + typed('model', 'Model', s.model, '')
     + typed('effort', 'Effort', s.effort, '')
-    + typed('mode', 'Mode', s.mode, 'One of the modes the agent offers, as its suggestions name them. A mode in which it runs every tool without asking is confirmed when you save the task.') : '';
+    + typed('mode', 'Mode', s.mode, 'One of the modes the agent offers, by the name its mode menu gives it or as a suggestion fills it in. A mode in which it runs every tool without asking is confirmed when you save the task.') : '';
   const win = where.platform === 'win32';
   const fixed = m.editing ? ` disabled title="${esc(KIND_FIXED)}"` : '';
   const radio = (v, label) => `<label class="check radio"${m.editing ? ` title="${esc(KIND_FIXED)}"` : ''}><input type="radio" name="kind" value="${v}"${s.kind === v ? ' checked' : ''}${fixed}><span>${esc(label)}</span></label>`;
@@ -786,6 +812,10 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
     /* A command's conversation is the one chosen for Wake, or a new one each time, the prompt's list starting with none. */
     if (task && task.kind === 'command') { start.wake = task.target && (task.target.kind === 'conversation' || task.target.kind === 'new') ? start.target : 'none'; start.target = ''; }
     const findChoice = (k) => list.find((c) => c.key === k) || (missing && missing.key === k ? missing : null);
+    /* The host's answer of what each agent offers, as the page last asked for it, and the modes a new conversation of
+       an agent has with it (page.js modeChoices), which Mode is read among. */
+    const offered = new Map();
+    const modes = (engine) => { const c = offered.get(engine) || {}; return require('./page').modeChoices(String(engine || ''), { offered: c.modes, unasked: c.defaultUnasked === true }); };
     const title = task ? `Edit ${require('./words').labelOf(task.name, item.number)}` : 'New Scheduled Task';
     const panel = vscode.window.createWebviewPanel(FORM, title, { viewColumn: vscode.ViewColumn ? vscode.ViewColumn.Active : 1, preserveFocus: false },
       { enableScripts: true, retainContextWhenHidden: true });
@@ -805,7 +835,7 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
       const kept = isCommandDraft(d) ? (start.kind === 'command' && start.cwd ? [start.cwd] : []) : startsNew(start.target) && start.folder ? [start.folder] : [];
       const keptNew = startsNew(start.kind === 'command' ? start.wake : start.target) && start.folder ? [start.folder] : [];
       const all = places.map((f) => f.path);
-      return { choice, why: draftError(d, { choice, now: now(), folders: all.concat(kept), newFolders: all.concat(keptNew), agents, platform, isFolder }) };
+      return { choice, why: draftError(d, { choice, now: now(), folders: all.concat(kept), newFolders: all.concat(keptNew), agents, platform, isFolder, modes }) };
     };
     /* What macOS asks of a command's folder, for the box while it is on. */
     const fencedOf = (d) => (isCommandDraft(d) && d.whenClosed ? words.protectedText(String(d.cwd || '').trim(), { platform, home }) : '');
@@ -813,7 +843,7 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
       const { choice, why } = faultOf(d);
       /* `fault`: the page says it again as the fields change, and no more once they lack nothing. */
       if (why) { post({ type: 'error', text: why, fault: true }); return; }
-      const next = taskOf(d, choice, { platform });
+      const next = taskOf(d, choice, { platform, modes });
       const patch = task ? patchOf(task, next) : null;
       if (task && !Object.keys(patch).length) { panel.dispose(); return; }
       const send = () => (task ? client.update(task.id, entry.revision, patch) : client.create(next));
@@ -848,7 +878,12 @@ function createForms({ vscode, client, choices = () => [], readerZone = () => ''
         if (msg.type === 'cancel') { panel.dispose(); return; }
         const d = msg.draft && typeof msg.draft === 'object' ? draftFrom(msg.draft) : null;
         if (msg.type === 'preview' && d) { post({ type: 'preview', html: previewHtml(previewOf(d, { now: now(), readerZone: zone })), fault: faultOf(d).why, fenced: fencedOf(d) }); return; }
-        if (msg.type === 'choices' && typeof msg.engine === 'string' && agents.some((a) => a.engine === msg.engine)) { post(Object.assign({ type: 'choices' }, choicesHtml(await newChoices(msg.engine)))); return; }
+        if (msg.type === 'choices' && typeof msg.engine === 'string' && agents.some((a) => a.engine === msg.engine)) {
+          const c = await newChoices(msg.engine);
+          if (c && typeof c === 'object' && !c.refused && !c.failed) offered.set(msg.engine, c);
+          post(Object.assign({ type: 'choices' }, choicesHtml(c, msg.engine)));
+          return;
+        }
         if (msg.type === 'save' && d) { await save(d); return; }
         if (msg.type === 'reopen' && task) {
           const fresh = await reopen(task.id);
@@ -893,13 +928,15 @@ function draftFrom(raw) {
     wakeWhen: str('wakeWhen', 20), note: str('note', NOTE_MAX + 1) };
 }
 
-/* The suggestions of the model, effort and mode inputs, from schedules.newChoices' answer: { models, efforts, modes },
-   each the options of its datalist; a mode that runs every tool unasked says so. */
-function choicesHtml(c) {
+/* The suggestions of the model, effort and mode inputs, from schedules.newChoices' answer for agent `engine`:
+   { models, efforts, modes }, each the options of its datalist; a mode named as the agent's mode menu names it
+   (page.js modeName), else as the host does, one that runs every tool unasked saying so. */
+function choicesHtml(c, engine = '') {
   const list = (xs, label) => (Array.isArray(xs) ? xs : []).filter((x) => x && typeof (x.id || x.value) === 'string').slice(0, 300)
     .map((x) => `<option value="${esc(x.id || x.value)}" label="${esc(label(x))}"></option>`).join('');
+  const named = (x) => require('./page').modeName(String(engine || ''), x.value, { unasked: !!c && c.defaultUnasked === true }) || x.name || x.value;
   return { models: list(c && c.models, (x) => x.name || x.id), efforts: list(c && c.efforts, (x) => x.name || x.value),
-    modes: list(c && c.modes, (x) => `${x.name || x.value}${x.unasked ? ' (runs every tool without asking)' : ''}`) };
+    modes: list(c && c.modes, (x) => `${named(x)}${x.unasked ? ' (runs every tool without asking)' : ''}`) };
 }
 
-module.exports = { createForms, presetOf, scheduleOf, draftError, commandError, wakeError, wakeText, wakeNewText, WAKE_WHEN, WAKE_HINTS, NOTE_MAX, taskOf, patchOf, COMMAND_HINTS, KIND_FIXED, COMMAND_MAX, choicesOf, previewOf, startOf, formHtml, formShell, previewHtml, draftFrom, choicesHtml, newAgents, SCRIPT, FORM, PRESETS, NEW, NEW_TEMP };
+module.exports = { createForms, presetOf, scheduleOf, draftError, commandError, wakeError, modeValueOf, wakeText, wakeNewText, WAKE_WHEN, WAKE_HINTS, NOTE_MAX, taskOf, patchOf, COMMAND_HINTS, KIND_FIXED, COMMAND_MAX, choicesOf, previewOf, startOf, formHtml, formShell, previewHtml, draftFrom, choicesHtml, newAgents, SCRIPT, FORM, PRESETS, NEW, NEW_TEMP };
