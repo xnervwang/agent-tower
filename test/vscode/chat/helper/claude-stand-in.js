@@ -34,8 +34,8 @@
  * A message whose words begin with `[turn:<name>]` plays the turn of stand-in-turns/<name>.js instead: the module's
  * `play(ctx, words)` gets the words after the tag and a context with what TURN uses (`answer`, `result`, `out`, `id`,
  * `base`, `usage`, `cwd`, `model`), `keep(record)`, which adds a record to the transcript as the others are added
- * (under the record's own `uuid` when it has one, as the program keeps a message it printed),
- * `ask(request)`, which sends a control request to the engine and resolves with the
+ * (under the record's own `uuid` when it has one, as the program keeps a message it printed), `retitle(title)`, which
+ * adds the custom-title record a rename writes (as for rename_session), `ask(request)`, which sends a control request to the engine and resolves with the
  * `response` of its control_response (a can_use_tool request, as the program asks the engine to approve a call, with
  * what it suggests keeping as withSuggestions() gives it), or with { cancelled: true } once an interrupt request (not
  * one that sends a queued message now) withdraws it with a control_cancel_request, as the program does when its turn
@@ -472,7 +472,7 @@ function main() {
       }
       return got.map(textOf);
     };
-    const ctx = { answer, result, out, id, base, usage, ask, keep, takeWaiting, cwd: process.cwd(), model: modelNow(),
+    const ctx = { answer, result, out, id, base, usage, ask, keep, retitle, takeWaiting, cwd: process.cwd(), model: modelNow(),
       hooks: hooksFor, mode: () => permissionMode, sessionId,
       end: (text, extra) => { ended = true; for (const x of taken.splice(0)) said(x, 'completed'); end(text, extra); } };
     try { await which.module.play(ctx, which.words); } catch (e) { record({ failed: String((e && e.stack) || e) }); }

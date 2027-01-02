@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -19,6 +19,8 @@
  *                            is one
  *   four features' words     the count's button, the folds of a waiting row, Open in editor on a declined Write and a
  *                            stopped request opened again are told as the steps check them
+ *   the side fork's rename   the stand-in turn of claude-side-fork writes the custom-title record of its /rename, as
+ *                            Claude Code does, so that the conversation and its copy go by the new name
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -206,4 +208,13 @@ test('the features of the count\'s button, the folds of a waiting row, Open in e
   assert.doesNotMatch(stopped, /and the same once/);
   const again = /const AGAIN = \[([\s\S]*?)\];/.exec(source('claude-stopped-request.js'));
   assert.ok(again && (again[1].match(/state: 'Declined'/g) || []).length === 2 && !/Interrupted/.test(again[1]), 'opened again the step wants both rows Declined');
+});
+
+test('the stand-in turn of claude-side-fork writes the custom-title record of its /rename after what the rename printed', async () => {
+  const side = require('./helper/stand-in-turns/claude-side-fork');
+  const done = [];
+  const ctx = { answer: () => {}, end: () => {}, keep: (r) => done.push(['keep', r.type, r.subtype || '']), retitle: (t) => done.push(['retitle', t]) };
+  await side.play(ctx, 'Say one word');
+  assert.deepEqual(done.slice(-2), [['keep', 'system', 'local_command'], ['retitle', side.SIDE_FORK.name]],
+    'the rename\'s custom-title record comes after what it printed, as Claude Code writes them');
 });
