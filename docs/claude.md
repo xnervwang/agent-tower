@@ -556,7 +556,7 @@ If you choose **Claude.ai subscription** or **Anthropic Console**, Agent Tower r
 
 **Bedrock, Foundry, or Vertex** opens Claude Code's setup guide for those providers. To set one up in a channel, see [Choose how claude starts](#choose-how-claude-starts).
 
-If Claude Code refuses a turn because you aren't signed in, the sign-in page returns with `The last request was refused. Select Cancel to see why. If your sign-in expired, sign in again.` Choose **Troubleshooting** to open the troubleshooting section of Claude Code's VS Code documentation. After **Cancel**, the turn shows Claude Code's own message, such as `Not logged in · Please run /login`, and the page comes back the next time a turn is refused for want of a sign-in.
+If Claude Code refuses a turn because you aren't signed in, the sign-in page returns with `The last request was refused. Select Cancel to see why. If your sign-in expired, sign in again.` Choose **Troubleshooting** to open the troubleshooting section of Claude Code's VS Code documentation. After you choose **Cancel**, the turn shows Claude Code's own message, such as `Not logged in · Please run /login`. The sign-in page comes back the next time this happens.
 
 If your managed settings use `forceLoginMethod` to require one way to sign in, the page shows only that option and marks it as pre-selected. Agent Tower reads the managed settings files on your machine and the MDM policy: a configuration profile on macOS or the registry on Windows.
 
