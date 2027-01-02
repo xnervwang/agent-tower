@@ -80,6 +80,21 @@ test("the second lines of a claude --bg session's, a scheduled prompt's and a Co
     C.scheduledMeta({ cron: '6 11 1 1 *', firedMs: 0, armed: true, durable: false }, ago)],
   [['6 11 1 1 *', 'never fired', 'will not be delivered'], ['6 11 1 1 *', 'never fired', 'paused until a turn starts'], ['6 11 1 1 *', 'never fired']],
   'one that will not be delivered says so in words beside its grey dot: a durable one that it will not be, a session-only one that it waits for a turn, as a wake-up does');
+  /* One that fires once: when it fires, as the Claude Code panel's row for the CronCreate call says, not its cron
+     expression: its next time written by the page's stamp, else the time its expression pins. */
+  const stamp = (ms) => `t${ms}`;
+  assert.deepEqual(C.scheduledMeta({ cron: '6 11 1 1 *', recurring: false, nextMs: 42, firedMs: 0, armed: false, durable: false }, ago, stamp),
+    ['once at t42', 'never fired', 'paused until a turn starts'], 'a one-shot prompt says when it fires');
+  assert.deepEqual([C.scheduledMeta({ cron: '6 11 1 1 *', recurring: false, nextMs: 0, firedMs: 0 }, ago, stamp), C.scheduledMeta({ cron: '6 11 1 1 *', recurring: false, nextMs: 42, firedMs: 0 }, ago)],
+    [['once at 01/01 11:06', 'never fired'], ['once at 01/01 11:06', 'never fired']], 'with no next time, the month, day, hour and minute its expression pins');
+  assert.deepEqual(C.scheduledMeta({ cron: '30 9 * * *', recurring: false, nextMs: 42, firedMs: 0 }, ago, stamp), ['once at t42', 'never fired'],
+    'one that fires once at a daily time is not written as daily');
+  assert.deepEqual([C.scheduledMeta({ cron: '30 9 * * *', recurring: false, nextMs: 0, firedMs: 0 }, ago, stamp), C.scheduledMeta({ cron: '', recurring: false, nextMs: 0, firedMs: 0 }, ago, stamp)],
+    [['daily at 9:30', 'never fired'], ['one-shot', 'never fired']], 'with neither a time nor an expression that pins one, as before');
+  assert.deepEqual(C.scheduledMeta({ cron: '*/20 * * * *', recurring: true, nextMs: 42, firedMs: 0 }, ago, stamp), ['every 20 min', 'never fired'], 'a recurring one keeps its schedule');
+  const meta = (x) => C.scheduledMeta(x, ago, stamp).join(' · ');
+  assert.ok(![{ cron: '6 11 1 1 *', recurring: false, nextMs: 42 }, { cron: '6 11 1 1 *', recurring: false, nextMs: 0 }].some((x) => meta(x).includes('6 11 1 1 *')),
+    'no one-shot prompt shows the bare cron expression');
   assert.deepEqual(['*/20 * * * *', '7 * * * *', '30 9 * * *', '7,27,47 * * * *', '5,25,40 * * * *', '5,5 * * * *'].map(C.cronText),
     ['every 20 min', 'hourly at :07', 'daily at 9:30', 'every 20 min', 'hourly at :05, :25, :40', '5,5 * * * *'], 'a list of minutes is a gap only when every gap matches');
   assert.equal(C.activeText(5, () => 'now'), 'active now');
@@ -103,7 +118,7 @@ test('the page draws Claude Code\'s sections in an order of their own, and Codex
   assert.match(PAGE, /for \(const meta of bgList\.querySelectorAll\('\.map-meta\[data-ticked\]'\)\) if \(typeof meta\.parts === 'function'\) metaParts\(meta, meta\.parts\(\)\);/,
     'the times on a session\'s, a scheduled prompt\'s and a sub-agent\'s card are written again while the map is open');
   assert.match(PAGE, /\(\) => C\.sessionMeta\(s, ago\)/);
-  assert.match(PAGE, /\(\) => C\.scheduledMeta\(x, ago\)/);
+  assert.match(PAGE, /\(\) => C\.scheduledMeta\(x, ago, stamp\)/, "a scheduled prompt's card writes the time of one that fires once with the page's stamp");
   assert.match(CSS, /\.map-dot\.dot-failed \{\n\s+background: var\(--vscode-errorForeground\);/);
   assert.match(CSS, /\.map-cmd \{[^}]*font-family: var\(--mono\);/);
 });
