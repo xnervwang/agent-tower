@@ -19,7 +19,7 @@
  *           columns of other rows' icons (a place no icon is drawn in, and the part of the place the time and Needs
  *           input share that what it shows leaves empty), and what its title can still give beyond the room it keeps;
  *   keeps   the room its title keeps before the marks and the icons at the end give way: 6em of its size, or its whole
- *           width when that is less; titleW the title's width as drawn;
+ *           width when that is less; titleW the title's width as drawn, and titleOn whether it is on the row's line;
  *   ends    the right edge of each kind of icon at its end and of that end, and endKind what the end shows;
  *   parts   the box of each part on its line, for parts that overlap or reach past the row.
  * faultsOf(rows, { narrow, strict, longTitle }) lists what is rough, each a line naming the row.
@@ -95,6 +95,7 @@ function rowsIn(sel) {
       title: title.textContent, crowded: r.classList.contains('sl-crowded'), waits,
       waitShown: [needs, ask].some((e) => e && shown(e) && on(e) && !cut(e)),
       items, room: { free: r1(free), kept: r1(kept), give: r1(give) }, titleCut: cut(text), blank: r1(blank), titleW: r1(titleW), keeps: r1(keeps),
+      titleOn: shown(title) && on(title),
       ends: { away: at(r.querySelector('.sl-away svg')), pin: at(r.querySelector('.sl-pinned svg')), mail: at(r.querySelector('.sl-mail svg')), end: at(endEl) },
       endKind: endEl ? `${endEl === time ? 'time' : endEl === needs ? 'Needs input' : 'short Needs input'} ${Math.round(endEl.getBoundingClientRect().width)}px` : '',
       row: box(r, 'row'), parts,
@@ -111,7 +112,8 @@ const YIELDS = [/^badge /, /^question count /, /^count of waits /, /^supervisor 
 const MARKS = YIELDS.slice(0, 4);
 
 /* What is rough in `rows` (rowsIn()) at one width: parts that overlap or reach past the row; a row that waits for you
-   with neither Needs input nor its short form showing, or a time cut short or left out; a thing the row has left out
+   with neither Needs input nor its short form showing, or a time cut short or left out; a title not on the row's line;
+   a thing the row has left out
    or cut short while the room it would take is there, or at all with `strict`, as a wide width whose rows fit
    everything they have is judged; a title narrower than the room it keeps while a mark after it or an icon at the end
    still shows, since those give way first; a title cut short beside blank before the row's end or in its own box; an icon
@@ -124,6 +126,8 @@ function faultsOf(rows, { narrow = false, strict = !narrow, longTitle = '' } = {
     for (let i = 1; i < ps.length; i++) if (ps[i].l < ps[i - 1].r - 0.5) out.push(`${x.title}: ${ps[i - 1].name} and ${ps[i].name} overlap`);
     for (const p of ps) if (p.l < x.row.l - 0.5 || p.r > x.row.r + 0.5) out.push(`${x.title}: ${p.name} reaches past the row`);
     if (x.waits && !x.waitShown) out.push(`${x.title}: it waits for you, and neither Needs input nor its short form shows`);
+    /* The title is on the row's own line, however short: one wrapped onto the line below is out of view. */
+    if (!x.titleOn) out.push(`${x.title}: its title is not on its row's line`);
     const room = x.room.free + x.room.kept + x.room.give;
     const said = `(${Math.round(x.room.free)} px free, ${Math.round(x.room.kept)} px kept for columns, ${Math.round(x.room.give)} px the title could give)`;
     /* The marks after the title leave from the last one back: once one is left out, those after it go with it. */
