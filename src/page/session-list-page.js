@@ -260,7 +260,14 @@ function noteParts(text) {
   /* `e` holding a note's words, with their places to break (noteParts()). */
   const worded = (e, text) => { for (const x of noteParts(text)) e.append(x.wbr ? document.createElement('wbr') : document.createTextNode(x.text)); return e; };
   const button = (cls, title, ...kids) => { const b = el('button', cls); b.type = 'button'; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.append(...kids); return b; };
-  const setText = (e, text) => { if (e.textContent !== text) e.textContent = text; };
+  /* `e`'s words set to `text`, in place in the text node that holds them alone, so that the page's nodes stay as they
+     are (session-row.js markTitle says why). */
+  const setText = (e, text) => {
+    if (e.textContent === text) return;
+    const n = e.firstChild;
+    if (n && n.nodeType === 3 && !n.nextSibling) n.data = text;
+    else e.textContent = text;
+  };
   const themeColor = (id) => (id ? `var(--vscode-${String(id).replace(/\./g, '-')})` : '');
   const light = () => /\bvscode-(light|high-contrast-light)\b/.test(document.body.className);
   const logoOf = (sourceId) => { const l = model && model.logos && model.logos[sourceId]; return l ? (light() ? l.light : l.dark) || '' : ''; };
