@@ -2733,6 +2733,15 @@
     for (const c of String(Number(at) || 0)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
     return list[h % list.length];
   }
+  /* The line under the log while the turn waits for the user (`head.status` 'waiting'), on a page of look `look`:
+     { shown, text }, null while it does not wait. A Codex page shows it while a question waits, Waiting for your answer,
+     as Codex's own page writes its conversation status then; every other wait, and every wait on another page, leaves it
+     hidden under the card that waits, with the words it would say. */
+  function waitingLine(head, look) {
+    if (!head || head.status !== 'waiting') return null;
+    const question = head.waitingFor === 'question';
+    return { shown: look === 'codex' && question, text: question ? 'Waiting for your answer' : 'Waiting for you to allow or deny a request' };
+  }
   /* How long a running turn has worked, as the Claude Code panel's new look counts it on its working line: the time since
      it started at `turnAt` less the time it waited for you to allow a request or answer a question. `told`, the page's
      head, gives those waits from the requests' own times (src/ui/view-model.js turnWaits: `turnWaitedMs`, the waits that
@@ -2849,6 +2858,16 @@
     const urls = kept.splice(i, 1)[0].urls;
     let n = 0;
     return { ...q, attachments: list.map((a) => (!a || a.kind !== 'image' ? a : a.url || a.path ? (n++, a) : { ...a, url: urls[n++] })) };
+  }
+
+  /* The message box's placeholder while a turn runs on agent `agent`'s page, as the Claude Code panel's box says it:
+     the message waits for the turn to end. agy takes a message sent then into the running turn
+     (chat/src/antigravity/handle.js steer), so an Antigravity page's box says so until the page has asked agy to stop
+     that turn (`stopped`), after which a message waits for the next turn. */
+  const QUEUE_PLACEHOLDER = 'Queue another message…';
+  const JOIN_PLACEHOLDER = 'Add to the running turn…';
+  function busyPlaceholder(agent, stopped = false) {
+    return agent === 'Antigravity' && !stopped ? JOIN_PLACEHOLDER : QUEUE_PLACEHOLDER;
   }
 
   /* The heading of an image's larger view on a Claude Code or OpenCode page, as the Claude Code panel names its
@@ -3682,7 +3701,9 @@
      (its notice's `cause`, view-model endTurn): 'model' for Switch model, when the model asked for is not one the
      provider serves, or a limit of the account's stopped the turn where the agent's own interface points to another
      model then (view-model.js SWITCH_AT_LIMIT); 'again' for Try again, when the provider failed in a way that may pass
-     (its server busy or not answering). None for an error the user has to change something else for. A Codex turn's
+     (its server busy or not answering); 'logs' for Show logs, when the agent's program did not start or is not
+     installed, as the panel's banner for a session whose program did not start always offers Show logs. None for an
+     error the user has to change something else for. A Codex turn's
      error has no `cause`: the Codex page offers Codex's own Retry under a busy server's error (codex-timeline.js
      paintRetry), and no second button for the same thing here. Bedrock's base model ID of a model it serves only
      through an inference profile ("… with on-demand throughput isn’t supported") is a model it does not serve so. */
@@ -3692,6 +3713,7 @@
     const words = String(it.text || '');
     if (it.cause === 'modelNotEnabled' || it.cause === 'usageLimit' || ((it.cause === 'badRequest' || it.cause === 'unavailable') && MODEL_GONE.test(words))) return ['model'];
     if (it.cause === 'unavailable') return ['again'];
+    if (it.cause === 'notStarted' || it.cause === 'notInstalled') return ['logs'];
     return [];
   }
   /* The words of the box over the log once the agent's program quit while a turn ran (the head's `exited`), as the
@@ -3757,6 +3779,7 @@
     blockCuts,
     boundedCache,
     boxAfterTaken,
+    busyPlaceholder,
     callDialect,
     cardsBesideWords,
     changesSpot,
@@ -3931,6 +3954,7 @@
     verbSlot,
     viewTaken,
     visibleChars,
+    waitingLine,
     warningLead,
     webAddress,
     webRuns,
@@ -4362,7 +4386,9 @@
   const commandShown = (text) => (AGENT !== 'Claude Code' && window.CommandOdd && typeof text === 'string' ? window.CommandOdd.visible(text) : text);
   /* The words `text` of a subagent's step `step`, its command's written so when the step is a shell call. */
   const stepShown = (step, text) => (step && step.kind === 'tool' && P.isShell(step.name) ? commandShown(text) : text);
-  const BUSY_PLACEHOLDER = 'Queue another message…';
+  /* Whether the page asked to stop the turn that runs (stopTurn), which placeholder() forgets once no turn runs: on an
+     Antigravity page a message sent after that waits for the next turn instead of joining this one (P.busyPlaceholder). */
+  let turnStopAsked = false;
 
   const nodes = new Map();
   /* The rows of the calls whose commands run on in the background (head().background, renderBackground), whose dot
@@ -4801,8 +4827,8 @@
      shows their section, and a card over the message box for each a model made or changed (scheduled-tasks.js). */
   /* The name this page's mode menu gives mode option value `value`, for the permission mode a scheduled task keeps
      (src/schedules/permission.js optionOf), '' for none: Claude Code's in the panel's words; 'unasked', which only an
-     OpenCode task's gives, for OpenCode's prompts off, as the menu's Bypass permissions, which it lists only while they
-     are off; another agent's as its menu lists them. */
+     OpenCode task's gives, for OpenCode's prompts off, as the menu's Build under OpenCode's own rules, which it lists only
+     while they are off; another agent's as its menu lists them. */
   const modeName = (value) => {
     if (AGENT === 'Claude Code') { const m = C.claudeModes([{ value }])[0]; return (m && m.name) || ''; }
     if (value === 'unasked') return C.permissionModes(null, false, true).entries[0].name;
@@ -5017,6 +5043,8 @@
   const CS = AGENT === 'Claude Code' && window.ClaudeCardStates ? window.ClaudeCardStates.create({ doc: document, box: input, bar: bottom,
     /* A question waits in the same line as the requests, as the panel's: the one over the box when no request waits. */
     first: () => { const e = openPermission(); return e ? (e.approvalCard ? null : e) : dockedAsk(); }, holds: () => input.value !== '' || attached(), listOpen: () => !!(menu && menu.items && menu.items.length),
+    /* The request whose card holds the focus, whose arrows go round its answers as its keys answer it (keyRequest()). */
+    cardAt: (t) => { const e = t ? openPermission(t) : null; return e && !e.approvalCard ? e : null; },
     isFolded: (id) => foldedAsks.includes(id), setFolded: (id, on) => setFolded(id, on), say: (w) => sayToReader(w),
     waits: (e) => (CG ? CG.waitingFor(e && e.item && e.item.kind === 'question' ? 'question' : e && e.item && e.item.request && typeof e.item.request.plan === 'string' ? 'plan' : 'permission') : 'Waiting for permission'),
     repaint: (e) => { if (e.item) fill(e, e.item); } }) : null;
@@ -5096,7 +5124,7 @@
     document.addEventListener('keydown', (e) => {
       const active = document.activeElement === log ? document.body : document.activeElement;
       if (!RC.entersAnswer(e, { active, box: input, body: document.body, listOpen: !!menu })) return;
-      const entry = openPermission();
+      const entry = keyRequest();
       if (!entry || entry.approvalCard || entry.el.classList.contains('folded')) return;
       /* With the box for other words lit, a denial with its words, as on the panel (RC.enterDecision). */
       const decision = RC.enterDecision(entry.decide, entry.lit, !entry.denyBox.hidden && !entry.denyBox.disabled);
@@ -8608,6 +8636,9 @@
         b.classList.toggle('primary', i === 0);
       }
     });
+    /* With comments Esc sends them, as No does (answer()), and No says so (claude-look.css), as on the panel's card. */
+    const no = entry.decide.find((b) => b.dataset.decision === 'deny');
+    if (no) no.toggleAttribute('data-sends-comments', notes.length > 0);
     planDenyKey(entry, notes.length > 0);
     if (!decided) put(entry.hint, notes.length ? `Press 1 to answer${escHint()}` : `Press 1 to ${list.length || 3} to answer${escHint()}`);
   }
@@ -8903,8 +8934,8 @@
      reply: a red dot, the time and the delay after the turn's message, the error's first words in red (P.errorHead) and
      the rest in the text's colour; under it Copy, on a Claude Code or OpenCode page Bookmark, which marks the row as a
      reply's Bookmark marks its reply (toggleMark, the click on the log's reply-act buttons), and Switch model, which
-     opens the model list, or Try again, which sends what P.againWords gives while the conversation is idle, where the
-     error calls for one (P.errorWays); under an earlier failed row than the latest, as on the panel, Copy and Bookmark
+     opens the model list, Try again, which sends what P.againWords gives while the conversation is idle, or Show logs,
+     which opens the extension's log, where the error calls for one (P.errorWays); under an earlier failed row than the latest, as on the panel, Copy and Bookmark
      only while the pointer or the focus is on it or the row is bookmarked, and no way on (.last-fail, markLines). */
   function fillTurnError(entry, item) {
     if (entry.sys) { entry.sys = null; entry.el.replaceChildren(); }
@@ -8928,15 +8959,16 @@
         const asked = P.againWords(ordered.map((x) => x.item));
         if (asked && (!head || head.status === 'idle')) api.postMessage({ type: 'send', text: asked });
       });
+      const logs = way('error-logs', 'Show logs', () => api.postMessage({ type: 'showLogs' }));
       const ways = el('div', 'error-ways');
       ways.append(copy);
       if (LOOK === 'panel') {
         entry.markBtn = actButton('error-bookmark', 'bookmark', 'Bookmark response');
         ways.append(entry.markBtn);
       }
-      ways.append(model, again);
+      ways.append(model, again, logs);
       entry.el.replaceChildren(meta, words, ways);
-      entry.fail = { time, lead, rest, model, again };
+      entry.fail = { time, lead, rest, model, again, logs };
     }
     if (entry.markBtn) paintMark(entry, item);
     /* A turn stopped at a limit of the account's (the notice's `limit`) has a dot in the warning colour and its first
@@ -8953,6 +8985,7 @@
     const ways = P.errorWays(item);
     entry.fail.model.hidden = !ways.includes('model') || modelSel.hidden;
     entry.fail.again.hidden = !ways.includes('again') || !P.turnMessage(userEntries.map((u) => u.item), item.turn);
+    entry.fail.logs.hidden = !ways.includes('logs');
     /* This row's entry is in the log's order before its item is set (upsert), so its own item is given. */
     const asked = P.againWords(ordered.map((x) => (x === entry ? item : x.item)));
     entry.fail.again.title = asked === P.AGAIN_WORDS ? '' : `Sends \u201c${asked}\u201d`;
@@ -11177,7 +11210,7 @@
         const stoppedOf = hook('backgroundStopped');
         const bgStopped = !!stoppedOf && stoppedOf(item);
         entry.state.classList.toggle('bg-stop-word', bgStopped);
-        /* On a Claude Code page one that failed there says Failed in a failed call's pill, as the panel marks it. */
+        /* On a Claude Code or OpenCode page one that failed there says Failed in a failed call's pill, as the panel marks it. */
         const failedBg = hook('backgroundFailed');
         const bgFailed = !!failedBg && failedBg(item);
         if (bgFailed) entry.state.classList.add('ef-word');
@@ -11993,7 +12026,16 @@
       entry.editBtn.hidden = !(caps.editMessage && idle && all[all.length - 1] === entry && !entry.editing);
     }
   }
-  /* The box in which Edit message changes the message: its words, Cancel and Send; a refusal says why under it. */
+  /* What Codex's own inline editor says beside its Send: what sending the edit removes, and, behind an info button,
+     that the agent goes on in the same folder, the files and what commands did left as they are. */
+  const EDIT_WORDS = Object.freeze({
+    removes: 'Sending this edit will replace the reply and remove later messages from this chat.',
+    workspace: (a) => `${a} will continue from here in the same workspace. Editing the chat won\u2019t undo file changes or the effects of commands that already ran.`,
+    about: 'About workspace changes',
+  });
+  /* The box in which Edit message changes the message: its words, then what sending it removes with an info button
+     before Cancel and Send (EDIT_WORDS), the info button's words under them once it is clicked; a refusal says why
+     under the words. */
   function openEdit(entry) {
     if (entry.editing || !entry.item) return;
     const box = el('div', 'edit-box');
@@ -12007,9 +12049,20 @@
     cancel.type = 'button';
     const send = el('button', 'primary edit-send', 'Send');
     send.type = 'button';
+    const more = el('div', 'edit-more', EDIT_WORDS.workspace(AGENT));
+    more.hidden = true;
+    const info = el('button', 'edit-info');
+    info.type = 'button';
+    info.append(icon('info'));
+    info.title = EDIT_WORDS.workspace(AGENT);
+    info.setAttribute('aria-label', EDIT_WORDS.about);
+    info.setAttribute('aria-expanded', 'false');
+    info.addEventListener('click', (e) => { e.stopPropagation(); more.hidden = !more.hidden; info.setAttribute('aria-expanded', String(!more.hidden)); });
+    const warn = el('div', 'edit-warn');
+    warn.append(el('span', 'edit-warn-text', EDIT_WORDS.removes), info);
     const row = el('div', 'edit-actions');
-    row.append(cancel, send);
-    box.append(area, note, row);
+    row.append(warn, cancel, send);
+    box.append(area, note, row, more);
     entry.editing = { box, area, note, send };
     entry.box.hidden = true;
     entry.box.after(box);
@@ -12139,7 +12192,7 @@
       if (caps.forkFrom) rewinds.push({ act: 'fork-code', label: 'Fork session and rewind code' });
     }
     const first = userEntries[0] === entry && !(head && head.earlier === true);
-    if (caps.rewind && idle && modes.includes('conversation') && !first && !(NEW_LOOK && C.holdsWork(agentMap, head))) rewinds.push({ act: 'rewind-session', label: 'Rewind session to here' });
+    if (caps.rewind && idle && modes.includes('conversation') && !first && !(NEW_LOOK && C.holdsWork(agentMap, head))) rewinds.push({ act: 'rewind-session', label: 'Rewind session to here', title: 'Takes the conversation back to before this message without asking: your message goes back into the message box, and the files stay as they are.' });
     /* An agent whose rewind takes back the files and the conversation at once and has no Rewind code to here
        (OpenCode's) has that one first, as OpenCode lists its Revert before Revert (keep files); so does one with no
        other rewind. */
@@ -13582,6 +13635,25 @@
     if (pinFrame) return;
     pinFrame = requestAnimationFrame(() => { pinFrame = 0; updatePin(); });
   }
+  /* The pin's words for user entry `entry`, drawn as its row draws them (fill, userWords): a supervisor's own sentences
+     marked, code in backquotes as code, a slash command's name in the command font, a file named with an @ as its
+     chip, as the Claude Code panel's pinned message is the message itself. They are a copy of the row's words, made
+     again only once the pin shows another message or the row's words have been drawn again, so a scroll step writes
+     nothing. Nothing in the copy takes the keyboard's focus or has a tip of its own: a click anywhere on the pin goes
+     back to the message. A Codex page's wake-up badge, which heads the row's words there, stays with the row. */
+  let pinCopied = null;
+  function pinWords(entry) {
+    const body = entry.body || null;
+    const from = { body, first: body && body.firstChild, last: body && body.lastChild, n: body ? body.childNodes.length : 0, text: entry.item.text };
+    const was = pinCopied;
+    if (was && was.body === from.body && was.first === from.first && was.last === from.last && was.n === from.n && was.text === from.text) return;
+    pinCopied = from;
+    if (!body) { pinText.textContent = String(entry.item.text || ''); return; }
+    const copy = body.cloneNode(true);
+    for (const n of copy.querySelectorAll('.wake-badge')) n.remove();
+    for (const n of copy.querySelectorAll('[tabindex], [role], [title]')) { n.removeAttribute('tabindex'); n.removeAttribute('role'); n.removeAttribute('title'); }
+    pinText.replaceChildren(...copy.childNodes);
+  }
   /* The pin placed now, in the frame the log moved in, as the Claude Code panel's sticky message moves with its rows:
      when the message box grows or shrinks and the log, following its end, moves with it in the same frame. */
   function placePinNow() {
@@ -13615,7 +13687,7 @@
     const fill = (e) => {
       const at = stamp(e.item.at);
       if (pinTime.textContent !== at) pinTime.textContent = at;
-      if (pinText.textContent !== e.item.text) pinText.textContent = e.item.text;
+      pinWords(e);
       /* A Claude Code or OpenCode page writes the time in the words' first line, which wrap under it (chat.css). */
       if (pinText.dataset.time !== at) pinText.dataset.time = at;
       pinEl.classList.toggle('open', pinOpen && e.item.id === pinnedId);
@@ -14279,9 +14351,9 @@
   }
 
   /* Codex's own queue (head.agentQueue). Each message has the queue's buttons: Delete (removes the message and leaves
-     the message box as it was), Edit message (as on Codex's own page, the message comes out of the queue into the
-     message box, to be sent again only by you), Steer (Codex's own: sent into the turn in progress) and a … with Turn
-     off queueing (Turn on queueing while messages join the turn in progress, so that only the other key queued this
+     the message box as it was), Edit message on one the user typed (as on Codex's own page, the message comes out of
+     the queue into the message box, to be sent again only by you), Steer (Codex's own: sent into the turn in
+     progress) and a … with Turn off queueing (Turn on queueing while messages join the turn in progress, so that only the other key queued this
      one); after a stop, the line saying the queue waits, with Resume, comes over them. On a Codex page each message is
      a line of the list over the message box (cxQueuedRow), as on Codex's own page; on a page in the Claude Code panel's
      look it is at the end of the log as the panel draws the messages its program holds for a turn (heldRows): your
@@ -14314,8 +14386,11 @@
         b.addEventListener('click', (e) => { e.stopPropagation(); run(b); });
         return b;
       };
+      /* Edit message only on words the user typed: a notice, another conversation's message or a supervisor's put in
+         the message box would go as the user's once sent, as the Claude Code panel offers Edit on a queued prompt the
+         user typed alone. */
       acts.append(act('remove', 'trash', W.remove, () => api.postMessage({ type: 'queueAction', action: 'delete', id: it.id })),
-        act('edit', 'edit', W.edit, () => api.postMessage({ type: 'queueAction', action: 'edit', id: it.id })),
+        ...(it.notice || it.sender || it.supervisor ? [] : [act('edit', 'edit', W.edit, () => api.postMessage({ type: 'queueAction', action: 'edit', id: it.id }))]),
         act('steer', 'arrow-up', W.steer, () => api.postMessage({ type: 'queueAction', action: 'steer', id: it.id })),
         act('more', 'ellipsis', W.more, (b) => openQueueMenu(b, it.id)));
       if (LOOK === 'codex') return cxQueuedRow(it, acts);
@@ -14494,21 +14569,31 @@
     state.after(acts);
   }
   /* The line over the messages the agent holds before it writes them anywhere (head.sendWait). It says why they wait,
-     and while the old program's turn or prompt keeps them it offers Switch now, which has a new program take them at
-     once. While another process has the conversation open, once the messages have waited as long as Claude Code's
+     and while the old program's turn or prompt keeps them it offers Switch now, which stops that turn and has a new
+     program take them at once; the line says so. While another process has the conversation open, once the messages have waited as long as Claude Code's
      panel waits before its notice (`openHere`), it is that notice: a warning block with the panel's caution and its
      Open here anyway, which has the agent start its program here anyway. While the conversation goes on in a program
      an earlier host left, which nothing here reaches (`left`), it names that program, and Switch now stops it. */
   const SEND_WAIT = Object.freeze({
-    turn: (a) => `${a} takes these messages in a new process once the turn it is running ends: another process added to this conversation, which this process does not know.`,
-    answer: (a) => `${a} takes these messages in a new process once you answer what it asks above: another process added to this conversation, which this process does not know.`,
-    going: (a) => `${a} is starting a new process for these messages: another process added to this conversation.`,
+    turn: (a) => `Another program added to this conversation. These messages go to a new ${a} process once the current turn ends.`,
+    answer: (a) => `Another program added to this conversation. These messages go to a new ${a} process once you answer what it asks above.`,
+    going: (a) => `Another program added to this conversation. A new ${a} process is starting for these messages.`,
+    /* What Switch now does, said after `turn` and `answer` while the line offers it: it stops the turn as Stop does. */
+    switching: 'Switch now stops the current turn and sends them at once.',
     elsewhere: (where) => `This conversation is open in ${where}. These messages go once you close it there.`,
     left: (where) => `This conversation goes on in ${where}. No window here can reach that process, so these messages go once it is stopped.`,
     held: (where) => `This conversation is open in ${where}. Using it in two places at once can mix up its messages. These messages go once you close it there or choose Open here anyway.`,
     openHere: 'Open here anyway',
     button: 'Switch now',
     title: 'Stop this process now and send these messages in a new one',
+    staleTitle: 'Stop the current turn now and send these messages in a new process',
+    /* The words of the line for wait `w` (head.sendWait) on agent `a`'s page. */
+    words: (w, a) => (w.reason === 'left' ? SEND_WAIT.left(w.where || 'another Claude Code process')
+      : w.reason === 'elsewhere' ? SEND_WAIT.elsewhere(w.where || 'another process')
+        : w.waitsFor === 'turn' || w.waitsFor === 'answer' ? `${SEND_WAIT[w.waitsFor](a)}${w.canSwitch ? ` ${SEND_WAIT.switching}` : ''}`
+          : SEND_WAIT.going(a)),
+    /* The title of Switch now for wait `w`: it stops the program an earlier host left, or the stale program's turn. */
+    titleOf: (w) => (w.reason === 'left' ? SEND_WAIT.title : SEND_WAIT.staleTitle),
   });
   /* The agent has answered Switch now or Open here anyway without doing it (chat-panel.js sendWaitSettled): the line,
      whose button the press turned off and which is drawn again only once the wait changes, is drawn again now, its
@@ -14529,14 +14614,11 @@
     }
     const line = el('div', 'queue-paused send-wait');
     line.setAttribute('role', 'status');
-    const words = w.reason === 'left' ? SEND_WAIT.left(w.where || 'another Claude Code process')
-      : w.reason === 'elsewhere' ? SEND_WAIT.elsewhere(w.where || 'another process')
-      : w.waitsFor === 'turn' ? SEND_WAIT.turn(AGENT) : w.waitsFor === 'answer' ? SEND_WAIT.answer(AGENT) : SEND_WAIT.going(AGENT);
-    line.append(icon('watch'), el('span', 'queue-paused-text send-wait-text', words));
+    line.append(icon('watch'), el('span', 'queue-paused-text send-wait-text', SEND_WAIT.words(w, AGENT)));
     if (w.canSwitch) {
       const b = el('button', 'secondary queue-resume send-wait-switch', SEND_WAIT.button);
       b.type = 'button';
-      b.title = SEND_WAIT.title;
+      b.title = SEND_WAIT.titleOf(w);
       b.addEventListener('click', () => { b.disabled = true; api.postMessage({ type: 'switchNow' }); });
       line.append(b);
     }
@@ -15008,7 +15090,10 @@
     + 'in its own process and writes its output wherever the command that started it sent it. Stop ends one, and what it runs, with SIGTERM.';
   const BG_NOTE = 'Sessions this conversation started with claude --bg. Each runs in its own process; click one for its result and the '
     + 'commands that reach it from a terminal. Stop ends one that still runs, with claude stop, which keeps its conversation.';
-  const SCHEDULED_NOTE = 'The interval is a floor on the wait, not a timetable: the prompt is delivered at the first idle moment after it comes '
+  /* Claude Code's own scheduled prompts, which the Scheduled tasks view does not list: said so, as they sit over the
+     section of Agent Tower's scheduled tasks. */
+  const SCHEDULED_NOTE = 'Prompts Claude Code scheduled for this conversation itself, with its cron tools or /loop; the Scheduled tasks view '
+    + 'does not list them. The interval is a floor on the wait, not a timetable: the prompt is delivered at the first idle moment after it comes '
     + 'due, so a conversation that stays busy pushes it back indefinitely. Click one to read it.';
   const SUB_REPORT_NOTE = 'Click to read its report.';
   const WORKER_STATE = { busy: 'running', shell: 'running a command', idle: 'idle' };
@@ -16875,6 +16960,17 @@
     }
     return null;
   }
+  /* The request the keys answer, by the rule the page holds a card over the message box with and draws its lit answer
+     by (claude-card-gap.js keyCard): of the rows waiting in the log, the one with the focus in it, else the first
+     request; none while the focus is in a question waiting there, whose keys are its own. */
+  function keyRequest() {
+    const at = document.activeElement;
+    const CGAP = window.ClaudeCardGap;
+    const held = CGAP && CGAP.HELD[AGENT] ? CGAP.heldCards(log, CGAP.HELD[AGENT]) : [];
+    if (!held.length) return openPermission(at) || openPermission();
+    const el = CGAP.keyCard(held, at);
+    return el ? openPermission(el) : null;
+  }
   /* Enter's answer to a request (P.enterAnswers): its first answer that can be pressed, the one its card has lit. */
   function answerFirst(entry) {
     /* Claude Code's card gives the answer it has lit (RC.highlighted), which follows the focus; with its box for
@@ -17164,7 +17260,7 @@
        it covers nothing. */
     if (bgEl.open && !paneOpen()) return;
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
-      const at = openPermission();
+      const at = keyRequest();
       if (at && (at.places || []).length && document.activeElement === at.decide[1]) {
         e.preventDefault();
         if (!e.repeat) turnPlace(at, e.key === 'ArrowRight' ? 1 : -1);
@@ -17192,11 +17288,11 @@
       return;
     }
     /* Enter with the focus on a waiting request's card answers it with its first answer (P.enterAnswers); from the
-       empty message box the box's own Enter does it. With the focus on the log it answers the oldest request waiting,
-       as both panels do with the focus on their list of messages. */
+       empty message box the box's own Enter does it. With the focus on the log it answers the request held over the box
+       (keyRequest()), as both panels do with the focus on their list of messages. */
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement !== input) {
       const at = document.activeElement;
-      const on = openPermission(at === log ? undefined : at);
+      const on = at === log ? keyRequest() : openPermission(at);
       if (on && (at === log ? !menu && !on.el.classList.contains('folded') : P.enterAnswers(at, input, on.el, !!menu)) && answerFirst(on)) { e.preventDefault(); return; }
     }
     /* Enter sends the answer picked on Claude Code's question card, as the card's line says once one is picked, while
@@ -17224,9 +17320,10 @@
        none while something is open over the page (cxCovered). */
     if (LOOK === 'codex' && /^[1-9]$/.test(e.key) && (!P.numberInCard(document.activeElement, (openPermission() || dockedAsk() || {}).el) || (!openPermission() && !!dockedAsk() && cxCovered(dockedAsk().el)))) return;
     /* From the box under a Claude Code card over it, the panel's rule (CS.numberAnswers): a number answers while the box
-       is empty or holds what it held when a card was last answered, and is typed into it otherwise. */
+       is empty or holds what it held when a card was last answered, and is typed into it otherwise. Of the rows waiting
+       at once it answers the one keyRequest() picks, the one with its answer drawn lit (claude-look.css). */
     if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && (CS && CS.numberAnswers(document.activeElement, !!menu) !== null ? CS.numberAnswers(document.activeElement, !!menu) : P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu))) {
-      const entry = openPermission();
+      const entry = keyRequest();
       /* The button the key is written on: one of the three, or of the answers the agent offers. */
       const pressed = entry && entry.decide.find((b) => b.dataset.key === e.key && !b.hidden && !b.disabled);
       /* On a Claude Code request all of whose change was rejected, the keys of the two Yes answers press No. */
@@ -17295,16 +17392,18 @@
     /* A compaction that runs has its own row in the log, in Codex's words (codex-timeline.js), and Codex's own page
        shows that row alone: no working line under it saying the same. */
     const compactRow = LOOK === 'codex' && !!lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'running' && !e.el.hidden);
-    statusEl.hidden = (head.status === 'waiting' && !r) || compactRow;
+    /* What the line says while the turn waits for the user, and whether it shows then (P.waitingLine). */
+    const wait = r ? null : P.waitingLine(head, LOOK);
+    statusEl.hidden = (!!wait && !wait.shown) || compactRow;
     if (was !== statusEl.hidden && !resetting) markLines();
     /* While the compaction row stands in for it, the hidden line keeps its class and words; they are set below once it
        shows again. */
     if (compactRow) return;
-    if (!r && head.status === 'waiting') {
+    if (wait) {
       if (RN) RN.paint(statusEl, null, now);
       statusEl.removeAttribute('data-compacting');
       statusEl.className = 'waiting';
-      statusEl.textContent = head.waitingFor === 'question' ? 'Waiting for your answer' : 'Waiting for you to allow or deny a request';
+      statusEl.textContent = wait.text;
     } else {
       statusEl.className = 'working';
       const asleep = CC ? CC.status() : '';
@@ -18788,7 +18887,8 @@
     if (anyCommand) hints.push('/ for commands');
     if (caps.files) hints.push('@ for files');
     const busy = running();
-    input.placeholder = busy ? BUSY_PLACEHOLDER : hints.length ? `Ask ${AGENT}. ${hints.join(', ')}` : BASE_PLACEHOLDER;
+    if (!busy) turnStopAsked = false;
+    input.placeholder = busy ? P.busyPlaceholder(AGENT, turnStopAsked) : hints.length ? `Ask ${AGENT}. ${hints.join(', ')}` : BASE_PLACEHOLDER;
     /* The idle box reads as Claude Code's panel has it, Ask and the agent's name, on every agent's page; the hints stay
        in the tooltip. */
     if (!busy) input.placeholder = AGENT === 'Claude Code' ? 'Ask Claude' : `Ask ${AGENT}`;
@@ -20629,9 +20729,10 @@
         return;
       }
     }
-    /* Enter in the empty box answers a waiting request with its first answer, as in the Claude Code panel (P.enterAnswers). */
+    /* Enter in the empty box answers the waiting request the keys answer (keyRequest()) with its first answer, as in the
+       Claude Code panel (P.enterAnswers). */
     if (e.key === 'Enter' && !composing && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !attached()) {
-      const waiting = openPermission();
+      const waiting = keyRequest();
       if (waiting && P.enterAnswers(input, input, waiting.el, !!(menu && menu.items.length)) && answerFirst(waiting)) { e.preventDefault(); return; }
       /* On a Codex page, Enter in the empty box answers the question over it the same way: with what is picked, or with
          its first answer (cxPickFirst). */
@@ -20765,6 +20866,7 @@
       input.setSelectionRange(input.value.length, input.value.length);
     }
     api.postMessage({ type: 'abort' });
+    if (running()) { turnStopAsked = true; placeholder(); }
   }
   /* The stop button puts the focus back in the message box, as a click on the Claude Code panel's Stop does, since the
      button hides once the turn has stopped (paintSend). Words selected in the log stay selected, as on the panel. */

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -41,9 +41,9 @@ test("how a Claude Code conversation's pill counts its work", () => {
   assert.equal(C.mapSummary(map({ subagents: [{}], background: [{}] })), '1 subagent · 1 command', "OpenCode's words are as before");
 });
 
-test("a Codex conversation's pill counts all the subagents Codex keeps as agents", () => {
-  assert.equal(C.mapSummary(map({ subagents: [{ dot: 'working' }, { dot: 'stopped' }] }), 'Codex'), '2 agents');
-  assert.equal(C.mapSummary(map({ subagents: [{ dot: 'stopped' }], background: [{}] }), 'Codex'), '1 agent · 1 terminal', "a Codex command left running is a terminal, as Codex's page counts it");
+test("a Codex conversation's pill counts the subagents still at work as agents, not those that stopped", () => {
+  assert.equal(C.mapSummary(map({ subagents: [{ dot: 'working' }, { dot: 'stopped' }] }), 'Codex'), '1 agent');
+  assert.equal(C.mapSummary(map({ subagents: [{ dot: 'stopped' }], background: [{}] }), 'Codex'), '1 terminal', "a Codex command left running is a terminal, as Codex's page counts it");
 });
 
 test('the pill\'s dot: ended work runs nothing, a scheduled prompt that will be delivered is orange', () => {
@@ -76,6 +76,10 @@ test("the second lines of a claude --bg session's, a scheduled prompt's and a Co
   assert.equal(C.sessionDot(session({ needs: 'approve' })), 'timer');
   assert.deepEqual(C.scheduledMeta({ cron: '*/5 * * * *', firedMs: 9 }, ago), ['every 5 min', 'last fired 3m ago']);
   assert.deepEqual(C.scheduledMeta({ cron: '42 4 14 12 *', firedMs: 0 }, ago), ['42 4 14 12 *', 'never fired'], 'an expression it cannot read is shown as written');
+  assert.deepEqual([C.scheduledMeta({ cron: '6 11 1 1 *', firedMs: 0, armed: false, durable: true }, ago), C.scheduledMeta({ cron: '6 11 1 1 *', firedMs: 0, armed: false, durable: false }, ago),
+    C.scheduledMeta({ cron: '6 11 1 1 *', firedMs: 0, armed: true, durable: false }, ago)],
+  [['6 11 1 1 *', 'never fired', 'will not be delivered'], ['6 11 1 1 *', 'never fired', 'paused until a turn starts'], ['6 11 1 1 *', 'never fired']],
+  'one that will not be delivered says so in words beside its grey dot: a durable one that it will not be, a session-only one that it waits for a turn, as a wake-up does');
   assert.deepEqual(['*/20 * * * *', '7 * * * *', '30 9 * * *', '7,27,47 * * * *', '5,25,40 * * * *', '5,5 * * * *'].map(C.cronText),
     ['every 20 min', 'hourly at :07', 'daily at 9:30', 'every 20 min', 'hourly at :05, :25, :40', '5,5 * * * *'], 'a list of minutes is a gap only when every gap matches');
   assert.equal(C.activeText(5, () => 'now'), 'active now');

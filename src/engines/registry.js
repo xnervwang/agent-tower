@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -537,10 +537,29 @@ function deleteRefusal(id, version) {
   if (version === false) return `${d.install.name} was not found here`;
   const v = versionOf(version);
   const from = versionOf(d.deletesFrom);
-  if (!v) return `${d.install.name} deletes conversations only from ${d.deletesFrom} on, and the version of the one here could not be read`;
+  if (!v) return unreadWords(d);
   const behind = v.parts.findIndex((n, i) => n !== from.parts[i]);
-  if (behind >= 0 && v.parts[behind] < from.parts[behind]) return `${d.install.name} ${v.text} cannot delete conversations; update it to ${d.deletesFrom} or later`;
+  if (behind >= 0 && v.parts[behind] < from.parts[behind]) return behindWords(d, v.text);
   return '';
+}
+/* deleteRefusal()'s words for engine `d`'s program whose version could not be read, and for one at version `text`, older
+   than its deletesFrom. */
+const unreadWords = (d) => `${d.install.name} deletes conversations only from ${d.deletesFrom} on, and the version of the one here could not be read`;
+const behindWords = (d, text) => `${d.install.name} ${text} cannot delete conversations; update it to ${d.deletesFrom} or later`;
+/* The section of Agent Tower's manual on updating the program of an engine with a deletesFrom, by engine id: How to
+   Update opens it (updateDocOf(), chat/src/host/agy-prune-notice.js). */
+const UPDATE_DOCS = Object.freeze({
+  antigravity: 'https://github.com/xnervwang/agent-tower/blob/main/docs/antigravity-setup.md#update-antigravity-cli',
+});
+/** The page How to Update opens beside `why`, a reason deleteRefusal() gave for engine `id`: its section on updating the
+    program when `why` is the one for a program older than its deletesFrom or of a version that could not be read, which
+    an update takes away; '' for any other reason, an engine with no such section, and no engine. */
+function updateDocOf(id, why) {
+  const d = byId(id);
+  const doc = d && d.deletesFrom ? UPDATE_DOCS[d.id] || '' : '';
+  if (!doc || typeof why !== 'string' || !why) return '';
+  const v = versionOf(why);
+  return why === unreadWords(d) || (!!v && why === behindWords(d, v.text)) ? doc : '';
 }
 /** What a supervisor that asked for a temporary conversation of agent `label` is told when nothing was started, as
     deleteRefusal() or a source's deleteWhy gave `why`: a window and the conversation host say the same. */
@@ -550,5 +569,5 @@ const noTemporary = (label, why) => `${label} cannot start temporary conversatio
 module.exports = {
   FIELDS, ENGINES, ENGINE_IDS, PAGE_ENGINES, PLAN_DIR, MID_TURN, PLAN_CALLS, SETUPS,
   check, byId, isEngine, ids, labelOf, bySource, engineOfSource, sourceIdsOf, sourceIdOf, ofModel, bareModel, defaultEngine, engineOfRecord, pageOf,
-  listedForNew, callsByCommand, planToolPrefixOf, deleteRefusal, noTemporary,
+  listedForNew, callsByCommand, planToolPrefixOf, deleteRefusal, updateDocOf, UPDATE_DOCS, noTemporary,
 };

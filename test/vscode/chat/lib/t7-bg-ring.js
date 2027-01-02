@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -33,7 +33,7 @@ const ROUNDS = Object.freeze([
 ]);
 const ASK = ROUNDS[0].ask;
 const RELOAD_ASK = '[turn:t7-bg-reload] Run the slow check.';
-/* What the message box says while the conversation is busy (media/chat.js BUSY_PLACEHOLDER). */
+/* What the message box says while the conversation is busy (media/chat.js busyPlaceholder). */
 const BUSY = 'Queue another message…';
 
 /* The Bash rows of the log, last turn last, and the pill, as the page draws them; each dot's fill also as [r, g, b, a]

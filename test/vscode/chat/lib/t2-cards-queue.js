@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -12,7 +12,11 @@
  * panel's has none: the others' diffs wait for their turn. Accept Proposed Changes in alpha's title bar writes alpha.txt
  * and closes its diff, and beta's then opens by itself in front of the active group, the third; Yes on beta's card
  * writes beta.txt and closes beta's, and gamma's then opens by itself; Reject Proposed Changes in gamma's title bar
- * leaves gamma.txt as it was and closes gamma's. No editor group is added.
+ * leaves gamma.txt as it was and closes gamma's. No editor group is added. While several cards wait, none is laid over
+ * another, with the log at its end and scrolled to its top, nor is the button to the latest message laid over them; only
+ * the card the keys answer draws its lit answer, the first, or the one with the focus in it, and 4 with the focus on an
+ * answer of the second card takes the focus to that card's box for other words, not to the first one's; Down there
+ * goes to that card's next answer.
  */
 const C = require('./t2-cards');
 
@@ -23,6 +27,25 @@ const SETTLE_MS = 1500;
 const NOTES = 'queue/notes.txt';
 /* Each editor group's tabs, left to right: [{ label, front, preview }], and whether the group is the active one. */
 const GROUPS = `return vscode.window.tabGroups.all.map((g) => ({ active: g.isActive, tabs: g.tabs.map((t) => ({ label: t.label, front: t === g.activeTab, preview: t.isPreview })) }));`;
+
+/* In the conversation's page: the cards waiting in the log, in its order, each with its place, how its first two
+   answers are drawn and whether the focus is in it; the button to the latest message's place while it shows; and the
+   log's scroll. */
+function readStack() {
+  const log = document.getElementById('log');
+  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
+  const look = (b) => { const s = getComputedStyle(b); return `${s.backgroundColor} | ${s.boxShadow} | ${s.color}`; };
+  const cards = [...log.querySelectorAll(':scope > .permission:not(.settled)')].filter(shown).map((c) => {
+    const r = c.getBoundingClientRect();
+    const answers = [...c.querySelectorAll('.perm-actions > button[data-decision]')].filter(shown);
+    return { name: ((c.querySelector('.perm-file') || {}).textContent || '').trim(), top: r.top, bottom: r.bottom,
+      first: answers[0] ? look(answers[0]) : '', second: answers[1] ? look(answers[1]) : '', focus: c.contains(document.activeElement),
+      box: !!c.querySelector('.perm-deny') && document.activeElement === c.querySelector('.perm-deny') };
+  });
+  const jump = document.getElementById('toBottom');
+  const j = jump && shown(jump) && getComputedStyle(jump).visibility !== 'hidden' && Number(getComputedStyle(jump).opacity) > 0.5 ? jump.getBoundingClientRect() : null;
+  return { cards, jump: j ? { top: j.top, bottom: j.bottom } : null, scroll: { top: log.scrollTop, height: log.scrollHeight, client: log.clientHeight } };
+}
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
@@ -40,6 +63,23 @@ async function run(t) {
   const { f } = conv;
   const cardOf = (r, name) => r.cards.find((c) => c.tool === `${name}?`) || null;
   const ours = (g) => g.tabs.filter((x) => x.label.endsWith(C.CLAUDE_TAB));
+  /* The cards waiting, none over another, at the log's end and with the log scrolled to its top, and the button to the
+     latest message, while it shows, over them; the log is left at its end. */
+  const apart = (r) => r.cards.every((c, i) => i === 0 || r.cards[i - 1].bottom <= c.top + 0.5);
+  const stacked = async (what) => {
+    const end = await f.evaluate(() => { const log = document.getElementById('log'); log.scrollTop = log.scrollHeight; return true; }) && await until(async () => { const r = await f.evaluate(readStack); return r.scroll.top + r.scroll.client >= r.scroll.height - 1 ? r : null; }, 3000, 100);
+    check(!!end && apart(end), `${what}: at the log's end no card is laid over another`, end);
+    await f.evaluate(() => { document.getElementById('log').scrollTop = 0; });
+    const top = await until(async () => { const r = await f.evaluate(readStack); return r.scroll.top === 0 ? r : null; }, 3000, 100);
+    const scrolls = !!end && end.scroll.height > end.scroll.client + 1;
+    check(!scrolls || (!!top && apart(top)), `${what}: with the log scrolled to its top, no card is laid over another, the last one lifted onto the bar included`, { scrolls, top });
+    if (scrolls) {
+      const jump = await until(async () => { const r = await f.evaluate(readStack); return r.jump ? r : null; }, 3000, 100);
+      check(!jump || !jump.cards.length || jump.jump.bottom <= jump.cards[0].top + 0.5, `${what}: the button to the latest message stands over the cards, not on them`, jump);
+    }
+    await f.evaluate(() => { const log = document.getElementById('log'); log.scrollTop = log.scrollHeight; });
+    await until(async () => { const r = await f.evaluate(readStack); return r.scroll.top + r.scroll.client >= r.scroll.height - 1 ? true : null; }, 3000, 100);
+  };
   try {
     // TQ0. notes.txt in a second group, alpha.txt in a third, notes.txt the text editor last in front; then the
     // conversation, in the first group, in front.
@@ -76,6 +116,34 @@ async function run(t) {
     check(kept.box && kept.page && !!first && first[2].active && shown.includes('Accept Proposed Changes') && shown.includes('Reject Proposed Changes'),
       "the diff opening by itself leaves the focus in the conversation's message box, its group the active one with Accept Proposed Changes and Reject Proposed Changes in its title bar",
       { focus: kept, active: first && first.map((g) => g.active), buttons: shown });
+    /* The three waiting: none over another, and only the first, which the keys answer, with its answer lit. */
+    await stacked('three cards waiting');
+    const lit = await f.evaluate(readStack);
+    check(lit.cards.length === 3 && lit.cards[0].first !== lit.cards[0].second && lit.cards.slice(1).every((c) => c.first === c.second),
+      'with the focus in the message box only the first card, which its keys answer, draws its first answer lit; the others draw it as their other answers', lit);
+    /* 4 with the focus on beta's Yes goes to beta's box, where Enter and Esc on beta go too, and beta then draws its
+       answers as the one the keys answer, alpha none lit. */
+    /* The page takes the keys with a click in its message box, as a person's would, and the focus then goes to beta's
+       Yes, as Tab would take it there, without pressing it. */
+    await f.click('#input');
+    await f.focus(`#log .permission:not(.settled) button[data-decision="allowOnce"][data-request="${cardOf(all, 'beta.txt').request}"]`);
+    const onBeta = await f.evaluate(() => document.hasFocus() && !!document.activeElement && document.activeElement.dataset.decision === 'allowOnce');
+    if (!check(onBeta, "the focus on the second card's Yes, in the page that has the keys", onBeta)) return;
+    await page.keyboard.press('4');
+    const four = await until(async () => { const r = await f.evaluate(readStack); return r.cards.some((c) => c.box) ? r : null; }, 3000, 100) || await f.evaluate(readStack);
+    check(four.cards.length === 3 && !four.cards[0].box && four.cards[1].box && four.cards[0].first === four.cards[0].second,
+      "4 with the focus on the second card's answer takes it to that card's box for other words, not the first one's, and the first then draws none lit", four);
+    /* Down on beta's Yes goes to beta's next answer, as the keys follow the card with the focus in it. */
+    await f.focus(`#log .permission:not(.settled) button[data-decision="allowOnce"][data-request="${cardOf(all, 'beta.txt').request}"]`);
+    await page.keyboard.press('ArrowDown');
+    const down = await until(() => f.evaluate((req) => {
+      const a = document.activeElement;
+      return a && a.dataset && a.dataset.decision === 'allowSession' ? { decision: a.dataset.decision, request: a.dataset.request || '', mine: a.dataset.request === req } : null;
+    }, cardOf(all, 'beta.txt').request), 3000, 100) || await f.evaluate(() => { const a = document.activeElement; return { tag: a && a.tagName, decision: a && a.dataset && a.dataset.decision, request: a && a.dataset && a.dataset.request }; });
+    check(!!down && down.mine === true, "Down on the second card's Yes goes to that card's second answer, not nowhere nor the first card's", down);
+    await f.focus('#input');
+    const back = await until(async () => { const r = await f.evaluate(readStack); return r.cards.every((c) => !c.focus) && r.cards[0].first !== r.cards[0].second ? r : null; }, 3000, 100);
+    check(!!back, 'the focus back in the message box, the first card draws its answer lit again', back || await f.evaluate(readStack));
     await shot('cards-queue-01-head-only', { features: ['claude-diff-queue', 'claude-diff-group'],
       expect: 'Three editor groups. Left, the Claude Code chat tab with the cards that wait over the message box: "Make this edit to beta.txt?" and "Make this edit to gamma.txt?", each with "#from subagent Bump …" and no "View diff" line under its answers, and above them the bottom of alpha.txt\'s card, scrolled up. In the middle group, notes.txt, unchanged. In the right group, whose tabs wrap onto two rows as it is narrow, the tab "alpha.txt" and, in front, one diff tab only, "alpha.txt · Claude Code" cut short to "alpha.t…", its name upright, not in italics, showing version = 1 against version = 2, with a check and a reverting arrow among the buttons at the right end of its tab row. No fourth group, and no diff of beta.txt or gamma.txt is open.' });
 
@@ -98,8 +166,10 @@ async function run(t) {
     const betaTab = after && after[2] ? ours(after[2]).find((x) => x.label === tab('beta.txt')) : null;
     check(!!after && after.length === 3 && !!betaTab && betaTab.front && after.every((g) => ours(g).every((x) => !x.preview)),
       'in front of alpha.txt there, as the user goes through the diffs still, though the conversation is behind; no fourth group, and each diff a tab of its own', after);
+    /* Two waiting now, beta and gamma: neither over the other, wherever the log is scrolled. */
+    await stacked('two cards waiting');
     await shot('cards-queue-02-next-opens', { features: ['claude-diff-queue', 'claude-diff-group'],
-      expect: 'Left, two cards wait, "Make this edit to beta.txt?" and "Make this edit to gamma.txt?", neither with a "View diff" line; the alpha.txt one is gone. In the middle group, the tab notes.txt alone. In the right group, the tab "alpha.txt" and, in front, the diff "beta.txt · Claude Code", which opened by itself, cut short to "beta.t…"; each group\'s tabs may wrap onto two rows. No diff tab\'s name is in italics; no diff of alpha.txt or gamma.txt is open, and there is no fourth editor group.' });
+      expect: 'Left, two cards wait, "Make this edit to beta.txt?" and "Make this edit to gamma.txt?", neither with a "View diff" line, one over the other with a gap between them and neither laid over the other, beta\'s "1 Yes" lit and gamma\'s not; the alpha.txt one is gone. In the middle group, the tab notes.txt alone. In the right group, the tab "alpha.txt" and, in front, the diff "beta.txt · Claude Code", which opened by itself, cut short to "beta.t…"; each group\'s tabs may wrap onto two rows. No diff tab\'s name is in italics; no diff of alpha.txt or gamma.txt is open, and there is no fourth editor group.' });
 
     // TQ4. Yes on beta's card, then Reject in gamma's title bar.
     await C.tap(f, `#log .permission:not(.settled) button[data-decision="allowOnce"][data-request="${cardOf(all, 'beta.txt').request}"]`);

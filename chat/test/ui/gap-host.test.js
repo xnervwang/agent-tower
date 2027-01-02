@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -86,10 +86,13 @@ test('the permission modes: build twice (asking, and editing automatically), the
   assert.equal(C.permissionModes({ ...mode, value: 'plan' }, true).value, 'plan', 'in plan, edits do not happen at all');
   assert.deepEqual(C.permissionModes(null, true).entries.map((e) => e.value), ['build', 'build:auto'], 'an agent with no modes still gets the two');
   /* Under OpenCode's own permission rules, Ask before edits and Edit automatically do not apply, so build is offered
-     once, as Bypass permissions. */
+     once, by the name OpenCode gives its build agent. */
   const own = C.permissionModes(mode, true, true);
-  assert.deepEqual(own.entries.map((e) => [e.value, e.name]), [['build:bypass', 'Bypass permissions'], ['plan', 'Plan'], ['review', 'Review']]);
+  assert.deepEqual(own.entries.map((e) => [e.value, e.name]), [['build:bypass', 'Build'], ['plan', 'Plan'], ['review', 'Review']]);
   assert.equal(own.value, 'build:bypass');
+  /* OpenCode's rules may still ask, so the mode takes none of Claude Code's names for a mode that never asks. */
+  const claudeNames = C.claudeModes(['bypassPermissions', 'dontAsk', 'auto', 'acceptEdits'].map((value) => ({ value }))).map((m) => m.name);
+  assert.deepEqual(own.entries.filter((e) => claudeNames.includes(e.name)), [], 'no OpenCode mode is named as a Claude Code mode that runs without asking');
   assert.equal(C.permissionModes({ ...mode, value: 'plan' }, false, true).value, 'plan');
 });
 

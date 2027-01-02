@@ -43,7 +43,7 @@ Agent Tower runs `agy acp` and talks to Antigravity CLI through it. Starting wit
 
 If your CLI version is older than 1.5.20, you can still open or start an Antigravity conversation. When you do, Agent Tower shows a warning in the bottom-right corner asking you to update to 1.5.20 or later. For versions before 1.5.15, the warning says the CLI deletes all but your 500 most recent saved conversations each time it starts. For versions 1.5.15 through 1.5.19, it says you can't continue conversations from the Antigravity desktop app. You see the warning once per version across all VS Code windows.
 
-**How to Update** in the warning opens this section. Run `agy update` in a terminal on the host running Agent Tower. In a Remote-SSH window, use the remote terminal. Check the installed version with `agy --version`. See "Updating the CLI" in Google's [CLI commands](https://antigravity.google/docs/cli/reference/). Agent Tower uses the new version [the next time it starts `agy`](antigravity.md#when-agent-tower-starts-and-stops-agy).
+**How to Update** in the warning opens this section. When an older `agy` can't delete a conversation, the notification has the same button. Run `agy update` in a terminal on the host running Agent Tower. In a Remote-SSH window, use the remote terminal. Check the installed version with `agy --version`. See "Updating the CLI" in Google's [CLI commands](https://antigravity.google/docs/cli/reference/). Agent Tower uses the new version [the next time it starts `agy`](antigravity.md#when-agent-tower-starts-and-stops-agy).
 
 ## Sign in
 

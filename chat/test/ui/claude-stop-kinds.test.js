@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -41,9 +41,11 @@ test('Stop sends only the stop and gives the waiting request\'s words to the mes
     const sent = [];
     const input = field(o.draft || '');
     const asked = o.none ? null : { approvalCard: !!o.approval, denyBox: { value: o.words || '', hidden: !!o.boxHidden } };
-    const stopTurn = new Function('AGENT', 'queuedNow', 'RC', 'CESC', 'NEW_LOOK', 'openPermission', 'input', 'api', `${fn}\nreturn stopTurn;`)(
+    /* No turn runs for it, so it marks none stopped (the box's placeholder, antigravity-page.test.js). */
+    const stopTurn = new Function('AGENT', 'queuedNow', 'RC', 'CESC', 'NEW_LOOK', 'openPermission', 'input', 'api', 'running', 'placeholder',
+      `let turnStopAsked = false;\n${fn}\nreturn stopTurn;`)(
       o.agent || 'Claude Code', o.queued || [], o.rc === undefined ? RC : o.rc, o.cesc === undefined ? RC : o.cesc, o.newLook === undefined ? true : o.newLook, () => asked, input,
-      { postMessage: (m) => sent.push(m) });
+      { postMessage: (m) => sent.push(m) }, () => false, () => {});
     stopTurn();
     return { sent, input, box: asked ? asked.denyBox.value : null };
   };

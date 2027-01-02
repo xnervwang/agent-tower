@@ -1,19 +1,21 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
  * A source that deletes conversations but cannot now, saying why (sessionActions `deleteWhy`, as Antigravity's while
- * its agy is older than 1.5.19): its rows keep Delete..., which deletes nothing and says why without asking first; the
- * list deletes none of its archived conversations on its own, and their hover says why instead of counting down; its
- * New bar's hourglass says why it starts no temporary conversation. Once it can, all of that is as for any other
- * source. src/session-list.js capsOf, remove, sweep; src/session-rules.js deletionOf.
+ * its agy is older than 1.5.19): its rows keep Delete..., which deletes nothing and says why without asking first, with
+ * How to Update where an update of the program takes the reason away (src/engines/registry.js updateDocOf); the list
+ * deletes none of its archived conversations on its own, and their hover says why instead of counting down; its New
+ * bar's hourglass says why it starts no temporary conversation. Once it can, all of that is as for any other source.
+ * src/session-list.js capsOf, remove, notDeleted, sweep; src/session-rules.js deletionOf.
  */
 const path = require('path');
 
 const DAY = 24 * 3600e3;
 const WHY = 'Antigravity CLI 1.5.18 cannot delete conversations; update it to 1.5.19 or later';
+const UPDATE_DOC = 'https://github.com/xnervwang/agent-tower/blob/main/docs/antigravity-setup.md#update-antigravity-cli';
 
 module.exports = async ({ eq, tmp, root }) => {
   const fake = require(path.join(root, 'test', 'fake-vscode.js'));
@@ -51,17 +53,29 @@ module.exports = async ({ eq, tmp, root }) => {
   }
   const rowsOf = (list) => Object.fromEntries(list.model().sections.flatMap((s) => s.rows).map((r) => [r.id, r]));
 
+  /* ── How to Update: the reasons that an update of the program takes away ── */
+  const reg = require(path.join(root, 'src', 'engines', 'registry.js'));
+  eq([reg.updateDocOf('antigravity', WHY), reg.updateDocOf('antigravity', reg.deleteRefusal('antigravity', null)),
+    reg.updateDocOf('antigravity', reg.deleteRefusal('antigravity', false)), reg.updateDocOf('antigravity', 'Antigravity CLI could not delete it: it exited with code 1'),
+    reg.updateDocOf('claude', WHY), reg.updateDocOf('antigravity', ''), reg.updateDocOf('antigravity', reg.deleteRefusal('antigravity', '1.5.19'))],
+  [UPDATE_DOC, UPDATE_DOC, '', '', '', '', ''],
+  'an agy older than 1.5.19, or one whose version could not be read, has the manual\'s section on updating it; no agy found, agy failing, another agent or no reason has none');
+
   {
     const { control, list, said, calls, swept } = setup(WHY);
+    control.answer('Couldn’t delete', 'How to Update');
     await list.refresh();
     const r = rowsOf(list);
     eq([r.past.deletable, r.later.deletable, r.past.due, r.later.due], [true, true, false, false], 'its rows keep Delete..., and count nothing down');
     eq([r.past.hover.split('\n').includes(`Not deleted automatically: ${WHY}`), r.later.hover.split('\n').includes(`Not deleted automatically: ${WHY}`)], [true, true],
       'the hover of each archived row says why it is not deleted');
     await list.act('delete', ['["antigravity","later"]']);
+    const refusedNotices = control.state.said.filter((x) => x.kind === 'error');
     eq([control.state.said.filter((x) => /^Delete /.test(x.message)).length, calls.filter((c) => c[0] === 'delete'),
-      control.state.said.filter((x) => x.kind === 'error').map((x) => x.message)],
-    [0, [], [`Couldn’t delete “later”: ${WHY}`]], 'Delete... asks nothing, deletes nothing and says why');
+      refusedNotices.map((x) => x.message), refusedNotices.map((x) => x.buttons)],
+    [0, [], [`Couldn’t delete “later”: ${WHY}`], [['How to Update']]], 'Delete... asks nothing, deletes nothing and says why, with How to Update');
+    await new Promise((res) => setImmediate(res));
+    eq(control.state.external, [UPDATE_DOC], 'How to Update opens the manual\'s section on updating Antigravity CLI, as the warning about an old agy does');
     /* The list sweeps once it has listed; this one comes after the hour that pass started. */
     await list.sweep({ now: true });
     eq([calls.filter((c) => c[0] === 'delete'), said.some((l) => l.includes(`left alone "past" (${WHY})`))], [[], true],

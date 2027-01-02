@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -949,7 +949,10 @@ function create(deps) {
     if (!on()) return offNotice();
     if (!trusted()) return noticeTime.info(vscode, 'Trust this workspace to pause the scheduled tasks.');
     const r = await ask().pauseAll();
-    if (r && Number.isInteger(r.paused)) noticeTime.info(vscode, r.paused ? `Paused ${r.paused} scheduled task${r.paused === 1 ? '' : 's'}.` : 'No scheduled task was active.');
+    if (r && Number.isInteger(r.paused)) {
+      noticeTime.info(vscode, r.paused === 1 ? 'Paused 1 scheduled task. Resume it on its row to run it again.'
+        : r.paused ? `Paused ${r.paused} scheduled tasks. Resume each on its row to run it again.` : 'No scheduled task was active.');
+    }
     else noticeTime.warning(vscode, `The scheduled tasks were not paused: ${r && r.gone ? 'the background process is not running' : r && r.unsupported ? 'the background process runs an earlier build of Agent Tower' : (r && r.failed) || 'no answer'}.`);
     await refresh();
     return r;

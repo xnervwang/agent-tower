@@ -1199,7 +1199,8 @@ const WAIT_KINDS = new Set(['question', 'permission', 'dialog']);
 /*
  * The running turn's waits for the user, from the times of its requests (each one's `at`, and its `settledAt` once it
  * settled after waiting): { ms, since }, the time of the waits that are over, where two overlapped counted once, and
- * since when it waits now, null while it does not. A request it answers by itself (`blocking` false) is no wait. The
+ * since when it waits now, null while it does not. A question it answers by itself (`blocking` false) is a wait too, until it is settled;
+ * one read back from a stopped program's transcript (`earlier`), which no program waits on, is none. The
  * times are the events' own, so a page drawn again from the conversation's events, however much later, gets the same
  * figures; the working line counts the turn's time without them (media/chat.js turnWorked), as the Claude Code panel's
  * new look does.
@@ -1213,7 +1214,7 @@ function turnWaits(s) {
     const it = s.items[i];
     if (!it) continue;
     if (it.turn !== s.turn.id) { if (Number(it.at) < from) break; continue; }
-    if (!WAIT_KINDS.has(it.kind) || it.blocking === false || !(Number(it.at) > 0)) continue;
+    if (!WAIT_KINDS.has(it.kind) || it.earlier === true || !(Number(it.at) > 0)) continue;
     if (open.has(it.id)) spans.push([Number(it.at), Infinity]);
     else if (Number(it.settledAt) >= Number(it.at)) spans.push([Number(it.at), Number(it.settledAt)]);
   }
@@ -1234,9 +1235,12 @@ function statusOf(s) {
 }
 
 /* The items of the open requests the conversation waits on. A question the agent answers by itself when nobody does
-   (`blocking` false, as Codex asks some) is open and can be answered, but leaves the conversation working. */
+   (`blocking` false, as Codex asks some) waits on the user as any other until it is answered or the agent answers it,
+   as Codex's page says Waiting for your answer while any question is open. One read back from a stopped program's
+   transcript (`earlier`, a Claude Code question its program was stopped before it had an answer) is open and can be
+   answered, but no program waits on it: the conversation does not wait. */
 function waitingIds(s) {
-  return Object.values(s.pending).filter((id) => (s.items[indexOf(id)] || {}).blocking !== false);
+  return Object.values(s.pending).filter((id) => (s.items[indexOf(id)] || {}).earlier !== true);
 }
 
 /* Questions an agent puts in its reply for the user's next message to answer: an `other` row of kind agentMessage, as
@@ -1276,6 +1280,8 @@ function questionWait(ev) {
     const ms = Number(ev.autoResolveMs);
     if (Number.isFinite(ms) && ms > 0) out.autoResolveMs = ms;
   }
+  /* `earlier`: read back from a stopped program's transcript, which no program waits on (waitingIds). */
+  if (ev.earlier === true) out.earlier = true;
   if (ev.approval && typeof ev.approval === 'object') {
     out.approval = typeof ev.approval.tool === 'string' && ev.approval.tool ? { tool: ev.approval.tool.slice(0, 300) } : {};
   }
@@ -2572,10 +2578,13 @@ function holdMessage(s, ev, messageId, at) {
     at: known >= 0 ? held[known].at : (qi >= 0 && s.queued[qi].at) || (shown && shown.at) || at, full: text.slice(0, MAX_SHOWN * 10) };
   if (from) row.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
   if (peer) row.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
-  /* A notice, and a hand-off, which the row draws as they are drawn once taken up; `typed` stays as it was. */
+  /* A notice, and a hand-off, which the row draws as they are drawn once taken up. Neither is words the user typed:
+     it offers no Edit, and once withdrawn it does not come back to the message box, where sending it would make it
+     the user's. */
   const told = from ? null : relayOf(text);
   if (told && told.notice) { row.notice = told.notice; delete row.sender; }
   if (told && told.sender && !peer) { row.sender = told.sender; row.text = clip(told.body); }
+  if (told && (told.notice || told.sender)) row.typed = false;
   /* Not written to the agent yet (Claude Code's `waiting`): it can be taken back, but not sent at once. */
   if (ev.waiting === true) row.waiting = true;
   const attached = attachmentsOf(ev.attachments);
@@ -3590,8 +3599,11 @@ function reduce(s, ev, now) {
       const items = (Array.isArray(ev.items) ? ev.items : []).filter((q) => q && typeof q.id === 'string' && q.id).slice(0, 50)
         .map((q) => {
           const told = relayOf(q.text);
+          /* A supervisor's message for the user, which is not words the user typed (the page offers it no Edit message). */
+          const sup = told ? null : supervisorOf(q.text);
           return { id: q.id.slice(0, 200), text: clip(told && told.sender ? told.body : splitEnd(String(q.text == null ? '' : q.text))[0], 4000), mine: q.mine !== false,
             ...(told && told.notice ? { notice: told.notice } : {}), ...(told && told.sender ? { sender: told.sender } : {}),
+            ...(sup ? { supervisor: { sourceId: sup.sourceId, sessionId: sup.sessionId, title: sup.title } } : {}),
             ...(attachmentsOf(q.attachments).length ? { attachments: attachmentsOf(q.attachments) } : {}) };
         });
       const paused = ev.paused === 'interrupted';

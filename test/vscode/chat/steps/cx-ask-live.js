@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -10,6 +10,6 @@ module.exports = {
   order: 1680,
   needs: [],
   runs: ['fake'],
-  run: ({ page, call, ext, check, shot, until, frameWith, p, root, netGuard, env, WIN }) => require('../lib/cx-ask-live').run({ page, call, ext, check, shot, until, frameWith, folder: p.folder, root,
+  run: ({ page, call, ext, check, shot, until, frameWith, p, root, OUT, netGuard, env, WIN }) => require('../lib/cx-ask-live').run({ page, call, ext, check, shot, until, frameWith, folder: p.folder, root, out: OUT,
     codexGuard: { program: (prog, o) => codexNetGuard.guardProgram(prog, netGuard, { env, ...o }), env: () => (WIN ? netGuard.env() : {}) } }),
 };

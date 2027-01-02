@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -48,7 +48,7 @@ test("the host asks the background pill's map whether a conversation holds work,
   assert.match(HOST, /return rewound\(id, e, chat, target, mid, chosen\.mode, staged, false, first \|\| held\);/);
   assert.match(HOST, /'conversation', await backend\.rewindStage\(id, mid, \{ mode: 'conversation' \}\), false, holdsWork\(chat\)\);/, 'Rewind session to here, should work start by then');
   assert.match(HOST, /if \(beside\) \{\n\s*await nameFork\(id, r\.id, mid, target\);\n\s*await openSession\(r\.id, 'tab'\);/, 'a tab of its own, this one left as it is');
-  assert.match(PAGE, /!first && !\(NEW_LOOK && C\.holdsWork\(agentMap, head\)\)\) rewinds\.push\(\{ act: 'rewind-session', label: 'Rewind session to here' \}\);/,
+  assert.match(PAGE, /!first && !\(NEW_LOOK && C\.holdsWork\(agentMap, head\)\)\) rewinds\.push\(\{ act: 'rewind-session', label: 'Rewind session to here', title: '[^'\n]+' \}\);/,
     'no Rewind session to here in the message menu meanwhile');
 });
 

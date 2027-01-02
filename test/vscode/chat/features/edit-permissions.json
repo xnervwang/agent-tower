@@ -1,6 +1,6 @@
 {
   "id": "edit-permissions",
-  "what": "The mode pill's Edit automatically, kept for its conversation, and Bypass permissions while agentTower.chat.opencode.askPermissions is off",
+  "what": "The mode pill's Edit automatically, kept for its conversation, and Build while agentTower.chat.opencode.askPermissions is off",
   "steps": [
     "gap-host"
   ],

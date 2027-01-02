@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -110,6 +110,29 @@ test('the page offers Edit message, its pencil alone, on the latest message whil
   assert.match(PAGE, /const cancel = el\('button', 'secondary edit-cancel', 'Cancel'\);/);
   assert.match(PAGE, /const send = el\('button', 'primary edit-send', 'Send'\);/);
   assert.match(CSS, /\.edit-box \{[^}]*border-radius: 12px;/);
+});
+
+test('Edit message\'s box says, as Codex\'s own inline editor does, what sending the edit removes and that it undoes no file change', () => {
+  const at = PAGE.indexOf('  const EDIT_WORDS = Object.freeze({');
+  assert.ok(at > 0, 'the page has the box\'s words');
+  const words = new Function(`${PAGE.slice(at, PAGE.indexOf('\n  });\n', at))}\n  });\nreturn EDIT_WORDS;`)();
+  assert.equal(words.removes, 'Sending this edit will replace the reply and remove later messages from this chat.', 'beside Send, in Codex\'s words');
+  assert.equal(words.workspace('Codex'), 'Codex will continue from here in the same workspace. Editing the chat won\u2019t undo file changes or the effects of commands that already ran.',
+    'behind its info button, in Codex\'s words');
+  assert.equal(words.about, 'About workspace changes', 'the info button\'s name, as Codex names it');
+  const fn = PAGE.slice(PAGE.indexOf('  function openEdit(entry) {'), PAGE.indexOf('\n  }\n', PAGE.indexOf('  function openEdit(entry) {')));
+  assert.match(fn, /const warn = el\('div', 'edit-warn'\);/);
+  assert.match(fn, /warn\.append\(el\('span', 'edit-warn-text', EDIT_WORDS\.removes\), info\);/, 'the warning and its info button');
+  assert.match(fn, /info\.title = EDIT_WORDS\.workspace\(AGENT\);/, 'pointing at the info button shows the workspace words');
+  assert.match(fn, /info\.setAttribute\('aria-label', EDIT_WORDS\.about\);/);
+  assert.match(fn, /info\.addEventListener\('click', \(e\) => \{ e\.stopPropagation\(\); more\.hidden = !more\.hidden; info\.setAttribute\('aria-expanded', String\(!more\.hidden\)\); \}\);/,
+    'clicking it shows them under the box\'s buttons, as Codex opens its tooltip on a click');
+  assert.match(fn, /row\.append\(warn, cancel, send\);/, 'the warning before Cancel and Send, in their row');
+  assert.match(fn, /box\.append\(area, note, row, more\);/);
+  assert.match(CSS, /\.edit-box \.edit-actions \{[^}]*flex-wrap: wrap;[^}]*\}/, 'a narrow box puts the warning on a line of its own over the buttons');
+  assert.match(CSS, /\n\.edit-actions \{\n\s*display: flex;\n\s*justify-content: flex-end;\n\s*gap: 8px;\n\}/, 'the other dialogs that use the row keep it as it was');
+  assert.match(CSS, /\.edit-warn \{[^}]*margin-right: auto;[^}]*\}/, 'the warning at the row\'s start, the buttons at its end');
+  assert.match(CSS, /\.edit-warn \{[^}]*color: var\(--vscode-descriptionForeground\);[^}]*\}/, 'in the secondary colour, as Codex draws it');
 });
 
 test('a forked conversation starts with Continued from chat, linking the conversation it came from', async () => {

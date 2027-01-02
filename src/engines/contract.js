@@ -1156,7 +1156,9 @@
  *                    model's questions (requestUserInput) require none: each may be skipped, its answer left empty. A question from a replay comes settled:
  *                    `settled` says how, and an accepted one carries the `answer` content. Codex's `blocking: false`
  *                    marks one the agent answers by itself when nobody does, after `autoResolveMs` when it says; the
- *                    conversation stays 'working' meanwhile; its `questionSettled` then carries `timedOut: true`; a
+ *                    conversation stays 'working' meanwhile, though a window lists it as waiting for the user until the
+ *                    question is settled (chat/src/host/session-manager.js), as Codex's panel lists such a thread; its
+ *                    `questionSettled` then carries `timedOut: true`; a
  *                    Codex `permission` with `blocking: false` (an MCP approval or a page to open with a countdown) is
  *                    declined so when `autoResolveMs` has passed, its `permissionSettled` carrying `timedOut: true`. A
  *                    Codex's `source` says which request a question came from: 'requestUserInput' (the model asking,

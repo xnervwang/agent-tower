@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -44,7 +44,10 @@ test("an error's first words are the ones the panel colours, the rest follow", (
   assert.deepEqual(P.errorHead(null), { head: '', rest: '' });
 });
 
-test('the way on from an error is Switch model for a model the provider does not serve, Try again for one that may pass', () => {
+test('the way on from an error is Switch model for a model the provider does not serve, Try again for one that may pass, Show logs for a program that did not start', () => {
+  assert.deepEqual(P.errorWays({ cause: 'notStarted', text: 'OpenCode did not start: OpenCode exited with code 1 (Error: bad config)' }), ['logs'],
+    "a turn whose program did not start offers Show logs, as the Claude Code panel's banner for a session that did not start does");
+  assert.deepEqual(P.errorWays({ cause: 'notInstalled', text: 'OpenCode was not found.' }), ['logs'], 'and one whose program is not installed, beside its Install button');
   assert.deepEqual(P.errorWays({ cause: 'badRequest', text: 'API Error (m): 400 The provided model identifier is invalid.' }), ['model']);
   assert.deepEqual(P.errorWays({ cause: 'modelNotEnabled', text: 'Model not enabled: x' }), ['model']);
   assert.deepEqual(P.errorWays({ cause: 'unavailable', text: 'API Error: 500 Internal server error' }), ['again']);
@@ -88,6 +91,19 @@ test('the box over the log once the program quit says so in the panel\'s words, 
   assert.match(CSS, /\.exit-logs,\n\.exit-help \{[\s\S]*?text-decoration: underline;/);
 });
 
+test('the manual\'s section on errors tells of the box over the log in the words and names the box writes', () => {
+  const docs = fs.readFileSync(path.join(ROOT, '..', 'docs', 'chat.md'), 'utf8');
+  const at = docs.indexOf('#### When something goes wrong');
+  assert.ok(at > 0, 'the manual has its section on errors');
+  const part = docs.slice(at, docs.indexOf('\n#### ', at + 1));
+  const quit = P.exitWords('OpenCode', { by: 'SIGKILL' });
+  const failed = P.exitWords('OpenCode', { failed: true, output: 'x' });
+  assert.ok(/`[^`\n]*stopped unexpectedly\.`/.test(part), 'it quotes the box\'s title');
+  assert.ok(part.includes(`\`${quit.next}\``), `it quotes \`${quit.next}\``);
+  assert.ok(/`[^`\n]*process exited with code 1\.`/.test(part) && failed.title.endsWith('process exited with code 1.'), 'and the title of an ordinary exit with code 1');
+  for (const name of ['**Details**', '**Show logs**', `**${P.exitWords('Claude Code', null).help.words}**`]) assert.ok(part.includes(name), `it names ${name}`);
+});
+
 test("an error's web addresses are links, as on Codex's own page, without the full stop or bracket that follows them", () => {
   const url = 'http://127.0.0.1:9/v1/responses';
   assert.deepEqual(P.webRuns(`error sending request for url (${url})`), [{ text: 'error sending request for url (' }, { text: url, href: url }, { text: ')' }]);
@@ -116,6 +132,9 @@ test('another error is a row with a red dot, its time, the error and the ways on
   assert.match(fill, /b\.addEventListener\('click', \(e\) => \{ e\.stopPropagation\(\); fn\(e\); \}\);/, 'each such button passes its click event on');
   assert.match(fill, /if \(asked && \(!head \|\| head\.status === 'idle'\)\) api\.postMessage\(\{ type: 'send', text: asked \}\);/, 'Try again sends the message again while idle');
   assert.match(fill, /entry\.fail\.model\.hidden = !ways\.includes\('model'\) \|\| modelSel\.hidden;\n\s*entry\.fail\.again\.hidden = !ways\.includes\('again'\) \|\|/);
+  assert.match(fill, /const logs = way\('error-logs', 'Show logs', \(\) => api\.postMessage\(\{ type: 'showLogs' \}\)\);/, "Show logs opens the extension's log, as Show logs in the box over the log does");
+  assert.match(fill, /ways\.append\(model, again, logs\);/, 'after Switch model and Try again');
+  assert.match(fill, /entry\.fail\.logs\.hidden = !ways\.includes\('logs'\);/, 'shown only where the error calls for it');
   assert.match(CSS, /\nbody \.notice\.level-error\.turn-error\.tl \{[\s\S]*?background: none;\n\s*border: none;/);
   assert.match(CSS, /\nbody \.notice\.level-error\.turn-error\.tl > \.meta \{\n\s*display: block;/);
   assert.match(CSS, /\.turn-error \.error-head \{\n\s*color: var\(--vscode-errorForeground\);/);

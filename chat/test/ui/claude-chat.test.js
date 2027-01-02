@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -36,11 +36,11 @@ const NAMES = ['AAL', 'AP', 'CALLHEAD', 'CAS', 'CD', 'CE', 'CEW', 'CESC', 'CFD',
   'NL', 'PERCH', 'PL', 'RC', 'RL', 'RN', 'RR', 'RW', 'RX', 'SC', 'SCT', 'SP', 'SPROG', 'SR', 'SRM', 'TN', 'VR', 'WF', 'WO',
   'WS'].sort();
 /* The hooks of the panel look, on both of its pages, and those of a Claude Code page alone. */
-const LOOK_HOOKS = ['artifactLineIn', 'askLines', 'backgroundStopped', 'blockActions', 'declinedReason', 'failedOut', 'fieldsBoxEnd',
+const LOOK_HOOKS = ['artifactLineIn', 'askLines', 'backgroundFailed', 'backgroundStopped', 'blockActions', 'declinedReason', 'failedOut', 'fieldsBoxEnd',
   'headerFocus', 'markTip', 'nameCardChange', 'nameRowChange', 'outLines', 'outWarnings', 'problemsRow', 'textFigures',
   'timeSpans', 'wholeRowLine'];
 const CLAUDE_HOOKS = ['agentGoesOn', 'alwaysWords', 'answerPlaces', 'answerUntitled', 'answeredCardGoes', 'askDeclined', 'askLines',
-  'askTabs', 'askedCount', 'backgroundFailed', 'cardBoxes', 'cardQuestion', 'changeOpensItself', 'escapedWords',
+  'askTabs', 'askedCount', 'cardBoxes', 'cardQuestion', 'changeOpensItself', 'escapedWords',
   'figuresModel', 'fileRowWords', 'findingsCard', 'firedHeadRoom', 'firedPrompt', 'headNoTip', 'mcpCallRow',
   'ownCallRow', 'paintLiveBox', 'powerShellOut', 'runsUnasked', 'sandboxWarns', 'sentTimeMoved', 'shellRefused',
   'stampedMeta', 'stoppedLastCall', 'toolNotes'];
@@ -358,6 +358,8 @@ test('a call\'s row\'s hooks do what their branches did, on the pages those were
   assert.equal(cc.backgroundFailed({ name: 'Bash', state: 'done', backgroundOutcome: 'failed' }), true);
   assert.equal(oc.backgroundStopped({ name: 'Bash', state: 'done', backgroundOutcome: 'stopped' }), true);
   assert.equal(oc.backgroundStopped({ name: 'Bash', state: 'done', backgroundOutcome: 'failed' }), false);
+  assert.equal(oc.backgroundFailed({ name: 'bash', state: 'done', backgroundOutcome: 'failed' }), true, "an OpenCode page's command that failed in the background says Failed too");
+  assert.equal(oc.backgroundFailed({ name: 'bash', state: 'done', backgroundOutcome: 'stopped' }), false);
   assert.equal(oc.wholeRowLine({}, { none: true }, null, null), true, 'No problems reported');
   assert.equal(oc.wholeRowLine({ name: 'WebFetch', fetched: true }, null, {}, null), true, 'Fetched');
   assert.equal(oc.wholeRowLine({ name: 'WebFetch', fetched: false }, null, {}, null), false);

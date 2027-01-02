@@ -54,7 +54,7 @@ Scheduled prompts and background work don't delay the switch to a new `claude` p
 
 #### Messages sent before the switch
 
-Messages you send before the switch wait at the end of the conversation, marked `Queued`. During a turn, the line above the queued messages reads `Claude Code takes these messages in a new process once the turn it is running ends: another process added to this conversation, which this process does not know.` Select **Switch now** to end the turn and shut down the old process without waiting.
+Messages you send before the switch wait at the end of the conversation, marked `Queued`. During a turn, the line above the queued messages reads `Another program added to this conversation. These messages go to a new Claude Code process once the current turn ends. Switch now stops the current turn and sends them at once.` Select **Switch now** to end the turn and shut down the old process without waiting.
 
 When your conversation runs in [Agent Tower's background process](background.md) (the default), closing the tab or reloading the window preserves both the queued messages and the line above them. When you reopen the conversation, Agent Tower sends each message that didn't reach its background process exactly once.
 
@@ -246,14 +246,14 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | `/usage`, **View details** in Account & usage | Claude Code's Account and usage dialog: how you are signed in and, as Claude Code reports them, your plan's limits and usage credits or this session's cost, time, changed lines and usage by model, and what contributed to your limits usage. See [Sign in](#sign-in) and [Account & usage](#account--usage) |
 | `/feedback`, `/bug` | Claude Code's Report a problem box, when Claude Code offers it. With a sign-in whose reports stay on this computer, such as Amazon Bedrock, it saves the report there and **Show folder** shows it. Where your organization turns feedback off, both stay in the menu and say so when you choose them |
 | `/help` | Claude Code's Slash commands dialog |
-| `/clear`, **Clear session** in the `/` menu | Starts a new session in this page's place, in the same folder and channel; the conversation you leave stays in the conversation list. While Claude is working or waiting for your answer, it asks first (`Start a new session?`) |
+| `/clear`, **Clear session** in the `/` menu | Starts a new session in this page's place, in the same folder and channel; the conversation you leave stays in the conversation list. While Claude is working or waiting for your answer, it asks first (`Start a new session?`). Text you type after `/clear` isn't sent: it becomes the name of the conversation you leave, as in Claude Code's panel, and the new page says `The text after /clear wasn’t sent. It’s now the name of the earlier session in Session history.` |
 | `/terminal`, **Open Claude in Terminal** in the `/` menu | Starts a new `claude` in a terminal at the bottom of the window, in the conversation's folder and with its channel. It is a session of its own, not this conversation. It runs in your shell: the terminal closes when `claude` exits with code 0, and otherwise stays open at the shell |
 | `/model`, `/effort` | The model list: [Model and effort](#model-and-effort) |
 | `/context` | The Context usage dialog: [Context usage](#context-usage) |
 | `/mcp`, **MCP servers** in the `/` menu | Claude Code's MCP servers dialog: [MCP servers](#mcp-servers) |
 | `/plan` | Plan mode: [Plan mode](#plan-mode) |
 | `/tasks`, `/workflows` | A dialog over the page that lists the conversation and everything it started: [Background work](#background-work) |
-| **Sign in to Claude Code** over the message box | Claude Code found no sign-in: [Sign in](#sign-in) |
+| The sign-in page over the conversation | Claude Code found no sign-in, or ended a turn for want of one: [The sign-in page](#the-sign-in-page) |
 | `Authenticating…` over the message box | Claude Code runs the `awsAuthRefresh` command from its settings to sign in to AWS. The box shows what the command prints while it runs; if the command fails, `Sign-in command failed: <error>` stays until Claude replies again. While it runs, Agent Tower stops counting the time `claude` has to start, for up to 10 minutes |
 | `Your sign-in expires within N days` on top of the message box | Your claude.ai sign-in expires within 3 days. Agent Tower reads the expiry from `claude auth status` when a conversation's page first opens in the window and again after you sign in or change accounts, and takes Claude Code's own report after a reply if it is later. The days are rounded up, so the last day reads `within 1 day`. **Sign in again** opens the [sign-in page](#the-sign-in-page). Select × to hide the warning for the rest of the day. It doesn't show when the prompt to sign in is turned off (`agentTower.chat.claude.disableLoginPrompt`) |
 | `Prompt caching is off…` on top of the message box | A variable turns prompt caching off, for every model (`DISABLE_PROMPT_CACHING`) or for some model families (such as `DISABLE_PROMPT_CACHING_OPUS`), so requests can be slower and cost more. Each time `claude` starts, Agent Tower checks the variables it gets: VS Code's environment, the channel's `env`, `claudeCode.environmentVariables` and the `env` of your user, project and local settings. The warning names the variables that are set and shows above the other banners. When `claude` restarts without them, it goes. Select × (**Don't show again**) to hide it on this computer for good. The warning for every model and the one for some models are hidden separately |
@@ -264,6 +264,7 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | **Session paused**, or an MCP server's form or link | Cards Claude Code asks you to answer in the conversation: switch models or edit your message and try again; fill in what an MCP server asks for, or open its link and continue |
 | **Blocked** and `Auto mode: <reason>` on a call's row, and a card with **Continue** and **Stop** | Auto mode refused a call, or asks whether to go on: [Permission modes](#permission-modes) |
 | **Blocked** or **Not run** on a call's row, with `Deny rule:`, `Hook:`, `Don’t ask mode:`, `Safety check:` or `Claude Code:` in its box | A rule in your settings, a hook, Don't ask mode, Claude Code's safety check for deletes or Claude Code itself refused the call without asking. Click the line with an arrow to see Claude Code's own words |
+| **Declined** or **Not applied** on a call's row | **Declined**: you said no to the call. **Not applied**: Claude Code didn't record why a change didn't run, as in a conversation saved by an older version of Claude Code. The change on such a row is drawn without red and green, as on any row whose call didn't end normally; a declined change wasn't written to the file |
 | **Interrupted** or **Stopped** on a refused call's row | **Interrupted**: Claude Code has no record of an answer from you on this page and does not say whether the call ran. You may see this in a conversation saved by an older version of Claude Code. **Stopped**: Claude Code cancelled the call because another call of the same reply failed |
 
 ## Permission requests and questions
@@ -365,7 +366,7 @@ Press Ctrl+F (Cmd+F on macOS) in the plan tab to open **Find in plan**. To open 
 
 ## Model and effort
 
-The model pill under the message box shows `<model> · <effort>`. Click it to open the `Model` list, where a check marks the model in use. In the bottom row, click an effort level or click `Effort (<level>)` to move to the next level.
+The model pill under the message box shows the model name followed by the effort level in a lighter colour, as in `Opus 5.5 (1M) High`. If no effort level is set, it shows `Auto` instead, and Claude Code uses its own default. Click it to open the `Model` list, where a check marks the model in use. In the bottom row, click an effort level or click `Effort (<level>)` to move to the next level.
 
 Type `/model` to open the same list, or `/effort` for the list with the effort options underneath. If you type more words after either command, Agent Tower sends the whole command to Claude Code.
 
@@ -429,7 +430,7 @@ The result says `No problems reported` or lists one row per problem with its lin
 
 Click the background pill under the message box to open the [Agent map](chat.md#agent-map) in place of the conversation. To open a dialog over the page, type `/tasks` or `/workflows` in the message box. The dialog lists the conversation and everything it started, with background work grouped by kind: **Background tasks**, **Detached commands** (Linux only), **Scheduled prompts**, `claude -p` sessions and `claude --bg` sessions. If nothing is running in the background, either command opens the dialog with only the conversation's own row.
 
-Session-only scheduled prompts stay on the map with a grey dot when the conversation's `claude` process stops. You also see them that way if you open the conversation with no process running it. No prompt is sent until the conversation's next `claude` process takes them up again. When you rewind the conversation, the map lists the session-only prompts it had at the point you chose. The next process takes up those prompts. A `/loop` wake-up ends with the process.
+A durable scheduled prompt is not delivered while the conversation's `claude` process is stopped and no other running Claude Code session holds the project's scheduled-task lock. In the `/tasks` dialog, you see a grey dot on the card and `will not be delivered` at the end of its second line. On the **Agent map**, the card has no dot and shows the line `scheduled prompt · will not be delivered`. When the conversation's process stops, you still see session-only scheduled prompts in both places. In the `/tasks` dialog, each card has a grey dot and its second line ends with `paused until a turn starts`. On the **Agent map**, each card has no dot and shows the line `scheduled prompt · paused until a turn starts`. You also see them that way if you open the conversation with no process running it. No prompt is sent until the conversation's next `claude` process takes them up again. When you rewind the conversation, the map lists the session-only prompts it had at the point you chose. The next process takes up those prompts. A `/loop` wake-up ends with the process.
 
 ### Run in background
 
@@ -441,7 +442,7 @@ For supported commands and subagents, **Run in background** appears while the ca
 
 ### Work left running
 
-When a call leaves a command running in the background, the call's dot is a hollow ring until the command ends. You see this, for example, when a `Bash` call uses `run_in_background`. Once the command ends, its row shows `Failed` for a failure or `Stopped` for a cancellation. You see a separate line saying how it ended only when you reopen the conversation.
+When a call leaves a command running in the background, the call's dot is a coloured hollow ring and its row shows `Running` until the command ends. You see this, for example, when a `Bash` call uses `run_in_background`. Once the command ends, its row shows `Failed` with a red dot for a failure or `Stopped` with a grey ring for a cancellation. You see a separate line saying how it ended only when you reopen the conversation. If the conversation you reopen doesn't record how the command ended, its dot is grey and the row shows no word.
 
 A `claude --bg` session stays in the map after it ends. Click the session's card to see its task and the `claude attach` and `claude logs` commands. If the session is waiting, the card shows what it is waiting for, and after it ends, its result. When a background subagent returns its report, you can still click its card in the map to read it.
 
@@ -555,7 +556,7 @@ If you choose **Claude.ai subscription** or **Anthropic Console**, Agent Tower r
 
 **Bedrock, Foundry, or Vertex** opens Claude Code's setup guide for those providers. To set one up in a channel, see [Choose how claude starts](#choose-how-claude-starts).
 
-If Claude Code refuses a turn because you aren't signed in, the sign-in page returns with `The last request was refused. Select Cancel to see why. If your sign-in expired, sign in again.` Choose **Troubleshooting** to open the troubleshooting section of Claude Code's VS Code documentation.
+If Claude Code refuses a turn because you aren't signed in, the sign-in page returns with `The last request was refused. Select Cancel to see why. If your sign-in expired, sign in again.` Choose **Troubleshooting** to open the troubleshooting section of Claude Code's VS Code documentation. After you choose **Cancel**, the turn shows Claude Code's own message, such as `Not logged in · Please run /login`. The sign-in page comes back the next time this happens.
 
 If your managed settings use `forceLoginMethod` to require one way to sign in, the page shows only that option and marks it as pre-selected. Agent Tower reads the managed settings files on your machine and the MDM policy: a configuration profile on macOS or the registry on Windows.
 
@@ -565,7 +566,7 @@ If your managed settings use `forceLoginMethod` to require one way to sign in, t
 
 To sign in from the Command Palette, choose **Sign In to an Agent**. If you have more than one agent or channel, the command asks which one to use. For Claude Code, it then runs `claude auth login` in a terminal with the chosen channel's program, arguments and environment. Claude Code saves the account in its usual location without exposing its tokens to Agent Tower.
 
-You see the `Sign in to Claude Code` card above the message box if Claude Code can't find a sign-in or a missing sign-in causes a turn to end. Choose **Sign in** to run the same login command. If Claude Code signs in another way, such as through a cloud provider, you can set `agentTower.chat.claude.disableLoginPrompt` to hide the card. If you leave it unset, Agent Tower uses the Claude Code extension's `claudeCode.disableLoginPrompt` setting.
+You see the [sign-in page](#the-sign-in-page) over the conversation if Claude Code can't find a sign-in or a missing sign-in causes a turn to end. If Claude Code signs in another way, such as through a cloud provider, you can set `agentTower.chat.claude.disableLoginPrompt` to hide the page. If you leave it unset, Agent Tower uses the Claude Code extension's `claudeCode.disableLoginPrompt` setting.
 
 Choose **Log Out of Claude Code** to run `claude auth logout`, or choose **Log out** in the Claude Code block of the Conversations sidebar's `Account & usage` section. With multiple channels, you get a prompt to choose which one to log out of before the command runs. When another sign-in method remains available to Claude Code, the notification names it instead of showing only `Signed out of Claude`. For example, you might see `Signed out of Claude, but CLAUDE_CODE_USE_BEDROCK is still set in <where>, so Claude Code keeps using Amazon Bedrock.`
 

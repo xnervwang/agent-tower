@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -206,12 +206,12 @@ test('chat.js makes it on every page and draws the section in the agent map, wit
     'on every page, whatever its agent');
   const named = PAGE.slice(PAGE.indexOf('  const modeName = (value) => {'), PAGE.indexOf('\n  };\n', PAGE.indexOf('  const modeName = (value) => {')));
   assert.match(named, /if \(AGENT === 'Claude Code'\) \{ const m = C\.claudeModes\(\[\{ value \}\]\)\[0\]; return \(m && m\.name\) \|\| ''; \}/, "Claude Code's modes in the panel's words");
-  assert.match(named, /if \(value === 'unasked'\) return C\.permissionModes\(null, false, true\)\.entries\[0\]\.name;/, "OpenCode's prompts off as its menu's Bypass permissions");
+  assert.match(named, /if \(value === 'unasked'\) return C\.permissionModes\(null, false, true\)\.entries\[0\]\.name;/, "OpenCode's prompts off as its menu's Build");
   assert.doesNotMatch(named, /perm\.shown/, 'whatever the page draws its mode pill as, which every page of an agent the conversation host runs may');
   assert.match(named, /Array\.from\(optionSels\.mode\.options\)\.find\(\(x\) => x\.value === value\)/, "another agent's as its mode menu lists them");
   assert.match(PAGE, /paintTurnControls\(\);\n\s+\/\* A scheduled task's card names its permission mode as the mode menu does now\. \*\/\n\s+if \(ST\) ST\.rename\(\);\n  \}/,
     'each change of the options names it again');
-  assert.equal(C.permissionModes(null, false, true).entries[0].name, 'Bypass permissions');
+  assert.equal(C.permissionModes(null, false, true).entries[0].name, 'Build');
   assert.match(PAGE, /if \(ST && ST\.handles\(m\.type\)\) \{ ST\.onMessage\(m\); if \(agentMap \|\| soloOpen\) drawMap\(\); return; \}/, 'its messages, and the map drawn again');
   const dialog = PAGE.slice(PAGE.indexOf('  function mapDialog(m) {'), PAGE.indexOf('  function shownMap(m) {'));
   assert.match(dialog, /if \(m\.goal && typeof m\.goal === 'object'\) body\.append\(mapSection\('map-goal', 'Goal', 1, GOAL_NOTE, \[goalItem\(m\.goal\)\]\)\);\n\s+const timed = listOf\(m\.schedules\);\n\s+if \(ST && \(timed\.length \|\| ST\.on\(\)\)\) body\.append\(scheduleSection\(timed\)\);/,
@@ -328,10 +328,48 @@ test('the card of a task whose new conversations run every tool without asking s
   const warn = box().find(has('task-ask-warn'));
   assert.deepEqual([!!warn && warn.textContent, !!warn && warn.getAttribute('role')], [WARN, 'note'], 'the warning is drawn in words of its own');
   assert.ok(!box().all(has('task-ask-fact')).some((f) => f.textContent.includes('nobody watching')), 'apart from the facts');
-  const kids = box().find(has('task-ask')).children.map((c) => c.className);
+  const kids = box().find(has('task-ask')).all(() => true).map((c) => c.className);
   assert.ok(kids.indexOf('task-ask-warn') > kids.indexOf('task-ask-desc') && kids.indexOf('task-ask-warn') < kids.indexOf('task-ask-prompt'), `under who made it, over the prompt: ${kids}`);
   part.onMessage({ type: 'scheduling', on: true, asks: [{ ...ask, revision: 2, warning: '' }] });
   assert.equal(box().find(has('task-ask-warn')), null, 'a task without it has no warning');
+});
+
+test('a card keeps its question and its buttons in sight together, and of several waiting cards the first shows alone, saying how many wait after it', () => {
+  const dock = el('div', 'dock');
+  const form = el('form', 'form');
+  dock.append(form);
+  const part = ST.create({ api: { postMessage() {} }, el, dock, form, joined: [] });
+  const ask = (id, number, name) => ({ id, revision: 1, number, name, prompt: 'Look at what changed', made: 'made', by: { title: '', self: true }, schedule: 'Every day at 09:00', zone: 'UTC',
+    next: ['Mon, Dec 21, 09:00 UTC'], local: [], localZone: '', target: 'Here', catchUp: true, whenClosed: true, expires: '', permission: '',
+    warning: number === 2 ? 'Its new conversations run every tool without asking.' : '' });
+  const three = [ask('c1c1c1c1c1c1', 1, 'Notes for B'), ask('c2c2c2c2c2c2', 2, 'Fresh look'), ask('c3c3c3c3c3c3', 3, 'Quick look')];
+  part.onMessage({ type: 'scheduling', on: true, asks: three });
+  const wraps = () => dock.children.filter(has('task-ask-wrap'));
+  assert.deepEqual(wraps().map((w) => w.dataset.id), ['c1c1c1c1c1c1', 'c2c2c2c2c2c2', 'c3c3c3c3c3c3'], 'a card for each, in the order they came');
+  const parts = (w) => w.find(has('task-ask')).children.map((c) => c.className);
+  assert.deepEqual(parts(wraps()[1]), ['task-ask-head', 'task-ask-body', 'task-ask-acts'], 'its question over the rest and its buttons under it');
+  const inside = (w, part, cls) => !!w.find(has(part)).find(has(cls));
+  assert.deepEqual(['task-ask-title', 'task-ask-desc', 'task-ask-more'].map((c) => inside(wraps()[1], 'task-ask-head', c)), [true, true, true], 'the question and who made it at the top');
+  assert.deepEqual(['task-ask-warn', 'task-ask-prompt', 'task-ask-facts'].map((c) => inside(wraps()[1], 'task-ask-body', c)), [true, true, true], 'what it will do between them');
+  assert.deepEqual(['task-ask-approve', 'task-ask-reject'].map((c) => inside(wraps()[1], 'task-ask-acts', c)), [true, true], 'Approve and Reject at the bottom');
+  const more = () => wraps().map((w) => w.find(has('task-ask-more')).textContent);
+  assert.deepEqual(more(), ['2 more scheduled tasks wait for your approval after this one.', '1 more scheduled task waits for your approval after this one.', ''],
+    'each says how many wait after it, the first while it is the one shown');
+  part.onMessage({ type: 'scheduling', on: true, asks: three.slice(1) });
+  assert.deepEqual([wraps().map((w) => w.dataset.id), more()], [['c2c2c2c2c2c2', 'c3c3c3c3c3c3'], ['1 more scheduled task waits for your approval after this one.', '']],
+    'the first answered, the next is first and counts again');
+  part.onMessage({ type: 'scheduling', on: true, asks: [three[2]] });
+  assert.deepEqual(more(), [''], 'alone, it says nothing of others');
+
+  const css = fs.readFileSync(path.join(MEDIA, 'scheduled-tasks.css'), 'utf8');
+  const rule = (sel) => { const m = new RegExp(`(^|\\n)${sel.replace(/[.:()[\]=">~]/g, '\\$&')} \\{([^}]*)\\}`).exec(css); assert.ok(m, `${sel} has a rule`); return m[2]; };
+  assert.match(rule('#dock > .task-ask-wrap ~ .task-ask-wrap'), /display: none;/, 'a card after the first does not show');
+  assert.match(rule('.task-ask'), /display: flex;\n\s+flex-direction: column;/, 'the card lays out its parts one under another');
+  assert.match(rule('.task-ask-head, .task-ask > .task-ask-acts'), /flex: none;/, 'its question and its buttons keep their room');
+  const body = rule('.task-ask-body');
+  assert.match(body, /overflow-y: auto;/, 'what lies between them scrolls');
+  assert.match(body, /flex: 0 1 auto;/, 'and gives way first');
+  assert.match(rule('.task-ask-more:empty'), /display: none;/, 'no line when none waits after it');
 });
 
 test("a card of a task that runs a command and wakes this conversation names its command, in the editor's font, and when it wakes it, with its results that wait", () => {

@@ -4932,6 +4932,9 @@ ${files.scripts}
     const c = this.conversation;
     if (!this.takesBack() || !id || !HELD_NOTES[action]) return;
     const row = (this.state.held || []).find((x) => x.messageId === id);
+    /* Edit takes back only words the user typed (view-model holdMessage `typed`): a supervisor's message, another
+       conversation's, a hand-off or a notice in the message box would go as the user's once sent. */
+    if (action === 'edit' && row && !row.typed) { this.post({ type: 'heldSettled', id }); return; }
     let done = false;
     try { done = action === 'send' ? typeof c.sendNow === 'function' && await c.sendNow(id) : await c.takeBack(id); } finally { this.post({ type: 'heldSettled', id }); }
     if (!done) this.post({ type: 'note', text: HELD_NOTES[action](this.agentName()) });
@@ -4967,7 +4970,10 @@ ${files.scripts}
       await c.unqueue(id);
     } else if (action === 'edit') {
       /* Edit message, as on Codex's own page: the message comes out of the queue, and its words and images go into the
-         message box after what the box holds; it is not sent until you send it again. */
+         message box after what the box holds; it is not sent until you send it again. A notice, another
+         conversation's message or a supervisor's stays queued: in the box it would go as the user's once sent. */
+      const item = this.state.agentQueue ? this.state.agentQueue.items.find((q) => q.id === id) : null;
+      if (item && (item.notice || item.sender || item.supervisor)) return;
       const got = await c.unqueue(id);
       if (!got) return;
       if (typeof got.text === 'string' && got.text) this.post({ type: 'compose', refs: [], draft: got.text });

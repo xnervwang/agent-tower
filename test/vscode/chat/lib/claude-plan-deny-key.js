@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -9,7 +9,9 @@
  * step gives the page a plan request as the plan preview step does (api.test.dispatchTo). With the plan's three answers
  * the box is 4, and 4 typed in the empty message box goes into it, typing nothing in the message box; once a comment
  * is added in the plan's tab the card offers Send feedback and keep planning alone, numbered 1, and the box is 2, which
- * 2 typed in the empty message box goes into. The plan's tab and the conversation are closed at the end.
+ * 2 typed in the empty message box goes into. With the focus in the box the answer Esc gives says so: No says "Esc to
+ * cancel", and Send feedback and keep planning "Esc to send comments", as Esc then sends the comment. The plan's tab and
+ * the conversation are closed at the end.
  */
 const { open } = require('./t6-asks-claude');
 
@@ -27,7 +29,9 @@ function readCard() {
   const box = card.querySelector('.perm-deny');
   const row = card.querySelector('.perm-deny-row');
   const input = document.getElementById('input');
+  const no = card.querySelector('.perm-actions button[data-decision="deny"]');
   return {
+    esc: no ? getComputedStyle(no, '::after').content : '',
     head: (card.querySelector('.perm-label') || {}).textContent || '',
     answers: [...card.querySelectorAll('.perm-actions button[data-decision]')].filter(shown).map((b) => `${b.dataset.key} ${b.textContent.trim()}`),
     key: row && shown(row) ? (row.querySelector('.perm-key') || {}).textContent || '' : null,
@@ -63,6 +67,7 @@ async function run(t) {
     await page.keyboard.press('4');
     const four = await until(async () => { const r = await read(); return r && (r.onBox || r.value) ? r : null; }, 5000) || await read();
     check(four.onBox && four.value === '', '4 typed in the empty message box goes into the box for other words, typing nothing in the message box', four);
+    check(four.esc === '"Esc to cancel"', 'with no comment, No says "Esc to cancel" while the focus is in the box', four);
 
     /* A comment added in the plan's tab: Send feedback and keep planning alone, and the box 2. */
     const f = await until(previewPage, 15000);
@@ -98,6 +103,9 @@ async function run(t) {
     await page.keyboard.press('2');
     const two = await until(async () => { const r = await read(); return r && (r.onBox || r.value) ? r : null; }, 5000) || await read();
     check(two.onBox && two.value === '', '2 typed in the empty message box goes into the box for other words', two);
+    /* Esc from the box then sends the comment, as Send feedback and keep planning does, and that answer says so, as the
+       panel's new look words it. */
+    check(two.esc === '"Esc to send comments"', 'with the comment, Send feedback and keep planning says "Esc to send comments" while the focus is in the box, not "Esc to cancel"', two);
     await shot('claude-plan-deny-key-01-comment', { features: ['claude-plan-deny-key'], part: EDITOR,
       expect: 'Left, a Claude Code chat tab whose card "Send 1 comment?" over the message box lists the comment "Name it greet", then the one answer "1 Send feedback and keep planning" and under it the box "2 Tell Claude what to do instead" with the focus in it. Right, the plan\'s tab "Add a hello function". Not: "4" before that box, or a 2 typed in the message box.' });
   } finally {

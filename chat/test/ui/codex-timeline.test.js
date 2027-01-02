@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -1067,7 +1067,7 @@ test("the account's usage limit is a line across the log, its words after an ⓘ
 
 
 test("while Codex compacts, its row in Codex's words is the only line: no working line under it saying the same, as on Codex's page", () => {
-  assert.match(PAGE, /const compactRow = LOOK === 'codex' && !!lastEntry\(\(e\) => e\.item && e\.item\.kind === 'compaction' && e\.item\.status === 'running' && !e\.el\.hidden\);\n\s*statusEl\.hidden = \(head\.status === 'waiting' && !r\) \|\| compactRow;/,
+  assert.match(PAGE, /const compactRow = LOOK === 'codex' && !!lastEntry\(\(e\) => e\.item && e\.item\.kind === 'compaction' && e\.item\.status === 'running' && !e\.el\.hidden\);[\s\S]{0,240}?\n\s*const wait = r \? null : P\.waitingLine\(head, LOOK\);\n\s*statusEl\.hidden = \(!!wait && !wait\.shown\) \|\| compactRow;/,
     'the working line hidden while a shown compaction row runs, on a Codex page only');
   assert.match(PAGE, /\n\s*if \(compactRow\) return;\n/, 'and not drawn');
   const now = Date.now();

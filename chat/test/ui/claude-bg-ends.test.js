@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -99,11 +99,12 @@ test('a step-halted dot is an empty ring in the quiet ink, like the main convers
     'the same ring as the main conversation\'s rows of an aborted call');
 });
 
-test('on a Claude Code page a command that failed in the background says Failed at its row\'s right, in a failed call\'s pill', () => {
+test('on a Claude Code or OpenCode page a command that failed in the background says Failed at its row\'s right, in a failed call\'s pill', () => {
   assert.match(PAGE, /const failedBg = hook\('backgroundFailed'\);\n\s*const bgFailed = !!failedBg && failedBg\(item\);\n\s*if \(bgFailed\) entry\.state\.classList\.add\('ef-word'\);/,
-    'a Claude Code page only, in the pill of a failed call (claude-edit-failure.css ef-word)');
+    'in the pill of a failed call (claude-edit-failure.css ef-word)');
   assert.match(PAGE, /function backgroundFailed\(item\) \{\n\s*return P\.isShell\(item\.name\) && item\.state === 'done' && item\.backgroundOutcome === 'failed';/);
-  assert.equal(pageHook({ AGENT: 'OpenCode' })('backgroundFailed'), null, 'a Claude Code page\'s hook, not an OpenCode page\'s');
+  assert.equal(typeof pageHook({ AGENT: 'OpenCode' })('backgroundFailed'), 'function', 'the panel look\'s hook, an OpenCode page\'s too, as its Stopped is');
+  assert.equal(pageHook({ AGENT: 'Codex' })('backgroundFailed'), null, 'not a Codex page\'s, which draws its own commands');
   const fill = PAGE.slice(PAGE.indexOf("else if (bgStopped) entry.state.textContent = 'Stopped';"));
   assert.match(fill, /^else if \(bgStopped\) entry\.state\.textContent = 'Stopped';\n\s*else if \(bgFailed\) entry\.state\.textContent = 'Failed';/, 'it says Failed, checked after the case that says Stopped');
 });

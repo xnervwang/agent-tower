@@ -693,8 +693,8 @@
   /* The permission modes the mode pill offers, from OpenCode's mode option ({ value, values }) or none, and whether
      edits are allowed without asking: { entries: [{ value, name, description }], value }. Build is offered twice, as
      Ask before edits (its own value) and Edit automatically (AUTO); plan and any other mode once each, with OpenCode's
-     value. With `bypass`, OpenCode runs without this extension's permission rules, so build is offered once, as Bypass
-     permissions (BYPASS). */
+     value. With `bypass`, OpenCode runs without this extension's permission rules, so build is offered once (BYPASS),
+     by the name OpenCode gives its build agent: its own rules may still ask, so it takes no Claude Code name. */
   const ASK = 'build';
   const AUTO = 'build:auto';
   const BYPASS = 'build:bypass';
@@ -703,7 +703,7 @@
     const current = modeOption && typeof modeOption.value === 'string' ? modeOption.value : '';
     const build = values.find((v) => v.value === 'build');
     const entries = bypass
-      ? [{ value: BYPASS, name: 'Bypass permissions', description: 'OpenCode\'s own permission rules apply; by default, its build agent runs tools without asking' }]
+      ? [{ value: BYPASS, name: 'Build', description: 'OpenCode\'s own permission rules apply; by default, its build agent runs tools without asking' }]
       : [
         { value: ASK, name: 'Ask before edits', description: 'Each file edit waits for your answer' },
         { value: AUTO, name: 'Edit automatically', description: 'Edits of files in this folder are allowed without asking; commands still ask' },
@@ -1297,9 +1297,10 @@
   }
 
   /* A Codex goal's status in words: on the background pill, and on the second line of its card. */
-  const GOAL_SHORT = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal blocked', usageLimited: 'goal: usage limit',
+  /* A goal Codex marks blocked is stalled, as the goal bar and Codex's own panel name it (goal-bar.js LABELS). */
+  const GOAL_SHORT = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal stalled', usageLimited: 'goal: usage limit',
     budgetLimited: 'goal: budget spent', complete: 'goal done' });
-  const GOAL_STATE = Object.freeze({ active: 'in progress', paused: 'paused', blocked: 'blocked', usageLimited: 'stopped at the usage limit',
+  const GOAL_STATE = Object.freeze({ active: 'in progress', paused: 'paused', blocked: 'stalled', usageLimited: 'stopped at the usage limit',
     budgetLimited: 'budget spent', complete: 'done' });
 
   /* An entry of the map that still runs: an ended subagent or claude --bg session does not, nor a Codex subagent whose
@@ -1312,11 +1313,13 @@
    * the timers and the goal: "2 subagents · 1 detached · 1 command · 1 opencode run · 1 codex exec · 1 timer · goal".
    * The timers are the wake-ups, or a Claude Code conversation's scheduled prompts, with Agent Tower's scheduled tasks
    * that send to the conversation (`schedules`).
-   * `agent` is the page's agent. A Codex conversation's subagents are all those Codex keeps, finished ones too, counted
-   * so: "2 agents". A Claude Code conversation's work is counted with the
+   * `agent` is the page's agent. On every page the subagents counted are those still running (runsNow), as the agent
+   * map folds the others into its card of ended work: a Codex sub-agent whose dot is stopped has finished, and counts
+   * no more than an OpenCode subagent that ended. A Claude Code conversation's work is counted with the
    * subagents that run first: "1 agent · 2 detached · 1 timer · 3 tasks · 1 worker · 1 bg (1 waiting)". Its ended
    * claude --bg sessions are named only when nothing else is: "2 bg done". With nothing running and only subagents that
-   * ended, finished or stopped, the pill says "Agents", as Claude Code's own does. `inTurn` is how many commands the
+   * ended, finished or stopped, the pill says "Agents", as Claude Code's own does, and on the other pages their own word
+   * for them without a count: "Agents" on a Codex page, "Subagents" on the others. `inTurn` is how many commands the
    * running turn runs now (inTurnOf): they count with the map's background commands, the terminals of a Codex
    * conversation being every command it still runs, in its turn or after it.
    */
@@ -1336,10 +1339,12 @@
       return sessions.length ? part(sessions.length, 'bg done', 'bg done') : subs.length ? 'Agents' : '';
     }
     /* A Codex conversation's claude -p workers and claude --bg sessions come after its codex exec runs. */
-    return [agent === 'Codex' ? part(n('subagents'), 'agent', 'agents') : part(n('subagents'), 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
+    const subs = listOf(map, 'subagents'), running = subs.filter(runsNow).length;
+    const words = [agent === 'Codex' ? part(running, 'agent', 'agents') : part(running, 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
       agent === 'Codex' ? part(commands, 'terminal', 'terminals') : part(commands, 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
       part(n('claudeWorkers'), 'claude -p', 'claude -p'), part(n('claudeBg'), 'claude --bg', 'claude --bg'),
       part(n('wakeups') + n('schedules'), 'timer', 'timers'), goal].filter(Boolean).join(' · ');
+    return words || (subs.length ? (agent === 'Codex' ? 'Agents' : 'Subagents') : '');
   }
 
   /* How many commands the running turn runs now, from the page's head (head().runningInTurn): 0 when it gives none. */
@@ -1451,11 +1456,14 @@
   }
 
   /* The parts of the second line of a scheduled prompt's card: its schedule, then when it last fired, with `ago(ms)`
-     writing how long ago ("5m"). */
+     writing how long ago ("5m"); and, for one that will not be delivered now (armed false), that it will not be, as the
+     Agent map view's card says, or, for one of its session only, which the conversation's next process takes up, that
+     it waits for a turn, as a wake-up does (wakeupMeta). */
   function scheduledMeta(x, ago = (ms) => String(ms)) {
     const t = x && typeof x === 'object' ? x : {};
     const fired = t.firedMs > 0 ? ago(t.firedMs) : '';
-    return [cronText(t.cron) || 'one-shot', !fired ? 'never fired' : fired === 'now' ? 'fired just now' : `last fired ${fired} ago`];
+    const off = t.armed === false ? (t.durable ? 'will not be delivered' : 'paused until a turn starts') : '';
+    return [cronText(t.cron) || 'one-shot', !fired ? 'never fired' : fired === 'now' ? 'fired just now' : `last fired ${fired} ago`, off].filter(Boolean);
   }
 
   /* A claude --bg session's state in words, and its dot: green while it runs, orange while it waits

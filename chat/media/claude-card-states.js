@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -29,7 +29,8 @@
  * card alone (keepsKeys), held from the page's own keys here. Over the box, Esc in the empty box is the card's and Up and
  * Down there go into its answers, Up not once a message was sent under it; a question's card is handed them where it
  * puts the focus (askLanding), its own keys taking them from there. On an open card Up and Down go round its answers
- * and its box for other words from the one lit, as the panel's. The card's state is on it (data-card-state), where claude-command-cap.js viewFor reads it:
+ * and its box for other words from the one lit, as the panel's: on the card the focus is in, a request waiting after
+ * the first one too (cardAt), as the keys answer the card with the focus in it. The card's state is on it (data-card-state), where claude-command-cap.js viewFor reads it:
  * the view takes off the blocks under the log only while the card is over. When the page receives its whole view again
  * (media/reset-dock.js), the cards it had are gone (forget) and no old card is filled again; the state of the request
  * that waited first is kept only while that request is still in the view, as the panel keeps a card's state with its
@@ -104,6 +105,7 @@
    * The states of a page's request cards. `o`:
    * - doc, box (the message box), bar (the bar under the log, #bottom), listOpen(): whether a list of the box is open;
    * - first(): the entry of the request that waits first ({ el, fold, item }), or null;
+   * - cardAt(element): the entry of the request waiting whose card holds `element`, or null (optional);
    * - holds(): whether the message box holds text or a file;
    * - isFolded(id), setFolded(id, on): the page's own list of folded requests, which it keeps across a reload;
    * - waits(entry): what the card waits for, "Waiting for permission" or "Waiting for your review";
@@ -269,12 +271,16 @@
           return;
         }
       }
-      /* On an open card the arrows go round its answers from its fold button, the card itself or an answer. */
-      if ((state === OVER || state === OPENED) && arrow && plain && firstEntry.el.contains(e.target)) {
-        const list = answersOf(firstEntry);
+      /* On an open card the arrows go round its answers from its fold button, the card itself or an answer: on the card
+         the focus is in, the one the keys answer (claude-card-gap.js keyCard), the first or another one waiting after it
+         (cardAt), which is open unless folded. */
+      const onCard = firstEntry.el.contains(e.target) ? firstEntry : (typeof o.cardAt === 'function' ? o.cardAt(e.target) : null);
+      const open = onCard === firstEntry ? state === OVER || state === OPENED : !!onCard && !!onCard.el && !o.isFolded(idOf(onCard));
+      if (open && arrow && plain) {
+        const list = answersOf(onCard);
         const i = list.indexOf(e.target);
-        const own = e.target === firstEntry.el || e.target === firstEntry.fold || (i >= 0 && !inTextField(e.target));
-        if (own && step(firstEntry, i, e.key)) routed(e);
+        const own = e.target === onCard.el || e.target === onCard.fold || (i >= 0 && !inTextField(e.target));
+        if (own && step(onCard, i, e.key)) routed(e);
         return;
       }
       if (!overBox(state)) return;

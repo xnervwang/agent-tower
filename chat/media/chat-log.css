@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* The rules of chat.css for the conversation: the log and its rows, tool calls, requests, notices and compaction,
@@ -559,7 +559,9 @@ body.vscode-high-contrast-light .msg.user.supervisor, body.vscode-high-contrast-
   fill: currentColor;
   stroke: none;
 }
-.msg.user.supervisor .sup-own {
+/* Marked in its pinned copy too (chat.js pinWords). */
+.msg.user.supervisor .sup-own,
+#pinned.supervisor .pinned-text .sup-own {
   padding: 1px 4px;
   color: var(--sup-own-fg);
   background: var(--sup-own-bg);
@@ -1688,6 +1690,16 @@ body.vscode-high-contrast .exit-code {
 }
 #log > .permission[data-cc-card-next]:not(.settled), #log > .question[data-cc-card-next]:not(.settled) {
   margin-bottom: 2px;
+}
+/* Of those waiting at once only one stays over the message box as the log scrolls, as the Claude Code panel holds one
+   request at a time over its box: the one the keys answer with the focus in no card, the first request, else the first
+   (media/claude-card-gap.js keyCard). The others (the script marks them) stay in the log's flow and are drawn after it,
+   so that however the log is scrolled, and however tall they are together, none is laid over another: away from the
+   log's end the one held stands over the box and the others are under it, out of view. */
+#log > .permission[data-cc-card-after]:not(.settled), #log > .question[data-cc-card-after]:not(.settled) {
+  order: 2;
+  position: relative;
+  bottom: auto;
 }
 /* The frame mixes the focus colour with the box's background, so it is paler than the focus colour, as in Claude Code. */
 .permission:not(.settled), .question:not(.settled) {
@@ -3493,8 +3505,10 @@ body.vscode-high-contrast .msg.user .att-card {
   font-size: 14px;
 }
 /* A file your words name with an @ is a chip in them, in the link's colour, which opens the file, as the Claude Code
-   panel draws a mention in your message. */
-.msg.user .mention-chip {
+   panel draws a mention in your message. The message's pinned copy draws it the same (chat.js pinWords), where a
+   click goes back to the message. */
+.msg.user .mention-chip,
+#pinned .pinned-text .mention-chip {
   padding: 1px 4px;
   border-radius: 4px;
   -webkit-box-decoration-break: clone;
@@ -3503,7 +3517,8 @@ body.vscode-high-contrast .msg.user .att-card {
   background: color-mix(in srgb, var(--vscode-textLink-foreground, var(--vscode-focusBorder)) 13%, transparent);
   cursor: pointer;
 }
-body.vscode-light .msg.user .mention-chip {
+body.vscode-light .msg.user .mention-chip,
+body.vscode-light #pinned .pinned-text .mention-chip {
   color: oklab(from var(--vscode-textLink-foreground, var(--vscode-focusBorder)) min(l, 0.44) a b);
 }
 .msg.user .mention-chip:hover {
@@ -3513,7 +3528,8 @@ body.vscode-light .msg.user .mention-chip {
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
-body.vscode-high-contrast .msg.user .mention-chip {
+body.vscode-high-contrast .msg.user .mention-chip,
+body.vscode-high-contrast #pinned .pinned-text .mention-chip {
   color: var(--vscode-textLink-foreground);
   background: none;
 }

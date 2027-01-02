@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -174,7 +174,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await view.got({ type: 'act', act: 'new' });
   eq(panels.map((p) => p.title), ['Edit "Triage"', 'New Scheduled Task'], 'Edit and New Task open the form');
   const r = await w.pauseAll();
-  eq([r, control.state.said.some((x) => x.message === 'Paused 2 scheduled tasks.')], [{ paused: 2 }, true], 'Pause All Scheduled Tasks pauses them and says how many');
+  eq([r, control.state.said.some((x) => x.message === 'Paused 2 scheduled tasks. Resume each on its row to run it again.')], [{ paused: 2 }, true],
+    'Pause All Scheduled Tasks pauses them, says how many and how each runs again');
 
   /* ── Read again ── */
   let lists = sch.ops().filter((o) => o === 'list').length;

@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* The rules of chat.css for pages of the panel look alone (body[data-look="panel"]: a Claude Code page, an OpenCode
@@ -387,7 +387,7 @@ body[data-look="panel"] #composer:has(#mode option[value="plan"]:checked) {
   --box-mode: var(--at-accent);
   --box-at-rest: color-mix(in srgb, var(--box-mode) 30%, var(--box-raised));
 }
-/* Claude Code's Bypass permissions alone: an OpenCode page's (build:bypass) is its build mode under OpenCode's own
+/* Claude Code's Bypass permissions alone: an OpenCode page's Build (build:bypass) is its build mode under OpenCode's own
    permission rules, which a new OpenCode conversation starts in by default, and keeps the page's blue. */
 body[data-look="panel"] #composer:has(#mode option[value="bypassPermissions"]:checked) {
   --box-mode: oklch(from var(--box-error) l c calc(h - clamp(0, h - 20, 40) * clamp(0, 61 - h, 1)));

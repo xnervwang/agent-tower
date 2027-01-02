@@ -15,7 +15,7 @@
  *        are listed under Recent models, the latest first, as Codex's page lists its own, leaving out a pair whose
  *        model the list no longer has until the list has it again; the Effort label goes on past the last level back to
  *        OpenCode's Default, which is no mark of the slider; the / list has none of them
- *   LM2  agentTower.chat.opencode.askPermissions (machine scope) off turns the page's mode into Bypass permissions, on
+ *   LM2  agentTower.chat.opencode.askPermissions (machine scope) off turns the page's mode into Build, on
  *        brings Ask before edits and Edit automatically back
  *   LM3  the settings of the OpenCode program and of Amazon Bedrock are of machine scope, and no setting holds the
  *        Bedrock key, which the secret storage keeps (Set Amazon Bedrock API Key)
@@ -296,7 +296,7 @@ async function run(t) {
       check(!/recent models/i.test(slash), 'the / list has no Recent models: they are in the model menu', { slash: slash.slice(0, 400) });
     });
 
-    // LM2. Bypass permissions.
+    // LM2. Build under OpenCode's own rules.
     await part('LM2', async () => {
       const sc = await scopes(['agentTower.chat.opencode.askPermissions']);
       check(sc['agentTower.chat.opencode.askPermissions'] === 'machine', 'agentTower.chat.opencode.askPermissions is of machine scope', sc);
@@ -304,11 +304,11 @@ async function run(t) {
       await setting('agentTower.chat.opencode.askPermissions', true);
       const asks = await until(async () => { const m = await modes(); return m && m.includes('Ask before edits') ? m : null; }, 10000);
       await setting('agentTower.chat.opencode.askPermissions', false);
-      const bypass = await until(async () => { const m = await modes(); return m && m.includes('Bypass permissions') && !m.includes('Ask before edits') ? m : null; }, 10000);
+      const bypass = await until(async () => { const m = await modes(); return m && m.includes('Build') && !m.includes('Bypass permissions') && !m.includes('Ask before edits') ? m : null; }, 10000);
       await setting('agentTower.chat.opencode.askPermissions', true);
       const back = await until(async () => { const m = await modes(); return m && m.includes('Ask before edits') && m.includes('Edit automatically') ? m : null; }, 10000);
       await setting('agentTower.chat.opencode.askPermissions', was['opencode.askPermissions'] === null ? undefined : was['opencode.askPermissions']);
-      check(!!asks && !!bypass && !!back, "with it off, the OpenCode page's mode is Bypass permissions instead of Ask before edits and Edit automatically, and turning it on brings those back",
+      check(!!asks && !!bypass && !!back, "with it off, the OpenCode page's mode is Build instead of Ask before edits and Edit automatically, and turning it on brings those back",
         { on: asks, off: bypass, back, now: await modes() });
     });
 

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -19,7 +19,8 @@
  *       the short tab, which has no room for both, where its top stands is noted);
  *   CQ4 each row is one line: no taller than LINE, its words on one line (cut with an ellipsis where they do not fit),
  *       its mark on the row's middle, its words clear of its buttons, its buttons within it and, where the row shows
- *       whole, each under the pointer at its middle; the rows of one width and one left edge, apart, at even gaps;
+ *       whole, each under the pointer at its middle, Edit message among them only on words the user typed; the rows of
+ *       one width and one left edge, apart, at even gaps;
  *   CQ5 the queue's panel is no higher than three tenths of the page, and on a page too short for that and the rest of
  *       the bar, no higher than YIELD, one row, at YIELD_FROM high and growing with the page past that; where its rows
  *       are more than it holds, it scrolls within itself and the message box's panel stays whole on the page;
@@ -60,6 +61,10 @@ const QUEUE = Object.freeze([
   { id: 'cq-2', text: 'Agent Tower notice, not a message from the user: Docs writer finished its turn and is waiting for an answer.', mine: false },
   { id: 'cq-3', text: 'Then run the slow tests as well.', mine: true, attachments: [{ kind: 'image', name: 'image', url: `data:image/png;base64,${PNG}` }] },
 ]);
+/* The rows of QUEUE that are not words the user typed, a hand-off and a notice, which have Delete, Steer and the …
+   but no Edit message (chat.js paintAgentQueue); the others have all four. */
+const NOT_TYPED = new Set(['cq-1', 'cq-2']);
+const ACTIONS = (id) => (NOT_TYPED.has(id) ? ['remove', 'steer', 'more'] : ['remove', 'edit', 'steer', 'more']);
 const PLAN_BAR = Object.freeze({
   total: 3, done: 1, questions: 0, counts: { doing: 1, todo: 1, done: 1 }, current: { number: '2', title: 'Split the parser' },
   open: [{ number: '2', title: 'Split the parser', state: 'doing', depth: 1 }, { number: '3', title: 'Update the docs', state: 'todo', depth: 1 }],
@@ -110,7 +115,7 @@ async function readQueue(o) {
       ...R(e), id: e.dataset.queue || '', whole, text: text ? R(text) : null, lines: text && line ? r1(text.getBoundingClientRect().height / line) : 0,
       wraps: !!text && text.scrollHeight > text.clientHeight + 1, cut: !!text && text.scrollWidth > text.clientWidth + 1,
       ellipsis: cs ? cs.textOverflow : '', nowrap: cs ? cs.whiteSpace : '', lead: lead && lead !== text ? R(lead) : null,
-      acts: acts && laid(acts) ? R(acts) : null, shown: acts ? getComputedStyle(acts).opacity : '', btns: btns.map(R), hit: whole ? btns.map(hit) : [],
+      acts: acts && laid(acts) ? R(acts) : null, shown: acts ? getComputedStyle(acts).opacity : '', btns: btns.map(R), actions: btns.map((b) => b.dataset.action || ''), hit: whole ? btns.map(hit) : [],
     };
   };
   return {
@@ -156,7 +161,7 @@ function roughRows(r) {
     }
     if (!x.acts || Number(x.shown) < 1) say('its buttons do not show');
     else if (x.acts.l < x.l - NEAR || x.acts.r > x.r + NEAR || x.acts.t < x.t - NEAR || x.acts.b > x.b + NEAR) say('its buttons out of the row');
-    if (x.btns.length !== 4) say(`${x.btns.length} buttons`);
+    if ((x.actions || []).join() !== ACTIONS(x.id).join()) say(`buttons ${(x.actions || []).join(', ')}, not ${ACTIONS(x.id).join(', ')}`);
     if (x.hit.some((h) => !h)) say('a button covered at its middle');
     if (x.lead && Math.abs((x.lead.t + x.lead.b) / 2 - (x.t + x.b) / 2) > 1) say('its mark off the row\'s middle');
     if (x.l < r.queue.l - NEAR || x.r > r.queue.r + NEAR) say('out of the queue\'s panel');
@@ -314,7 +319,7 @@ async function run(t) {
             if (tall < 1) check(over, `cx queue dock, ${at}: in the short tab four messages are more than the queue's panel holds`, { queue: end.queue, h: end.h });
             await read('end');
             if (queued === 1 || tall < 1) await picture(`${want}-${queued}-${ask}`, { features: ['cx-queue-dock'], part: EDITOR, settle: 300,
-              expect: `A Codex chat tab about ${want} pixels wide${tall < 1 ? ' and short' : ''}, at the end of a long run of "Look at part N of the parser" messages and their replies, the last turn running${ask === 'none' ? '' : ', the card asking to allow "npm test" right over the bar'}. In the bar, over the plan bar, Work locally and the message box, a panel listing ${queued === 1 ? 'one queued message' : 'four queued messages'}, each on one line: a mark at its left (an arrow under two lines, a round D for "Docs writer", Agent Tower's mark, a small picture), its words cut with an ellipsis where they do not fit, and its four buttons at its right${tall < 1 ? '; the panel has a scrollbar, its last row out of sight under it, the message box whole under it' : ''}. Not: a queued message in the log or under the card, words over the buttons, a row of two lines, rows over each other, the box pushed out of the page.` });
+              expect: `A Codex chat tab about ${want} pixels wide${tall < 1 ? ' and short' : ''}, at the end of a long run of "Look at part N of the parser" messages and their replies, the last turn running${ask === 'none' ? '' : ', the card asking to allow "npm test" right over the bar'}. In the bar, over the plan bar, Work locally and the message box, a panel listing ${queued === 1 ? 'one queued message' : 'four queued messages'}, each on one line: a mark at its left (an arrow under two lines, a round D for "Docs writer", Agent Tower's mark, a small picture), its words cut with an ellipsis where they do not fit, and its buttons at its right: a bin, a pencil, an up arrow and "…", with no pencil on the Docs writer and Agent Tower lines${tall < 1 ? '; the panel has a scrollbar, its last row out of sight under it, the message box whole under it' : ''}. Not: a queued message in the log or under the card, words over the buttons, a row of two lines, rows over each other, the box pushed out of the page.` });
             // CQ6.
             if (queued === 1) {
               const more = `${at}, one more queued`;

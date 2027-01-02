@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -9,7 +9,11 @@
  * what /tasks opens on a Claude Code page, that a Claude Code conversation keeps its own permission mode, what a
  * supervisor's icon is in the Supervisor panel, where the chat page's scheduled task cards are and which buttons they
  * have, that a Commands table of commands left out of the Command Palette says so, which card the agent map's tables
- * leave out, and how the 100 active conversations of a supervisor's list limit it.
+ * leave out, how the 100 active conversations of a supervisor's list limit it, what the background pill says when a
+ * Claude Code conversation's subagent failed, and how a Claude Code command left running in the background looks once
+ * it ends; what the background pill says with only subagents that ended, that settings.md names no button for Open
+ * Codex, what the New bar's halves are named while the hourglass for a temporary conversation is on, and that a Claude
+ * Code conversation asks to sign in with its sign-in page, not a card.
  */
 const fs = require('fs');
 const path = require('path');
@@ -102,4 +106,52 @@ module.exports = async ({ eq, root }) => {
      can have more (src/supervisors/table.js). */
   eq(/one already on it that becomes active again stays/.test(read('src/supervisors/table.js')), true, 'a list can go past its active limit');
   eq(/can have at most \d+ active conversations/.test(doc('supervisor.md')), false, "supervisor.md puts the active limit on joining a list, as the table does");
+
+  /* A Claude Code conversation's pill reads "1 agent failed", its dot red, once a subagent failed after your last
+     message (chat/media/composer.js mapSummary, mapDot), which chat.md tells beside the red of a wait for you. */
+  const composer = read('chat/media/composer.js');
+  eq([/\$\{failures\} \$\{failures === 1 \? 'agent' : 'agents'\} failed/.test(composer), /if \(failures > 0\) return 'failed';/.test(composer)], [true, true],
+    "a Claude Code conversation's pill says how many agents failed, with the failed dot");
+  eq(/red[^.]*subagent failed[^.]*`1 agent failed`/.test(section(doc('chat.md'), 'Context and background work')), true,
+    'chat.md says the pill turns red and reads `1 agent failed` when a subagent failed');
+
+  /* A Claude Code command left running in the background: Failed and Stopped once it ends, and a grey dot with no word
+     when the reopened conversation does not record how it ended (chat/media/chat.js backgroundEnd bg-unknown). */
+  const page = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).script();
+  eq(/item\.backgroundOutcome === 'unknown' && AGENT === 'Claude Code'/.test(page), true, 'a Claude Code page marks a background end it does not know');
+  const left = section(doc('claude.md'), 'Work left running');
+  eq([/`Failed`/.test(left), /`Stopped`/.test(left), /doesn't record how the command ended, its dot is grey/.test(left)], [true, true, true],
+    'claude.md says how a command left running looks once it fails, is stopped, or ended unrecorded');
+
+  /* With nothing running and only subagents that ended, the background pill reads "Agents" on a Claude Code or Codex
+     page and "Subagents" on the others (chat/media/composer.js mapSummary), as chat.md quotes it. */
+  const C = require(path.join(root, 'chat', 'media', 'composer.js'));
+  const endedWords = ['Claude Code', 'Codex', 'OpenCode', 'Antigravity'].map((a) => C.mapSummary({ shown: true, subagents: [{ id: 'sub-1', ended: true }] }, a));
+  eq(endedWords, ['Agents', 'Agents', 'Subagents', 'Subagents'], 'with only subagents that ended, the pill reads Agents or Subagents');
+  const background = section(doc('chat.md'), 'Context and background work');
+  eq([...new Set(endedWords)].filter((w) => !background.includes(`\`${w}\``)), [], 'chat.md says what the pill reads with only subagents that ended');
+
+  /* No button, menu or key runs Open Codex (chat/src/host/codex-cmds.js): the button with Codex's logo runs New Codex
+     Conversation in a Tab, or Agent Tower: Open Codex Sidebar with agentTower.chat.tabBarButton set to sidebar, where
+     Open Codex would start a new page. So its row in settings.md names no other place for it. */
+  const runsFrom = (id) => Object.entries(pkg.contributes.menus).some(([k, v]) => k !== 'commandPalette' && v.some((m) => m.command === id))
+    || (pkg.contributes.keybindings || []).some((b) => b.command === id);
+  const openCodexRow = (doc('settings.md').split('\n').find((l) => l.startsWith('| **Open Codex** |')) || '').split('|').map((x) => x.trim());
+  eq([runsFrom('agentTower.chat.openCodex'), openCodexRow.length > 4, openCodexRow[3]], [false, true, ''], 'settings.md names no place for Open Codex, which no button or key runs');
+
+  /* While the hourglass is on, the New bar's halves are named for a temporary conversation (src/page/session-list-page.js
+     drawTop), as temporary-conversations.md quotes them. */
+  const listPage = read('src/page/session-list-page.js');
+  const tempNames = ['Start a temporary conversation in a new editor tab', 'Start a temporary conversation in the sidebar'];
+  const startTemp = section(doc('temporary-conversations.md'), 'Start a temporary conversation');
+  eq([tempNames.filter((n) => !listPage.includes(`'${n}'`)), tempNames.filter((n) => !startTemp.includes(`\`${n}\``))], [[], []],
+    "the New bar's halves say they start a temporary conversation while the hourglass is on, as temporary-conversations.md quotes them");
+
+  /* A Claude Code conversation with no sign-in, or one whose turn was refused for want of one, shows the sign-in page
+     over the whole conversation, as Claude Code's panel does (chat/media/claude-signin.js cover); no card over the
+     message box asks to sign in. */
+  eq(/function cover\(on\)/.test(read('chat/media/claude-signin.js')), true, "the Claude Code sign-in page covers the conversation's page");
+  const signInCard = [...docs.map((f) => [f, doc(f)]), ['README.md', read('README.md')]]
+    .flatMap(([f, text]) => text.split('\n').filter((l) => /Sign in to Claude Code/.test(l) && /\bcard\b|message box/.test(l)).map(() => f));
+  eq(signInCard, [], 'no page tells of a Sign in to Claude Code card over the message box');
 };

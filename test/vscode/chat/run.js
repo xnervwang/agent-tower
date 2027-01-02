@@ -1313,7 +1313,7 @@ async function main() {
     check(!!chat, 'the chat page loaded in the tab');
     if (chat) {
       /* Dimmed is the button faded, or, as a Claude Code or OpenCode page dims it, its mark see-through over a faint fill;
-         in Bypass permissions, OpenCode's mode while agentTower.chat.opencode.askPermissions is off, as the panel dims it
+         in Bypass permissions, or in OpenCode's Build while agentTower.chat.opencode.askPermissions is off, as the panel dims it
          there, a faint tint of the mode's colour under a solid mark, where the lit button is filled with that colour. */
       const sendLook = () => chat.evaluate(() => {
         const s = document.getElementById('send'), cs = getComputedStyle(s), mode = document.getElementById('mode');
@@ -2013,7 +2013,7 @@ async function main() {
             const inPlan = recorded();
             check(planShown && !fs.existsSync(planFile) && !!inPlan && inPlan.agent === 'plan', 'with Plan picked, the next turn runs as the plan agent and writes no file',
               { planShown, file: fs.existsSync(planFile), agent: inPlan && inPlan.agent });
-            /* Build is Ask before edits ('build'), or Bypass permissions ('build:bypass') while
+            /* Build is Ask before edits ('build'), or Build itself ('build:bypass') while
                agentTower.chat.opencode.askPermissions is off, as it is by default. */
             const build = ((await pickers())[0].values || []).find((v) => v === 'build' || v === 'build:bypass') || 'build';
             await chat.selectOption('#mode', build);
@@ -3371,6 +3371,9 @@ async function main() {
             const menuRows = await openMenu();
             check(!!menuRows && JSON.stringify(menuRows.filter((a) => a !== 'fork')) === '["rewind","rewind-session"]',
               "once the turn ends the message's Fork or rewind menu has Rewind to here, then Rewind session to here, as OpenCode lists Revert, then Revert (keep files)", menuRows);
+            const sessionTip = await chat.evaluate(() => { const r = document.querySelector('.msg-menu .menu-item[data-act="rewind-session"]'); return r ? r.title : null; });
+            check(sessionTip === 'Takes the conversation back to before this message without asking: your message goes back into the message box, and the files stay as they are.',
+              'pointing at Rewind session to here says it goes back at once and leaves the files', sessionTip);
             await shot('17a-rewind-menu', { features: ['rewind menu'],
               expect: 'Under the user message "Use the write tool to create a file named rewind-me.txt…" its Fork or rewind menu is open: Rewind to here, then Rewind session to here, with Fork session from here and a line over them where the conversation forks from a message.',
               part: '#workbench\\.parts\\.editor' });
@@ -3977,7 +3980,7 @@ async function main() {
       if (!real) {
         let page7 = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText });
         const kinds = [
-          { asks: 'Reply with only the word alpha.', head: 'Sent by the supervisor "Window test" for the user:\n', reply: 'alpha' },
+          { asks: 'Reply with only the word alpha.', head: 'Sent by the supervisor "Window test" (opencode:ses_windowtestlead000000001) for the user:\n', reply: 'alpha' },
           { asks: 'Reply with only the word bravo.', head: 'Message from "Window test peer" (opencode:ses_windowtestpeer0000000001), not from the user:\n', reply: 'bravo' },
           { asks: 'Reply with only the word charlie.', head: 'Handoff from "Window test peer" (opencode:ses_windowtestpeer0000000001), not a message from the user:\n', reply: 'Noted.' },
         ];
@@ -4027,6 +4030,11 @@ async function main() {
         check(!!running && queued.length === kinds.length && queued.every((q) => q && q.outcome === 'submitted')
           && Array.isArray(answered) && answered.length === want.length && want.every((x, i) => answered[i] === x || (!/^[>~] /.test(x) && answered[i].includes(x))),
         'messages delivered while a turn runs (a supervisor\'s, another conversation\'s, a hand-off) are each sent once after a reload stops that turn, in their order, the hand-off folded to a line naming who sent it, and each gets its answer', { running, queued, answered, want });
+        /* The reload withdrew them from the turn it stopped before they went again: none comes back to the message box,
+           where Enter would send it a second time as the user's. */
+        const boxHolds = page7 ? await page7.evaluate(() => document.getElementById('input').value).catch(() => null) : null;
+        check(typeof boxHolds === 'string' && kinds.every((k) => !boxHolds.includes(k.asks)),
+          'none of those messages is put back in the message box once the reload withdrew it, as they go again on their own', { boxHolds });
         if (behind7) {
           check(!!behindQueued && behindQueued.outcome === 'submitted' && !!behindDone && behindPaged === false,
             'a message queued in the conversation of a tab behind another is sent after a reload and answered, while that tab has no page',

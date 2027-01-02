@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -134,7 +134,17 @@ async function run(t) {
         const bad = RL.faultsOf(rows, { narrow, strict: false, longTitle: T.all });
         console.log(`  history layout ${theme} ${name} ${await widthNow()}px: ${RL.summary(rows, 22)}`);
         check(!bad.length, `${theme}, ${name} side bar: in the history list no part of a row overlaps another or reaches past the row; each row shows its time whole, or Needs input${narrow ? ' or its short form' : ''}; a badge, a count, a label or an icon is left out only when there is no room for it, and a title is cut short only with no blank beside it; each kind of icon at the rows' end stands in one column down the rows whose end shows the same thing${narrow ? '; and the long title is cut short' : ''}`, bad);
-        await SHOTS[`${name}-${theme}`]({ features: ['history list row layout'], expect: `The secondary side bar, ${narrow ? 'at its narrowest' : name === 'medium' ? 'of a middle width' : 'wide'}, in a ${theme} theme, with the history list open over its top and seven rows: ${T.alarm} (an alarm clock, a yellow 1, a terminal icon), ${T.window} (a hollow stripe, a Needs approval label, a window icon, a bell, Needs input), ${T.term} (a Running label, a feature-x badge, "· 2 processes", a terminal icon), the pinned row with the long title, ${T.bell} (a bell), ${T.wait} (a red dot, Needs input) and ${T.plain}. The window and terminal icons stand in one column, the pins, the bells and the times each in one, those of a row that shows Needs input farther left by its width; nothing overlaps and no icon or badge is cut in half${narrow ? '; the waiting rows show a short pill with a question mark where the time goes' : '; a row that has no room for its label or badge shows the rest whole, with its title taking the room'}.` });
+        /* A row that waits for you says so once: in the pill where its time goes, in the words of what it waits for,
+           with no label of the same wait beside it. */
+        const waits = await hf.evaluate(() => [...document.querySelectorAll('.hl-list .sl-row.sl-needs-input:not(.sl-current)')].map((r) => {
+          const seen = (e) => !!e && !e.hidden && getComputedStyle(e).display !== 'none';
+          return { title: r.querySelector('.sl-title').textContent, label: seen(r.querySelector('.hl-tag.hl-wait')) ? r.querySelector('.hl-tag').textContent : '',
+            pill: (r.querySelector('.sl-needs') || {}).textContent || '' };
+        })).catch(() => []);
+        const wanted = Object.fromEntries(rowsOf().filter((r) => r.needs).map((r) => [r.title, r.wait]));
+        check(waits.length === Object.keys(wanted).length && waits.every((w) => !w.label && w.pill === wanted[w.title]),
+          `${theme}, ${name} side bar: each row that waits for you says what for once, in its pill (${Object.values(wanted).join(', ')}), with no label of the same wait beside it`, waits);
+        await SHOTS[`${name}-${theme}`]({ features: ['history list row layout'], expect: `The secondary side bar, ${narrow ? 'at its narrowest' : name === 'medium' ? 'of a middle width' : 'wide'}, in a ${theme} theme, with the history list open over its top and seven rows: ${T.alarm} (an alarm clock, a yellow 1, a terminal icon), ${T.window} (a hollow stripe, a window icon, a bell, Needs approval in a pill where the time goes, and no red label), ${T.term} (a Running label, a feature-x badge, "· 2 processes", a terminal icon), the pinned row with the long title, ${T.bell} (a bell), ${T.wait} (a red dot, Needs approval in a pill where the time goes) and ${T.plain}. The window and terminal icons stand in one column, the pins, the bells and the times each in one, those of a row that shows Needs approval farther left by its width; nothing overlaps and no icon or badge is cut in half${narrow ? '; the waiting rows show a short pill with a question mark where the time goes' : '; a row that has no room for its label or badge shows the rest whole, with its title taking the room'}.` });
       }
     }
   } finally {

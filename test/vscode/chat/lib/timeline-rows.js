@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -100,8 +100,9 @@ async function run(t) {
         const r = [...document.querySelectorAll('#log .tool.tl')].find((x) => (x.querySelector('.tool-summary') || x).textContent.includes(words));
         if (!r) return null;
         const d = getComputedStyle(r, '::before');
+        const state = r.querySelector(':scope > .tool-head > .tool-state');
         return { runs: r.classList.contains('bg-runs'), failed: r.classList.contains('bg-failed'), stopped: r.classList.contains('bg-stopped'), done: r.classList.contains('state-done'),
-          background: d.backgroundColor, style: d.borderTopStyle, width: parseFloat(d.borderTopWidth) || 0, colour: d.borderTopColor };
+          says: state && state.getClientRects().length ? state.textContent.trim() : '', background: d.backgroundColor, style: d.borderTopStyle, width: parseFloat(d.borderTopWidth) || 0, colour: d.borderTopColor };
       };
       /* The red of a failed call's dot: on a Claude Code page the panel's error mark (chat.css --fail-dot). */
       return { fail: probe(document.body.dataset.agent === 'Claude Code' ? 'var(--cc-error-mark)' : 'var(--fail)'), muted: probe('var(--muted)'), watch: row('npm run watch'), test: row('npm test'), sleep: row('sleep 900'), docs: row('make docs') };
@@ -114,6 +115,8 @@ async function run(t) {
       'once a background command failed, its row has the red dot of a failed call, as in the Claude Code panel\'s new look', { row: r.test, fail: r.fail });
     check(!!r.sleep && r.sleep.done && r.sleep.stopped && !r.sleep.runs && ring(r.sleep, r.muted),
       'once one was stopped, its row has a grey hollow ring', { row: r.sleep, muted: r.muted });
+    check(!!r.test && r.test.says === 'Failed' && !!r.sleep && r.sleep.says === 'Stopped',
+      'the failed one says Failed at its row\'s right and the stopped one Stopped, as on a Claude Code page', { test: r.test, sleep: r.sleep });
     check(!!r.docs && r.docs.done && !r.docs.failed && !r.docs.stopped && !r.docs.runs && r.docs.width === 0 && r.docs.background !== clear && r.docs.background !== r.fail,
       'one that completed keeps the row\'s own dot', r.docs);
     const lines = await stepLines(f);
@@ -121,7 +124,7 @@ async function run(t) {
       'the line joining the four rows stops 7px short of each dot\'s middle, above it and below it, as the Claude Code panel\'s new look draws its rail, so nothing of it shows inside the hollow rings', lines);
     await toLast(f);
     await shot('tt01-background-ends', { features: ['background row ends', 'step line gaps'], part: EDITOR,
-      expect: 'A turn of four bash rows, each opened to its command and "Started in the background.": "Start npm run watch in the background" starts with a small hollow ring in the running blue (a circle line with the page\'s background inside), "Start npm test in the background" with a solid red dot, "Start sleep 900 in the background" with a grey hollow ring, "Start make docs in the background" with the solid green dot of a finished call; a thin line joins the four dots, stopping a few pixels short of each dot above and below it, so that nothing of it shows inside either ring. The reply under them says npm run watch is still running, and the pill under the box reads "1 command".' });
+      expect: 'A turn of four bash rows, each opened to its command and "Started in the background.": "Start npm run watch in the background" starts with a small hollow ring in the running blue (a circle line with the page\'s background inside), "Start npm test in the background" with a solid red dot and "Failed" at its right end, "Start sleep 900 in the background" with a grey hollow ring and "Stopped" at its right end, "Start make docs in the background" with the solid green dot of a finished call; a thin line joins the four dots, stopping a few pixels short of each dot above and below it, so that nothing of it shows inside either ring. The reply under them says npm run watch is still running, and the pill under the box reads "1 command".' });
     await send(f, 'Demo: page-bg-last');
     const ended = await until(async () => { const x = await read(); return x.watch && !x.watch.runs ? x.watch : null; }, 10000);
     check(!!ended && ended.width === 0 && ended.background !== clear, 'when the running one ends, its ring gives way to the row\'s own dot', ended);
