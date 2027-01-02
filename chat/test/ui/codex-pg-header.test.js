@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -51,6 +51,29 @@ test('Recent chats turns and counts the Codex conversations in progress, this pa
     "a page its list does not hold yet counts Codex's rows");
   assert.match(INDEX, /history\.attach\(panel\.webview, \{[^}]*always: conv\.engine === 'codex'/, "a Codex page gets the list's rows while its list is closed too");
   assert.match(OWN, /m\.type === 'historyRows' && m\.list && typeof m\.list === 'object'/, 'the page counts from the rows the history list gets');
+});
+
+test("in a tab's header a button's own tooltip is off while its menu is open, so that it does not come up over the menu's first row, and back once it closes", () => {
+  const button = (title) => {
+    const attrs = new Map(title ? [['title', title]] : []);
+    return { dataset: {}, getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null), setAttribute: (k, v) => attrs.set(k, String(v)),
+      removeAttribute: (k) => attrs.delete(k), has: (k) => attrs.has(k) };
+  };
+  const gear = button('Settings');
+  CH.holdTitle(gear, true);
+  assert.equal(gear.has('title'), false, 'no tooltip while the menu is open');
+  CH.holdTitle(gear, true);
+  CH.holdTitle(gear, false);
+  assert.equal(gear.getAttribute('title'), 'Settings', 'the same words once the menu closes, opened twice or not');
+  assert.equal('cxTitle' in gear.dataset, false);
+  const none = button('');
+  CH.holdTitle(none, true);
+  CH.holdTitle(none, false);
+  assert.equal(none.has('title'), false, 'a button with no tooltip gets none');
+  CH.holdTitle(null, true);
+  assert.match(OWN, /pop = \{ anchor, boxes: \[box\] \};[\s\S]{0,200}?holdTitle\(anchor, true\);/, 'opening a menu takes its button\'s tooltip off');
+  assert.match(OWN, /function closePop\(refocus\) \{[\s\S]*?if \(was\.anchor\) \{ was\.anchor\.setAttribute\('aria-expanded', 'false'\); holdTitle\(was\.anchor, false\); \}/,
+    'closing it puts the tooltip back');
 });
 
 test("Settings lists how Codex is signed in above its two rows, then Log out where Codex's menu has it, except for Amazon Bedrock", () => {

@@ -421,8 +421,21 @@
     if (cites) out.push({ id: 'memories', label: memoryWords(cites), icon: 'book' });
     return out;
   }
+  /* A button's own tooltip, its title (a button of the shared header in a tab has one), is taken off while its menu is
+     open (`open`), so that it does not come up over the menu's first row, as Codex's page shows no hover for a button
+     whose menu is open; the same words go back once the menu closes. A button with no title is left as it is. */
+  function holdTitle(b, open) {
+    if (!b || typeof b.getAttribute !== 'function' || !b.dataset) return;
+    if (open) {
+      const words = b.getAttribute('title');
+      if (words) { b.dataset.cxTitle = words; b.removeAttribute('title'); }
+    } else if (typeof b.dataset.cxTitle === 'string') {
+      b.setAttribute('title', b.dataset.cxTitle);
+      delete b.dataset.cxTitle;
+    }
+  }
   const HEADER_PARTS = { HEAD_WORDS, recentLabel, recentLive, titleWords, runningCount, AUTH_WORDS, UPGRADE_PLANS, settingsRows, authOf, COPIED_WORDS, copiedNote, LATEST_WORDS,
-    memoryWords, reviewWords, replyMenuRows };
+    memoryWords, reviewWords, replyMenuRows, holdTitle };
 
   /*
    * The lights that orbit Persistent's band while it is the effort, drawn as Codex's slider draws them: 29 lights, each
@@ -1966,7 +1979,7 @@
       /* A row's hover goes with its menu. */
       if (tipFor && was.boxes.some((b) => b.contains(tipFor))) hideTip();
       for (const box of was.boxes) box.remove();
-      if (was.anchor) was.anchor.setAttribute('aria-expanded', 'false');
+      if (was.anchor) { was.anchor.setAttribute('aria-expanded', 'false'); holdTitle(was.anchor, false); }
       if (refocus && was.anchor && was.anchor.isConnected) was.anchor.focus({ preventScroll: true });
     }
     /* Closes the open submenu; returns the row it opened from. */
@@ -2089,6 +2102,7 @@
       pop = { anchor, boxes: [box] };
       place(box, anchor, opts);
       anchor.setAttribute('aria-expanded', 'true');
+      holdTitle(anchor, true);
       const first = box.querySelector('.cx-pop-item:not(:disabled)');
       if (first && opts.focus !== false) first.focus({ preventScroll: true });
     }
