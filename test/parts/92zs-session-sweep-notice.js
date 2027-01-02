@@ -106,6 +106,29 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq([again.ran, again.refused, t.reports.length], [true, 1, 1], 'a pass whose only deletion its agent refused, which archived nothing, reports nothing');
       list.dispose();
     }
+    {
+      /* A conversation with messages and no title, as a Codex thread the user never named, which the list shows as
+         (untitled): the notification names it by its agent, not by its id, which the list shows nowhere. */
+      const t = setup();
+      const UNNAMED = '0000aaaa-0000-4000-8000-00000000aa01';
+      t.entries.push({ id: 'codex', source: source([idle(UNNAMED, ''), idle('i1', 'Sketch the parser')]) });
+      const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+      list.store().swept();
+      list.store().flush();
+      await list.refresh();
+      clock = now0 + 2 * 3600e3;
+      await list.sweep();
+      const W = need('src/sweep-words.js');
+      const r = t.reports[0] || {};
+      const words = (W.wordsOf(t.reports) || {}).text || '';
+      eq([r.archived, (r.titles || {}).archived, JSON.stringify(t.reports).includes(UNNAMED), words.includes(UNNAMED)],
+        [2, ['an untitled Codex conversation', '“Sketch the parser”'], false, false],
+        'an archived conversation with no title is named by its agent, and its id is in neither the report nor the words');
+      const one = W.wordsOf([{ days: 14, archived: 1, deleted: 0, refused: 0, titles: { archived: r.titles ? r.titles.archived.slice(0, 1) : [], deleted: [] }, refusedLine: '' }]);
+      eq(one && one.text, 'Archived an untitled Codex conversation, inactive for 14 days or more. You can unarchive it in Archived sessions.',
+        'alone, the sentence reads with it as with a title');
+      list.dispose();
+    }
   });
 
   /* ── the rows the list hides, in a pass ── */

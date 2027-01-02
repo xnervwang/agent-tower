@@ -1757,10 +1757,16 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
 
   /* A conversation's title as the Claude Code panel's dialogs give it: in curly quotes, each run of white space one space,
-     cut at a word to at most TITLE_MAX characters, with an ellipsis. */
+     cut at a word to at most TITLE_MAX characters, with an ellipsis. One with no title, which the list shows as
+     (untitled), is named by its agent ("an untitled Codex conversation"; with `agent` false, where the agent is named
+     after it, "an untitled conversation"), not by its id, which the list shows nowhere. */
   const TITLE_MAX = 60;
-  function quoted(r) {
-    const t = String(withoutMarks(r.title) || r.sessionId || '').replace(/\s+/g, ' ').trim();
+  function quoted(r, { agent = true } = {}) {
+    const t = String(withoutMarks(r.title) || '').replace(/\s+/g, ' ').trim();
+    if (!t) {
+      const e = agent ? entryOf(r.sourceId) : null;
+      return `an untitled ${e ? `${sources.labelOf(e.source)} ` : ''}conversation`;
+    }
     const chars = Array.from(t);
     if (chars.length <= TITLE_MAX) return `“${t}”`;
     const cut = chars.slice(0, TITLE_MAX - 1).join('');
@@ -1879,9 +1885,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       for (const r of mine) {
         const w = (said && said.get(r.sessionId)) || { what: '', scratch: [] };
         told.set(r.key, w);
-        const line = !one ? `${quoted(r)} (${sources.labelOf(e.source)})${w.what ? `: ${w.what}` : ''}` : w.what ? `${sources.labelOf(e.source)}: ${w.what}` : '';
+        const line = !one ? `${quoted(r, { agent: false })} (${sources.labelOf(e.source)})${w.what ? `: ${w.what}` : ''}` : w.what ? `${sources.labelOf(e.source)}: ${w.what}` : '';
         if (line) whatLines.push(line);
-        heading.set(r.key, line || (one ? '' : `${quoted(r)} (${sources.labelOf(e.source)})`));
+        heading.set(r.key, line || (one ? '' : `${quoted(r, { agent: false })} (${sources.labelOf(e.source)})`));
       }
     }
     const planned = resources ? await resources.plan(go.map((r) => ({ sourceId: r.sourceId, sessionId: r.sessionId, scratch: keeps.has(r.sourceId) ? told.get(r.key).scratch : [] })),
