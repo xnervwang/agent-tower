@@ -554,7 +554,14 @@ var agentTowerPlanBar = (function () {
       if (list && list.parentNode) list.parentNode.removeChild(list);
       var box = part(doc, 'div', '');
       box.setAttribute(MARK + '-list', '1');
-      if (l.now) box.appendChild(part(doc, 'div', 'apb-now', l.now));
+      /* The current row's whole title, after Now: in the headings' muted words, so that it reads as the row the
+         conversation is on and not as the first of the rows listed under it, where the same row comes again. */
+      if (l.now) {
+        var now = part(doc, 'div', 'apb-now');
+        now.appendChild(part(doc, 'span', 'apb-head', 'Now: '));
+        now.appendChild(part(doc, 'span', '', l.now));
+        box.appendChild(now);
+      }
       box.appendChild(part(doc, 'div', 'apb-head', l.head));
       var links = false;
       for (var i = 0; i < l.rows.length; i++) {

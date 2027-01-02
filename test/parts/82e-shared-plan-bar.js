@@ -202,8 +202,10 @@ module.exports = async ({ eq, root, wait }) => {
   await wait(bar.HOVER_MS + 50);
   const list = doc.body.childNodes[1];
   eq([list && list.getAttribute(bar.MARK + '-list'), texts().slice(0, 4), list && list.childNodes[3].style.paddingLeft, list.style.left, list.style.top],
-    ['1', ['3.2 CLI: budget subcommand', '10 rows not done', '3 CLI', '3.2 CLI: budget subcommand'], '12px', '20px', '468px'],
-    'hovering the list icon draws the list just above the bar at its left edge: the current row\'s title, the count of rows not done and the open rows, with a child row indented 12 px');
+    ['1', ['Now: 3.2 CLI: budget subcommand', '10 rows not done', '3 CLI', '3.2 CLI: budget subcommand'], '12px', '20px', '468px'],
+    'hovering the list icon draws the list just above the bar at its left edge: the current row\'s title after Now:, the count of rows not done and the open rows, with a child row indented 12 px');
+  eq(list.childNodes[0].childNodes.map((c) => [c.className, c.textContent]), [['apb-head', 'Now: '], ['', '3.2 CLI: budget subcommand']],
+    'Now: is in the muted words of the list\'s headings, so the line over the list reads as the row the conversation is on rather than as a first row listed twice');
   bubbles()[1].fire('mouseover');
   eq(texts(), ['2 waiting', '5 Report', '6 Fonts'], 'moved onto a bubble while a list shows, the list switches at once to that state\'s rows');
   b.el.find('apb-q').childNodes[1].fire('mouseover');
