@@ -169,12 +169,12 @@ test('an OpenCode read of part of a file says at its row\'s right the lines its 
   assert.equal(c.items.find((i) => i.toolId === 'x').display, null, 'a Claude Code conversation\'s calls are counted by its engine alone');
 });
 
-test('the page writes the range after the file\'s name on a Claude Code page only, and the lines at the row\'s right on an OpenCode page too', () => {
+test('the page writes the range after the file\'s name on a Claude Code page only, and the lines at the row\'s right on the other pages of the panel look too', () => {
   assert.match(PAGE, /const RL = AGENT === 'Claude Code' && window\.ClaudeReadLines \? window\.ClaudeReadLines : null;/, 'only a Claude Code page, whose Read input and result the engine reads');
   assert.match(PAGE, /if \(RL\) \{ entry\.range = el\('span', 'tool-range'\); entry\.range\.hidden = true; entry\.summary\.after\(entry\.range\); \}/, 'the range\'s box right after the file\'s name');
   assert.match(PAGE, /if \(entry\.range\) \{ const range = RL\.headWords\(item\); put\(entry\.range, range\); entry\.range\.hidden = !range; \}/);
   assert.match(PAGE, /entry\.readLines = RL \? RL\.endWords\(item\) : OCRL \? OCRL\.endWords\(item\) : '';\n\s*entry\.state\.classList\.toggle\('read-lines', !!entry\.readLines\);/);
-  assert.match(PAGE, /const OCRL = AGENT === 'OpenCode' && window\.ClaudeReadLines \? window\.ClaudeReadLines : null;/, 'an OpenCode page writes the lines at the row\'s right alone');
+  assert.match(PAGE, /const OCRL = LOOK === 'panel' && AGENT !== 'Claude Code' && window\.ClaudeReadLines \? window\.ClaudeReadLines : null;/, 'another page of the panel look writes the lines at the row\'s right alone, by its look');
   assert.match(PAGE, /else if \(item\.state === 'running'\) entry\.state\.textContent = '';\n\s*else if \(entry\.readLines\) entry\.state\.textContent = entry\.readLines;/,
     'the lines are the row\'s state words, where a done call\'s words go');
 });
