@@ -49,21 +49,48 @@ module.exports = {
     const TAB_PLAIN = 'Start a conversation in a new editor tab';
     const tabName = () => inTab.getAttribute('aria-label');
     check(await until(async () => (await tabName()) === TAB_TEMP, 5000, 200), `with the toggle on, New in tab is named "${TAB_TEMP}"`, await tabName());
+    /* Each half of the New bar shows what its click starts: a solid hourglass in place of its plus while the toggle is
+       on, the plus again once it is off. */
+    const halfMarks = () => sl.evaluate(() => [...document.querySelectorAll('.sl-new-half')].map((h) => {
+      const shown = (sel) => { const s = h.querySelector(sel); return !!s && s.getClientRects().length > 0; };
+      return { where: h.dataset.where, off: h.disabled, plus: shown('svg.sl-add'), glass: shown('svg.sl-temp-mark') };
+    }));
+    const marksOn = await halfMarks();
+    check(marksOn.length === 2 && marksOn.every((m) => !m.off && m.glass && !m.plus),
+      'with the toggle on, New in tab and New in sidebar each show a solid hourglass in place of their plus', marksOn);
     await slAway();
     const onDark = await toggleLook();
     check(reads(onDark, offDark), 'pressed, the toggle has the New bar\'s accent fill, a solid hourglass and a name that says it is on', { offDark, onDark });
-    await look('sessions-temp-toggle', { expect: 'The same top of the list with the hourglass toggle pressed: its square is filled with the same solid blue as the New in tab half of the bar, and the hourglass in it is solid in the button text colour.' },
+    await look('sessions-temp-toggle', { expect: 'The same top of the list with the hourglass toggle pressed: its square is filled with the same solid blue as the New in tab half of the bar, and the hourglass in it is solid in the button text colour. New in tab and New in sidebar each start with a small solid hourglass where a plus was, in their text colour.' },
       sl.locator('.sl-top'));
+    /* In a narrow side bar the other half shows only its place's icon, and the hourglass before it while the toggle is
+       on; the bar still runs past nothing. */
+    const sideWas = await sidebarBox().boundingBox().catch(() => null);
+    await sideBarWidth(230);
+    await slAway();
+    const tightOn = await sl.evaluate(() => {
+      const b = document.querySelector('.sl-new'), o = b.querySelector('.sl-new-half:not(.sl-primary)');
+      const shown = (e) => !!e && e.getClientRects().length > 0;
+      return { tight: b.classList.contains('sl-tight'), place: shown(o && o.querySelector('.sl-place')), glass: shown(o && o.querySelector('.sl-temp-mark')),
+        words: shown(o && o.querySelector('span')), bar: [b.scrollWidth, b.clientWidth] };
+    });
+    check(tightOn.tight && tightOn.place && tightOn.glass && !tightOn.words && tightOn.bar[0] <= tightOn.bar[1] + 1,
+      'in a narrow side bar with the toggle on, the other half shows the hourglass before its place\'s icon, and nothing in the New bar runs past its right end', tightOn);
+    await look('sessions-temp-toggle-narrow', { expect: 'The top of the Conversations list in a narrow side bar, with the hourglass toggle pressed. The New bar on one line: the agent\'s icon, New in tab whole in the solid blue with a small solid hourglass before its words, and the other half as a small solid hourglass beside a side bar icon; then the pressed toggle at the right. Nothing is cut off at the right edge.' },
+      sl.locator('.sl-top'));
+    if (sideWas) await sideBarWidth(Math.round(sideWas.width));
     await theme(THEMES.light);
     await sleep(800);
     await slAway();
     const onLight = await toggleLook();
-    await look('sessions-temp-toggle-light', { expect: 'In a light theme, the top of the list with the hourglass toggle pressed: its own square, a gap to the right of the New bar, filled with the same solid blue as the New in tab half, with a solid hourglass in the button text colour.' },
+    await look('sessions-temp-toggle-light', { expect: 'In a light theme, the top of the list with the hourglass toggle pressed: its own square, a gap to the right of the New bar, filled with the same solid blue as the New in tab half, with a solid hourglass in the button text colour. New in tab and New in sidebar each start with a small solid hourglass where a plus was.' },
       sl.locator('.sl-top'));
     await toggle.click();
     await slAway();
     const offLight = await toggleLook();
     check(reads(onLight, offLight), 'in a light theme too, on and off differ in fill, hourglass and name', { onLight, offLight });
+    const marksOff = await halfMarks();
+    check(marksOff.length === 2 && marksOff.every((m) => m.plus && !m.glass), 'with the toggle off again, both halves show their plus and no hourglass', marksOff);
     check(await until(async () => (await tabName()) === TAB_PLAIN, 5000, 200), `with the toggle off again, New in tab is named "${TAB_PLAIN}"`, await tabName());
     await look('sessions-temp-toggle-light-off', { expect: 'In a light theme, the same with the hourglass toggle not pressed: an outlined hourglass in a square with a thin border and no fill.' },
       sl.locator('.sl-top'));

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -10,8 +10,9 @@
  * empty page's wordmark and the rows of its latest conversations (src/ui/chat-panel.js AGENT_MARKS). On a Claude Code
  * page the wordmark is Claude Code's official one, packed beside the logos (images/claude-code-wordmark.svg,
  * chat-panel.js wordmarkOf). The editor title bar's Codex buttons draw Codex's logo in a single colour for each theme,
- * as the title bar's icons are drawn; its Agent Tower: Open button draws the figure in the middle of Agent Tower's
- * Marketplace icon, and Open the Chat Sidebar the views' icon.
+ * as the title bar's icons are drawn, the one that starts a conversation in a tab with a plus cut into its lower right
+ * corner, so that it is told apart from the Codex extension's own button beside it; its Agent Tower: Open button draws
+ * the figure in the middle of Agent Tower's Marketplace icon, and Open the Chat Sidebar the views' icon.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -202,15 +203,28 @@ test("an empty page's wordmark is the agent's packed logo, and its latest conver
     'a logo with a file for each theme shows the one of the theme');
 });
 
-test("the editor title bar's Codex buttons draw Codex's packed logo in a single colour for each theme", () => {
+test("the editor title bar's Codex buttons draw Codex's packed logo in a single colour for each theme, the new tab's with a plus", () => {
   const pkg = JSON.parse(read(REPO, 'package.json'));
   const cmd = (id) => pkg.contributes.commands.find((c) => c.command === id);
-  for (const id of ['agentTower.chat.newCodexConversation', 'agentTower.chat.tabBarOpenCodexSidebar']) {
-    assert.deepEqual(cmd(id).icon, { light: 'chat/images/editor-title-codex-light.svg', dark: 'chat/images/editor-title-codex-dark.svg' }, id);
-  }
+  assert.deepEqual(cmd('agentTower.chat.tabBarOpenCodexSidebar').icon, { light: 'chat/images/editor-title-codex-light.svg', dark: 'chat/images/editor-title-codex-dark.svg' });
+  assert.deepEqual(cmd('agentTower.chat.newCodexConversation').icon, { light: 'chat/images/editor-title-codex-new-light.svg', dark: 'chat/images/editor-title-codex-new-dark.svg' },
+    'New Codex Conversation in a Tab has the logo with a plus, beside the Codex extension\'s own button with the plain logo');
   for (const [theme, colour] of [['light', '#424242'], ['dark', '#c5c5c5']]) {
     assert.equal(read(IMAGES, `editor-title-codex-${theme}.svg`),
       `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="${CODEX_PATH}" fill="${colour}"/></svg>\n`, theme);
+    /* The same logo, with a round hole at its lower right corner and a plus inside the hole, in the logo's colour. */
+    const svg = read(IMAGES, `editor-title-codex-new-${theme}.svg`);
+    const hole = /<mask id="cut"[^>]*><rect width="24" height="24" fill="#fff"\/><circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)" fill="#000"\/><\/mask>/.exec(svg);
+    const logo = /<path mask="url\(#cut\)" d="([^"]+)" fill="([^"]+)"\/>/.exec(svg);
+    const plus = /<path d="M([\d.]+) ([\d.]+)v([\d.]+)M([\d.]+) ([\d.]+)h([\d.]+)" stroke="([^"]+)" stroke-width="([\d.]+)" stroke-linecap="round"\/>/.exec(svg);
+    assert.ok(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="16" height="16" viewBox="0 0 24 24" fill="none">/.test(svg) && hole && logo && plus, `${theme}: ${svg.slice(0, 200)}`);
+    assert.deepEqual([logo[1] === CODEX_PATH, logo[2], plus[7]], [true, colour, colour], `${theme}: the packed logo and the plus in the theme's colour`);
+    const [cx, cy, r] = hole.slice(1, 4).map(Number);
+    const [vx, vy, vl, hx, hy, hl, , width] = plus.slice(1).map(Number);
+    /* The plus is centred on the hole, a pixel of the 16 (1.5 of the 24) inside it at each end, and inside the icon. */
+    const reach = vl / 2 + width / 2;
+    assert.deepEqual([vx, vy + vl / 2, hx + hl / 2, hy, vl, hl], [cx, cy, cx, cy, hl, vl], `${theme}: the plus is centred on the hole`);
+    assert.ok(r - reach >= 1.5 && cx + reach <= 24 && cy + reach <= 24 && width === 1.5, `${theme}: the plus is whole inside the hole and the icon, as thick as Agent Tower's outline icons`);
   }
 });
 

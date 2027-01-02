@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 module.exports = {
@@ -85,6 +85,19 @@ module.exports = {
     const choicesNow = async () => { await slChoose(); const got = await slChoices(); await slClose(); return got; };
     const allChoices = await choicesNow();
     const total = (m) => (m ? m.needs.n + m.working.n + m.completed.n : -1);
+    /* The title bar's filter of the agents shown is VS Code's robot head, not a funnel like the status filter's under the
+       New bar, so the two filters do not look alike. */
+    const agentsIcon = await page.evaluate(() => {
+      const a = [...document.querySelectorAll('#workbench\\.parts\\.sidebar .title-actions .action-label, #workbench\\.parts\\.sidebar .pane-header .actions .action-label')]
+        .find((e) => (e.getAttribute('aria-label') || '').startsWith('Agent Tower: Choose the Agents Shown'));
+      return a ? [...a.classList].filter((c) => /^codicon-/.test(c)) : null;
+    });
+    check(!!agentsIcon && agentsIcon.includes('codicon-hubot') && !agentsIcon.includes('codicon-filter'),
+      'the title bar\'s Choose the Agents Shown is drawn as a robot head, not a funnel', agentsIcon);
+    await page.locator('#workbench\\.parts\\.sidebar .composite.title').first().hover({ timeout: 5000 }).catch(() => {});
+    await sleep(300);
+    await look('sessions-title-agents', { pointer: true, expect: 'The top of the Conversations side bar. Its title bar ends with small icon buttons: a magnifier (Search Conversations), a robot head (Choose the Agents Shown), a plus and a folder, then others. Under the New bar, at the right end of the row below it, the status filter is a funnel. The robot head and the funnel do not look alike.' }, sidebarBox());
+    await slAway();
     await exec('agentTower.filterSessions');
     const agents = await slMenu();
     check(!!agents && ['Codex', 'Claude Code', 'OpenCode'].every((x) => agents.includes(x)), 'Choose the Agents Shown lists the three agents', agents);

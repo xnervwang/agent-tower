@@ -1,20 +1,17 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
- * The title bar of the chat view in a narrow secondary side bar, for test/vscode/chat/run.js, on the fake backend and
- * the stand-in Codex app-server. With a conversation in the view its title bar has Session History, New Session and
- * Close the Sidebar's Conversation; in a side bar 300 pixels wide, about as wide as the Claude Code panel's side bar in a
- * window of common size, it has only the first two, as the Claude Code panel's side bar does (package.json, the view's
- * page saying its width to src/host/chat-sidebar.js NARROW), so that the view's name, Agent Tower Chat, is shown whole
- * there rather than all of it under VS Code's … of the side bar's views, and no close button of the view is beside
- * VS Code's own close; and it has no … menu, which VS Code would draw where the button was. Close the Sidebar's
- * Conversation, run as from the Command Palette, still closes the conversation. 500 pixels wide the button is back in the
- * title bar, beside the name. So for an OpenCode conversation and a Codex one alike: the title bar is the view's,
- * whichever agent's page it holds. The same title bar with the button left in it at 300 pixels is read too and noted,
- * for the record of what the button costs there.
+ * The title bar of the chat view in the secondary side bar, for test/vscode/chat/run.js, on the fake backend and the
+ * stand-in Codex app-server. With a conversation in the view its title bar has Session History and New Session alone,
+ * 500 pixels wide and 300 pixels wide, about as wide as the Claude Code panel's side bar in a window of common size, as
+ * the Claude Code panel's side bar has at any width (package.json): the view's name, Agent Tower Chat, is shown whole
+ * there rather than all of it under VS Code's … of the side bar's views, no close button of the view is beside VS Code's
+ * own close, and there is no … menu. Close the Sidebar's Conversation, run as from the Command Palette, closes the
+ * conversation. So for an OpenCode conversation and a Codex one alike: the title bar is the view's, whichever agent's
+ * page it holds.
  * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js), at the width it had.
  */
 const cx = require('./cx-timeline-rows');
@@ -25,7 +22,6 @@ const CLOSE = "Close the Sidebar's Conversation";
 const NAME = 'Agent Tower Chat';
 const NARROW = 300;
 const WIDE = 500;
-const KEY = 'agentTower.chat.sidebarNarrow';
 
 /* In the workbench: the side bar's title bar, its width, whether the view's name is shown whole there (an element of
    the title bar, outside its buttons, that shows the whole name to the left of them), VS Code's … of the
@@ -106,14 +102,14 @@ async function run(t) {
         return null;
       }, 45000);
 
-      // NSH1. 500 pixels wide: the view's name and its three buttons, Close among them.
+      // NSH1. 500 pixels wide: the view's name and its two buttons, no Close among them.
       const wide = await widthTo(WIDE);
-      const w = (await head((h) => inline(h) && h.whole)) || await read();
-      check(!!w && inline(w) && w.whole && w.actions.includes('Session History') && w.actions.includes('New Session'),
-        `${wide} pixels wide, with a ${p.agent} conversation in the view, its title bar shows the name ${NAME} whole and Session History, New Session and ${CLOSE}`, w);
+      const w = (await head((h) => h.whole && h.actions.includes('New Session'))) || await read();
+      check(!!w && w.whole && w.actions.filter(Boolean).join() === 'Session History,New Session' && !w.more,
+        `${wide} pixels wide, with a ${p.agent} conversation in the view, its title bar shows the name ${NAME} whole and only Session History and New Session, as in the Claude Code panel's side bar: no ${CLOSE} and no … menu`, w);
       await page.mouse.move(2, 450);
       await p.wideShot({ features: ['sidebar chat'], part: PART,
-        expect: `The secondary side bar, ${WIDE} pixels wide, with a new ${p.agent} conversation. Its title bar reads "${NAME}" on the left, whole, then the history button (a clock with an arrow), the + button and the view's close button (×), a thin divider, and VS Code's maximize and close buttons at the right end.` });
+        expect: `The secondary side bar, ${WIDE} pixels wide, with a new ${p.agent} conversation. Its title bar reads "${NAME}" on the left, whole, then the history button (a clock with an arrow) and the + button, a thin divider, and VS Code's maximize and close buttons at the right end. There is one close button (×) in the title bar, VS Code's own at the far right, and no … button.` });
 
       // NSH2. 300 pixels wide: Session History and New Session alone, and the name shown whole.
       const narrow = await widthTo(NARROW);
@@ -124,25 +120,6 @@ async function run(t) {
       await page.mouse.move(2, 450);
       await p.take({ features: ['sidebar chat'], part: PART,
         expect: `The secondary side bar, ${NARROW} pixels wide, with a new ${p.agent} conversation. Its title bar reads "${NAME}" on the left, whole, then the history button (a clock with an arrow) and the + button, a thin divider, and VS Code's maximize and close buttons at the right end. There is one close button (×) in the title bar, VS Code's own at the far right, and no … button.` });
-      /* For the record: the same title bar with the button left in it, the context key set by hand. */
-      await call(`await vscode.commands.executeCommand("setContext", "${KEY}", false); return true;`).catch(() => {});
-      const kept = (await head((h) => inline(h), 5000)) || await read();
-      console.log(`  note  narrow side head (${p.agent}): with ${CLOSE} kept in the title bar at ${NARROW} pixels: ${JSON.stringify(kept)}`);
-      console.log(`  note  narrow side head (${p.agent}): without it: ${JSON.stringify(n)}`);
-      /* And, by width, whether the name is whole with the button kept, which decides the width below which the button
-         is left out (NARROW_BELOW): the key stays as set here while the page's width stays on one side of that width. */
-      if (p.agent === 'OpenCode') {
-        const sweep = [];
-        for (const x of [320, 340, 360, 380]) {
-          const got = await widthTo(x);
-          const h = (await head((v) => inline(v), 3000)) || await read();
-          sweep.push(`${got}:${h && inline(h) ? (h.whole ? 'name whole' : 'name gone') : 'no button'}`);
-        }
-        console.log(`  note  narrow side head: the name with ${CLOSE} kept in the title bar, by width: ${sweep.join(' ')}`);
-        await widthTo(NARROW);
-      }
-      await call(`await vscode.commands.executeCommand("setContext", "${KEY}", true); return true;`).catch(() => {});
-      await head((h) => !inline(h), 5000);
 
       // NSH3. Close the Sidebar's Conversation, as from the Command Palette, closes the conversation there.
       await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});

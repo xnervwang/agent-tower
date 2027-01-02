@@ -42,7 +42,7 @@
  * the page's own buttons as the mode needs go up, the leftmost first, the rest in the … button's menu, and + and / at
  * the bottom beside the whole mode and the send button. 289 pixels wide, its stop and send buttons both shown, as they
  * are while a turn runs with words typed, the mode whole; and a turn that starts a subagent, whose filter's pill comes
- * onto the model's line, last there, leaves the buttons' line as it was; with that pill saying "Agents · 1", 400, 300, 262 and 240 pixels wide no part of the row is cut short or over
+ * onto the model's line, last there, leaves the buttons' line as it was; with that pill saying "Show: All", 400, 300, 262 and 240 pixels wide no part of the row is cut short or over
  * another and the mode is whole, the / button on the buttons' line or, where the row has no room left for it, in the …
  * button's menu. A select's words counted as cut by less than CUT_EASE are not: that is a canvas's measure rounding
  * against the select's drawn width, and the page draws them whole.
@@ -685,9 +685,9 @@ async function run(t) {
     check(sameButtons && r16.subLine >= 0 && r16.subLine < r16.buttons && r16.modeCut === 0 && ordered(r16),
       `with a subagent in the conversation, the subagent filter's pill is over the buttons' line, on the model's line or one over it, and the buttons' line is unchanged: no button moves to another line and the mode stays whole`, { before: r16a, after: r16 });
     await picture('ns16-opencode-side-subagent-dark', { features: ['narrow side bar message box'],
-      expect: `The secondary side bar, ${SIDE} pixels wide, with an OpenCode page whose last turn ran a subagent ("The helper looked: the notes do not name a retry delay."). Under the message box's field: at the bottom + and / at the left, the mode Ask before edits, whole, and the send button; over them the model's name, the ring and the buttons gone up, and the pill "Agents · 1" last, on that line or on a line of its own over it. No part overlaps another.` });
+      expect: `The secondary side bar, ${SIDE} pixels wide, with an OpenCode page whose last turn ran a subagent ("The helper looked: the notes do not name a retry delay."). Under the message box's field: at the bottom + and / at the left, the mode Ask before edits, whole, and the send button; over them the model's name, the ring and the buttons gone up, and the pill "Show: All" last, on that line or on a line of its own over it. No part overlaps another.` });
 
-    // NS16b. The pill saying "Agents · 1" at 400, 300, 262 and 240 pixels: no part is cut short or overlaps another,
+    // NS16b. The pill saying "Show: All" at 400, 300, 262 and 240 pixels: no part is cut short or overlaps another,
     // the mode is whole, and + and / come first on the buttons' line.
     const withAgents = [];
     for (const w of [400, 300, 262, NARROWER]) {
@@ -700,8 +700,8 @@ async function run(t) {
         slash: r.slashLine >= 0 ? 'row' : r.folded.includes('slashBtn') && r.moreLine >= 0 ? 'menu' : 'none', problems: rough ? rough.problems : null, cut: rough ? rough.cut : null });
     }
     await widthTo(SIDE);
-    check(withAgents.every((x) => /^Agents · 1$/.test(x.label) && x.modeCut === 0 && x.ordered && x.slash !== 'none' && x.problems && !x.problems.length && x.cut && !x.cut.some((c) => c.by > CUT_EASE)),
-      'with the subagent filter\'s pill saying "Agents · 1", 400, 300, 262 and 240 pixels wide no part of the row is cut short or overlaps another, the mode is whole, + comes first on the buttons\' line, and / after it there or, where the row has no room left for it, in the … button\'s menu', withAgents);
+    check(withAgents.every((x) => /^Show: All$/.test(x.label) && x.modeCut === 0 && x.ordered && x.slash !== 'none' && x.problems && !x.problems.length && x.cut && !x.cut.some((c) => c.by > CUT_EASE)),
+      'with the subagent filter\'s pill saying "Show: All", 400, 300, 262 and 240 pixels wide no part of the row is cut short or overlaps another, the mode is whole, + comes first on the buttons\' line, and / after it there or, where the row has no room left for it, in the … button\'s menu', withAgents);
   }
 
   // NS7. The history list over the side bar's page, with words that match none of its rows.

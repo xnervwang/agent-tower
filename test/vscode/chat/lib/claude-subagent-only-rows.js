@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -58,13 +58,13 @@ async function run(t) {
     const all = await until(async () => { const x = await rows(); return x.focus && x.lines.length && x.words.includes(CLOSING) ? x : null; }, 10000);
     check(!!all, 'under All with Focus view on, the turn\'s calls are folded into its line and the last answer shows', all || await rows());
 
-    const one = await pick(AGENT.description, (x) => x.pill === AGENT.description);
+    const one = await pick(AGENT.description, (x) => x.pill === `Show: ${AGENT.description}`);
     check(!!one && one.focus && !one.lines.length, 'with the subagent picked, no line of the main conversation\'s calls shows', one || await rows());
     check(!!one && one.words.includes(AGENT.reply) && !one.words.includes(CLOSING), 'the subagent\'s reply shows and the main conversation\'s last answer does not', one || await rows());
     await shot('claude-subagent-only-rows-01-focus', { features: ['claude-subagent-only-rows'], part: common.EDITOR,
-      expect: `A Claude Code chat tab in Focus view, filtered to one subagent: the filter's pill in the message box's bottom row reads "${AGENT.description}", and the log shows that subagent's rows, its reply "${AGENT.reply}" among them. Not: a folded line of the turn's calls (such as "1 tool call" or "Ran an agent"), the last answer "${CLOSING}", or the message box covered. No red error card.` });
+      expect: `A Claude Code chat tab in Focus view, filtered to one subagent: the filter's pill in the message box's bottom row reads "Show: ${AGENT.description}", and the log shows that subagent's rows, its reply "${AGENT.reply}" among them. Not: a folded line of the turn's calls (such as "1 tool call" or "Ran an agent"), the last answer "${CLOSING}", or the message box covered. No red error card.` });
 
-    const back = await pick('All', (x) => /^Agents\b/.test(x.pill || '') && x.lines.length > 0);
+    const back = await pick('All', (x) => x.pill === 'Show: All' && x.lines.length > 0);
     check(!!back && back.words.includes(CLOSING), 'back to All, the turn\'s line and the last answer show again', back || await rows());
     common.drewCleanly(check, await c.state(), 'the conversation filtered to its subagent in Focus view');
   } finally {

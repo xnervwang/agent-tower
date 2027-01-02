@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -100,17 +100,16 @@ test('All shows every row, Main what the conversation did itself, a subagent onl
   assert.equal(C.subagentShown(null, 'thr_2'), true);
 });
 
-test('the pill says Agents with the number of subagents, Main, or the chosen subagent', () => {
+test('the pill says what it shows after "Show:": All, Main, or the chosen subagent', () => {
   const views = [{ childId: 'a', title: 'Review the retry code', status: 'done' }, { childId: 'b', title: 'Second', status: 'running' }];
-  assert.equal(C.subagentViewLabel('all', views), 'Agents · 2');
-  assert.equal(C.subagentViewLabel('all', [views[0]]), 'Agents · 1');
-  assert.equal(C.subagentViewLabel('all', []), 'Agents');
-  assert.equal(C.subagentViewLabel('main', views), 'Main');
-  assert.equal(C.subagentViewLabel('b', views), 'Second');
-  assert.equal(C.subagentViewLabel('gone', views), 'Agents · 2', 'one the list does not have');
-  /* With every row shown, the pill on every agent's page still names what it shows: never "All" alone, which reads
-     as nothing in particular. */
-  assert.doesNotMatch(C.subagentViewLabel('all', views), /^All\b/);
+  assert.equal(C.subagentViewLabel('all', views), 'Show: All');
+  assert.equal(C.subagentViewLabel('all', [views[0]]), 'Show: All');
+  assert.equal(C.subagentViewLabel('all', []), 'Show: All');
+  assert.equal(C.subagentViewLabel('main', views), 'Show: Main');
+  assert.equal(C.subagentViewLabel('b', views), 'Show: Second');
+  assert.equal(C.subagentViewLabel('gone', views), 'Show: All', 'one the list does not have');
+  /* "Agents" is the word of the background pill beside it, as the Claude Code panel's, so the filter never says it. */
+  for (const v of ['all', 'main', 'a']) assert.doesNotMatch(C.subagentViewLabel(v, views), /\bAgents\b/, v);
 });
 
 test("the saved filter keeps its meaning: hideSubagents true is Main, false or missing is All, subagentView one subagent", () => {
@@ -150,7 +149,7 @@ test("the filter's pill opens a menu like the model popup: All, Main, a line, th
   const conversation = createFakeConversation({ turns: [] });
   const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {} });
   try {
-    assert.match(panel.webview.html, /<button id="subBtn" class="pill" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" hidden>Agents<\/button>/);
+    assert.match(panel.webview.html, /<button id="subBtn" class="pill" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" hidden>Show: All<\/button>/);
     assert.match(panel.webview.html, /<div id="infoBox" role="dialog" hidden><\/div>\n\s*<div id="subMenu" role="menu" aria-label="Whose messages to show" tabindex="-1" hidden><\/div>/);
   } finally { chat.dispose(); }
   assert.match(PAGE, /const rows = \[row\('all', 'All'\), row\('main', 'Main'\)\];\n\s*if \(subViews\.length\) rows\.push\(el\('div', 'menu-sep'\)\);/);

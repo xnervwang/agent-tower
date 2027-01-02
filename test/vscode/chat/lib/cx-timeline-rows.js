@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -680,7 +680,7 @@ async function narrowFoot(t) {
     { type: 'turnEnd', turnId: 'nf1', reason: 'endTurn', at: at(5) },
   ], now));
   const filter = await until(() => chat.evaluate(() => { const b = document.getElementById('subBtn'); return b && !b.hidden && b.getBoundingClientRect().width > 0 ? b.textContent : null; }), 10000);
-  if (!check(filter === 'Agents · 1', 'the row has the sub-agent filter, Agents · 1', filter)) { await closeTab(call, opened.uri); return; }
+  if (!check(filter === 'Show: All', 'the row has the sub-agent filter, Show: All', filter)) { await closeTab(call, opened.uri); return; }
   /* The conversation's group NARROW_PAGE wide, an empty group beside it: the share of the editor area that gives that,
      measured once more on the page itself. */
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
@@ -706,7 +706,7 @@ async function narrowFoot(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-plan-narrow', { features: ['codex-narrow-footer'], part: '#workbench\\.parts\\.editor',
-    expect: `The editor area split in two: on the left a Codex conversation about ${NARROW_PAGE} pixels wide, the message "Look through the importers, then plan the refunds." and its reply; on the right an empty editor group. Under the conversation's message box's field, inside its rounded border, two lines. The first: +, /, the model's whole name, the Plan switch as a lightbulb with its word or alone, the IDE context switch as its icon with its whole words or alone where it is on, a pill "Agents · 1", then the approval mode as a small hand icon alone, with no words after it, and the round send button at the right end. The second: the information, Focus view and sound buttons at its left, then the round context ring after them. No word is cut short, nothing of the rows is cut off at the box's right edge, and the page has no horizontal scroll bar along its bottom.` });
+    expect: `The editor area split in two: on the left a Codex conversation about ${NARROW_PAGE} pixels wide, the message "Look through the importers, then plan the refunds." and its reply; on the right an empty editor group. Under the conversation's message box's field, inside its rounded border, two lines. The first: +, /, the model's whole name, the Plan switch as a lightbulb with its word or alone, the IDE context switch as its icon with its whole words or alone where it is on, a pill "Show: All", then the approval mode as a small hand icon alone, with no words after it, and the round send button at the right end. The second: the information, Focus view and sound buttons at its left, then the round context ring after them. No word is cut short, nothing of the rows is cut off at the box's right edge, and the page has no horizontal scroll bar along its bottom.` });
   /* Each side of MODE_ICON_ROW, about where the approval mode switches to its icon. Each row width is reached by
      setting the page to that width plus `aside`, which is the same at any width. */
   const aside = foot ? foot.page - foot.tools : 0;

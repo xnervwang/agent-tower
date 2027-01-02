@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -7,7 +7,7 @@
  * A subagent's parts on a Claude Code page once the subagent has ended, as in the Claude Code panel's new look, for
  * test/vscode/chat/run.js, on the stand-in claude program's turn claude-ended-subagents (helper/stand-in-turns/
  * claude-ended-subagents.js, on the background profile of lib/t7-bg-kit.js), in a dark and a light theme:
- *   - the subagent filter's button "Agents · 1" with no fill, between one and two and a half of its letters high, its
+ *   - the subagent filter's button "Show: All" with no fill, between one and two and a half of its letters high, its
  *     words whole, its focus ring just outside it;
  *   - the Agent call's row, which a click opens into one box: the prompt the subagent was given after the quiet word
  *     Prompt, the box's IN label kept for a screen reader only, no box of the call's result (its agent id and usage),
@@ -100,8 +100,8 @@ async function run(t) {
       await pointerAway(page, c.f, until);
       const r = await when((x) => x.theme === tag && !!x.button, 20000);
       const b = r && r.button;
-      check(!!b && b.label === 'Agents · 1' && !b.runs && b.fill === 'rgba(0, 0, 0, 0)' && b.h >= b.size && b.h <= b.size * 2.5 && !b.cut,
-        `${tag}: with no subagent running the filter's button "Agents · 1" has no fill, between one and two and a half of its letters high, its words whole`, b);
+      check(!!b && b.label === 'Show: All' && !b.runs && b.fill === 'rgba(0, 0, 0, 0)' && b.h >= b.size && b.h <= b.size * 2.5 && !b.cut,
+        `${tag}: with no subagent running the filter's button "Show: All" has no fill, between one and two and a half of its letters high, its words whole`, b);
       check(!!b && b.margin === '0px', `${tag}: it has no margin of its own`, b);
       await c.f.evaluate(() => document.getElementById('subBtn').focus({ focusVisible: true }));
       const f = await when((x) => !!x.button && x.button.focused, 5000);
@@ -123,7 +123,7 @@ async function run(t) {
     check(!!row && row.caret && row.carets === 1 && row.caretStroke !== 'rgba(0, 0, 0, 0)' && !(row.chev && row.chev.shown),
       'one caret right after the row\'s description, in sight while it is open, and no arrow at the row\'s end', row);
     await shot('claude-sub-rows-01-prompt', { features: ['claude-agent-prompt-box'], part: kit.EDITOR,
-      expect: `A Claude Code chat tab in a dark theme: the row "Agent List expense files" with one small down-pointing caret right after "List expense files", and under it one rounded box that reads "Prompt" in a quieter colour followed by "${RUN.agent.prompt}" in the chat's normal font. Under the message box, the button "Agents · 1" with no grey fill. Not: a box with "IN" and the lines "description:", "subagent_type:", "prompt:"; a box with "OUT", "This agent's report", "agentId:" or "<usage>"; an arrow at the right end of the Agent row.` });
+      expect: `A Claude Code chat tab in a dark theme: the row "Agent List expense files" with one small down-pointing caret right after "List expense files", and under it one rounded box that reads "Prompt" in a quieter colour followed by "${RUN.agent.prompt}" in the chat's normal font. Under the message box, the button "Show: All" with no grey fill. Not: a box with "IN" and the lines "description:", "subagent_type:", "prompt:"; a box with "OUT", "This agent's report", "agentId:" or "<usage>"; an arrow at the right end of the Agent row.` });
 
     // The agent map: this conversation's ring and the subagent's second line.
     await MAP_DIALOG.open(c.f);
