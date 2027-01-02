@@ -100,6 +100,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       { task: task('ddddddddddd3', { approval: { state: 'approved', revision: 2, at: 1 } }), state: { status: 'active' }, lastRuns: [], unseen: 0 },
       { task: modelCommand('ddddddddddd4', false), state: { status: 'pending', pausedReason: 'approval-needed' }, lastRuns: [], unseen: 0 },
       { task: modelCommand('ddddddddddd5', true), state: { status: 'pending', pausedReason: `script-changed: ${script} changed` }, lastRuns: [], unseen: 0 },
+      { task: task('ddddddddddd6', { schedule: { type: 'at', at: '2026-12-21T09:00' } }), state: { status: 'pending', pausedReason: 'approval-needed' }, lastRuns: [], unseen: 0 },
     ];
     const views = new Map([['ddddddddddd4', modelView('ddddddddddd4', false)], ['ddddddddddd5', modelView('ddddddddddd5', true)]]);
     const asked = [];
@@ -131,6 +132,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'Approve: its first lines are the task\'s facts, and Approve on the dialog asked again approves the revision shown');
     await act('approve', 'ddddddddddd1', L.MORE);
     eq([p.calls.length, sent('approve').length], [2, 1], 'Approve: Show Details then Cancel approves nothing');
+    await act('approve', 'ddddddddddd6');
+    eq(p.calls[0] && p.calls[0].detail.split('\n')[1], 'When: Once, Mon, Dec 21, 09:00 UTC',
+      'Approve of a task that runs once: When names the zone in its time, and not again in brackets after it');
 
     await act('approve', 'ddddddddddd2', L.MORE, 'Approve');
     longAsked(eq, p, { label: 'Approve of a command task with a long command', whole: [line] });

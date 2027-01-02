@@ -880,7 +880,7 @@ function create(deps) {
   function approvalText(item, facts) {
     const t = item.task || {};
     const tz = String(t.tz || '') || 'UTC';
-    const when = `${pagePart.scheduleText(t.schedule, tz, now())} (${tz})`;
+    const when = pagePart.whenText(t.schedule, tz, now());
     const k = t.createdBy && typeof t.createdBy.key === 'string' ? t.createdBy.key : '', i = k.indexOf(':');
     const by = viewPart.askerText(t, i > 0 ? titleOf({ engine: k.slice(0, i), sessionId: k.slice(i + 1) }).title : '');
     const expires = Number(t.expiresAt) > 0 ? require('./words').timeText(Number(t.expiresAt), tz, now()) : 'Never';

@@ -113,6 +113,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     P.scheduleText({ type: 'every', minutes: 60 }), P.scheduleText({ type: 'at', at: '2026-12-21T09:03' }, NY, NOW)],
   ['Every hour at :07', 'Every day at 09:03', 'Every Monday at 09:03', 'cron */5 9-17 * * 1-5', 'Every minute', 'Every 30 minutes', 'Every hour', 'Once, Mon, Dec 21, 09:03 EST'],
   'the schedule in words, a cron line it has no words for as written');
+  /* When names the zone once: after the words of a schedule that repeats, in the time of one that runs once. */
+  eq([P.whenText({ type: 'cron', cron: '3 9 * * 1-5' }, NY, NOW), P.whenText({ type: 'every', minutes: 30 }, 'UTC', NOW), P.whenText({ type: 'at', at: '2026-12-21T09:03' }, NY, NOW),
+    P.whenText({ type: 'at', at: '2026-12-21T09:03' }, 'UTC', NOW)],
+  ['Weekdays at 09:03 (America/New_York)', 'Every 30 minutes (UTC)', 'Once, Mon, Dec 21, 09:03 EST', 'Once, Mon, Dec 21, 09:03 UTC'],
+  'When: the zone in brackets after the words of a schedule that repeats; a one-time task\'s time names its zone, and no brackets follow');
+  const onceAsk = (() => {
+    const x = list().tasks[6];
+    return P.pageOf({ machine: 'm-here', tasks: [{ ...x, task: { ...x.task, schedule: { type: 'at', at: '2026-12-21T09:03' } } }] }, KEY, ctx()).asks[0];
+  })();
+  eq(onceAsk && [onceAsk.schedule, onceAsk.zone, onceAsk.next, onceAsk.localZone], ['Once, Mon, Dec 21, 09:03 EST', '', ['Mon, Dec 21, 09:03 EST'], LA],
+    'the card of a one-time task gets no zone to write after its time, which names it; its next run and the reader\'s zone as before');
 
   /* ── The window's part ── */
   fake.fresh(root);
