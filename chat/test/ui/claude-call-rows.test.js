@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -67,10 +67,17 @@ test('an edit the user declined has Open diff on a Claude Code page, as the pane
   assert.equal(P.opensDiff(failed, 'Claude Code'), true, 'an edit that failed, which opens what it asked to change');
 });
 
-test('Open diff shows while the pointer is anywhere on a Claude Code row, and every call\'s box has the well\'s edge', () => {
-  const hover = rule('body[data-agent="Claude Code"] .tool:hover > .tool-head:not(:hover) > .tool-act.tool-open-diff:not([hidden])');
+/* Fails for a rule of a Claude Code page alone, as it was: an OpenCode or Antigravity page showed Open diff only while
+   the pointer was on the row's head, where the Claude Code panel shows it anywhere on the call. */
+test('Open diff shows while the pointer is anywhere on a call\'s row on every page in the panel\'s look, and every Claude Code call\'s box has the well\'s edge', () => {
+  const hover = rule('body[data-look="panel"] .tool:hover > .tool-head:not(:hover) > .tool-act.tool-open-diff:not([hidden])');
   assert.match(hover, /opacity: 1;/);
   assert.match(hover, /pointer-events: auto;/);
+  assert.ok(!SHEET.includes('body[data-agent="Claude Code"] .tool:hover > .tool-head:not(:hover) > .tool-act.tool-open-diff'), 'no rule of the Claude Code page\'s alone');
+  const registry = require('../../../src/engines/registry.js');
+  const panel = registry.PAGE_ENGINES.filter((id) => registry.byId(id).look === 'panel').sort();
+  assert.deepEqual(panel, ['antigravity', 'claude', 'opencode'], 'the pages in that look: Claude Code, OpenCode and Antigravity');
+  for (const id of panel) assert.equal(P.opensDiff({ kind: 'tool', change: { kind: 'edit' } }, registry.labelOf(id)), true, `${id}: an edit's row has Open diff there`);
   assert.ok(at('claude-call-parts.css') > at('claude-open-diff.css') && at('claude-open-diff.css') >= 0, 'after the sheet that places it');
   const edge = rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .tool > .tool-body');
   assert.match(edge, /border-color: var\(--cc-well-border\);/);
