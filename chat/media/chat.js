@@ -17227,10 +17227,10 @@
        none while something is open over the page (cxCovered). */
     if (LOOK === 'codex' && /^[1-9]$/.test(e.key) && (!P.numberInCard(document.activeElement, (openPermission() || dockedAsk() || {}).el) || (!openPermission() && !!dockedAsk() && cxCovered(dockedAsk().el)))) return;
     /* From the box under a Claude Code card over it, the panel's rule (CS.numberAnswers): a number answers while the box
-       is empty or holds what it held when a card was last answered, and is typed into it otherwise. */
+       is empty or holds what it held when a card was last answered, and is typed into it otherwise. Of requests waiting
+       at once it answers the one with the focus in it, as Enter and Esc do, else the first, the one whose answer is
+       drawn lit (claude-look.css). */
     if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && (CS && CS.numberAnswers(document.activeElement, !!menu) !== null ? CS.numberAnswers(document.activeElement, !!menu) : P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu))) {
-      /* Of requests waiting at once, the one with the focus in it, as Enter and Esc take it, else the first, whose
-         answer is the one drawn lit (claude-look.css). */
       const entry = openPermission(document.activeElement) || openPermission();
       /* The button the key is written on: one of the three, or of the answers the agent offers. */
       const pressed = entry && entry.decide.find((b) => b.dataset.key === e.key && !b.hidden && !b.disabled);

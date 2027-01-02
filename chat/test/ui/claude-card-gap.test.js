@@ -426,7 +426,7 @@ test('follow marks NEXT on each request waiting with another under it, none answ
   assert.doesNotThrow(() => G.follow(q.doc, q.Mutations, q.Sizes));
 });
 
-test('follow holds each request waiting with others under it over them by their heights, marks every one after the first, and gives the button the height of them all', () => {
+test('follow holds each request waiting with others under it over them by their heights, and gives the button the height of them all', () => {
   const p = pageOf();
   const withAttr = () => {
     const attrs = new Set();
@@ -443,21 +443,19 @@ test('follow holds each request waiting with others under it over them by their 
   const under = (e) => [e.props.get(G.UNDER) || '', e.props.get(G.UNDER_N) || ''];
   assert.deepEqual([under(a), under(b), under(c)], [['527.25px', '2'], ['276.25px', '1'], ['', '']],
     'each but the last is held over the ones under it by their heights and their number');
-  assert.deepEqual([a, b, c].map((e) => e.attrs.has(G.AFTER)), [false, true, true], 'every one after the first, which the keys answer, is marked');
   assert.deepEqual([p.jump.props.get(G.HEIGHT), p.jump.props.get(G.MORE)], ['779.75px', '2'], 'the button stands over them all');
   /* The bar's fraction of a pixel goes to every card, the last one standing on it. */
-  p.sizes_bar = p.bar.offsetHeight = 177;
+  p.bar.offsetHeight = 177;
   p.resize(p.bar, 177.5);
   assert.deepEqual([a, b, c].map((e) => e.props.get(G.REST)), ['0.5px', '0.5px', '0.5px']);
   /* Folded, the last one's height follows in the ones over it. */
   p.resize(c, 39);
   assert.deepEqual([under(a), under(b)], [['290px', '2'], ['39px', '1']]);
   assert.equal(p.jump.props.get(G.HEIGHT), '542.5px');
-  /* The first answered: b is held first, and its marks and heights move. */
+  /* The first answered: b is held first, and its heights move. */
   a.set.add('settled');
   p.change(a);
   assert.deepEqual([under(a), under(b), under(c)], [['', ''], ['39px', '1'], ['', '']]);
-  assert.deepEqual([a, b, c].map((e) => e.attrs.has(G.AFTER)), [false, false, true]);
   assert.equal(a.props.has(G.REST), false, 'the one answered keeps none of it');
   assert.deepEqual(p.sized, [p.bar, b, c], 'nor is it followed');
   assert.deepEqual([p.jump.props.get(G.HEIGHT), p.jump.props.get(G.MORE)], ['290px', '1']);
@@ -465,35 +463,82 @@ test('follow holds each request waiting with others under it over them by their 
   assert.equal(b.props.get(G.UNDER), '39px', 'a late size of the one answered changes nothing');
   c.hidden = true;
   p.change(c);
-  assert.deepEqual([under(b), b.attrs.has(G.AFTER), c.attrs.has(G.AFTER)], [['', ''], false, false], 'the last one hidden: b waits alone');
+  assert.deepEqual(under(b), ['', ''], 'the last one hidden: b waits alone');
   assert.deepEqual([p.jump.props.get(G.HEIGHT), p.jump.props.has(G.MORE)], ['251px', false]);
   g.stop();
   assert.deepEqual([under(b), b.props.has(G.REST), p.jump.props.has(G.HEIGHT), p.jump.props.has(G.MORE)], [['', ''], false, false, false], 'stop takes it all away');
 });
 
-test('of requests waiting at once, only the one the keys answer draws its lit answer: the one with the focus in it, else the first', () => {
+test('follow marks the answers of each request waiting but the one the keys answer, the one with the focus in it else the first, again as the focus moves', () => {
+  const p = pageOf();
+  const listeners = [];
+  p.doc.addEventListener = (type, fn, capture) => listeners.push({ type, fn, capture });
+  p.doc.removeEventListener = (type, fn, capture) => { const i = listeners.findIndex((l) => l.type === type && l.fn === fn && l.capture === capture); if (i >= 0) listeners.splice(i, 1); };
+  const attrsOf = () => {
+    const attrs = new Set();
+    return { toggleAttribute: (n, on) => { if (on) attrs.add(n); else attrs.delete(n); return on; }, attrs };
+  };
+  const card = (name) => {
+    const answers = { ...attrsOf(), id: `${name}-answers` };
+    const inner = { id: `${name}-yes` };
+    const e = elementOf(name, ['permission'], { ...attrsOf(), answers, inner,
+      querySelector: (sel) => (sel === '.perm-actions' ? answers : null), contains: (x) => x === e || x === answers || x === inner });
+    return e;
+  };
+  const idle = (...cards) => cards.map((e) => e.answers.attrs.has(G.IDLE));
+  const [a, b, c] = [card('a'), card('b'), card('c')];
+  p.log.children.push(a);
+  const g = G.follow(p.doc, p.Mutations, p.Sizes);
+  assert.deepEqual(listeners.map((l) => [l.type, l.capture]), [['focusin', true], ['focusout', true]], 'it follows the focus as it moves');
+  assert.deepEqual(idle(a), [false], 'one waiting: its answers are the keys\'');
+  p.add(b);
+  p.add(c);
+  assert.deepEqual(idle(a, b, c), [false, true, true], 'with the focus nowhere in them, the keys answer the first');
+  const focus = (type, where) => { for (const l of listeners.filter((x) => x.type === type)) l.fn(type === 'focusin' ? { type, target: where } : { type, relatedTarget: where }); };
+  focus('focusin', b.inner);
+  assert.deepEqual(idle(a, b, c), [true, false, true], 'the focus into the second: the keys answer it, the first\'s answers are marked');
+  focus('focusout', null);
+  assert.deepEqual(idle(a, b, c), [false, true, true], 'the focus out of it to nowhere: the first again');
+  focus('focusout', c.inner);
+  assert.deepEqual(idle(a, b, c), [true, true, false], 'out of one into another, named by where it goes next');
+  /* Being answered moves the keys on: the one with the focus went, the first answers them. */
+  c.set.add('settled');
+  p.doc.activeElement = null;
+  p.change(c);
+  assert.deepEqual(idle(a, b, c), [false, true, false], 'c answered: a takes the keys, c keeps no mark');
+  b.set.add('settled');
+  p.change(b);
+  assert.deepEqual(idle(a, b), [false, false], 'one left: nothing marked');
+  g.stop();
+  assert.deepEqual(listeners, [], 'stop lets the focus go');
+});
+
+test('of requests waiting at once, only the one the keys answer draws its lit answer: the others\' answers, marked, as their other answers', () => {
   const LOOK = rulesOf(read('claude-look.css'));
-  const IDLE = [
-    'body[data-agent] #log > .permission[data-cc-card-after]:not(.settled, .cx-link):not(:focus-within)',
-    'body[data-agent] #log > .permission:not(.settled, .cx-link):not(:focus-within):has(~ .permission:not(.settled):focus-within)',
-  ];
-  const lit = 'body[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button.primary[data-decision]';
-  const plain = of(LOOK, 'body[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button[data-decision]');
-  for (const card of IDLE) {
-    for (const sel of [`${card} .perm-actions > button.primary[data-decision]`, `${card} .perm-actions:not([data-lit]) > button[data-decision]:first-child`]) {
-      const r = of(LOOK, sel);
-      assert.deepEqual([r.background, r.color, r['box-shadow']], [of(CHAT, '.perm-actions button, .q-option').background || of(CHAT, '.perm-actions button').background, plain.color, plain['box-shadow']],
-        `${sel}: drawn as the card's other answers are`);
-      assert.ok(compare(specificity(sel), specificity(`${lit}:hover`)) > 0, 'over the rules that light it, under the pointer too');
-    }
-    assert.equal(of(LOOK, `${card} .perm-actions > button.primary[data-decision]:hover`).background, 'var(--at-fill-hover)', 'under the pointer as the others are');
-    const hc = of(LOOK, `body.vscode-high-contrast[data-agent] ${card.slice('body[data-agent] '.length)} .perm-actions > button.primary[data-decision]`);
-    const hcPlain = of(LOOK, 'body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button[data-decision]');
-    assert.deepEqual([hc.background, hc['box-shadow']], [hcPlain.background, hcPlain['box-shadow']], 'in a high contrast theme as the others are there');
-    assert.equal(of(LOOK, `${card} .perm-actions > button.primary[data-esc="Esc"]::after`).color, 'var(--cc-quiet)', 'its Esc in the quiet ink');
-    assert.equal(of(LOOK, `${card} .perm-actions > button.primary[data-decision] .perm-words b`).color, 'var(--at-ink-strong)', 'what it allows in the strong ink');
+  const A = 'body[data-agent] .permission:not(.settled, .cx-link) .perm-actions';
+  const HC = 'body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions';
+  const lit = `${A} > button.primary[data-decision]`;
+  const plain = of(LOOK, `${A} > button[data-decision]`);
+  const base = of(CHAT, '.perm-actions button');
+  for (const sel of [`${A}[data-cc-idle] > button.primary[data-decision]`, `${A}[data-cc-idle]:not([data-lit]) > button[data-decision]:first-child`]) {
+    const r = of(LOOK, sel);
+    assert.deepEqual([r.background, r.color, r['box-shadow']], [base.background, plain.color, plain['box-shadow']], `${sel}: drawn as the card's other answers are`);
+    assert.ok(compare(specificity(sel), specificity(`${lit}:hover`)) >= 0 && at('claude-look.css') >= 0, 'as heavy as the rules that light it, under the pointer too, and after them');
   }
-  assert.equal(G.AFTER, 'data-cc-card-after');
+  assert.equal(of(LOOK, `${A}[data-cc-idle] > button.primary[data-decision]:hover`).background, 'var(--at-fill-hover)', 'under the pointer as the others are');
+  assert.equal(of(LOOK, `${A}[data-cc-idle] > button.primary[data-esc="Esc"]::after`).color, 'var(--cc-quiet)', 'its Esc in the quiet ink');
+  const words = 'body[data-look="panel"] .permission:not(.settled) .perm-actions[data-cc-idle] > button.primary[data-decision] .perm-words b';
+  assert.equal(of(LOOK, words).color, 'var(--at-ink-strong)', 'what it allows in the strong ink, on the pages whose answers say it');
+  assert.ok(compare(specificity(words), specificity('body[data-look="panel"] .permission:not(.settled) .perm-actions > button.primary[data-decision] .perm-words b')) > 0, 'over the lit one\'s');
+  const hcPlain = of(LOOK, `${HC} > button[data-decision]`);
+  for (const sel of [`${HC}[data-cc-idle] > button.primary[data-decision]`, `${HC}[data-cc-idle]:not([data-lit]) > button[data-decision]:first-child`]) {
+    const r = of(LOOK, sel);
+    assert.deepEqual([r.background, r['box-shadow'], r['-webkit-text-stroke-width']], [hcPlain.background, hcPlain['box-shadow'], '0'], `${sel}: in a high contrast theme as the others are there`);
+    assert.ok(compare(specificity(sel), specificity(`body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button.primary[data-decision]`)) > 0, 'over the rule that lights it there');
+  }
+  const text = read('claude-look.css');
+  assert.ok(text.indexOf(`\n${lit}:hover {`) < text.indexOf(`\n${A}[data-cc-idle] > button.primary[data-decision],`), 'after the rule for the lit one under the pointer, which weighs as much');
+  assert.equal(G.IDLE, 'data-cc-idle');
   /* A number key answers the card with the focus in it, else the first, as Enter and Esc do. */
   assert.match(PAGE, /const entry = openPermission\(document\.activeElement\) \|\| openPermission\(\);\n\s*\/\* The button the key is written on/);
   assert.match(PAGE, /const at = openPermission\(document\.activeElement\) \|\| openPermission\(\);\n\s*if \(at && \(at\.places \|\| \[\]\)\.length && document\.activeElement === at\.decide\[1\]\)/,

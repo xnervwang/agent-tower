@@ -33,9 +33,9 @@
  *   so that the sheet can end it over the next one rather than reaching into the bar's strip as the last one does, and
  *   gives it UNDER, the height of the ones under it, and UNDER_N, their number: the sheet holds it that far over its
  *   sticky place, so that as the log scrolls each stays over the ones under it, where it stands at the log's end, and
- *   the last one, lifted onto the bar, is never laid over the one before it. It marks each but the first with AFTER:
- *   the keys of the message box answer the first (media/chat.js openPermission()), and the sheet draws the lit answer
- *   of one marked only while the focus is in it (claude-look.css).
+ *   the last one, lifted onto the bar, is never laid over the one before it. While several wait, the keys answer the
+ *   one with the focus in it, else the first (media/chat.js openPermission()); follow marks the answers of each of the
+ *   others with IDLE, again as the focus moves, and the sheet draws none of them lit (claude-look.css).
  */
 (function (root, factory) {
   const api = factory();
@@ -50,7 +50,7 @@
   const HEIGHT = '--cc-held-card';
   const REST = '--cc-bar-rest';
   const NEXT = 'data-cc-card-next';
-  const AFTER = 'data-cc-card-after';
+  const IDLE = 'data-cc-idle';
   const UNDER = '--cc-under';
   const UNDER_N = '--cc-under-n';
   const MORE = '--cc-held-more';
@@ -104,6 +104,19 @@
     /* The cards waiting, in the log's order, and the height each was last reported at. */
     let cards = [];
     const heights = new Map();
+    /* A card's answers, which IDLE marks. */
+    const answersOf = (e) => (e && typeof e.querySelector === 'function' ? e.querySelector('.perm-actions') : null);
+    /* With `at` the element with the focus, the answers of every card waiting but the one the keys answer are marked. */
+    const keys = (at) => {
+      const own = cards.length > 1 && at ? cards.find((e) => typeof e.contains === 'function' && e.contains(at)) : null;
+      const answered = own || cards[0];
+      for (const e of cards) mark(answersOf(e), IDLE, cards.length > 1 && e !== answered);
+    };
+    /* The focus moving into a card or out of it: focusin names where it goes, focusout where it goes next (none for the
+       page itself, the keys then answering the first). */
+    const onFocus = (ev) => keys(ev.type === 'focusin' ? ev.target : ev.relatedTarget);
+    const listens = typeof doc.addEventListener === 'function';
+    if (listens) { doc.addEventListener('focusin', onFocus, true); doc.addEventListener('focusout', onFocus, true); }
     /* Each card's height of the ones under it and their number, and the button's height of them all; the height of one
        not yet reported counts as none, and the button has none until the first one's is. */
     const paint = () => {
@@ -141,15 +154,16 @@
         heights.delete(e);
         for (const name of [REST, UNDER, UNDER_N]) put(e, name, '');
         mark(e, NEXT, false);
-        mark(e, AFTER, false);
+        mark(answersOf(e), IDLE, false);
       }
       for (const e of all) {
         if (cards.includes(e)) continue;
         put(e, REST, rest);
         if (sizes) sizes.observe(e);
       }
-      all.forEach((e, i) => { mark(e, NEXT, i < all.length - 1); mark(e, AFTER, i > 0); });
+      all.forEach((e, i) => mark(e, NEXT, i < all.length - 1));
       cards = all;
+      keys(doc.activeElement);
       paint();
       if (bar.classList.contains(HOLDS) !== cards.length > 0) bar.classList.toggle(HOLDS, cards.length > 0);
     };
@@ -175,10 +189,11 @@
       stop: () => {
         if (marks) marks.disconnect();
         if (sizes) sizes.disconnect();
+        if (listens) { doc.removeEventListener('focusin', onFocus, true); doc.removeEventListener('focusout', onFocus, true); }
         for (const e of cards) {
           for (const name of [REST, UNDER, UNDER_N]) put(e, name, '');
           mark(e, NEXT, false);
-          mark(e, AFTER, false);
+          mark(answersOf(e), IDLE, false);
         }
         cards = [];
         heights.clear();
@@ -188,5 +203,5 @@
     };
   }
 
-  return { HOLDS, HEIGHT, REST, NEXT, AFTER, UNDER, UNDER_N, MORE, HELD, heldCard, heldCards, heightOf, restOf, follow };
+  return { HOLDS, HEIGHT, REST, NEXT, IDLE, UNDER, UNDER_N, MORE, HELD, heldCard, heldCards, heightOf, restOf, follow };
 }));

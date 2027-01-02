@@ -484,33 +484,26 @@ body[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button.prim
   color: inherit;
 }
 /* Of requests waiting at once, the keys answer the one with the focus in it, else the first (chat.js openPermission()),
-   and only that one draws its lit answer: the others' answers are all drawn as their other answers are, so that none
-   of them reads as where Enter or a number goes. The script marks each but the first (claude-card-gap.js AFTER). */
-body[data-agent] #log > .permission[data-cc-card-after]:not(.settled, .cx-link):not(:focus-within) .perm-actions > button.primary[data-decision],
-body[data-agent] #log > .permission[data-cc-card-after]:not(.settled, .cx-link):not(:focus-within) .perm-actions:not([data-lit]) > button[data-decision]:first-child,
-body[data-agent] #log > .permission:not(.settled, .cx-link):not(:focus-within):has(~ .permission:not(.settled):focus-within) .perm-actions > button.primary[data-decision],
-body[data-agent] #log > .permission:not(.settled, .cx-link):not(:focus-within):has(~ .permission:not(.settled):focus-within) .perm-actions:not([data-lit]) > button[data-decision]:first-child {
+   and only that one draws its lit answer: the others' answers, which the script marks (claude-card-gap.js IDLE), are all
+   drawn as their other answers are, so that none of them reads as where Enter or a number goes. */
+body[data-agent] .permission:not(.settled, .cx-link) .perm-actions[data-cc-idle] > button.primary[data-decision],
+body[data-agent] .permission:not(.settled, .cx-link) .perm-actions[data-cc-idle]:not([data-lit]) > button[data-decision]:first-child {
   background: var(--vscode-input-background);
   color: var(--at-ink-read);
   box-shadow: inset 0 0 0 1px transparent;
 }
-body[data-agent] #log > .permission[data-cc-card-after]:not(.settled, .cx-link):not(:focus-within) .perm-actions > button.primary[data-decision]:hover,
-body[data-agent] #log > .permission:not(.settled, .cx-link):not(:focus-within):has(~ .permission:not(.settled):focus-within) .perm-actions > button.primary[data-decision]:hover {
+body[data-agent] .permission:not(.settled, .cx-link) .perm-actions[data-cc-idle] > button.primary[data-decision]:hover {
   background: var(--at-fill-hover);
 }
-body[data-agent] #log > .permission[data-cc-card-after]:not(.settled, .cx-link):not(:focus-within) .perm-actions > button.primary[data-esc="Esc"]::after,
-body[data-agent] #log > .permission:not(.settled, .cx-link):not(:focus-within):has(~ .permission:not(.settled):focus-within) .perm-actions > button.primary[data-esc="Esc"]::after {
+body[data-agent] .permission:not(.settled, .cx-link) .perm-actions[data-cc-idle] > button.primary[data-esc="Esc"]::after {
   color: var(--cc-quiet);
 }
-body[data-agent] #log > .permission[data-cc-card-after]:not(.settled, .cx-link):not(:focus-within) .perm-actions > button.primary[data-decision] .perm-words b,
-body[data-agent] #log > .permission:not(.settled, .cx-link):not(:focus-within):has(~ .permission:not(.settled):focus-within) .perm-actions > button.primary[data-decision] .perm-words b {
+body[data-look="panel"] .permission:not(.settled) .perm-actions[data-cc-idle] > button.primary[data-decision] .perm-words b {
   color: var(--at-ink-strong);
 }
 /* In a high contrast theme with the others' ring, and no heavier words. */
-body.vscode-high-contrast[data-agent] #log > .permission[data-cc-card-after]:not(.settled, .cx-link):not(:focus-within) .perm-actions > button.primary[data-decision],
-body.vscode-high-contrast[data-agent] #log > .permission[data-cc-card-after]:not(.settled, .cx-link):not(:focus-within) .perm-actions:not([data-lit]) > button[data-decision]:first-child,
-body.vscode-high-contrast[data-agent] #log > .permission:not(.settled, .cx-link):not(:focus-within):has(~ .permission:not(.settled):focus-within) .perm-actions > button.primary[data-decision],
-body.vscode-high-contrast[data-agent] #log > .permission:not(.settled, .cx-link):not(:focus-within):has(~ .permission:not(.settled):focus-within) .perm-actions:not([data-lit]) > button[data-decision]:first-child {
+body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions[data-cc-idle] > button.primary[data-decision],
+body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions[data-cc-idle]:not([data-lit]) > button[data-decision]:first-child {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--at-hairline-strong);
   -webkit-text-stroke-width: 0;
