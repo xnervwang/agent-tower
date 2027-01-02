@@ -12,7 +12,8 @@
  * follow them in the transcript, so that the CronCreate calls are further than 8 MB from its end. With `exit` the turn
  * is only an answer, and the program then exits by itself with status 0. With `more` the model schedules one more
  * session-only prompt (TIMERS.extra); with `swap` it deletes that one with CronDelete and schedules another
- * (TIMERS.later), for a rewind to before that message. The ids and words are made up.
+ * (TIMERS.later), for a rewind to before that message. The ids and words are made up; the ids are eight hex digits, as
+ * the program's are, which the words of a CronCreate result name (media/claude-call-says.js SCHEDULED).
  */
 const fs = require('fs');
 const os = require('os');
@@ -22,13 +23,13 @@ const TIMERS = Object.freeze({
   opening: 'I will schedule two reminders.',
   closing: 'Both reminders are scheduled.',
   leaving: 'Leaving now.',
-  session: Object.freeze({ id: 'st-session', prompt: 'Check the build again', durable: false }),
-  durable: Object.freeze({ id: 'st-durable', prompt: 'Look at the nightly report', durable: true }),
-  extra: Object.freeze({ id: 'st-extra', prompt: 'Read the release notes', durable: false }),
-  later: Object.freeze({ id: 'st-later', prompt: 'Ask about the deploy', durable: false }),
+  session: Object.freeze({ id: '5e5a10c1', prompt: 'Check the build again', durable: false }),
+  durable: Object.freeze({ id: 'd0ab1e02', prompt: 'Look at the nightly report', durable: true }),
+  extra: Object.freeze({ id: 'e7a0c003', prompt: 'Read the release notes', durable: false }),
+  later: Object.freeze({ id: '1a7e0c04', prompt: 'Ask about the deploy', durable: false }),
   /* A prompt that no turn schedules; the stand-in's answer to initialize lists it (claude-stand-in.js
      CLAUDE_STAND_IN_CRON_LIST). */
-  listed: Object.freeze({ id: 'st-listed', prompt: 'Water the plants', durable: false }),
+  listed: Object.freeze({ id: '115ed0c5', prompt: 'Water the plants', durable: false }),
   more: 'One more reminder is scheduled.',
   swapped: 'The release notes reminder is gone; the deploy one is scheduled.',
 });

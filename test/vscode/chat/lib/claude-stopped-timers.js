@@ -135,7 +135,11 @@ async function run(t) {
       window.__cronSent = [];
       window.addEventListener('message', (e) => {
         const d = e.data, list = d && Array.isArray(d.items) ? d.items : [];
-        for (const it of list) if (it && it.name === 'CronCreate') window.__cronSent.push({ type: d.type, state: it.state, display: it.display || null, result: String(it.result || '').slice(0, 48) });
+        for (const it of list) {
+          if (!it || it.name !== 'CronCreate') continue;
+          const says = window.ClaudeCallSays ? window.ClaudeCallSays.rowOf(it) : null;
+          window.__cronSent.push({ type: d.type, state: it.state, display: it.display || null, result: String(it.result || '').slice(0, 48), line: says ? says.line : null });
+        }
       });
     });
     await f.fill('#input', '[turn:claude-stopped-timers] schedule two reminders');

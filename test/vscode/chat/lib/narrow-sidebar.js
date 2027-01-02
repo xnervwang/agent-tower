@@ -506,7 +506,8 @@ async function run(t) {
         if (pill) await page.mouse.move(pill.x + 3, pill.y + pill.height / 2);
         const over = await until(async () => { const v = await drop(); return shows(v) ? v : null; }, 3000, 50) || await drop();
         check(shows(over), 'with the pointer on the pill its × shows inside the pill and a press at its middle reaches it, as the Claude Code panel\'s chip brings its × back at fit stage 1', over);
-        await page.mouse.move(2, 450);
+        /* Off the pill within the page, as a pointer that leaves the page's frame leaves no word of it in the frame. */
+        if (pill) await page.mouse.move(pill.x + 3, pill.y - 60);
         const off = await until(async () => { const v = await drop(); return hides(v) ? v : null; }, 3000, 50) || await drop();
         check(hides(off), 'with the pointer off the pill its × is out of sight again', off);
         await f.focus('#ctxPill #addSelection');
