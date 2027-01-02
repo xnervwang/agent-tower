@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -41,9 +41,9 @@ test("how a Claude Code conversation's pill counts its work", () => {
   assert.equal(C.mapSummary(map({ subagents: [{}], background: [{}] })), '1 subagent · 1 command', "OpenCode's words are as before");
 });
 
-test("a Codex conversation's pill counts all the subagents Codex keeps as agents", () => {
-  assert.equal(C.mapSummary(map({ subagents: [{ dot: 'working' }, { dot: 'stopped' }] }), 'Codex'), '2 agents');
-  assert.equal(C.mapSummary(map({ subagents: [{ dot: 'stopped' }], background: [{}] }), 'Codex'), '1 agent · 1 terminal', "a Codex command left running is a terminal, as Codex's page counts it");
+test("a Codex conversation's pill counts the subagents still at work as agents, not those that stopped", () => {
+  assert.equal(C.mapSummary(map({ subagents: [{ dot: 'working' }, { dot: 'stopped' }] }), 'Codex'), '1 agent');
+  assert.equal(C.mapSummary(map({ subagents: [{ dot: 'stopped' }], background: [{}] }), 'Codex'), '1 terminal', "a Codex command left running is a terminal, as Codex's page counts it");
 });
 
 test('the pill\'s dot: ended work runs nothing, a scheduled prompt that will be delivered is orange', () => {

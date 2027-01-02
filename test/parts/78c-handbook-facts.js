@@ -115,7 +115,8 @@ module.exports = async ({ eq, root }) => {
 
   /* A Claude Code command left running in the background: Failed and Stopped once it ends, and a grey dot with no word
      when the reopened conversation does not record how it ended (chat/media/chat.js backgroundEnd bg-unknown). */
-  eq(/item\.backgroundOutcome === 'unknown' && AGENT === 'Claude Code'/.test(read('chat/media/chat.js')), true, 'a Claude Code page marks a background end it does not know');
+  const page = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).script();
+  eq(/item\.backgroundOutcome === 'unknown' && AGENT === 'Claude Code'/.test(page), true, 'a Claude Code page marks a background end it does not know');
   const left = section(doc('claude.md'), 'Work left running');
   eq([/`Failed`/.test(left), /`Stopped`/.test(left), /doesn't record how the command ended, its dot is grey/.test(left)], [true, true, true],
     'claude.md says how a command left running looks once it fails, is stopped, or ended unrecorded');
