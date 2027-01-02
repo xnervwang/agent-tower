@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -208,8 +208,8 @@ async function run(t) {
       && card.facts.some(([k, v]) => k === 'When' && v === `Weekdays at 09:03 (${ZONE})`) && card.facts.some(([k, v]) => k === 'VS Code closed' && /only while VS Code is open/.test(v))
       && card.facts.some(([k]) => k === 'Expires') && card.beforeBox,
     "scheduled-map: a card over the message box shows the model's task whole, with Approve and Reject", asked || await now());
-    check(!!card && card.facts.some(([k, v]) => k === 'Permission mode' && v === 'Bypass permissions'),
-      "scheduled-map: the card names the permission mode the task keeps as the page's mode menu names it, OpenCode's prompts off as Bypass permissions", card && card.facts);
+    check(!!card && card.facts.some(([k, v]) => k === 'Permission mode' && v === 'Build'),
+      "scheduled-map: the card names the permission mode the task keeps as the page's mode menu names it, OpenCode's prompts off as Build", card && card.facts);
     check(!!card && !!card.mark && card.edge !== '', 'scheduled-map: the card is framed in the page\'s own colour', card ? { edge: card.edge, mark: card.mark } : null);
     await shot('scheduled-map-01-ask', { features: ['scheduled-map'], part: oc.EDITOR,
       expect: 'An OpenCode chat tab: over the message box a card framed in blue, "Approve the scheduled task #2 "Model check"?" in bold, "This conversation\'s agent made it. It runs only '
