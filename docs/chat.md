@@ -544,11 +544,11 @@ In Claude Code and OpenCode, select **Open diff** on a successful edit or write 
 #### When something goes wrong
 
 
-If a turn ends in an error, you can select **Copy error**, **Try again** or **Show Logs** under the turn. **Try again** resends the turn's message once the conversation is idle. In Claude Code and OpenCode, the bookmark button next to the copy button adds the error to **Bookmarks**, as it does for a reply. Click a web address in the error text to open it.
+If a turn ends in an error, you can select **Copy error**, **Try again** or **Show logs** under the turn. **Try again** resends the turn's message once the conversation is idle. In Claude Code and OpenCode, the bookmark button next to the copy button adds the error to **Bookmarks**, as it does for a reply. Click a web address in the error text to open it.
 
 On the OpenCode and Antigravity pages, an error starts with its kind, such as `Throttled`, `Conversation too long for this model` or `Model not enabled`, followed by the provider's message. On the Claude Code and Codex pages, you see only the error message, just as in those agents' own panels.
 
-A red dot marks the row for a failed turn. **Try again** appears only when resending your message may work, such as when the server is busy or didn't answer.
+A red dot marks the row for a failed turn. **Try again** appears only when resending your message may work, such as when the server is busy or didn't answer. On the Claude Code, OpenCode and Antigravity pages, **Show logs** appears when the agent's program didn't start or isn't installed. It opens Agent Tower's log in the Output panel, as it does in Claude Code's panel when a session can't start.
 
 If the agent's program quits during a turn on a Claude Code, OpenCode or Antigravity page, a red box appears at the top of the page. It sits over the conversation, as it does in Claude Code's own panel. The first line names the agent: `<agent> stopped unexpectedly.` On an OpenCode page, it reads `OpenCode stopped unexpectedly.` The next line says `Send a message to continue this session.`
 

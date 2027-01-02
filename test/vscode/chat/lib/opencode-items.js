@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -31,8 +31,9 @@
  *   requests       a request to read outside the folder or to use another tool asks "Allow <tool>?" with what it is
  *                  about; one still unanswered when the turn ended says so if it has no call of its own, and leaves its
  *                  call's row Stopped if it has one; a question you cancel says Dismissed; a message OpenCode never
- *                  accepted is taken out of the log and put back in the message box, its error unlabelled, as are the
- *                  words of a turn the extension ended for OpenCode; an error that comes with no turn is a plain
+ *                  accepted is taken out of the log and put back in the message box, its error unlabelled and with Show
+ *                  logs under it, which opens the chat pages' log; the words of a turn the extension ended for OpenCode
+ *                  are unlabelled too, with no Show logs; an error that comes with no turn is a plain
  *                  notice; a quiet reply hides with its calls and figures, and so do the figures of a turn that only
  *                  compacted; a compaction that failed or was cancelled says so; a model picked from the list draws no
  *                  line in the log; its name shows in the next turn's figures, which give a Bedrock model's name
@@ -137,7 +138,8 @@ function readRest() {
   const log = document.getElementById('log');
   return {
     notices: [...document.querySelectorAll('#log .notice')].map((n) => ({ cls: [...n.classList], text: words(n), shown: shown(n),
-      head: words(n.querySelector('.error-head')), rest: words(n.querySelector('.error-rest')) })),
+      head: words(n.querySelector('.error-head')), rest: words(n.querySelector('.error-rest')),
+      ways: [...n.querySelectorAll('.error-ways > .error-way')].filter(shown).map(words) })),
     interrupted: [...document.querySelectorAll('#log .interrupted-row')].filter(shown).length,
     compactions: [...document.querySelectorAll('#log .compaction')].map((c) => ({ label: words(c.querySelector('.compaction-label')), shown: shown(c), cls: c.className })),
     requests: [...document.querySelectorAll('#log .permission')].map((p) => ({ cls: [...p.classList], shown: shown(p), label: words(p.querySelector('.perm-title .perm-label')),
@@ -474,11 +476,20 @@ async function run(t) {
       check(!!notStarted && notStarted.shown && `${notStarted.head}${notStarted.rest}` === NOT_STARTED,
         "the turn's error says only that OpenCode did not start and why, without a model-error label", notStarted);
       await shot('oi04-not-sent', { features: ['message not sent'], part: oc.EDITOR,
-        expect: 'The end of an OpenCode conversation: a row with a red dot, starting with "OpenCode did not start" in red and followed by ": spawn opencode ENOENT", and no message "Is OpenCode up?" above it; the message box holds "Is OpenCode up?", and over it a note says "Your message wasn’t sent. It’s back in the message box."' });
+        expect: 'The end of an OpenCode conversation: a row with a red dot, starting with "OpenCode did not start" in red and followed by ": spawn opencode ENOENT", under it the copy and bookmark icons and a small "Show logs" button, and no message "Is OpenCode up?" above it; the message box holds "Is OpenCode up?", and over it a note says "Your message wasn’t sent. It’s back in the message box."' });
+      /* Under it Show logs, as the Claude Code panel's banner for a session whose program did not start offers it: a
+         click shows the chat pages' log in the Output panel. */
+      check(!!notStarted && JSON.stringify(notStarted.ways) === JSON.stringify(['Show logs']), 'the row of a turn whose program did not start offers Show logs, and no Try again or Switch model', notStarted);
+      await t.call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
+      const chatLogOpen = () => t.call('return vscode.workspace.textDocuments.some((d) => d.uri.scheme === "output" && /Agent Tower Chat/.test(decodeURIComponent(d.uri.toString()))) || null;');
+      const clickedLogs = await c.f.locator('#log .notice.turn-error', { hasText: NOT_STARTED }).locator('.error-logs').click({ timeout: 5000 }).then(() => true, () => false);
+      check(clickedLogs && !!await until(chatLogOpen, 10000), 'Show logs there opens the Agent Tower Chat log in the Output panel', { clickedLogs });
+      await t.call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
       await c.f.fill('#input', '');
       sent.push(await k.turn([user('Stop if you can.'), { type: 'turnEnd', reason: 'error', error: { kind: 'stuck', message: STUCK } }]));
       const stuck = (await k.rest()).notices.filter((n) => n.cls.includes('turn-error') && n.text.includes('did not stop the turn')).pop() || null;
       check(!!stuck && `${stuck.head}${stuck.rest}` === STUCK, 'a turn the extension ended because OpenCode did not stop it shows the reason as given, with no label', stuck);
+      check(!!stuck && !stuck.ways.includes('Show logs'), 'and offers no Show logs: OpenCode started, and the row says what happens next', stuck);
       const OUTSIDE = 'OpenCode lost the session.';
       sent.push(await k.turn([user('Say done.'), say('Done.'), { type: 'turnEnd', reason: 'endTurn' }, { type: 'turnEnd', reason: 'error', error: { kind: 'unavailable', message: OUTSIDE } }]));
       const lone = await until(async () => (await k.rest()).notices.filter((n) => n.text.includes(OUTSIDE)).pop() || null, 10000);

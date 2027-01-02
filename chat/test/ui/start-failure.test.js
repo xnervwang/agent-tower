@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -87,7 +87,7 @@ test('a program that is not installed reads as one that could not start, and its
     const was = rowOf({ kind: 'notStarted', message: WORDS }, eng);
     assert.equal(row.text, was.text, `${eng}: the same words as a start that failed, with no label`);
     assert.deepEqual(P.errorWays(row), P.errorWays(was), `${eng}: and the same ways on under it`);
-    assert.deepEqual(P.errorWays(row), [], `${eng}: none`);
+    assert.deepEqual(P.errorWays(row), ['logs'], `${eng}: Show logs`);
   }
   /* A Codex turn's row has no cause; the marks go with it all the same. */
   const cx = rowOf({ kind: 'notStarted', notInstalled: true, engine: 'codex', message: 'Codex is not installed.' }, 'codex');

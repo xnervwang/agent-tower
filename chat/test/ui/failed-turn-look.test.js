@@ -44,7 +44,10 @@ test("an error's first words are the ones the panel colours, the rest follow", (
   assert.deepEqual(P.errorHead(null), { head: '', rest: '' });
 });
 
-test('the way on from an error is Switch model for a model the provider does not serve, Try again for one that may pass', () => {
+test('the way on from an error is Switch model for a model the provider does not serve, Try again for one that may pass, Show logs for a program that did not start', () => {
+  assert.deepEqual(P.errorWays({ cause: 'notStarted', text: 'OpenCode did not start: OpenCode exited with code 1 (Error: bad config)' }), ['logs'],
+    "a turn whose program did not start offers Show logs, as the Claude Code panel's banner for a session that did not start does");
+  assert.deepEqual(P.errorWays({ cause: 'notInstalled', text: 'OpenCode was not found.' }), ['logs'], 'and one whose program is not installed, beside its Install button');
   assert.deepEqual(P.errorWays({ cause: 'badRequest', text: 'API Error (m): 400 The provided model identifier is invalid.' }), ['model']);
   assert.deepEqual(P.errorWays({ cause: 'modelNotEnabled', text: 'Model not enabled: x' }), ['model']);
   assert.deepEqual(P.errorWays({ cause: 'unavailable', text: 'API Error: 500 Internal server error' }), ['again']);
@@ -129,6 +132,9 @@ test('another error is a row with a red dot, its time, the error and the ways on
   assert.match(fill, /b\.addEventListener\('click', \(e\) => \{ e\.stopPropagation\(\); fn\(e\); \}\);/, 'each such button passes its click event on');
   assert.match(fill, /if \(asked && \(!head \|\| head\.status === 'idle'\)\) api\.postMessage\(\{ type: 'send', text: asked \}\);/, 'Try again sends the message again while idle');
   assert.match(fill, /entry\.fail\.model\.hidden = !ways\.includes\('model'\) \|\| modelSel\.hidden;\n\s*entry\.fail\.again\.hidden = !ways\.includes\('again'\) \|\|/);
+  assert.match(fill, /const logs = way\('error-logs', 'Show logs', \(\) => api\.postMessage\(\{ type: 'showLogs' \}\)\);/, "Show logs opens the extension's log, as Show logs in the box over the log does");
+  assert.match(fill, /ways\.append\(model, again, logs\);/, 'after Switch model and Try again');
+  assert.match(fill, /entry\.fail\.logs\.hidden = !ways\.includes\('logs'\);/, 'shown only where the error calls for it');
   assert.match(CSS, /\nbody \.notice\.level-error\.turn-error\.tl \{[\s\S]*?background: none;\n\s*border: none;/);
   assert.match(CSS, /\nbody \.notice\.level-error\.turn-error\.tl > \.meta \{\n\s*display: block;/);
   assert.match(CSS, /\.turn-error \.error-head \{\n\s*color: var\(--vscode-errorForeground\);/);
