@@ -4679,6 +4679,9 @@
     WO = null,
     WS = null,
   } = CLK ? CLK.names : {};
+  /* The lines an OpenCode read got, at its row's right, in a Claude Code Read's words (claude-read-lines.js endWords);
+     nothing after its file's name, which RL writes from a Claude Code Read's input. */
+  const OCRL = AGENT === 'OpenCode' && window.ClaudeReadLines ? window.ClaudeReadLines : null;
   /* Sketch on every page (media/sketch.js): the editor that its "+", "@" and "/" rows open, offered while the page takes
      images, no request or question waits for its answer and a Codex page is not in goal mode. What is drawn is attached
      as an image pasted is (addImageFile). A Codex page holds the editor's keys as its own dialogs (codex-chrome.js). */
@@ -11218,8 +11221,8 @@
            failed (CEW.doneWord), drawn as a failed call's. */
         const ranFailed = CEW && !declined ? CEW.doneWord(item) : '';
         if (ranFailed) entry.state.classList.add('ef-word');
-        /* A Read's lines at its row's right (claude-read-lines.js). */
-        entry.readLines = RL ? RL.endWords(item) : '';
+        /* A Read's lines at its row's right (claude-read-lines.js), and an OpenCode read's. */
+        entry.readLines = RL ? RL.endWords(item) : OCRL ? OCRL.endWords(item) : '';
         entry.state.classList.toggle('read-lines', !!entry.readLines);
         /* What a Grep or a Glob found, at its row's right (SCT). */
         entry.countEnd = SCT && !declined ? SCT.endOf(item) : null;

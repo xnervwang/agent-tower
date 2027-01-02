@@ -2232,6 +2232,26 @@ function writtenWhole(change) {
 
 const sameRows = (a, b) => !!a && !!b && JSON.stringify(a.rows) === JSON.stringify(b.rows);
 
+/* The lines an OpenCode read's result gave, numbered as OpenCode numbers the lines it gives the model ("00012| …", "12:
+   …"): { from, count }, the number of the first such line and how many follow it one after another, up to the first
+   line that is not one (the tag or the note after them); null for a result with no such line. The page writes them at
+   the read's row's right (media/claude-read-lines.js endWords). */
+const OC_READ_LINE = /^\s*(\d+)(?:\| ?|: ?)/;
+function openCodeReadLines(text) {
+  const lines = String(text || '').split('\n');
+  const start = lines.findIndex((l) => OC_READ_LINE.test(l));
+  if (start < 0) return null;
+  const from = Number(OC_READ_LINE.exec(lines[start])[1]);
+  if (!Number.isSafeInteger(from) || from < 1) return null;
+  let count = 0;
+  for (let i = start; i < lines.length; i++) {
+    const m = OC_READ_LINE.exec(lines[i]);
+    if (!m || Number(m[1]) !== from + count) break;
+    count++;
+  }
+  return { from, count };
+}
+
 /* The change an edit's result gives, numbered as in the file (Claude Code's `display.patch`), or null. A Write's whole
    text in place of its lines changed keeps `whole`, `lines` and `uncounted` (src/engines/claude/edit-patch.js); a line
    it gives cut keeps `gone`, the characters left off its end. */
@@ -3120,6 +3140,11 @@ function reduce(s, ev, now) {
         /* What its tool said of its work while it ran goes once its result comes (case 'toolProgress'). */
         ...(call && call.progress ? { progress: null } : {}),
       };
+      /* An OpenCode read's lines, which OpenCode does not count for it: from its result's numbers (openCodeReadLines). */
+      if (s.engine === 'opencode' && patch.state === 'done' && call && call.name === 'read' && !(patch.display && patch.display.lines)) {
+        const lines = openCodeReadLines(ev.content);
+        if (lines) patch.display = { ...(patch.display || {}), lines };
+      }
       /* The lines the edit changed, numbered as in the file, once its result gives them. */
       const numbered = patch.state !== 'error' ? changeOfPatch(ev.display, s.engine) : null;
       if (numbered) patch.change = numbered;
