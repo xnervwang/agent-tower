@@ -73,6 +73,10 @@ test('the tab says which earlier background process has it, and opens it once th
   assert.match(panel.webview.html, /\.at-fail-wait \{[^}]*animation: at-fail-wait 2\.4s ease-in-out infinite alternate;/, 'fading in and out as the opening block does');
   assert.match(panel.webview.html, /<button id="failAction" class="at-try-again" type="button">End the Earlier Background Process<\/button>/,
     'the button that ends the process, which costs what it had not saved, is a secondary one like Try again, not the one to go for first');
+  /* An id selector outranks the class's rule, so the primary colours may only be given to a button without it. */
+  const style = panel.webview.html.slice(panel.webview.html.indexOf('<style>'), panel.webview.html.indexOf('</style>'));
+  assert.deepStrictEqual(style.match(/#failAction[^{]*\{/g).filter((r) => !r.startsWith('#failAction:not(.at-try-again)')), [],
+    'no rule with the primary colours reaches the button that is drawn as Try again is');
   assert.strictEqual(s.released.size, 1, 'the tab waits for that process to let the conversation go');
   s.free();
   s.release(A);

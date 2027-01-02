@@ -92,10 +92,10 @@ const failPage = (text, label = '', { secondary = false, waiting = '' } = {}, no
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
 <style>
 .at-fail-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-#failAction { font: inherit; margin: 0; padding: 4px 12px; border: none; border-radius: 2px; cursor: pointer;
+#failAction:not(.at-try-again) { font: inherit; margin: 0; padding: 4px 12px; border: none; border-radius: 2px; cursor: pointer;
   background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
-#failAction:hover { background: var(--vscode-button-hoverBackground); }
-#failAction:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+#failAction:not(.at-try-again):hover { background: var(--vscode-button-hoverBackground); }
+#failAction:not(.at-try-again):focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
 ${openingSplash.tryAgainStyle()}
 .at-fail-wait { opacity: 0.8; animation: at-fail-wait 2.4s ease-in-out infinite alternate; }
 @keyframes at-fail-wait { from { opacity: 0.8; } to { opacity: 0.4; } }
