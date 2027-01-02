@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -49,6 +49,6 @@ test('the page draws the name in a span of its own before the words, on every pa
 });
 
 test('the name is in the panel\'s command font, and the page loads the sheet', () => {
-  assert.match(CSS, /body\[data-look="panel"\] \.msg\.user \.sent-cmd\[data-command-name\] \{\n {2}font: 600 calc\(var\(--vscode-chat-font-size, 13px\) \* \.9\) \/ 1 var\(--vscode-editor-font-family, monospace\);\n {2}margin-inline-end: 2px;\n\}/);
+  assert.match(CSS, /body\[data-look="panel"\] \.msg\.user \.sent-cmd\[data-command-name\],\nbody\[data-look="panel"\] #pinned \.pinned-text \.sent-cmd\[data-command-name\] \{\n {2}font: 600 calc\(var\(--vscode-chat-font-size, 13px\) \* \.9\) \/ 1 var\(--vscode-editor-font-family, monospace\);\n {2}margin-inline-end: 2px;\n\}/);
   assert.ok(pageAt('claude-sent-command.css') > pageAt('chat.css'), 'after chat.css');
 });

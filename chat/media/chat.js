@@ -13635,6 +13635,25 @@
     if (pinFrame) return;
     pinFrame = requestAnimationFrame(() => { pinFrame = 0; updatePin(); });
   }
+  /* The pin's words for user entry `entry`, drawn as its row draws them (fill, userWords): a supervisor's own sentences
+     marked, code in backquotes as code, a slash command's name in the command font, a file named with an @ as its
+     chip, as the Claude Code panel's pinned message is the message itself. They are a copy of the row's words, made
+     again only once the pin shows another message or the row's words have been drawn again, so a scroll step writes
+     nothing. Nothing in the copy takes the keyboard's focus or has a tip of its own: a click anywhere on the pin goes
+     back to the message. A Codex page's wake-up badge, which heads the row's words there, stays with the row. */
+  let pinCopied = null;
+  function pinWords(entry) {
+    const body = entry.body || null;
+    const from = { body, first: body && body.firstChild, last: body && body.lastChild, n: body ? body.childNodes.length : 0, text: entry.item.text };
+    const was = pinCopied;
+    if (was && was.body === from.body && was.first === from.first && was.last === from.last && was.n === from.n && was.text === from.text) return;
+    pinCopied = from;
+    if (!body) { pinText.textContent = String(entry.item.text || ''); return; }
+    const copy = body.cloneNode(true);
+    for (const n of copy.querySelectorAll('.wake-badge')) n.remove();
+    for (const n of copy.querySelectorAll('[tabindex], [role], [title]')) { n.removeAttribute('tabindex'); n.removeAttribute('role'); n.removeAttribute('title'); }
+    pinText.replaceChildren(...copy.childNodes);
+  }
   /* The pin placed now, in the frame the log moved in, as the Claude Code panel's sticky message moves with its rows:
      when the message box grows or shrinks and the log, following its end, moves with it in the same frame. */
   function placePinNow() {
@@ -13668,7 +13687,7 @@
     const fill = (e) => {
       const at = stamp(e.item.at);
       if (pinTime.textContent !== at) pinTime.textContent = at;
-      if (pinText.textContent !== e.item.text) pinText.textContent = e.item.text;
+      pinWords(e);
       /* A Claude Code or OpenCode page writes the time in the words' first line, which wrap under it (chat.css). */
       if (pinText.dataset.time !== at) pinText.dataset.time = at;
       pinEl.classList.toggle('open', pinOpen && e.item.id === pinnedId);

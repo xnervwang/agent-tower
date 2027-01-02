@@ -1,6 +1,6 @@
 {
   "id": "pin-sender",
-  "what": "The pinned copy of a message someone other than you sent, on a Claude Code, an OpenCode, a Codex and an Antigravity page, has the line its row has over its words: the sender's round mark in the row's letter and colours, its name, what it is to this conversation (handoff, supervisor, background job) and the time; the copy of a message a supervisor passed on for you has the supervisor's words its row has under its box; your own message's copy has neither. The copy, taller with them, keeps clear of the next message, and a click on a name in it opens what the row's name opens, in Dark Modern and Light Modern",
+  "what": "The pinned copy of a message someone other than you sent, on a Claude Code, an OpenCode, a Codex and an Antigravity page, has the line its row has over its words: the sender's round mark in the row's letter and colours, its name, what it is to this conversation (handoff, supervisor, background job) and the time; the copy of a message a supervisor passed on for you has the supervisor's words its row has under its box; your own message's copy has neither. The copy draws the words as the row does: code in backquotes as code, and a supervisor's own sentences marked in the row's fill. The copy, taller with them, keeps clear of the next message, and a click on a name in it opens what the row's name opens, in Dark Modern and Light Modern",
   "steps": [
     "pin-sender"
   ],
