@@ -73,7 +73,7 @@ To open the conversation from outside, replace `xnervwang.claude-code-plus` with
 
 ## If there is nothing to copy
 
-Agent Tower shows a warning that names the old extensions installed and enabled where it runs. If you install Agent Tower and an old extension together on a machine where that extension has no data yet, you also see this warning. It ends with `Uninstalling them deletes no conversation: the agents keep their conversations themselves.` for more than one extension or `Uninstalling it deletes no conversation: the agents keep their conversations themselves.` for one. Agent Tower does not copy the files that OpenCode Agent Plus writes for itself when it starts: its work plan settings (`plans/config.json`) and its window records (`plans/windows/`).
+Agent Tower shows a warning that names the old extensions installed and enabled where it runs. If you install Agent Tower and an old extension together on a machine where that extension has no data yet, you also see this warning. The warning's last sentence tells you that uninstalling the old extensions leaves your conversations intact. The agents store those conversations outside any extension's folders. Agent Tower does not copy the files that OpenCode Agent Plus writes for itself when it starts: its work plan settings (`plans/config.json`) and its window records (`plans/windows/`).
 
 **Uninstall Them** works as it does [after a copy](#choose-whether-to-keep-the-old-extensions). If an uninstall fails, a warning shows the error VS Code reported. **Show in Extensions** opens that extension in the **Extensions** view.
 
@@ -269,7 +269,7 @@ The **Conversations** sidebar lists this workspace's Claude Code and Codex conve
 
 A conversation can be open in only one place at a time. If the agent's own panel, a terminal or another VS Code window has it open, the chat tab says so. Close it there, then select **Try again** (**Retry** for Codex) to [open the conversation in the chat tab](chat.md#open-a-conversation). If a Claude Code chat tab can identify which panel, terminal or window has the conversation, the tab opens it automatically when you close it there.
 
-When a window starts, VS Code may reopen conversations in Claude Code's panel or Codex's page. The first time Agent Tower starts in such a window, it asks `Move this tab to Agent Tower?` for one tab or `Move these tabs to Agent Tower?` for several. The prompt shows how many conversations are open and how many are running a turn. You see this prompt once per workspace, with one exception.
+When a window starts, VS Code may reopen conversations in Claude Code's panel or Codex's page. The first time Agent Tower starts in such a window, it asks `Move this tab to Agent Tower?` or `Move these tabs to Agent Tower?` The prompt shows how many conversations are open and how many are running a turn. You see this prompt once per workspace, with one exception.
 
 While the extensions Agent Tower replaces (Claude Code Plus, Codex Plus, OpenCode Agent Plus and Agent Plus) are installed, opening conversations from their list opens tabs in Claude Code's panel or Codex's page. Those tabs can be open after Agent Tower has already asked.
 

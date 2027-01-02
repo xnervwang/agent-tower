@@ -30,7 +30,7 @@ The first time you send a message from one of Agent Tower's chat pages, a card a
 
 ## Start your first conversation
 
-Open the **Conversations** sidebar from the activity bar; the icon in the **New** bar at the top shows the selected agent, and you can click it to pick another. Click **New in tab** or **New in sidebar**. Type your message in the box at the bottom of the chat page and press Enter to send it. If you haven't installed any agent yet, the icon is a white letter on a grey square: run **Agent Tower: Install an Agent…** from the Command Palette to choose one to install (see [Install the agents](install-agents.md#let-agent-tower-install-it)).
+Open the **Conversations** sidebar from the activity bar; the icon in the **New** bar at the top shows the selected agent, and you can click it to pick another. Click **New in tab** or **New in sidebar**. Type your message in the box at the bottom of the chat page and press Enter to send it. If you haven't installed any agent yet, the icon is a white letter on a grey square: run **Agent Tower: Install an Agent…** from the Command Palette (see [Install the agents](install-agents.md#let-agent-tower-install-it)).
 
 When the conversation's work plan has a question for you, [answer it](conversations-panel.md#answer-a-question) in the **Conversations** tab, one of the three tabs in the bottom panel.
 

@@ -137,7 +137,7 @@ If the task's new conversations would run every tool without asking, **Approveâ€
 | **Sends to** | The destination. For another conversation, its title and agent, such as `"Release notes" (Codex)`. For new conversations, the folder and agent, such as `A new conversation in /work/project each time (Claude Code)` or `A new temporary conversation in /work/project each time (Claude Code)` |
 | **Runs with** | Only for tasks that start new conversations, for example `Claude Code's own default model, effort and permission mode` |
 | **Allowed without asking** | Only for tasks that start new conversations. The warning dialog says `Every tool`. An information dialog can say `No more than acceptEdits allows; a run whose new conversation would allow more pauses the task` |
-| **When** | The run times and time zone, in the words the card uses, such as `Weekdays at 09:03 (America/New_York)` |
+| **When** | The run times as written on the card, followed by the task's time zone: `Weekdays at 09:03 (America/New_York)` |
 | **Expires** | The end date and time in the task's time zone, as on the card, or `Never` |
 | **Asked for by** | The conversation that asked, such as `the model of "Supervisor" (Claude Code)`, followed by `, the conversation it sends to` if the task sends to the conversation that asked |
 | **Prompt** | The prompt |
