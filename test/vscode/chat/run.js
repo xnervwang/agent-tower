@@ -3645,6 +3645,15 @@ async function main() {
             const forkPage = forked && await frameWith(page, '#input', 30000);
             const copied = forkPage && await until(() => forkPage.evaluate(() => /列出工作目录下的文件/.test(document.getElementById('log').textContent) && /red square/.test(document.getElementById('log').textContent)), 30000);
             check(!!forked && !!copied, "Fork Conversation in the chat tab's menu opens a copy of the whole conversation in a new tab", { items, forked, copied });
+            /* The fork's tab keeps the " (fork)" its title ends in where the title is cut to 25 characters
+               (agenttower-source.js tabTitle), so that it does not read like the tab of the conversation it came from.
+               The conversation was renamed to a title over 25 characters in the step before. */
+            if (forked && (!picked || picked.has('rename'))) {
+              const forkTab = await until(async () => { const t = await tabOf(forked); return t && / \(fork\)/.test(t.label) ? t : null; }, 10000) || await tabOf(forked);
+              const label = forkTab ? String(forkTab.label).replace(/\s*[\u{1F4E9}\u231B]\s*$/u, '') : '';
+              check(/\u2026 \(fork\)$/.test(label) && label.length <= 25 && label.startsWith('Renamed by the wi'),
+                'the fork\'s tab cuts its long title to 25 characters with " (fork)" kept at its end, as in "Renamed by the wi… (fork)"', { tab: forkTab && forkTab.label });
+            }
             if (copied) {
               const forkFigures = await forkPage.evaluate(() => [...document.querySelectorAll('#log .figures')].map((x) => x.textContent));
               check(forkFigures.some((x) => /ctx \d+%/.test(x)) && forkFigures.some((x) => /\$\d/.test(x)), "the fork's replayed turns show their context use and cost", forkFigures.slice(-4));
