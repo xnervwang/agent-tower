@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -9,6 +9,7 @@
    as the program lists the skills it has), an MCP tool's call whose note is 60 lines long, a command whose call has no
    row of its own, and a plan; or an MCP server's request to open a link or fill in a form (LINK, FORM). An allowed
    call is answered with no output and a denied one with the refusal; then the turn ends. */
+const { DECLINED } = require('../claude-stand-in');
 const path = require('path');
 
 const OUTSIDE = 'own-cards-outside';
@@ -50,7 +51,7 @@ async function play(ctx, words) {
   if (!ask.bare) {
     if (answer && answer.behavior === 'allow') ctx.result(toolId, '', { stdout: '', stderr: '', interrupted: false, isImage: false });
     else {
-      ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
+      ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINED, is_error: true }] },
         parent_tool_use_id: null, ...ctx.base() });
     }
   }

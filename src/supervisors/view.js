@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -7,11 +7,11 @@
  * The Supervisor panel, in VS Code's bottom panel, while Agent Tower keeps the supervisors.
  * It is about the conversation in front (the one the Work plan view shows), of any agent, or the
  * supervisor chosen in the Supervisor box at its top, which offers the others that can be one once there are any: a heading
- * "Managed by <title>: N" with the two switches, Select all and Clear, and Archive closed rows, which archives the closed
- * rows of the plans of the conversations on the list (src/plan-archive.js), then the other conversations that are open
- * (a window shows them or their agent goes on in the conversation host), those a VS Code window shows grouped by that
- * window, the one that shows the conversation in front first, the others by agent; each group with a box that ticks
- * it whole and how many of it are ticked. A ticked row says what its plan has in progress and how many questions it
+ * "<title> manages N conversations" with the two switches, Select all and Clear, and Archive closed rows, which archives
+ * the closed rows of the plans of the conversations on the list (src/plan-archive.js), then the other conversations that
+ * are open (a window shows them or their agent goes on in the conversation host), the Claude Code ones a VS Code window
+ * shows grouped by that window, the one that shows the conversation in front first, the others by agent; each group with
+ * a box that ticks it whole and how many of it are ticked. A ticked row says what its plan has in progress and how many questions it
  * asks the user, and its role, Lead or Observer; the ticked conversations that are not open are counted, with a button
  * that unticks them. Each row says how long ago it was active, with an envelope when it has a reply the user has not
  * seen, an eye listing the other supervisors that manage it, two sheets of paper with a count where its changes overlap
@@ -47,8 +47,9 @@ const VIEW = 'agentTower.supervisor';
 const MAX_ROWS = 500;
 /* The most conversations the core's unreadOf() answers for in one call (src/host.js ARCHIVE_MAX). */
 const UNREAD_ASK = 50;
-/* What the heading names a conversation in front that has no title yet. */
+/* What the panel calls a conversation in front that has no title yet, inside a sentence and at the start of the heading. */
 const UNTITLED = 'this new conversation';
+const UNTITLED_HEAD = 'This new conversation';
 
 /* How long ago a row's conversation was active: '' when its time is not known. */
 function agoOf(ms, at) {
@@ -91,6 +92,11 @@ const LEAD_WHY = 'This supervisor leads it: only the lead acts on a conversation
 const ARCHIVE_WHY = 'Moves the closed rows of the plans of the conversations on this list, open or not, into the archive beside each '
   + 'plan now, rather than a day after they closed. The Work plan view still lists them.';
 const ARCHIVE_NONE = 'No conversation is on this list, so there is no plan to archive closed rows of';
+/* Why Select all and Clear are greyed out when they would change nothing. */
+const SELECT_NONE = 'Every conversation listed below is ticked already or is a supervisor';
+const CLEAR_NONE = 'No conversation is on this list, so there is nothing to untick';
+/* What the name of a window's group is. */
+const WINDOW_KIND = 'VS Code window, Claude Code only';
 function observerWhy(r) {
   const lead = r.lead ? quoted(r.lead.name, r.lead.key) : '';
   if (r.pending && r.pending.mine) return `Being handed over to this supervisor; it leads it once ${lead || 'the lead'} has sent its hand-over note`;
@@ -370,13 +376,18 @@ function body(m) {
       + `<a href="#" class="name${r.supervisor ? ' sup' : ''}" data-open="${esc(r.key)}" title="Go to the conversation">${esc(titleMarks.withoutMarks(r.title))}${r.supervisor ? stewardIcon(r.key, r.runs !== false) : ''}</a>`
       + `${r.supervisor ? `<span class="by" data-why="${esc(SUPERVISOR_WHY)}">a supervisor</span>` : ''}${env}${twice}${stopOld}${managed}${when}${sheets}${eyes}</li>`;
   };
+  /* A group of a VS Code window (its key `w:<pid>`, model()) is named by that window, with what it is after the name:
+     beside the groups of agents, a window's name alone does not say that it is a window, nor that only Claude Code
+     conversations are grouped by window. */
   const group = (g) => {
     const on = g.rows.filter((r) => r.ticked).length, free = g.rows.filter((r) => !r.supervisor).length;
+    const isWindow = String(g.key).startsWith('w:');
     const why = !free ? 'Every conversation here is a supervisor' : lockWhy || (m.all ? ALL_ON_WHY : '');
+    const every = isWindow ? `Every Claude Code conversation that the VS Code window ${g.name} shows, except supervisors` : `Every conversation in ${g.name} that is not a supervisor`;
     const box = `<input type="checkbox" data-group="${esc(g.key)}"${on && on === free ? ' checked' : ''}${m.all || !free || locked ? ' disabled' : ''}${on && on < free ? ' data-mixed="1"' : ''}`
-      + `${why ? '' : ` title="${esc(`Every conversation in ${g.name} that is not a supervisor`)}"`}>`;
+      + `${why ? '' : ` title="${esc(every)}"`}>`;
     return `<div class="group"><label class="ghead"${why ? ` data-why="${esc(why)}"` : ''}>${box}<span class="gname">${esc(g.name)}</span>`
-      + `<span class="count">${on}/${g.rows.length}</span></label><ul>${g.rows.map(row).join('')}</ul></div>`;
+      + `${isWindow ? `<span class="gkind">${WINDOW_KIND}</span>` : ''}<span class="count">${on}/${g.rows.length}</span></label><ul>${g.rows.map(row).join('')}</ul></div>`;
   };
   const lines = pick ? [pick] : [];
   if (m.ledBy) {
@@ -393,11 +404,24 @@ function body(m) {
   const managed = m.count > 0 || m.groups.some((g) => g.rows.some((r) => r.ticked));
   const archive = `<span class="acts"${managed ? '' : ` data-why="${esc(ARCHIVE_NONE)}"`}><button data-act="archivePlans"${managed ? ` title="${esc(ARCHIVE_WHY)}"` : ' disabled'}>`
     + 'Archive closed rows</button></span>';
-  lines.push(`<div class="head"><span class="who"><span>Managed by </span><b><span class="t">${esc(m.front.title || UNTITLED)}</span>${steward}</b>`
-    + `<span>: ${m.count}${active}${notOpen}${m.observed ? `, ${m.observed} observed` : ''}</span></span>`
+  /* The heading says that the conversation named manages the list, and what each count counts: how many are on it,
+     then, while it observes some, how many it leads and observes, the words of the rows' Lead and Observer. */
+  const leading = m.count - m.observed;
+  const roles = m.observed ? `: ${leading > 0 ? `leads ${leading}, ` : ''}observes ${m.observed}` : '';
+  const counted = m.count ? `manages ${m.count} conversation${m.count === 1 ? '' : 's'}${active}${notOpen}${roles}` : 'manages no conversations';
+  /* Select all greys out while no row it would tick is listed, and Clear while the list is empty: neither would change
+     anything then. */
+  const canTick = m.groups.some((g) => g.rows.some((r) => !r.supervisor && !r.ticked));
+  const selectWhy = lockWhy || (m.all ? '' : canTick ? '' : SELECT_NONE);
+  const clearWhy = lockWhy || (m.all ? '' : m.count ? '' : CLEAR_NONE);
+  lines.push(`<div class="head"><span class="who"><b><span class="t">${esc(m.front.title || UNTITLED_HEAD)}</span>${steward}</b> <span class="said">${counted}</span></span>`
     + `<span class="ctl">${sw('all', m.all, 'All, including new ones', ALL_WHY)}${sw('new', m.newer, 'New conversations', NEW_WHY)}`
-    + `<span class="acts"${locked ? ` data-why="${esc(lockWhy)}"` : ''}><button data-act="selectAll"${m.all || locked ? ' disabled' : ''}>Select all</button>`
-    + `<button data-act="clear"${m.all || locked ? ' disabled' : ''}>Clear</button></span>${archive}</span></div>`);
+    + `<span class="acts"${locked ? ` data-why="${esc(lockWhy)}"` : ''}>${wrap(locked ? '' : selectWhy, `<button data-act="selectAll"${m.all || selectWhy ? ' disabled' : ''}>Select all</button>`)}`
+    + `${wrap(locked ? '' : clearWhy, `<button data-act="clear"${m.all || clearWhy ? ' disabled' : ''}>Clear</button>`)}</span>${archive}</span></div>`);
+  /* The first tick makes the conversation named a supervisor, which nothing else in the panel says. */
+  if (!m.count && !m.all && !m.newer && !locked && canTick) {
+    lines.push(`<p class="hint">Tick a conversation below to make ${m.front.title ? `"${esc(m.front.title)}"` : esc(UNTITLED)} its supervisor.</p>`);
+  }
   if (m.stale) {
     lines.push('<p class="stale">This window runs an earlier build of Agent Tower than the one that wrote the supervisors\' list, so ticks made here cannot be saved '
       + `and the boxes are greyed out${m.all ? '; new conversations are not added to this supervisor either' : ''}. <button data-act="reload">Reload Window</button></p>`);
@@ -425,7 +449,9 @@ const CHECK = 'M13.6572 3.13573C13.8583 2.9465 14.175 2.95614 14.3643 3.15722C14
 const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C11 8.77614 10.7761 9 10.5 9H5.5C5.22386 9 5 8.77614 5 8.5Z';
 /* The heading's words take their whole width on their line, at most the panel's. The two switches and the three buttons
    after them go together, beside the words where the line has room for all five and on the next line where it has not,
-   where they wrap among themselves; so the title is cut only where the panel is narrower than its words.
+   where they wrap among themselves. In the words, what the counts say goes on the line under the title where the two do
+   not fit on one, and wraps there in lines of about one length, so that no count is left alone on a line of its own;
+   so the title is cut only where the panel is narrower than the title alone.
    A row's title is always on one line: one with no room is cut with an ellipsis, and its hover is then the whole title
    (fitNames() in the page). It keeps at least 8em, or a quarter of the panel's width where that is less, so that it is
    not squeezed to a few letters, and never more than its own width, so that a short title leaves no gap before what
@@ -449,7 +475,11 @@ const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C
    ticked one does the same up to 60em, its count and Stop the old process on a third line under its state's (a second
    break, ::after, before them), indented as the state is; on one line with its state, and Lead it from here for one it
    observes, they would leave the title less than its 8em below about that width. The title then takes what its first
-   line leaves, up to its own width, so that the row's time stays at the end of it.
+   line leaves, up to its own width, so that the row's time stays at the end of it. Where the panel is 30em or narrower,
+   the state and the count each take their indented line, and the questions, Lead it from here and Stop the old process
+   go on the line under theirs, at the same indent: beside them the state or the count would be cut to a few letters.
+   Those rules name the row as the ones they follow do (.row.managed:has(.twice) .doing), so that they win by coming
+   after them.
    A row's dot is in the fixed colours of the chat tabs' dots (chat/src/host/logo.js DOTS) and of the session list's,
    the same in every theme, and at full strength in an unticked row too. The buttons have the border VS Code draws
    round its own, with the padding a pixel smaller for it: Dark Modern gives a secondary button no background of its
@@ -459,7 +489,7 @@ p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:6px}
 .pick{margin-bottom:6px}.pick label{display:flex;align-items:center;gap:6px;opacity:.85}
 .pick select{flex:0 1 auto;min-width:0;max-width:100%;background:var(--vscode-dropdown-background);color:var(--vscode-dropdown-foreground);border:1px solid var(--vscode-dropdown-border,transparent)}
-.who{display:flex;align-items:baseline;flex:1 1 auto;min-width:0;max-width:100%;white-space:nowrap;opacity:.85}.who>span:first-child{white-space:pre}
+.who{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.3em;flex:1 1 auto;min-width:0;max-width:100%;white-space:nowrap;opacity:.85}.who .said{white-space:normal;text-wrap:balance}
 .who b{display:inline-flex;min-width:0}.who .t{overflow:hidden;text-overflow:ellipsis;min-width:0}.who .t.cut{text-overflow:clip}.who .steward{flex:0 0 auto;align-self:center}
 .steward{display:inline-flex;margin-left:6px;vertical-align:-.2em}.steward svg{width:16px;height:16px}
 .steward .lt,body.vscode-light .steward .dk,body.vscode-high-contrast-light .steward .dk{display:none}body.vscode-light .steward .lt,body.vscode-high-contrast-light .steward .lt{display:inline-flex}
@@ -495,8 +525,9 @@ overflow:hidden;text-overflow:ellipsis}
 .twice{color:var(--vscode-errorForeground,#f14c4c)}.stop-old{padding:0 6px;flex:0 0 auto}.when{opacity:.6;margin-left:auto;flex:0 0 auto}
 .dot{box-sizing:border-box;display:inline-block;width:8px;height:8px;border-radius:50%;flex:0 0 auto}.dot.working{background:#22c55e}
 .dot.background{border:2px solid #22c55e}.dot.waiting{background:#ef4444}
-.env{flex:0 0 auto;display:inline-flex;line-height:1}.env svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}.empty,.away,.stale,.full{opacity:.7}.away button,.stale button{margin-left:6px}
-.group{margin-bottom:6px}.ghead{display:flex;align-items:center;gap:6px;padding:2px 0;font-weight:600}.ghead .count{opacity:.6;font-weight:normal}.group ul{padding-left:18px}
+.env{flex:0 0 auto;display:inline-flex;line-height:1}.env svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}.empty,.away,.stale,.full,.hint{opacity:.7}.hint{margin:0 0 6px}.away button,.stale button{margin-left:6px}
+.group{margin-bottom:6px}.ghead{display:flex;align-items:center;gap:6px;padding:2px 0;font-weight:600}.ghead .count{opacity:.6;font-weight:normal;flex:0 0 auto}
+.ghead .gname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ghead .gkind{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.6;font-weight:normal}.group ul{padding-left:18px}
 @container (max-width:420px){.row:has(.doing),.row:has(.by){flex-wrap:wrap;row-gap:2px}.row:has(.doing)::before,.row:has(.by)::before{content:'';order:1;flex-basis:100%;height:0}
 .row:has(.doing) .name,.row:has(.by) .name{flex:1 1 0}.row .doing,.row .by{order:2;flex:1 1 0;min-width:0;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}.row .questions,.row .take{order:2}}
 @container (max-width:40em){.row:has(.take,.questions),.row:not(.managed):has(.twice){flex-wrap:wrap;row-gap:2px}
@@ -507,7 +538,9 @@ overflow:hidden;text-overflow:ellipsis}
 @container (max-width:60em){.row.managed:has(.twice){flex-wrap:wrap;row-gap:2px}.row.managed:has(.twice)::before,.row.managed:has(.twice)::after{content:'';flex-basis:100%;height:0}
 .row.managed:has(.twice)::before{order:1}.row.managed:has(.twice)::after{order:3}.row.managed:has(.twice) .name{flex:1 1 0}
 .row.managed:has(.twice) .doing{order:2;flex:1 1 0;min-width:0;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}.row.managed:has(.twice) :is(.questions,.take){order:2}
-.row.managed .twice{order:4;flex:1 1 0;min-width:0;max-width:max-content;overflow:hidden;text-overflow:ellipsis;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}.row.managed .stop-old{order:4}}`;
+.row.managed .twice{order:4;flex:1 1 0;min-width:0;max-width:max-content;overflow:hidden;text-overflow:ellipsis;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}.row.managed .stop-old{order:4}}
+@container (max-width:30em){.row:has(.doing) .doing:has(~ .questions,~ .take),.row:has(.twice) .twice:has(~ .stop-old){flex:1 0 calc(100% - (18px + 6px + 4.6em * .85 + 6px + 8px + 6px));max-width:calc(100% - (18px + 6px + 4.6em * .85 + 6px + 8px + 6px))}
+.row .doing ~ :is(.questions,.take),.row .twice ~ .stop-old{margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}.row .questions ~ .take{margin-left:0}}`;
 
 /* The page kit the chat page runs (chat/media/kit.js), whose labels() draws a hover label in the page for the
    explanations the panel puts on data-why. */

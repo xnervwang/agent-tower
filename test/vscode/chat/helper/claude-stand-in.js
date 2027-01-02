@@ -34,8 +34,8 @@
  * A message whose words begin with `[turn:<name>]` plays the turn of stand-in-turns/<name>.js instead: the module's
  * `play(ctx, words)` gets the words after the tag and a context with what TURN uses (`answer`, `result`, `out`, `id`,
  * `base`, `usage`, `cwd`, `model`), `keep(record)`, which adds a record to the transcript as the others are added
- * (under the record's own `uuid` when it has one, as the program keeps a message it printed),
- * `ask(request)`, which sends a control request to the engine and resolves with the
+ * (under the record's own `uuid` when it has one, as the program keeps a message it printed), `retitle(title)`, which
+ * adds the custom-title record a rename writes (as for rename_session), `ask(request)`, which sends a control request to the engine and resolves with the
  * `response` of its control_response (a can_use_tool request, as the program asks the engine to approve a call, with
  * what it suggests keeping as withSuggestions() gives it), or with { cancelled: true } once an interrupt request (not
  * one that sends a queued message now) withdraws it with a control_cancel_request, as the program does when its turn
@@ -115,18 +115,47 @@ const VERSION = '2.1.346';
 const SHORT_MS = 300;
 /* The program's error for a switch to Bypass permissions it was not started allowing. */
 const BYPASS_REFUSED = 'Cannot set permission mode to bypassPermissions because the session was not launched with --dangerously-skip-permissions';
-/* The permission_suggestions of a can_use_tool request a turn sends without any: one update that names nothing to keep,
-   so that its card has the second answer, the one that keeps the update, as the program's requests nearly always do, in
-   the words Claude Code's panel gives an update it cannot name. A request for one of the tools in UNSUGGESTED goes
-   without them instead, as the program asks its questions with none, so that a question card has no second answer
-   (media/claude-ask-always.js) unless its turn gives a list of its own. A request a turn sends with
-   `permission_suggestions: null` goes without them, as the program sends one for a long chain of commands, and its card
-   has no second answer. */
+/* The permission_suggestions of a can_use_tool request a turn sends without any: what the program names to keep for
+   such a call (namedSuggestions()), so that its card has the second answer, the one that keeps it, in the words Claude
+   Code's panel gives what the program's requests name ("Yes, allow ls * for this project (just you)"). A request for
+   one of the tools in UNSUGGESTED goes without them instead, as the program asks its questions with none, so that a
+   question card has no second answer (media/claude-ask-always.js) unless its turn gives a list of its own; one for
+   ExitPlanMode goes with UNNAMED, an update that names nothing. A turn that wants such an update on another card
+   gives UNNAMED itself. A request a turn sends with `permission_suggestions: null` goes without them, as the program
+   sends one for a long chain of commands, and its card has no second answer. */
 const UNNAMED = Object.freeze([Object.freeze({ type: 'addRules', rules: Object.freeze([]), behavior: 'allow', destination: 'session' })]);
 const UNSUGGESTED = Object.freeze(['AskUserQuestion']);
+const EDITS = Object.freeze(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
+/* What Claude Code 2.1.346 suggests keeping for a call of `tool` with `input`: a shell command's prefix (its first word,
+   `<word>:*`) kept for this project, for this user; for an edit, accepting edits for the session; for a fetch, its
+   domain; for a read of a file or folder, reading from that folder for the session; for any other tool, the whole
+   tool, kept for this project. */
+function namedSuggestions(tool, input) {
+  const i = input && typeof input === 'object' ? input : {};
+  const keep = (content, destination = 'localSettings') => [{ type: 'addRules', rules: [{ toolName: tool, ...(content ? { ruleContent: content } : {}) }], behavior: 'allow', destination }];
+  if (tool === 'Bash' || tool === 'PowerShell') {
+    const word = String(i.command || '').trim().split(/\s+/)[0] || '';
+    return keep(word ? `${word}:*` : '');
+  }
+  if (EDITS.includes(tool)) return [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }];
+  if (tool === 'WebFetch') {
+    let host = '';
+    try { host = new URL(String(i.url || '')).hostname; } catch (_) { host = ''; }
+    return keep(host ? `domain:${host}` : '');
+  }
+  const at = ['Read', 'Glob', 'Grep'].includes(tool) ? String(i.file_path || i.path || '') : '';
+  if (at && path.isAbsolute(at)) {
+    const dir = tool === 'Read' ? path.dirname(at) : at;
+    return [{ type: 'addRules', rules: [{ toolName: 'Read', ruleContent: `/${dir}/**` }], behavior: 'allow', destination: 'session' }];
+  }
+  return keep('');
+}
 function withSuggestions(request) {
   if (!request || request.subtype !== 'can_use_tool') return request;
-  if (!('permission_suggestions' in request)) return UNSUGGESTED.includes(request.tool_name) ? request : { ...request, permission_suggestions: UNNAMED };
+  if (!('permission_suggestions' in request)) {
+    if (UNSUGGESTED.includes(request.tool_name)) return request;
+    return { ...request, permission_suggestions: request.tool_name === 'ExitPlanMode' ? UNNAMED : namedSuggestions(String(request.tool_name || ''), request.input) };
+  }
   if (request.permission_suggestions !== null) return request;
   const { permission_suggestions: none, ...rest } = request;
   return rest;
@@ -134,6 +163,10 @@ function withSuggestions(request) {
 
 /* How the result of a call the program was told not to run starts (after a can_use_tool request answered with deny). */
 const DECLINED_HEAD = "The user doesn't want to proceed with this tool use.";
+/* The whole result the program gives a call the user declined with no words of their own, which a turn gives such a
+   call: Claude Code's panel marks its row Declined and shows nothing of it in the row's box. */
+const DECLINED = `${DECLINED_HEAD} The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). `
+  + 'STOP what you are doing and wait for the user to tell you how to proceed.';
 /* The id of the call whose declined result is the only content of user message `message`, given as an error; '' for
    any other message. */
 function declinedAlone(message) {
@@ -472,7 +505,7 @@ function main() {
       }
       return got.map(textOf);
     };
-    const ctx = { answer, result, out, id, base, usage, ask, keep, takeWaiting, cwd: process.cwd(), model: modelNow(),
+    const ctx = { answer, result, out, id, base, usage, ask, keep, retitle, takeWaiting, cwd: process.cwd(), model: modelNow(),
       hooks: hooksFor, mode: () => permissionMode, sessionId,
       end: (text, extra) => { ended = true; for (const x of taken.splice(0)) said(x, 'completed'); end(text, extra); } };
     try { await which.module.play(ctx, which.words); } catch (e) { record({ failed: String((e && e.stack) || e) }); }
@@ -653,4 +686,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { TURN, VERSION, MODEL, SHORT_MS, TURNS_DIR, PROFILES_DIR, UNNAMED, shortReply, transcriptOf, withSuggestions, withDenialKind };
+module.exports = { TURN, VERSION, MODEL, SHORT_MS, TURNS_DIR, PROFILES_DIR, UNNAMED, DECLINED, shortReply, transcriptOf, withSuggestions, withDenialKind };

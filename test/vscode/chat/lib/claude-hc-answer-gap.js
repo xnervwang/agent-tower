@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -117,7 +117,7 @@ async function run(t) {
 
     const asked = await measure('the command\'s card', (x) => x.question === 'Allow this bash command?', {
       dark: () => shot('claude-hc-answer-gap-01-dark', { features: ['claude-hc-answer-gap'], part: EDITOR,
-        expect: 'A Claude Code chat tab in Dark Modern with the request card "Allow this bash command?" for "ls notes" over the message box. Under "$ ls notes" and "List the notes folder", the answers 1 Yes (lit), 2 Yes, and don\'t ask again and 3 No with Esc at its right, then 4 Tell Claude what to do instead in a box of its own, each in its own row with only a narrow strip of the card between two rows; no row overlaps the next and no answer is framed.' }),
+        expect: 'A Claude Code chat tab in Dark Modern with the request card "Allow this bash command?" for "ls notes" over the message box. Under "$ ls notes" and "List the notes folder", the answers 1 Yes (lit), 2 Yes, allow ls * for this project (just you), its place underlined and an arrow at its right end, and 3 No with Esc at its right, then 4 Tell Claude what to do instead in a box of its own, each in its own row with only a narrow strip of the card between two rows; no row overlaps the next and no answer is framed.' }),
       hc: () => shot('claude-hc-answer-gap-02-hc', { features: ['claude-hc-answer-gap'], part: EDITOR,
         expect: 'The same card in Default High Contrast (black ground, cyan edges): the three answers and the box for other words each framed by a thin line, with a clear black gap between one frame and the next, twice as wide as in the dark picture; no two frames touch or overlap.' }),
     });

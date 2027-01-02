@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -175,6 +175,18 @@ function squeezeNow() {
   return { composer: document.getElementById('composer').clientWidth, fit: tools.dataset.fit || '', squeeze: tools.dataset.squeeze || '', lines: document.getElementById('composer').dataset.fit || '',
     warm: !!tools.querySelector('.cl-cache[data-cache-window="warm"]'), pill: !!pill && !pill.hidden, whole: on };
 }
+/* The selection pill's × (#ctxDrop) against the pill: the row's fit stage; whether the × is inside the pill's box;
+   whether it is wholly under the pill's box, where the pill clips it out of sight; whether a press at its middle would
+   reach it (the element there is the × or in it); and whether this window's pointer can hover, which the pill clips its
+   × for. Null with no pill or no ×. */
+function dropNow() {
+  const tools = document.getElementById('tools'), pill = document.getElementById('ctxPill'), x = document.getElementById('ctxDrop');
+  if (!pill || !x || pill.hidden || x.hidden) return null;
+  const pb = pill.getBoundingClientRect(), xb = x.getBoundingClientRect();
+  const hit = document.elementFromPoint((xb.left + xb.right) / 2, (xb.top + xb.bottom) / 2);
+  return { fit: tools.dataset.fit || '', inside: xb.top >= pb.top - 0.5 && xb.bottom <= pb.bottom + 0.5 && xb.left >= pb.left - 0.5 && xb.right <= pb.right + 0.5,
+    under: xb.top >= pb.bottom - 0.5, pressed: !!hit && (hit === x || x.contains(hit)), hoverable: matchMedia('(hover: hover)').matches };
+}
 /* A squeezed row (#tools data-fit="1") as it is and with the last squeeze it took given back: the pill's width, its
    least width, and how far the last part, with its margin, ends past the row's inner edge. The squeeze is given back
    and put again in one go, with no frame between: composer-fit.js does not watch data-squeeze, so it is not fitted
@@ -274,7 +286,7 @@ async function run(t) {
   const after = (r, line, a, b) => r.lines[line].indexOf(a) >= 0 && r.lines[line].indexOf(a) < r.lines[line].indexOf(b);
   /* + first on the buttons' line, with / right after it while / is there; and the page's own buttons that went up are
      the leftmost ones: no button left on the buttons' line comes before one that went up. */
-  const OWN_BUTTONS = ['historyBtn', 'infoBtn', 'focusBtn', 'sound'];
+  const OWN_BUTTONS = ['infoBtn', 'focusBtn', 'sound'];
   const plusSlash = (r) => !!r && r.buttons >= 0 && r.lines[r.buttons][0] === 'attach' && (r.slashLine !== r.buttons || r.lines[r.buttons][1] === 'slashBtn');
   /* The row has no agent map button of its own, as the panel's has none: the pill under the box is the way to the map. */
   const ownOrdered = (r) => {
@@ -479,6 +491,32 @@ async function run(t) {
     if (again) {
       await picture('ns12-claude-squeezed-pill-cut-dark', { features: ['squeezed row pill before watch'],
         expect: `The secondary side bar, ${cutBeside.side} pixels wide, with a Claude Code page in Default Dark Modern whose prompt cache is warm and lines 3 to 5 of narrow-side.txt selected. Under the message box's field one line: +, /, the round context ring, the model's name and effort, a grey pill "3 lines" with no lines mark and no × (its words whole, no ellipsis), then the cache's watch with its clock mark and its minutes, the information, Focus view and sound buttons, the mode and the send button at the right end inside the box. Not a × on the pill, not the watch without its mark, not a second line.` });
+      // NS12b. Squeezed so, the pill's × is out of sight until the pointer or the focus is on the pill, and then shows
+      // inside it and takes a press there, as the Claude Code panel's chip at fit stage 1 brings its × back: the
+      // selection can be left out at this width too.
+      const drop = () => f.evaluate(dropNow).catch(() => null);
+      const shows = (v) => !!v && v.fit === '1' && v.inside && v.pressed;
+      const hides = (v) => !!v && v.fit === '1' && v.under && !v.pressed;
+      const before = await drop();
+      if (before && before.hoverable) {
+        check(hides(before), 'squeezed so, the pill\'s × is out of sight: wholly under the pill, which clips it, and nothing a press there reaches', before);
+        /* The pointer on the pill's own padding at its left, which the × does not cover once it shows over the words'
+           end (a press in the pill's middle may reach the × then). */
+        const pill = await f.locator('#ctxPill').boundingBox().catch(() => null);
+        if (pill) await page.mouse.move(pill.x + 3, pill.y + pill.height / 2);
+        const over = await until(async () => { const v = await drop(); return shows(v) ? v : null; }, 3000, 50) || await drop();
+        check(shows(over), 'with the pointer on the pill its × shows inside the pill and a press at its middle reaches it, as the Claude Code panel\'s chip brings its × back at fit stage 1', over);
+        /* Off the pill within the page, as a pointer that leaves the page's frame leaves no word of it in the frame. */
+        if (pill) await page.mouse.move(pill.x + 3, pill.y - 60);
+        const off = await until(async () => { const v = await drop(); return hides(v) ? v : null; }, 3000, 50) || await drop();
+        check(hides(off), 'with the pointer off the pill its × is out of sight again', off);
+        await f.focus('#ctxPill #addSelection');
+        const focused = await until(async () => { const v = await drop(); return shows(v) ? v : null; }, 3000, 50) || await drop();
+        check(shows(focused), 'with the focus on the pill\'s button its × shows inside the pill too', focused);
+        await f.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
+        const blurred = await until(async () => { const v = await drop(); return hides(v) ? v : null; }, 3000, 50) || await drop();
+        check(hides(blurred), 'and with the focus gone it is out of sight again', blurred);
+      } else console.log('  note  narrow side bar: this window\'s pointer cannot hover, so the squeezed pill keeps its × in sight; the × on hover is not read');
     }
   }
   /* At no width of the sweep is the row rough: no part overlaps another or leaves the row, each line's parts share one
@@ -523,7 +561,7 @@ async function run(t) {
     return { shown: true, rows, above, closed: !!menu && menu.hidden, folded: [...document.querySelectorAll('#tools > [data-folded]')].map((e) => e.id) };
   });
   /* The names composer-fit.js gives the page's own buttons in the … button's menu. */
-  const MENU_NAMES = { historyBtn: 'Open another conversation', infoBtn: 'About this conversation', focusBtn: 'Focus view', sound: 'Chime when done' };
+  const MENU_NAMES = { infoBtn: 'About this conversation', focusBtn: 'Focus view', sound: 'Chime when done' };
   const menuRight = (x) => !!x && (!x.shown || (!!x.rows && x.above && x.closed && x.folded.every((id) => x.rows.includes(MENU_NAMES[id]))));
   await select();
   const r5 = (await rowRough((r) => smooth(r, true))) || await readRough();

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -25,8 +25,9 @@ const { SUBROWS } = require('../helper/stand-in-turns/cc-probe');
 
 const ASK = '[turn:cc-probe] subrows';
 const TITLES = SUBROWS.agents.map((a) => a.description);
-/* The title of the subagent of S7, whose call is on no row of the log. */
-const ELSEWHERE = 'Started from another run';
+/* The title of the subagent of S7, whose call is on no row of the log: a description as a model gives one, as the
+   page shows a subagent's description there. */
+const ELSEWHERE = 'Sort the release notes';
 
 /* What the page shows of the turn's subagents: Focus view's rows of them in order, what is next to each, each Agent
    call's row, the working line's parts that name calls, and the run's row. */

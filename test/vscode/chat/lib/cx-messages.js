@@ -540,13 +540,13 @@ async function chatStep(t) {
     check(!!reply && reply.tip === 'Copy response' && reply.label === 'Copy response to clipboard',
       'the Copy under the reply says Copy response, and Copy response to clipboard to a screen reader', reply);
     await page.mouse.move(2, 450);
-    await shot('cxm3-reply-breaks-table', { features: ['codex reply breaks and tables'], part: EDITOR,
+    await shot('cxm3-reply-breaks-table', { given: true, features: ['codex reply breaks and tables'], part: EDITOR,
       expect: 'A Codex reply: "Totals by month:" and "January is up, February is down." on two lines of one paragraph, then a table with the columns Month and Total and the rows January 12 and February 9, as wide as the text of the reply, with no border, round corners or fill around it, a line under its head row and a fainter one between its rows; no "Copy table" button anywhere on or over the table. Under the reply its small Copy, Bookmark and More actions buttons. A green notice "Copied conversation as Markdown" from the copy before may still show at the top.' });
     await clearClipboard(t);
     const clicked = Date.now();
     await chat.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply button.reply-copy')].pop(); if (b) { b.dataset.cxmClicked = '1'; b.click(); } });
     const copied = await chat.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply button.reply-copy')].pop(); return b ? { check: !!b.querySelector('.codicon-check'), copy: !!b.querySelector('.codicon-copy'), tip: b.title, label: b.getAttribute('aria-label') } : null; });
-    await shot('cxm4-reply-copied', { features: ['codex reply copy'], part: EDITOR, settle: 100,
+    await shot('cxm4-reply-copied', { given: true, features: ['codex reply copy'], part: EDITOR, settle: 100,
       expect: 'The same reply right after its Copy was clicked: under it the first of the small buttons shows a check mark in place of the copy icon, with no words such as "Copied" beside it; the Bookmark and More actions buttons beside it are unchanged. A green notice "Copied conversation as Markdown" from the copy before may still show at the top.' });
     const got = await until(async () => { const c = await clipboard(t); return c ? c : null; }, 8000);
     check(!!copied && copied.check && !copied.copy && copied.tip === 'Copy response' && copied.label === 'Copy response to clipboard' && got === TABLE_REPLY,
@@ -624,14 +624,14 @@ async function chatStep(t) {
     "messages that could not be read are a warning line at the top of the log, its first words bold, with Retry as a link after them", line);
     await chat.evaluate(() => { document.getElementById('log').scrollTop = 0; });
     await page.mouse.move(2, 450);
-    await shot('cxm7-history-failed', { features: ['codex history not read'], part: EDITOR,
+    await shot('cxm7-history-failed', { given: true, features: ['codex history not read'], part: EDITOR,
       expect: 'At the very top of the log, before the message "Show the totals", one line: a warning sign in the warning colour, "Couldn’t load this session’s earlier messages" in bold and its full stop, and right after it "Retry" in the link colour with no button box around it. No banner or bar over the log says "Couldn\'t load messages". A green notice "Copied conversation as Markdown" from a copy before may still show at the top.' });
     await draw(t, chat, viewOf(tableTurn, 'Totals'), 'February');
     const redrawn = await readLine();
     check(!!redrawn && redrawn.first && redrawn.shown, 'the log drawn again keeps the line at its top', redrawn);
     await chat.evaluate(() => { document.getElementById('log').scrollTop = 0; });
     await page.mouse.move(2, 450);
-    await shot('cxm7b-history-failed-redrawn', { features: ['codex history not read'], part: EDITOR,
+    await shot('cxm7b-history-failed-redrawn', { given: true, features: ['codex history not read'], part: EDITOR,
       expect: 'The same conversation after its log was drawn again: the line with the warning sign, "Couldn’t load this session’s earlier messages." and "Retry" is still the very first row of the log, above the message "Show the totals" and its reply with the table, not under them.' });
     /* Retry has the extension read the conversation from the stand-in again (each way of reading it ends with a
        thread/read), draw it anew and take the line away. The line goes either hidden or, when the log is drawn anew
@@ -693,7 +693,7 @@ async function editStep(t) {
     'a message that carries out a changed plan is drawn "Yes, implement this plan", and "Please implement the plan." as it was sent', a);
     check(!!a && a.map((u) => u.edit).join() === 'false,false,true', 'only the latest message offers Edit message, "Please implement the plan." too', a);
     await hoverLast();
-    await shot('cxm8-edit-latest', { features: ['codex edit latest message', 'codex implement plan message'], part: EDITOR,
+    await shot('cxm8-edit-latest', { given: true, features: ['codex edit latest message', 'codex implement plan message'], part: EDITOR,
       expect: 'A Codex conversation of three turns: your "Plan the parser fix.", then your "Yes, implement this plan" (not the plan\'s words in capitals), then your "Please implement the plan." under the pointer, each with its reply. Under the right end of the last message\'s box, the one under the pointer, a small row of buttons over none of its words: copy, a pencil (Edit message), "Fork from here" and "Rewind to here".' });
     await chat.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.user button.edit-msg')].pop(); if (b) b.click(); });
     const box = await until(() => chat.evaluate(() => { const a2 = document.querySelector('#log .edit-box .edit-text'); return a2 ? a2.value : null; }), 5000);
@@ -725,7 +725,7 @@ async function editStep(t) {
     check(!!editing && editing.warn === 'Sending this edit will replace the reply and remove later messages from this chat.' && editing.clear
       && editing.info === 'Codex will continue from here in the same workspace. Editing the chat won\u2019t undo file changes or the effects of commands that already ran.',
     'the box says, as Codex\'s own editor does, that sending the edit replaces the reply and removes later messages, clear of Cancel and Send, and its info button that the files stay as they are', editing);
-    await shot('cxm8b-editing', { features: ['codex edit latest message'], part: EDITOR,
+    await shot('cxm8b-editing', { given: true, features: ['codex edit latest message'], part: EDITOR,
       expect: 'The same conversation, the last message "Please implement the plan." now a box being edited, the pointer over it: the box holds the words "Please implement the plan."; under them one row with, at its left in small grey type, "Sending this edit will replace the reply and remove later messages from this chat." and a small round info icon right after it, and Cancel and Send at its right, the words not under or over the buttons; no other button anywhere in or around the box (no copy icon, no "Fork from here", no "Rewind to here"). Under the box, its reply "Implemented.".' });
     /* The info button shows its words under the buttons on a click, as Codex opens its tooltip, and hides them on a
        second one. */
@@ -752,7 +752,7 @@ async function editStep(t) {
     check(!!b && b[1].text === 'Yes, implement this plan' && b.map((u) => u.edit).join() === 'false,false',
       'with the latest message carrying out a changed plan, it is drawn "Yes, implement this plan" and no message offers Edit message', b);
     await hoverLast();
-    await shot('cxm9-implement-changed-plan', { features: ['codex implement plan message'], part: EDITOR,
+    await shot('cxm9-implement-changed-plan', { given: true, features: ['codex implement plan message'], part: EDITOR,
       expect: 'Two turns: your "Please implement the plan." with its reply "Implemented.", then your "Yes, implement this plan" under the pointer with its reply "Done with the changed plan.". The message under the pointer may show a small row of buttons under the right end of its box, but no pencil (Edit message) among them; no words "PLEASE IMPLEMENT THIS PLAN" show anywhere.' });
 
     // During a turn none does.
@@ -773,7 +773,7 @@ async function editStep(t) {
     });
     check(ink.code === USER_CODE && !!ink.words && ink.colour === ink.words,
       "code in your message is in the colour of the message's words, as Codex's own page draws it, and not VS Code's colour for code", ink);
-    await shot('cxm15-user-code-ink', { features: ['codex user code ink'], part: EDITOR,
+    await shot('cxm15-user-code-ink', { given: true, features: ['codex user code ink'], part: EDITOR,
       expect: `Your message "Run ${USER_CODE} and say what it shows." with "${USER_CODE}" in the editor's font on a faint box, its letters the same colour as the words round it, not a greyer one. Under it the reply "It shows the first five rules."` });
 
     // A long paste sent with a message, as Codex's page draws a pasted file on a message of a conversation on this
@@ -860,7 +860,7 @@ async function reviewStep(t) {
     check(!!mark && mark.text === 'Review mode' && mark.afterBox && !mark.inMeta && mark.below && Math.abs(mark.rightGap) <= 2 && mark.align === 'right' && mark.border === 'none' && !mark.badge,
       'a review request has Review mode under its message, at its right edge, in no box and not in the line of its time', mark);
     await chat.hover('#input');
-    await shot('cxm12-review-mode', { features: ['codex review mode'], part: EDITOR,
+    await shot('cxm12-review-mode', { given: true, features: ['codex review mode'], part: EDITOR,
       expect: 'Your message "Review uncommitted changes" with "Review mode" in small grey words on a line of its own under it, its right edge at the message\'s right edge, in no box and not beside the message\'s time. Under it the reply "I found two problems in the change." and a card "2 comments" with two rows, "P1 The total leaves out refunds expenses/budgets.py:2" and "P2 Months come out of order expenses/budgets.py:6"; no ::code-comment text shows anywhere.' });
     const comments = await chat.evaluate(() => [...document.querySelectorAll('#log .cx-comments .cx-comment')].map((b) => b.getAttribute('aria-label')));
     check(comments.length === 2 && /^View The total leaves out refunds in expenses\/budgets\.py:2$/.test(comments[0]),
@@ -884,7 +884,7 @@ async function reviewStep(t) {
     check(!!tip && tip.gap >= 0 && tip.insetLeft >= 0 && tip.insetRight >= 0 && Math.abs(tip.insetLeft - tip.insetRight) <= 1,
       'the card ends over the row, not on it, in the middle of the comments\' card and inside it', tip);
     check(!!tip && tip.described, 'while it shows, the row refers to the card with aria-describedby, as Codex\'s tooltip is referred to by its row', tip);
-    await shot('cxm13-review-comment-card', { features: ['codex review comment card'], part: EDITOR,
+    await shot('cxm13-review-comment-card', { given: true, features: ['codex review comment card'], part: EDITOR,
       expect: 'The same review, the pointer on the comments\' first row "P1 The total leaves out refunds expenses/budgets.py:2", which is lit. Over it floats a card: "P1" in a small box and "expenses/budgets.py:2" on its first line, a line across under that, then "The total leaves out refunds" and under it "The refunds are never taken off, so the total is too high whenever a row is a refund.". The card is narrower than the comments\' card by the same width on both sides and ends a little above the row, which it does not cover; it may cover the comments\' heading and the Review mode line above.' });
     await chat.hover('#input');
     const away = await until(() => chat.evaluate(() => { const h = document.querySelector('.cx-comment-hover'); return !h || h.hidden ? true : null; }), 3000);
@@ -915,7 +915,7 @@ async function reviewStep(t) {
     check(!!named && named.text === 'Use Work plan to list what is left.' && named.mentions === 1 && named.icon && named.name === 'Work plan' && named.role === 'link' && named.tab === 0 && named.cards === 0,
       'a plugin a message names is drawn in its words as the plugin, its mark and its name with no @, and no card for it', named);
     await page.mouse.move(2, 450);
-    await shot('cxm14-plugin-mention', { features: ['codex plugin mention'], part: EDITOR,
+    await shot('cxm14-plugin-mention', { given: true, features: ['codex plugin mention'], part: EDITOR,
       expect: 'Your message reads "Use", then a small extensions (four squares) mark and "Work plan" in the link colour, then "to list what is left."; no "@" before Work plan, and no file or plugin card above or under the message. The reply "Two tasks are left." under it.' });
     await chat.evaluate(() => { const p = document.querySelector('#log .cx-plugin-mention'); if (p) p.click(); });
     const settings = await until(async () => {

@@ -857,8 +857,21 @@ function oneLine(s, max = 200) {
    that description, as the Claude Code panel names it; the command shows when the row opens. A file Claude Code sends
    you (SendUserFile, `engine` 'claude') is named by the names of the files it sends, as the panel lists them after the
    row's name. */
+/* A supervisor's tool, as OpenCode names it (chat/opencode-plugin/agent-work-plan/index.js), maybe after a prefix, and
+   as Codex names the work plan server's (<server>_<tool>); the same pattern as chat/src/host/supervise.js TOOL. */
+const SUPERVISE_TOOL = /(?:^|[_.:/-])supervise_(?:relay|manage|take_lead|hand_over|model|open|resume|close|archive|transfer|draft|peek|list)$/;
+/* What a supervisor's tool call is about: the conversation or conversations it names (`to`, `key`, `ids`), then what
+   it passes on or does (`text`, `op`), joined with " · ". The page names each conversation by its title where it knows
+   one (chat.js superviseSummary). */
+function superviseSummary(input) {
+  const part = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
+  const who = [part(input.to) || part(input.key), part(input.ids), part(input.folder)].filter(Boolean).join(' ');
+  const what = part(input.op) ? [part(input.op), part(input.value)].filter(Boolean).join(' ') : part(input.text);
+  return [who, what].filter(Boolean).join(' \u00b7 ');
+}
 function summarizeInput(name, input, engine) {
   if (!input || typeof input !== 'object') return '';
+  if (SUPERVISE_TOOL.test(String(name || ''))) return oneLine(superviseSummary(input));
   if (engine === 'claude' && name === 'SendUserFile') return oneLine(claudeToolNames.sentWords(input), 1000);
   const described = shellDescription(name, input);
   if (described) return oneLine(described);
@@ -1605,7 +1618,7 @@ function endTurn(s, ev, at) {
        you stopped on a page that ends it with its own Interrupted row, has no notice either. */
   } else if (ev.reason === 'error') {
     /* Codex's page tells of its usage limit as information, not as an error. `turnError`: an error's notice has Copy
-       error, Try again and Show Logs drawn under it, as the Claude Code panel does. A failure because the server was
+       error, Try again and Show logs drawn under it, as the Claude Code panel does. A failure because the server was
        busy (the error's `busy`, which Codex's engine sets) is of kind serverBusy, under which Codex's page offers Retry. */
     const atLimit = !!ev.error && ev.error.kind === 'usageLimit';
     const limit = atLimit && s.engine === 'codex';
@@ -2102,8 +2115,20 @@ function patchOps(text) {
     else rows.push({ k: ' ', t: line.startsWith(' ') ? line.slice(1) : line });
   }
   named();
-  return { rows, path: files[0] || '' };
+  return { rows, path: files[0] || '', files };
 }
+
+/* The paths a call's patch changes, in its order and each once, where it changes more than one; null otherwise. Its
+   row names each of them, as Codex's page has a row of each file a change writes, rather than only the first. */
+const PATCH_FILES_MAX = 50;
+function patchFilesOf(input) {
+  const patch = input && typeof input === 'object' ? pick(input, ['patchText', 'patch_text', 'patch']) : undefined;
+  if (patch === undefined) return null;
+  const files = [...new Set(patchOps(patch).files.filter((p) => typeof p === 'string' && p && !/[\n\0]/.test(p)))];
+  return files.length > 1 ? files.slice(0, PATCH_FILES_MAX).map((p) => p.slice(0, FILE_PATH_MAX)) : null;
+}
+/* Those paths as a call's row writes them: each by its name. */
+const patchFilesSummary = (files) => oneLine(files.map((p) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p).join(', '), FILE_PATH_MAX);
 
 /* Row `r` of a change with its line clipped for a page of agent `engine`: on a Claude Code page to its first
    DIFF_LINE_CLAUDE characters, not half of a pair of code units, `gone` adding those left out; elsewhere to DIFF_LINE
@@ -3035,16 +3060,19 @@ function reduce(s, ev, now) {
       const todos = todosOf(ev.name, ev.input) || (task && task.todos) || null;
       const actions = actionsOf(ev.name, ev.input);
       const mcp = mcpOf(ev.mcp);
-      const file = fileOf(ev.input, change) || actionFile(actions);
+      /* A patch of several files has no one file for its row to open or whose folder to show. */
+      const patchFiles = change && change.kind === 'patch' ? patchFilesOf(ev.input) : null;
+      const file = patchFiles ? null : fileOf(ev.input, change) || actionFile(actions);
       const prompt = SUBAGENT_CALLS.has(ev.name) && ev.input && typeof ev.input.prompt === 'string' ? clip(ev.input.prompt) : null;
       const described = shellDescription(ev.name, ev.input);
       const figures = callFigures(s);
       const r = append(s, {
         kind: 'tool', turn: s.turn.id, at, toolId: ev.id, name: ev.name || 'tool',
         /* A patch names its files only inside its text, whose first line says nothing. */
-        summary: task ? task.summary : todos ? todoSummary(todos) : change && change.kind === 'patch' && change.path ? oneLine(change.path, FILE_PATH_MAX) : summarizeInput(ev.name, ev.input, s.engine), input: inputText(ev.input),
+        summary: task ? task.summary : todos ? todoSummary(todos) : patchFiles ? patchFilesSummary(patchFiles)
+          : change && change.kind === 'patch' && change.path ? oneLine(change.path, FILE_PATH_MAX) : summarizeInput(ev.name, ev.input, s.engine), input: inputText(ev.input),
         state: 'running', result: '', doneAt: null,
-        ...(change ? { change } : {}), ...(todos ? { todos } : {}), ...(file ? { file } : {}), ...(prompt != null ? { prompt } : {}),
+        ...(change ? { change } : {}), ...(todos ? { todos } : {}), ...(file ? { file } : {}), ...(patchFiles ? { patchFiles } : {}), ...(prompt != null ? { prompt } : {}),
         ...(described ? { description: described.slice(0, 2000) } : {}),
         ...(figures.callFigures ? { callFigures: figures.callFigures } : {}), ...(figures.callFacts ? { callFacts: figures.callFacts } : {}),
         ...(actions ? { actions } : {}), ...(mcp ? { mcp } : {}),
@@ -3601,7 +3629,10 @@ function reduce(s, ev, now) {
           const told = relayOf(q.text);
           /* A supervisor's message for the user, which is not words the user typed (the page offers it no Edit message). */
           const sup = told ? null : supervisorOf(q.text);
-          return { id: q.id.slice(0, 200), text: clip(told && told.sender ? told.body : splitEnd(String(q.text == null ? '' : q.text))[0], 4000), mine: q.mine !== false,
+          /* Its words alone, as the message it becomes shows them: without the first line that names the sender or the
+             supervisor. */
+          const words = told && told.sender ? told.body : sup ? splitEnd(sup.body)[0] : splitEnd(String(q.text == null ? '' : q.text))[0];
+          return { id: q.id.slice(0, 200), text: clip(words, 4000), mine: q.mine !== false,
             ...(told && told.notice ? { notice: told.notice } : {}), ...(told && told.sender ? { sender: told.sender } : {}),
             ...(sup ? { supervisor: { sourceId: sup.sourceId, sessionId: sup.sessionId, title: sup.title } } : {}),
             ...(attachmentsOf(q.attachments).length ? { attachments: attachmentsOf(q.attachments) } : {}) };

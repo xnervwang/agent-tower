@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* What a Codex conversation's page has around its log and message box (codex-chrome.js), drawn as Codex's own page
@@ -659,6 +659,10 @@ body[data-look="codex"] #queued .cx-queued-from {
   white-space: nowrap;
   color: var(--vscode-foreground);
 }
+/* "Sent by" and the supervisor before the user's words it passed on, in the grey of those words under its message. */
+body[data-look="codex"] #queued .cx-queued-from.cx-queued-relay {
+  color: var(--vscode-descriptionForeground);
+}
 body[data-look="codex"] #queued .cx-queued-text {
   flex: 1 1 auto;
   min-width: 0;
@@ -702,6 +706,12 @@ body[data-look="codex"] #queued .cx-queued .queued-actions {
 .cx-where-btn:hover, .cx-where-btn[aria-expanded="true"] {
   background: var(--pill);
 }
+/* The arrow after its words, smaller than its icon and in the quiet ink, as Codex's run location draws its chevron. */
+.cx-where-btn > .codicon-chevron-down {
+  margin-left: -2px;
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
 /* The card of a waiting approval takes the message box's place, as on Codex's own page (chat.js coverBox marks the
    bar, codex-chrome.js approvalCovers): the box and its row of buttons are hidden, with their contents and the caret
    kept, until the approval is answered or its card is folded. Work locally stays on its own under the card. */
@@ -714,9 +724,9 @@ body[data-look="codex"] #bottom[data-cx-approval] .cx-where {
   border-bottom: 1px solid transparent;
   border-radius: 16px;
 }
-/* Work locally shows only its icon where Codex's composer footer would be no wider than 300px, the width at which Codex
-   hides the labels of its smallest controls. Codex's footer is 48px narrower than its page, so that is a page no wider
-   than 348px. */
+/* Work locally shows only its icon and its arrow where Codex's composer footer would be no wider than 300px, the width
+   at which Codex hides the labels of its smallest controls. Codex's footer is 48px narrower than its page, so that is a
+   page no wider than 348px. */
 @media (max-width: 348px) {
   .cx-where-btn > span:not(.codicon) {
     display: none;
@@ -1227,13 +1237,6 @@ body[data-look="codex"][data-cx-place="tab"] {
 }
 
 /* ---- The row under the box ---- */
-/* The row under the box has no button for the folder's other conversations, as Codex's composer footer has none; the
-   page lists them under its header's history button. It has not given way to a narrow row, so the … button's menu
-   does not list it (composer-fit.js; chat.css sets --given-way in a narrow row). */
-body.cx-chrome #tools #historyBtn {
-  display: none;
-  --given-way: 0;
-}
 /* The agent map's pill ("goal paused", "1 timer") ends the row's left part, right before its spacer (codex-chrome.js
    puts it there), so that it takes only the spacer's room. In a wider box it stays in the row while every part fits,
    and moves with the ring to the line under the row when they do not (data-cx-line, above), just left of the ring

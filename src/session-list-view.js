@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -22,6 +22,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { pageUri } = require('./page-mark');
 const systemNotices = require('./system-notices');
+const editMenu = require('./edit-menu');
 
 /* The page, its style, and the drawing of one row (src/page/session-row.js), which the chat pages' history list shares. */
 const PAGE_FILES = ['session-list-page.js', 'session-list-page.css', 'session-row.js', 'session-row.css'];
@@ -31,6 +32,9 @@ const PALETTE = ['chat', 'media', 'palette.css'];
 /* The page's side of the notifications of the operating system, which the chat pages load too (src/system-notices.js),
    from the same folder. */
 const NOTICES = ['chat', 'media', 'system-notices.js'];
+/* The editing keys and the right-click menu of the page's boxes, the search and the names edited in place, which every
+   page's boxes share (chat/media/edit-keys.js), from the same folder. */
+const EDIT_KEYS = ['chat', 'media', 'edit-keys.js'];
 const MAX_LOGO_BYTES = 256 * 1024;
 const BOOT = crypto.randomBytes(8).toString('hex');
 
@@ -104,12 +108,14 @@ class SessionListView {
     const [js, css, rowJs, rowCss] = PAGE_FILES.map((f) => pageUri(view.webview, vscode.Uri.joinPath(dir, f)));
     const palette = vscode.Uri.joinPath(this.extensionUri, ...PALETTE);
     const notices = vscode.Uri.joinPath(this.extensionUri, ...NOTICES);
+    const editKeys = vscode.Uri.joinPath(this.extensionUri, ...EDIT_KEYS);
     /* html before options: setting options reloads the current page, which before any html is an empty one without a
        content security policy, and VS Code reports that. */
     view.webview.html = pageHtml({ palette: String(pageUri(view.webview, palette)), js: String(js), css: String(css), rowJs: String(rowJs), rowCss: String(rowCss),
-      noticesJs: String(pageUri(view.webview, notices)), csp: view.webview.cspSource, nonce: crypto.randomBytes(16).toString('hex'), boot: BOOT });
+      noticesJs: String(pageUri(view.webview, notices)), editKeysJs: String(pageUri(view.webview, editKeys)), csp: view.webview.cspSource, nonce: crypto.randomBytes(16).toString('hex'), boot: BOOT });
     view.webview.options = { enableScripts: true, localResourceRoots: [dir, vscode.Uri.joinPath(this.extensionUri, ...PALETTE.slice(0, -1))] };
     const subs = [
+      editMenu.watch(view.webview),
       view.webview.onDidReceiveMessage((msg) => { this.receive(msg || {}).catch((e) => this.say(`session list: ${(e && e.message) || e}`)); }),
       /* Hidden, the page shows no rows: the page says again which it shows once it is back. */
       view.onDidChangeVisibility(() => { if (view.visible) { this.posted = ''; this.post(); this.list.schedule(); } else this.inView([]); }),
@@ -249,7 +255,7 @@ class SessionListView {
   dispose() { try { this.sub.dispose(); } catch (_) { /* gone */ } }
 }
 
-function pageHtml({ palette = '', js, css, rowJs, rowCss, noticesJs = '', csp, nonce, boot = '' }) {
+function pageHtml({ palette = '', js, css, rowJs, rowCss, noticesJs = '', editKeysJs = '', csp, nonce, boot = '' }) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -262,9 +268,9 @@ ${palette ? `<link rel="stylesheet" href="${palette}">\n` : ''}<link rel="styles
 <body>
 <div id="root" class="sl-root" tabindex="0" data-boot="${boot}" data-vscode-context='{"preventDefaultContextMenuItems":true}'></div>
 <script nonce="${nonce}" src="${rowJs}"></script>
-${noticesJs ? `<script nonce="${nonce}" src="${noticesJs}"></script>\n` : ''}<script nonce="${nonce}" src="${js}"></script>
+${noticesJs ? `<script nonce="${nonce}" src="${noticesJs}"></script>\n` : ''}${editKeysJs ? `<script nonce="${nonce}" src="${editKeysJs}"></script>\n` : ''}<script nonce="${nonce}" src="${js}"></script>
 </body>
 </html>`;
 }
 
-module.exports = { SessionListView, pageHtml, logoUri, PAGE_FILES, PALETTE, NOTICES, MAX_LOGO_BYTES, BOOT };
+module.exports = { SessionListView, pageHtml, logoUri, PAGE_FILES, PALETTE, NOTICES, EDIT_KEYS, MAX_LOGO_BYTES, BOOT };

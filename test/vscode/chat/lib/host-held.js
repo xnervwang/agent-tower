@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -46,12 +46,14 @@ const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const SCHEME = 'agenttowerchat-session:/';
 const EDITOR = '#workbench\\.parts\\.editor';
 const BUSY_TEXT = 'Wait 45 seconds, then reply with only the word heldlate.';
-const RUNS_THERE = 'Running in the Agent Tower background process';
-const RUNS_WORK = 'Running work in the background in the Agent Tower background process';
+/* The banner's words for a turn running there and for work running there in the background (src/host/host-let-go.js). */
+const { WORDS: HELD_WORDS } = require(path.join(ROOT, 'chat', 'src', 'host', 'host-let-go.js'));
+const RUNS_THERE = HELD_WORDS.working;
+const RUNS_WORK = HELD_WORDS.background;
 const NOTICE_TEXT = 'Use the shell tool to start the command "sleep 40" in the background for 40 seconds, and once it has ended reply on your own with only the word heldnoticed.';
 const LONG_TEXT = 'Use the shell tool to start the command "sleep 150" in the background for 150 seconds, and once it has ended reply on your own with only the word heldlong.';
 const ASK_TEXT = 'Wait 45 seconds, then run the command `echo heldpermok` with the shell tool, then reply with only the word heldperm.';
-const WAITS_THERE = 'Waiting for an answer in the Agent Tower background process';
+const WAITS_THERE = HELD_WORDS.waiting;
 const OPEN_CARD = '#log .permission:not(.settled) button[data-decision="allowOnce"]';
 const STOP_TEXT = 'Use the shell tool to run the command "sleep 600" in the foreground and wait for it.';
 const QUEUE_TEXT = 'Use the shell tool to run the command "sleep 110" in the foreground for 110 seconds, then reply with only the word heldqfirst.';
@@ -207,7 +209,7 @@ async function run(t) {
     await shot('hh5-held-dots', { features: ['background conversations', 'runs in the background process', 'session list', 'tab icons'],
       expect: `The Conversations list in the side bar beside the chat tab "Held busy" in front, after the window reloaded with agentTower.chat.runInBackground off. In the list, the rows "Held idle", "Held busy", "Held notice" and "Held long" each have the blue stripe of a conversation open here. The logo at the start of "Held busy" has a solid green dot at its top right, as does the icon on its tab; "Held long"'s row logo has a green ring (a hollow green circle) there, and "Held notice"'s has one while its 40-second command still runs. "Held idle" has no dot.` });
     await shot('hh1-held-running', { part: EDITOR, features: ['background conversations', 'runs in the background process'],
-      expect: `The chat tab "Held busy" in front. Above its log a banner with a lock icon: "${RUNS_THERE}, from when agentTower.chat.runInBackground was on. This tab opens it here once it is done there." and a Try again button at its right. Under it the conversation so far: "Reply with only the word heldfirst.", the reply "heldfirst", then "${BUSY_TEXT}" and under it a "Working…" row. The message box below says "Queue another message…", is in use (not dimmed) and has the square Stop button at its right. Nothing says "another VS Code window" or "could not be opened".` });
+      expect: `The chat tab "Held busy" in front. Above its log a banner with a lock icon: "${RUNS_THERE}" and a Try again button at its right. Under it the conversation so far: "Reply with only the word heldfirst.", the reply "heldfirst", then "${BUSY_TEXT}" and under it a "Working…" row. The message box below says "Queue another message…", is in use (not dimmed) and has the square Stop button at its right. Nothing says "another VS Code window" or "could not be opened".` });
 
     // HH4b. Held notice's and Held long's tabs, opened right after the reload: their history under a banner that says
     // they run work in the background there, the host going on with that work.
@@ -239,7 +241,7 @@ async function run(t) {
         'a message typed there shows Queued, the host holds it for after the turn, and the turn goes on there', { typed, queued, inHost, host: still, page: g && await look(g) });
       await page.mouse.move(2, 450);
       await shot('hh7-held-queued', { part: EDITOR, features: ['background conversations', 'runs in the background process', 'queued messages'],
-        expect: `The chat tab "Held queue" in front. Above its log the banner "${RUNS_THERE}, from when agentTower.chat.runInBackground was on. This tab opens it here once it is done there." with Try again. Under it "Reply with only the word heldfirst.", "heldfirst", then "${QUEUE_TEXT}" and a shell row for "sleep 110" still running. After the log the message "${QUEUED_TEXT}" with the word Queued. The message box is in use (not dimmed), says "Queue another message…" and has the square Stop button.` });
+        expect: `The chat tab "Held queue" in front. Above its log the banner "${RUNS_THERE}" with Try again. Under it "Reply with only the word heldfirst.", "heldfirst", then "${QUEUE_TEXT}" and a shell row for "sleep 110" still running. After the log the message "${QUEUED_TEXT}" with the word Queued. The message box is in use (not dimmed), says "Queue another message…" and has the square Stop button.` });
     }
 
     // HH4e. Held move's tab: Run in background on the row of its command, which runs in the foreground there, moves
@@ -256,7 +258,7 @@ async function run(t) {
         "Held move's restored tab shows its command running in the foreground in the Agent Tower background process, with Run in background on its row", { page: s || (g && await look(g)), host: before });
       await page.mouse.move(2, 450);
       await shot('hh8-held-move', { part: EDITOR, features: ['background conversations', 'runs in the background process', 'run in background'],
-        expect: `The chat tab "Held move" in front. Above its log the banner "${RUNS_THERE}, from when agentTower.chat.runInBackground was on. This tab opens it here once it is done there." with Try again. Under it "Reply with only the word heldfirst.", "heldfirst", then "${MOVE_TEXT}" and a shell row for "sleep 120" still running with a "Run in background" button on it. The message box is in use (not dimmed).` });
+        expect: `The chat tab "Held move" in front. Above its log the banner "${RUNS_THERE}" with Try again. Under it "Reply with only the word heldfirst.", "heldfirst", then "${MOVE_TEXT}" and a shell row for "sleep 120" still running with a "Run in background" button on it. The message box is in use (not dimmed).` });
       let clickedAt = 0;
       if (s) { try { await g.locator(MOVE_BUTTON).first().click({ timeout: 10000 }); clickedAt = Date.now(); } catch (_) { clickedAt = 0; } }
       const went = clickedAt ? await until(() => {
@@ -313,7 +315,7 @@ async function run(t) {
       check(!!asked && !/turn that setting on again/.test(asked.banner), 'the banner does not send the user to the setting to answer it', asked && asked.banner);
       await page.mouse.move(2, 450);
       await shot('hh5-held-ask', { part: EDITOR, features: ['background conversations', 'runs in the background process', 'permission prompts'],
-        expect: `The chat tab "Held ask" in front. Above its log a banner with a lock icon: "${WAITS_THERE}, from when agentTower.chat.runInBackground was on. Answer it below; this tab opens it here once it is done there." and a Try again button at its right. Under it the conversation so far: "Reply with only the word heldfirst.", the reply "heldfirst", then "${ASK_TEXT}", a shell row for "echo heldpermok" and an open permission request for that command with its buttons to allow it or not. The message box below is in use (not dimmed). Nothing says "another VS Code window" or "could not be opened".` });
+        expect: `The chat tab "Held ask" in front. Above its log a banner with a lock icon: "${WAITS_THERE}" and a Try again button at its right. Under it the conversation so far: "Reply with only the word heldfirst.", the reply "heldfirst", then "${ASK_TEXT}", a shell row for "echo heldpermok" and an open permission request for that command with its buttons to allow it or not. The message box below is in use (not dimmed). Nothing says "another VS Code window" or "could not be opened".` });
       let clicked = false;
       if (asked) { try { await g.locator(OPEN_CARD).first().click({ timeout: 10000 }); clicked = true; } catch (_) { clicked = false; } }
       const ran = await settled(asker.id, (s) => !s.banner && !s.inert && s.status === 'idle' && /heldperm\b/.test(s.log.replace(ASK_TEXT, '')), 60000);

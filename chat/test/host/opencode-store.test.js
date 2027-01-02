@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -135,6 +135,10 @@ test('/permissions names the project in the title and the confirmation, removes 
   const store = createOpenCodeStore({ vscode, backend, cwd: () => '/work/proj/sub', twoHere: () => true, note: (t) => notes.push(t) });
   await store.run('permissions');
   assert.match(shown.picks[0].title, /the project at \/work\/proj/);
+  /* The line over the list says where the rules came from, the card's answer named as such, and that a picked rule is
+     removed only once the user confirms. */
+  assert.match(shown.picks[0].placeholder, /\bwith Allow in this project\b/, 'the card\'s answer named as what saved them');
+  assert.match(shown.picks[0].placeholder, /\bconfirm/i, 'a picked rule is removed only once confirmed');
   assert.deepEqual(shown.picks[0].items.map((i) => i.label), ['shell: echo *', 'webfetch: https://e.example/*']);
   assert.match(shown.modals[0].detail, /the project at \/work\/proj/, 'the confirmation says where the rule allows');
   assert.match(shown.modals[0].detail, /open now too/);

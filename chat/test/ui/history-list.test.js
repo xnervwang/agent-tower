@@ -85,9 +85,10 @@ test('Down from no row marks the first and Up the last; the mark stops at either
 test('the box: Esc closes it before the page takes Esc to stop a turn, its keys stay its own, and the history button is not a click outside', () => {
   assert.match(PAGE, /document\.addEventListener\('keydown', \(e\) => \{\n    if \(opened && e\.key === 'Escape' && !e\.isComposing\) \{ e\.preventDefault\(\); e\.stopImmediatePropagation\(\); close\(\); \}\n  \}, true\);/,
     'Esc is taken in the capture phase while the box is open');
-  assert.match(PAGE, /box\.addEventListener\('keydown', \(e\) => \{\n[^\n]*\n    e\.stopPropagation\(\);/, 'a key in the box does not reach the page');
+  assert.match(PAGE, /box\.addEventListener\('keydown', \(e\) => \{\n(?:[^\n]*\n){3}    if \(!\(edit && edit\.fieldOf\(e\.target\) && edit\.goesOn\([^\n]*\)\)\) e\.stopPropagation\(\);/,
+    'a key in the box does not reach the page, but the editing keys in its search field (media/edit-keys.js)');
   assert.match(PAGE, /e\.key === 'Enter'\) \{ e\.preventDefault\(\); pick\(rowsShown\(\)\[at >= 0 \? at : 0\]\); \}/, 'Enter opens the row marked, or the first');
-  assert.match(PAGE, /e\.target\.closest\('#historyBtn'\)\)\) return;\n    close\(\);/, 'a click on the history button under the message box is left to the button');
+  assert.match(PAGE, /if \(!opened \|\| box\.contains\(e\.target\)\) return;\n    close\(\);/, 'a click outside the box closes it');
   assert.match(PAGE, /input\.focus\(\);\n    input\.select\(\);/, 'the search field has the focus once the box opens');
   assert.match(PAGE, /acts: \['archive', 'unarchive'\],\n    draggable: false,/, 'a row has only an Archive button, or Unarchive when archived, and cannot be dragged');
   assert.match(PAGE, /window\.ChatVsCodeApi/, 'the page\'s VS Code API is shared, as a page may acquire it only once');

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -25,7 +25,8 @@
  * of the two long plans is cut with an ellipsis while its title is whole, on one line, and nothing is past the right
  * edge. The two observed rows and the one in two processes, drawn alone at 300 pixels, run past nothing, and so do the
  * three rows in two processes (FIXTURE's "c", ticked and led from here, "d", ticked and observed, and 9); in every sweep
- * Lead it from here is on its state's line and Stop the old process on its count's. Last, in the panel's own page at its own size, a list that fits only without a
+ * Lead it from here is on its state's line and Stop the old process on its count's, or on the line under it at its left
+ * edge, and the state or count beside it keeps 8em or its own words on its own line, 4em on the title's. Last, in the panel's own page at its own size, a list that fits only without a
  * scroll bar, drawn after one that needed the bar, shows no scroll bar (the bar's width would wrap the probe's two
  * boxes onto two lines, which no longer fit then). What was read is written to
  * <out>/supervisor-narrow.json; the page then shows its own list again.
@@ -93,6 +94,8 @@ function drawAndRead({ html, width }) {
   own.style.display = 'none';
   document.body.style.width = `${width}px`;
   holder.innerHTML = html;
+  /* A group with a part of it ticked has the dash, as the panel's own script gives it to every list it draws. */
+  for (const b of holder.querySelectorAll('input[data-mixed]')) b.indeterminate = true;
   const edge = document.body.getBoundingClientRect().right;
   const part = (el) => {
     const r = el.getBoundingClientRect();
@@ -113,7 +116,24 @@ function drawAndRead({ html, width }) {
     };
   });
   const sel = holder.querySelector('select[data-subject]');
-  return { width, edge: Math.round(edge), rows, options: sel ? [...sel.options].map((o) => ({ value: o.value, text: o.textContent })) : null };
+  /* The lines the heading's counts are drawn on, word by word as laid out: each line's words. */
+  const said = holder.querySelector('.who .said');
+  const saidLines = [];
+  if (said) {
+    const walker = document.createTreeWalker(said, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      for (const m of n.textContent.matchAll(/\S+/g)) {
+        const r = document.createRange();
+        r.setStart(n, m.index);
+        r.setEnd(n, m.index + m[0].length);
+        const top = Math.round(r.getBoundingClientRect().top);
+        const line = saidLines.find((l) => Math.abs(l.top - top) < 4);
+        if (line) line.words.push(m[0]); else saidLines.push({ top, words: [m[0]] });
+      }
+    }
+  }
+  return { width, edge: Math.round(edge), rows, options: sel ? [...sel.options].map((o) => ({ value: o.value, text: o.textContent })) : null,
+    saidLines: saidLines.map((l) => l.words.join(' ')) };
 }
 
 /* In the panel's page, as window.__supTitleLines (run() puts it there, since a function handed to the page takes
@@ -192,11 +212,21 @@ function sweep({ html, from, to, step }) {
         const keep = Math.min(4 * em, words(li, el));
         if (r.width > keep + 1) bad.push({ width, title, what: `is cut (${n.width.toFixed(2)}px of ${whole.toFixed(2)}) while "${el.textContent}" beside it has ${r.width.toFixed(2)}px` });
       }
-      /* Lead it from here stays on its state's line, and Stop the old process on its count's. */
+      /* Lead it from here is on its state's line, and Stop the old process on its count's, or on the line under it at
+         its left edge; the state or count keeps 8em or its own words, not cut to a few letters beside the button. */
       const mid = (el) => { const r = el.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
       for (const [a, b, what] of [['.doing', '.take', 'Lead it from here'], ['.twice', '.stop-old', 'Stop the old process']]) {
         const x = li.querySelector(a), y = li.querySelector(b);
-        if (x && y && Math.abs(mid(x) - mid(y)) > 6) bad.push({ width, title, what: `${what} is not on the line of ${x.textContent}` });
+        if (!x || !y) continue;
+        const rx = x.getBoundingClientRect(), ry = y.getBoundingClientRect();
+        /* The line under it starts with the count of questions where the row has one, then Lead it from here. */
+        const first = (b === '.take' && li.querySelector('.questions')) || y;
+        const same = Math.abs(mid(x) - mid(y)) <= 6;
+        const under = ry.top >= rx.bottom - 1 && ry.top - rx.bottom < em * 1.5 && Math.abs(first.getBoundingClientRect().left - rx.left) <= 1;
+        if (!same && !under) bad.push({ width, title, what: `${what} is neither on the line of ${x.textContent} nor under it at its left edge` });
+        /* On the title's line it keeps its 4em, as above; on a line of its own under the title, 8em. */
+        const keep = Math.min((Math.abs(mid(x) - (n.top + n.bottom) / 2) <= 4 ? 4 : 8) * em, words(li, x));
+        if (rx.width + 0.5 < keep) bad.push({ width, title, what: `"${x.textContent}" is cut to ${rx.width.toFixed(2)}px beside ${what}, under the ${keep.toFixed(2)}px it keeps` });
       }
       if ([...li.children].some((c) => c.getBoundingClientRect().width > 0 && c.getBoundingClientRect().right > edge + 0.5)) bad.push({ width, title, what: 'runs past the right edge' });
     }
@@ -283,8 +313,10 @@ async function run(t) {
       check(!past.length, `supervisor-narrow: at ${width}px nothing of a row is past the panel's right edge`, past);
       const alone = got.rows.filter((r) => !r.timeBeside).map((r) => r.title);
       check(!alone.length, `supervisor-narrow: at ${width}px each row's time is beside its title, not on a line of its own`, alone);
+      check(got.saidLines.length > 0 && got.saidLines.join(' ') === 'manages 4 conversations: leads 2, observes 2' && !got.saidLines.some((l) => /^[\d,:]+$/.test(l)),
+        `supervisor-narrow: at ${width}px the heading says "manages 4 conversations: leads 2, observes 2", and no line of it is a number alone`, got.saidLines);
       const look = { on: page, part: '#workbench\\.parts\\.panel', features: ['supervisor-narrow-rows'],
-        expect: `The bottom panel shows the Supervisor tab, its list ${width} pixels wide at the left. Under Managed by Say the single word REPLY, the row Cursor quick, ticked with an orange Lead, `
+        expect: `The bottom panel shows the Supervisor tab, its list ${width} pixels wide at the left. Under the heading Say the single word REPLY, with the crown and manages 4 conversations: leads 2, observes 2, the row Cursor quick, ticked with an orange Lead, `
           + `says "finished, not read yet" in full${width <= 420 ? ' on a line of its own under it' : ' after its title'}; Prior method context layer, ticked as Observer, says "working" and has Lead it from here; `
           + 'the row Manage global move note says "a supervisor" in full. Not: a state cut to one or two letters, "a supervisor" missing, a row running past the right edge.' };
       if (width === 300) await shot('supervisor-narrow-300', look); else await shot('supervisor-narrow-500', look);

@@ -196,6 +196,11 @@ function noteParts(text) {
   const root = document.getElementById('root');
   if (!root) return;
   const send = (msg) => { try { host.postMessage(msg); } catch (_) { /* the host is gone */ } };
+  /* The search box's and the names' editing keys and right-click menu, as VS Code's own boxes have them
+     (chat/media/edit-keys.js, loaded before this file). */
+  const EK = window.EditKeys || null;
+  const MAC = /Mac/.test(navigator.platform || '');
+  if (EK) EK.install(document, { mac: MAC, post: send });
   /* The notifications of the operating system that the core sends while no VS Code window has the focus
      (chat/media/system-notices.js, loaded before this file). */
   if (window.SystemNotices) window.SystemNotices.follow({ post: send, listen: (fn) => window.addEventListener('message', (e) => fn(e.data)), root: window });
@@ -255,7 +260,14 @@ function noteParts(text) {
   /* `e` holding a note's words, with their places to break (noteParts()). */
   const worded = (e, text) => { for (const x of noteParts(text)) e.append(x.wbr ? document.createElement('wbr') : document.createTextNode(x.text)); return e; };
   const button = (cls, title, ...kids) => { const b = el('button', cls); b.type = 'button'; if (title) { b.title = title; b.setAttribute('aria-label', title); } b.append(...kids); return b; };
-  const setText = (e, text) => { if (e.textContent !== text) e.textContent = text; };
+  /* `e`'s words set to `text`, in place in the text node that holds them alone, so that the page's nodes stay as they
+     are (session-row.js markTitle says why). */
+  const setText = (e, text) => {
+    if (e.textContent === text) return;
+    const n = e.firstChild;
+    if (n && n.nodeType === 3 && !n.nextSibling) n.data = text;
+    else e.textContent = text;
+  };
   const themeColor = (id) => (id ? `var(--vscode-${String(id).replace(/\./g, '-')})` : '');
   const light = () => /\bvscode-(light|high-contrast-light)\b/.test(document.body.className);
   const logoOf = (sourceId) => { const l = model && model.logos && model.logos[sourceId]; return l ? (light() ? l.light : l.dark) || '' : ''; };
@@ -1275,7 +1287,7 @@ function noteParts(text) {
     span.textContent = was;
     span._drawn = '';
     span.classList.remove('sl-split');
-    span.contentEditable = 'true';
+    span.contentEditable = 'plaintext-only';
     span.classList.add('sl-editing');
     span.focus();
     const range = document.createRange();
@@ -1298,9 +1310,11 @@ function noteParts(text) {
     const onKey = (e) => {
       if (e.key === 'Enter') { e.preventDefault(); finish(true); root.focus(); }
       else if (e.key === 'Escape') { e.preventDefault(); finish(false); root.focus(); }
-      e.stopPropagation();
+      /* The list's keys are not the name's; the editing keys go on, to EditKeys and to VS Code. */
+      if (!(EK && EK.goesOn(e, MAC))) e.stopPropagation();
     };
-    const onBlur = () => finish(true);
+    /* The name stays open while its own right-click menu has the keyboard (EditKeys.menuHolds). */
+    const onBlur = () => { if (!(EK && EK.menuHolds(span))) finish(true); };
     span.addEventListener('keydown', onKey);
     span.addEventListener('blur', onBlur);
   }
@@ -1466,6 +1480,8 @@ function noteParts(text) {
      answer with its own menu. */
   root.addEventListener('contextmenu', (e) => {
     hideHover();
+    /* In the search box or a name being edited, the box's own menu (EditKeys). */
+    if (EK && EK.fieldOf(e.target)) return;
     if (inCtx(e.target)) { e.preventDefault(); return; }
     closeCtx();
     const r = e.target.closest('.sl-row');

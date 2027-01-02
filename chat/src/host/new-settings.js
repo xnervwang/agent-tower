@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -9,6 +9,11 @@
  *
  *   newSettings(vscode, engine)       { newModel, newEffort }, as the engine's own settings object gives them to the router
  *   affects(e, engine)                whether configuration change `e` changes them ('' for any agent)
+ *   fixedOf(vscode, engine)          what the two fix: { model, modelId, effort, keys }, the model as the setting holds it
+ *                                    and as the router names it (start-choice.js modelIdOf), `keys` the full names of
+ *                                    those set; null while neither is set. The model menu says so in a row of its own
+ *                                    (media/chat.js renderNewDefault)
+ *   openFixed(vscode, engine)        opens the Settings editor at the one set, or at both of the agent's; Promise
  *   setNew(vscode, engine, { model, effort })
  *                                    writes the two (Set as default for new conversations, Choose Model for New
  *                                    Conversations), each where it has a value: the workspace's settings when the
@@ -37,6 +42,21 @@ function newSettings(vscode, engine) {
   const c = vscode.workspace.getConfiguration(brand.prefix);
   const v = (part) => { const k = keyOf(engine, part); const s = k ? c.get(k, '') : ''; return typeof s === 'string' ? s.trim() : ''; };
   return { newModel: startChoice.valueOf(engine, v('model')), newEffort: v('effort') };
+}
+
+function fixedOf(vscode, engine) {
+  if (!startChoice.SETTINGS[engine]) return null;
+  const { newModel, newEffort } = newSettings(vscode, engine);
+  if (!newModel && !newEffort) return null;
+  const keys = [...(newModel ? [full(engine, 'model')] : []), ...(newEffort ? [full(engine, 'effort')] : [])];
+  return { model: newModel, modelId: newModel ? startChoice.modelIdOf(engine, newModel) : '', effort: newEffort, keys };
+}
+
+/* The Settings editor searched for the one setting of `engine`'s new conversations set, or for the name both share. */
+function openFixed(vscode, engine) {
+  const f = fixedOf(vscode, engine);
+  const query = f && f.keys.length === 1 ? f.keys[0] : `${brand.prefix}.${keyOf(engine, 'model').replace(/Model$/, '')}`;
+  return Promise.resolve(vscode.commands.executeCommand('workbench.action.openSettings', query));
 }
 
 function affects(e, engine = '') {
@@ -142,4 +162,4 @@ async function takeGone({ vscode, log = () => {} } = {}) {
   return done;
 }
 
-module.exports = { newSettings, affects, setNew, takeOldModel, takeGone, carriedOf, keyOf, full, GONE };
+module.exports = { newSettings, fixedOf, openFixed, affects, setNew, takeOldModel, takeGone, carriedOf, keyOf, full, GONE };

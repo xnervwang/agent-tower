@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -86,6 +86,23 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq(placeIn(named, other), [{ label: 'Claude Code\'s panel in this window', official: 'claude', thisWindow: true, pid: process.ppid }],
       'the extension host a listing names in hostPid counts as this window\'s too');
     eq((await engine.runningElsewhere(here)), 'Claude Code\'s panel in this window', 'a refusal to open it here names the panel of this window');
+
+    /* A conversation held there: its tab reads its history without opening it, and hears once nothing holds it. */
+    eq(engine.remoteCalls.includes('readHistory'), true, 'a window reaches readHistory through the conversation host');
+    const heard = [];
+    const sub = engine.onDidChangeSessions((e) => { if (e && e.sessionId === other) heard.push(e.released === true); });
+    try {
+      eq(await engine.runningElsewhere(other), otherWindow, 'a refusal to open it here names the other window');
+      const replay = await engine.readHistory(other);
+      eq(replay.filter((e) => e.type === 'userMessage' || e.type === 'text').map((e) => [e.type, e.type === 'text' ? e.delta : e.text]), [['userMessage', 'Hello'], ['text', 'Done.']],
+        'its history is the replay of its transcript, read without opening it');
+      eq(heard.includes(true), false, 'while the other window holds it, it is not said to be let go');
+      fs.rmSync(path.join(config, 'sessions', `${process.ppid}.json`), { force: true });
+      const until = Date.now() + 15000;
+      while (!heard.includes(true) && Date.now() < until) await new Promise((r) => setTimeout(r, 100));
+      eq([heard.includes(true), await engine.runningElsewhere(other)], [true, ''],
+        'once the other window\'s process no longer has it, the engine tells its listeners that it is let go, and no longer refuses it');
+    } finally { sub.dispose(); }
   } finally {
     try { await engine.dispose(); } catch (_) { /* gone */ }
     for (const x of kids) { try { x.kill(); } catch (_) { /* gone */ } }

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -16,6 +16,7 @@
      characters that turn the direction of the text and one that draws nothing.
    An allow writes the file with the input the answer gives, as the program would run the call; the model then says
    what was written. */
+const { DECLINED } = require('../claude-stand-in');
 const fs = require('fs');
 const path = require('path');
 
@@ -111,7 +112,7 @@ async function call(ctx, name, input, apply, suggestions) {
       ? { type: before === null ? 'create' : 'update', filePath: used.file_path, content: used.content, structuredPatch, originalFile: before }
       : { filePath: used.file_path, oldString: used.old_string, newString: used.new_string, originalFile: before, structuredPatch, userModified: false, replaceAll: false };
   }
-  ctx.result(toolId, allowed ? `The file ${used.file_path} has been updated.` : 'The user refused this call.', account);
+  ctx.result(toolId, allowed ? `The file ${used.file_path} has been updated.` : DECLINED, account);
   return allowed;
 }
 

@@ -873,10 +873,18 @@ function create(deps) {
     const fresh = !!t.target && t.target.kind === 'new';
     const run = fresh ? viewPart.newRunText(t) : null;
     const warning = viewPart.unaskedWarning(t);
-    /* A command task: what runs and its files first, then where its result goes, and its message before the result. */
-    const cmd = facts ? [...approvalPart.dialogLines(facts), ''] : [];
-    return [...(warning ? [warning, ''] : []), ...cmd, `${facts ? 'Its result goes to' : 'Sends to'}: ${t.target ? targetName(t.target) : 'a conversation'}`, ...(run ? [`Runs with: ${run.runsWith}`, `Allowed without asking: ${run.allowed}`] : []),
-      `When: ${when}, in ${t.tz || 'UTC'}`, `Ends: ${ends}`, `Asked for by: ${by}`, `Revision: ${t.revision}`, '', facts ? 'Message before the result:' : 'Prompt:', String(t.prompt || '')].join('\n');
+    const to = [`${facts ? 'Its result goes to' : 'Sends to'}: ${t.target ? targetName(t.target) : 'a conversation'}`, ...(run ? [`Runs with: ${run.runsWith}`, `Allowed without asking: ${run.allowed}`] : []),
+      `When: ${when}, in ${t.tz || 'UTC'}`];
+    const rest = [`Ends: ${ends}`, `Asked for by: ${by}`, `Revision: ${t.revision}`];
+    const message = ['', facts ? 'Message before the result:' : 'Prompt:', String(t.prompt || '')];
+    if (!facts) return [...(warning ? [warning, ''] : []), ...to, ...rest, ...message].join('\n');
+    /* A command task, in the order its approval is decided on, as the dialog keeps only its first lines
+       (src/long-dialog.js): what changed since the files were approved, which a dialog asking again asks about; what
+       runs and where; where its result goes and when; its time limit and condition; then its files, the rest and the
+       notes. */
+    const p = approvalPart.dialogParts(facts);
+    return [...(warning ? [warning, ''] : []), ...(p.changes.length ? [...p.changes, ''] : []), ...p.runs, ...to, ...p.limits,
+      ...(p.files.length ? ['', ...p.files] : []), '', ...rest, '', ...p.notes, ...message].join('\n');
   }
   /* The approval of a command task: the dialog shows what the host's command view says now, with its script and what
      changed in it to open, and the approval names what it showed. */

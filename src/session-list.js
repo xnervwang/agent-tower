@@ -43,8 +43,9 @@
  *
  * With `host.resources` (src/resources.js), a deletion also removes what the conversation registered as its own, and
  * its scratch folder, which the source then leaves in place (`keepScratch`, docs/protocol.md Actions): Delete... lists
- * them in a confirmation that ticks those resources.js ticks by default, each registered worktree followed by the local
- * branch checked out in it; a temporary conversation, and an archived one deleted on its own, lose only those. Nothing
+ * them in a confirmation that ticks those resources.js ticks by default, under a row for each conversation it deletes,
+ * each registered worktree followed by the local branch checked out in it; a temporary conversation, and an archived
+ * one deleted on its own, lose only those. Nothing
  * is removed for a conversation its source did not delete, and its registration goes once its resources are removed.
  */
 const fs = require('fs');
@@ -74,6 +75,7 @@ const longDialog = require('./long-dialog');
 const supervisorLabel = require('./supervisor-label');
 const { createTempRetry, waitText } = require('./temp-retry');
 const tempWords = require('./temp-words');
+const { untitledName } = require('./untitled-name');
 const { sizeLabel } = require('./resources');
 /* How long ago, as Claude Code's own session list writes it: now, then whole minutes, hours, days, months of 30 days
    and years. The same rule as agentTowerKit.age in shared/page/kit.js, which the package does not carry. */
@@ -1187,13 +1189,19 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const pairOf = (key) => { try { const p = JSON.parse(key); return Array.isArray(p) && p.length === 2 ? [String(p[0]), String(p[1])] : null; } catch (_) { return null; } };
   /* The titles of the temporary conversations this window deleted, for a notice's button pressed later. */
   const goneTitles = new Map();
-  /* The title a notice gives conversation `key`. */
-  const tempTitle = (key, got) => withoutMarks((rows.get(key) || {}).title || '') || (got && got.temp.title) || goneTitles.get(key) || (pairOf(key) || ['', key])[1];
+  /* The title this window knows for conversation `key`, or '' for one with none. */
+  const tempTitle = (key, got) => withoutMarks((rows.get(key) || {}).title || '') || (got && got.temp.title) || goneTitles.get(key) || '';
+  /* What a notice or a line of temp-words.js names conversation `key` by: its title, or its agent for one with none. */
+  const tempName = (key, got) => tempTitle(key, got) || { agent: agentName((pairOf(key) || [''])[0]) };
+  /* The same for row `r`, as Make Temporary... and the notice of its closing name it. */
+  const rowName = (r) => withoutMarks(r.title) || { agent: agentName(r.sourceId) };
+  /* The log's name for conversation `key`: its title, or its id. */
+  const tempLogName = (key, got) => tempTitle(key, got) || (pairOf(key) || ['', key])[1];
   /* What a Keep, Delete Now or Open button says when pressed after it no longer applies: the conversation is kept
      already, or deleted already. */
   function tellStale(key) {
     const r = rows.get(key);
-    tell(r && !r.temp ? tempWords.keptAlready(tempTitle(key, null)) : tempWords.goneAlready(tempTitle(key, null)));
+    tell(r && !r.temp ? tempWords.keptAlready(tempName(key, null)) : tempWords.goneAlready(tempName(key, null)));
   }
   /* Keep, Delete Now and Open come from a notification or from the list's countdown lines (tempAction), and may be
      pressed long after: each goes by what the store holds for the conversation then, and says what it finds when that
@@ -1205,7 +1213,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     setTempIn(got.project, [pair], null);
     tempSeenHere.delete(key);
     tempRetry.clear(key);
-    say(`session list: "${tempTitle(key, got)}" is kept as an ordinary conversation`);
+    say(`session list: "${tempLogName(key, got)}" is kept as an ordinary conversation`);
     schedule(0);
   }
   function deleteTempNow(key) {
@@ -1213,7 +1221,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const got = pair && tempRecordOf(pair[0], pair[1]);
     if (!got) { if (pair) tellStale(key); return; }
     const r = rows.get(key);
-    if (r && tempOpen(r)) { tell(tempWords.openAgain(tempTitle(key, got))); return; }
+    if (r && tempOpen(r)) { tell(tempWords.openAgain(tempName(key, got))); return; }
     const at = now();
     tempRetry.clear(key);
     const t = Object.assign({}, got.temp, { closedAt: got.temp.closedAt || at, deleteAt: at });
@@ -1230,8 +1238,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   function tellTempClosed(r, ms) {
     const mins = Math.round(ms / 60e3);
-    const title = withoutMarks(r.title) || r.sessionId;
-    Promise.resolve(noticeTime.info(vscode, tempWords.closedNotice(title, mins, r.backgroundCount || 0), 'Keep', 'Delete Now', 'Open'))
+    Promise.resolve(noticeTime.info(vscode, tempWords.closedNotice(rowName(r), mins, r.backgroundCount || 0), 'Keep', 'Delete Now', 'Open'))
       .then((pick) => { if (pick === 'Keep') keepTemp(r.key); else if (pick === 'Delete Now') deleteTempNow(r.key); else if (pick === 'Open') openTemp(r.key); }, () => {});
   }
   /* Open somewhere: this window or another shows it, or another program has it open. What still runs in it does not
@@ -1392,7 +1399,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (!(t.closedAt > 0) || !(t.deleteAt > 0) || hostHeld(t)) return;
       const k = keyOf(sourceId, sessionId);
       if (!entryOf(sourceId) || out.some((x) => x.key === k)) return;
-      const title = tempTitle(k, { temp: t });
+      const title = tempName(k, { temp: t });
       const text = tempRetry.stopped(k, t.deleteAt) ? tempWords.notDeletedLine(title) : tempWords.countdownLine(title, minutesLeft(t.deleteAt));
       out.push({ key: k, title, deleteAt: t.deleteAt, text });
     };
@@ -1437,7 +1444,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (!(t.deleteAt > 0) || t.deleteAt > now() || hostHeld(t) || tempRetry.waiting(k) || tempRetry.stopped(k, t.deleteAt) || due.some((x) => x.key === k)) return;
       if (r ? tempOpen(r) : look.here.has(k)) return;
       if (!r) { const st = lists.get(sourceId); if (!st || !st.complete) return; }
-      due.push({ key: k, sourceId, sessionId, title: (r && r.title) || t.title || sessionId, deleteAt: t.deleteAt });
+      due.push({ key: k, sourceId, sessionId, title: withoutMarks((r && r.title) || '') || t.title || '', deleteAt: t.deleteAt });
     };
     for (const [sourceId, sessionId, t] of store.temps()) take(sourceId, sessionId, t, rows.get(keyOf(sourceId, sessionId)) || null);
     for (const r of rows.values()) if (r.tempIn && r.temp) take(r.sourceId, r.sessionId, r.temp, r);
@@ -1456,7 +1463,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         const results = await deleteWithResources(e, mine.map((d) => d.sessionId), { temporary: true });
         for (const res of results) {
           const k = keyOf(e.id, res.sessionId);
-          const d = mine.find((x) => x.sessionId === res.sessionId) || { title: res.sessionId };
+          const d = mine.find((x) => x.sessionId === res.sessionId) || { title: '' };
+          const logged = d.title || res.sessionId;
           const r = rows.get(k);
           if (res.outcome === 'done') {
             tempSeenHere.delete(k);
@@ -1465,12 +1473,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
             if (r && r.temp) r.temp = null;
             goneTitles.set(k, withoutMarks(d.title) || d.title);
             if (goneTitles.size > 200) goneTitles.delete(goneTitles.keys().next().value);
-            deleted.push(d.title);
+            deleted.push(logged);
           } else if (res.outcome === 'failed') {
             /* Its program could not delete it: trying again by itself would fail the same way, unseen. */
             tempRetry.stop(k, d.deleteAt);
-            failed.push([{ title: d.title, sessionId: res.sessionId }, res.reason || 'it could not be deleted']);
-          } else left.push(`"${d.title}" (${res.reason || res.outcome}; tried again in ${waitText(tempRetry.failed(k))})`);
+            failed.push([{ title: d.title, sessionId: res.sessionId, sourceId: e.id }, res.reason || 'it could not be deleted']);
+          } else left.push(`"${logged}" (${res.reason || res.outcome}; tried again in ${waitText(tempRetry.failed(k))})`);
         }
         dropDeleted(e, results);
       }
@@ -1510,6 +1518,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
 
   const entryOf = (sourceId) => entries().find((e) => e.id === sourceId) || entries().find((e) => sourceIds.same(e.id, sourceId)) || null;
+  /* The name of the agent of source `sourceId`, as the list names it, or ''. */
+  const agentName = (sourceId) => { const e = entryOf(sourceId); return e ? sources.labelOf(e.source) : ''; };
   /* The conversations of source `e` that a delete reports done leave the store and this copy of the source's list at
      once. Otherwise, until the source stops listing them, they would be drawn without a record, as if never
      archived. */
@@ -1760,10 +1770,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
 
   /* A conversation's title as the Claude Code panel's dialogs give it: in curly quotes, each run of white space one space,
-     cut at a word to at most TITLE_MAX characters, with an ellipsis. */
+     cut at a word to at most TITLE_MAX characters, with an ellipsis. One with no title, which the list shows as
+     (untitled), is named by its agent as src/untitled-name.js words it ("an untitled Codex conversation"; with `agent`
+     false, where the agent is named after it, "an untitled conversation"), not by its id, which the list shows nowhere. */
   const TITLE_MAX = 60;
-  function quoted(r) {
-    const t = String(withoutMarks(r.title) || r.sessionId || '').replace(/\s+/g, ' ').trim();
+  function quoted(r, { agent = true } = {}) {
+    const t = String(withoutMarks(r.title) || '').replace(/\s+/g, ' ').trim();
+    if (!t) return untitledName(agent ? agentName(r.sourceId) : '');
     const chars = Array.from(t);
     if (chars.length <= TITLE_MAX) return `“${t}”`;
     const cut = chars.slice(0, TITLE_MAX - 1).join('');
@@ -1863,7 +1876,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const lines2 = [`This removes ${one ? 'it' : 'them'} from this computer. You can’t undo this. `
       + `Files that ${listed([...new Set(go.map((r) => agentWord(r.sourceId)))])} changed stay as they are.`];
     const running = go.filter((r) => stopping.has(r.key));
-    const runLine = !running.length ? '' : one ? 'It’s still running. Stop and Delete stops it first, and discards any messages waiting to go in.'
+    const STOPS_IT = 'It’s still running. Stop and Delete stops it first, and discards any messages waiting to go in.';
+    const runLine = !running.length ? '' : one ? STOPS_IT
       : `Still running: ${listed(running.map(quoted))}. Stop and Delete stops ${running.length === 1 ? 'it' : 'them'} first, and discards any messages waiting to go in.`;
     const button = running.length ? 'Stop and Delete' : 'Delete';
     if (runLine) lines2.push('', runLine);
@@ -1873,7 +1887,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const whatLines = [];
     const told = new Map();
     const keeps = new Set();
-    const heading = new Map();
+    const agentOf = new Map();
     for (const e of entries()) {
       const mine = go.filter((r) => r.sourceId === e.id);
       if (!mine.length) continue;
@@ -1882,9 +1896,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       for (const r of mine) {
         const w = (said && said.get(r.sessionId)) || { what: '', scratch: [] };
         told.set(r.key, w);
-        const line = !one ? `${quoted(r)} (${sources.labelOf(e.source)})${w.what ? `: ${w.what}` : ''}` : w.what ? `${sources.labelOf(e.source)}: ${w.what}` : '';
+        agentOf.set(r.key, sources.labelOf(e.source));
+        const line = !one ? `${quoted(r, { agent: false })} (${sources.labelOf(e.source)})${w.what ? `: ${w.what}` : ''}` : w.what ? `${sources.labelOf(e.source)}: ${w.what}` : '';
         if (line) whatLines.push(line);
-        heading.set(r.key, line || (one ? '' : `${quoted(r)} (${sources.labelOf(e.source)})`));
       }
     }
     const planned = resources ? await resources.plan(go.map((r) => ({ sourceId: r.sourceId, sessionId: r.sessionId, scratch: keeps.has(r.sourceId) ? told.get(r.key).scratch : [] })),
@@ -1892,19 +1906,28 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     let chosen = [];
     if (planned && planned.some((p) => p.items.length)) {
       const sizes = await sizesOf(planned.flatMap((p) => p.items));
-      const groups = go.map((r, i) => ({ heading: heading.get(r.key) || '', items: (planned[i] || { items: [] }).items.map((it) => ({ it, description: itemWords(it, sizes) })) }));
-      if (blocked.length) groups.push({ heading: blocked.map(([r, why]) => `Left alone: ${quoted(r)}: ${why}`).join('; '), items: [] });
-      if (runLine) groups.unshift({ heading: runLine, items: [] });
+      /* A row for each conversation, those with items first, each followed by its items; then one for each left alone.
+         A conversation's row is a row of its own, as VS Code draws a separator only on the row after it. */
+      const agentLabel = (r) => agentOf.get(r.key) || (entryOf(r.sourceId) ? sources.labelOf(entryOf(r.sourceId).source) : r.sourceId);
+      const whatOf = (r) => (told.get(r.key) || { what: '' }).what;
+      const groups = go.map((r, i) => ({ conversation: { label: quoted(r, { agent: false }),
+        description: `conversation · ${agentLabel(r)}${whatOf(r) ? `: ${whatOf(r)}` : ''}`, detail: stopping.has(r.key) ? STOPS_IT : '' },
+      items: (planned[i] || { items: [] }).items.map((it) => ({ it, description: itemWords(it, sizes) })) }));
+      const ordered = [...groups.filter((g) => g.items.length), ...groups.filter((g) => !g.items.length),
+        ...blocked.map(([r, why]) => ({ conversation: { label: quoted(r, { agent: false }), description: `conversation · ${agentLabel(r)} · left alone: ${why}`, left: true }, items: [] }))];
       chosen = await pickResources({ title: one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`,
-        placeholder: `You can’t undo this. Checked items go with ${one ? 'it' : 'them'}.`, groups, button });
+        placeholder: `You can’t undo this. Unchecked items stay; ${one ? 'the conversation goes' : 'the conversations go'}.`, groups: ordered, button });
       if (!chosen) return 'cancelled';
     } else {
-      if (whatLines.length) lines2.push('', ...whatLines);
+      /* Those left alone before the line for each conversation, so that what the dialog leaves out is only
+         conversations, which it counts as such. */
       if (blocked.length) lines2.push('', ...blocked.map(([r, why]) => `Left alone: ${quoted(r)}: ${why}`));
+      if (whatLines.length) lines2.push('', ...whatLines);
       let pick;
       try {
         /* A line for each conversation: the dialog keeps what fits on the screen (src/long-dialog.js). */
-        pick = await longDialog.ask(vscode, { message: one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`, detail: lines2.join('\n'), buttons: [button] });
+        pick = await longDialog.ask(vscode, { message: one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`, detail: lines2.join('\n'), buttons: [button],
+          ...(one ? {} : { unit: 'conversation' }) });
       } catch (_) { pick = undefined; }
       if (pick !== button) return 'cancelled';
     }
@@ -2014,7 +2037,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       const id = sources.get(w, 'sessionId');
       if (typeof id !== 'string' || !ids.includes(id)) continue;
       const sc = sources.get(w, 'scratch');
-      out.set(id, { what: str(sources.get(w, 'what'), 300), scratch: Array.isArray(sc) ? sc.filter((x) => typeof x === 'string' && path.isAbsolute(x)).slice(0, 20) : [] });
+      /* One line, as the confirmation gives each conversation one. */
+      out.set(id, { what: str(sources.get(w, 'what'), 300).replace(/\s+/g, ' ').trim(), scratch: Array.isArray(sc) ? sc.filter((x) => typeof x === 'string' && path.isAbsolute(x)).slice(0, 20) : [] });
     }
     return out;
   }
@@ -2076,13 +2100,14 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return parts.join(' · ');
   }
   /*
-   * The confirmation of a deletion that has resources to remove: a QuickPick that ticks many, its groups' headings as
-   * separators. An item resources.js locked cannot be ticked. Resolves to the items ticked when the user confirms, with
-   * Enter, OK or the button (`button` its tooltip, Delete by default), and null when the box is closed.
+   * The confirmation of a deletion that has resources to remove: a QuickPick that ticks many, with a row for each
+   * conversation of `groups`, { conversation: { label, description, detail, left }, items }, followed by its items. A
+   * conversation's row stays ticked, as the conversation goes whatever is ticked, and one `left` alone stays unticked;
+   * an item resources.js locked cannot be ticked. Resolves to the items ticked when the user confirms, with Enter, OK or
+   * the button (`button` its tooltip, Delete by default), and null when the box is closed.
    */
   function pickResources({ title, placeholder, groups, button: tooltip = 'Delete' }) {
     const qp = vscode.window.createQuickPick();
-    const SEPARATOR = vscode.QuickPickItemKind ? vscode.QuickPickItemKind.Separator : -1;
     /* canSelectMany is the QuickPick's own name for it (canPickMany is showQuickPick's): a QuickPick that picks one
        accepts the selection it is shown with, which would delete the conversation before the user saw the list. */
     qp.canSelectMany = true;
@@ -2091,7 +2116,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     qp.placeholder = placeholder;
     const items = [];
     for (const g of groups) {
-      if (g.heading) items.push({ label: g.heading, kind: SEPARATOR });
+      const c = g.conversation;
+      if (c) items.push({ label: c.label, description: c.description, ...(c.detail ? { detail: c.detail } : {}), picked: !c.left, held: !c.left, locked: !!c.left });
       for (const x of g.items) items.push({ label: x.it.path, description: x.description, picked: !!x.it.picked && !x.it.locked, it: x.it, locked: !!x.it.locked });
     }
     qp.items = items;
@@ -2103,7 +2129,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       const end = (v) => { if (over) return; over = true; resolve(v); try { qp.hide(); } catch (_) { /* gone */ } try { qp.dispose(); } catch (_) { /* gone */ } };
       const ticked = () => (qp.selectedItems || []).filter((i) => i && i.it && !i.locked).map((i) => i.it);
       if (typeof qp.onDidChangeSelection === 'function') {
-        qp.onDidChangeSelection((sel) => { if ((sel || []).some((i) => i && i.locked)) qp.selectedItems = sel.filter((i) => i && !i.locked); });
+        qp.onDidChangeSelection((sel) => {
+          const kept = (sel || []).filter((i) => i && !i.locked);
+          const back = items.filter((i) => i.held && !kept.includes(i));
+          if (back.length || kept.length !== (sel || []).length) qp.selectedItems = [...kept, ...back];
+        });
       }
       if (typeof qp.onDidTriggerButton === 'function') qp.onDidTriggerButton((b) => { if (b === button) end(ticked()); });
       qp.onDidAccept(() => end(ticked()));
@@ -2147,7 +2177,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const mins = Math.round(graceMs() / 60e3);
     let pick;
     try {
-      pick = await longDialog.ask(vscode, { message: go.length === 1 ? `Make "${withoutMarks(go[0].title) || go[0].sessionId}" temporary?` : `Make ${go.length} conversations temporary?`,
+      pick = await longDialog.ask(vscode, { message: go.length === 1 ? `Make ${tempWords.named(rowName(go[0]))} temporary?` : `Make ${go.length} conversations temporary?`,
         detail: `${go.length === 1 ? 'It leaves' : 'They leave'} the Conversations list and ${go.length === 1 ? 'is' : 'are'} deleted from disk ${mins} minute${mins === 1 ? '' : 's'} after ${go.length === 1 ? 'it is' : 'they are'} closed, unless you choose Keep in the notification.`,
         buttons: ['Make Temporary'] });
     } catch (_) { pick = undefined; }
@@ -2375,7 +2405,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (held) where.push(...heldLines(r.sourceId));
     else if (rules.stripeOf(r) === 'live') where.push('Running in the background, no tab open');
     const deps = depsOf(r);
-    const hover = [`${src.label} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
+    /* The hover starts with the whole title, which a narrow list cuts short on the row. */
+    const hover = [withoutMarks(r.title), `${src.label} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
       r.createdAt ? `Started ${stampOf(r.createdAt)}` : '', r.lastActiveAt ? `Last active ${stampOf(r.lastActiveAt)}` : '',
       deletion ? deletion.hover : '', dotWords(r, dot), supervisorsLine(r), ...depLines(deps), ...where, r.worktree ? `Worktree: ${r.worktree}` : '',
       r.project ? `Project: ${r.project}` : '', ...processesSaid(r, src.label),

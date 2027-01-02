@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -10,6 +10,7 @@
    allowing it from now on grants. Allowed, the call's result says which command ran ("ran: <command>") and, as the
    program does, that the call ran with input other than its own when the command was changed; declined, the call is
    refused. Either way the turn then ends. */
+const { DECLINED } = require('../claude-stand-in');
 const EDIT = Object.freeze({
   short: "printf 'first-try\\n' > edit-check.txt && cat edit-check.txt",
   long: `echo ${'abcdefghij'.repeat(130)} > long.txt`,
@@ -36,7 +37,7 @@ async function play(ctx, words) {
     ctx.end('The command ran.');
     return;
   }
-  ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
+  ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINED, is_error: true }] },
     parent_tool_use_id: null, ...ctx.base() });
   ctx.answer([{ type: 'text', text: EDIT.declined }], 'end_turn');
   ctx.end(EDIT.declined);

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -86,7 +86,7 @@ test('the header shows the conversation\'s title, and Bookmarks opens the Bookma
   assert.match(PAGE, /if \(outlineOpen && !outlineEl\.contains\(e\.target\) && !navBtn\.contains\(e\.target\)\) closeOutline\(\);/,
     'a click on it is a click elsewhere that closes the list');
   assert.doesNotMatch(PAGE, /headHistory|headNew/, 'no Session history or New session in the header to wire');
-  assert.match(HISTORY, /e\.target\.closest\('#historyBtn'\)\)\) return;/, 'a press on the button that opened the list is left to the button');
+  assert.match(HISTORY, /if \(!opened \|\| box\.contains\(e\.target\)\) return;\n    close\(\);/, 'a press outside the list closes it');
   assert.match(HISTORY, /box\.style\.top = top > 0 && \(recent \|\| where !== 'bottom'\) \? `\$\{top\}px` : '';/);
   assert.match(HISTORY, /where !== 'bottom' \? edgeAt : 0;/);
 });
@@ -101,7 +101,7 @@ test('the header is 34px over a hairline, its title in bold from the column\'s l
   for (const decl of ['font-weight: 600;', 'text-overflow: ellipsis;', 'white-space: nowrap;', 'color: var(--at-ink-strong);']) assert.ok(title.includes(decl), decl);
   assert.match(rule('#pageHead .page-acts'), /gap: 6px;\n {2}margin-right: -6px;/, '24px buttons, their icons 30px apart');
   assert.match(rule('#pageHead .head-btn'), /width: 24px;\n {2}height: 24px;/);
-  assert.match(rule('#pageHead ~ #bottom #tools #historyBtn'), /display: none;/, 'no history button under the message box then, as the Claude Code panel has none there');
+  assert.doesNotMatch(CSS, /#historyBtn/, 'no history button under the message box to style, as the Claude Code panel has none there');
   assert.match(CSS, /\n#pinned::before \{[^}]*top: -9px;\s*height: 8px;/, 'the strip over the pinned message is laid out for its 1px top border');
   assert.match(CSS, /\nbody #pinned \{\n {2}border-top-width: 0;\n {2}border-right-width: 0;\n {2}border-bottom-width: 0;/, 'which every agent\'s page takes away');
   assert.match(CSS, /\n#pinned::before \{\n {2}top: -8px;\n\}/, 'so it starts at the box\'s edge, under the header\'s hairline');

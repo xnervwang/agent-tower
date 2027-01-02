@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -30,7 +30,10 @@
  * Otherwise (OpenCode, Codex wanting a sign-in, none made) the view shows its home page, as Codex's sidebar does: Chats,
  * the three conversations of the history list (src/host/history-list.js) active last, which open in the view, and View
  * all (N), which opens that list; and a message box at the bottom whose message starts a conversation in the view, of
- * the agent New Conversation starts. Its send button with the box empty starts one with no message.
+ * the agent New Conversation starts. Its send button with the box empty starts one with no message. Once another
+ * agent's conversation is among the rows of Chats, each row starts with its agent's letter icon, as a new conversation
+ * page's Recent sessions does (src/ui/agent-marks.js rowMarkSet), and on another agent's home page than Codex's the
+ * box's placeholder names the agent, in the words of that agent's conversation page (src/ui/agent-marks.js askWords).
  *
  * While that agent is Codex (deps.home()), the home page has what Codex's own has around its message box, drawn by
  * media/codex-home.js, which the page embeds with codex-composer.js and codex-chrome.js: a settings button at the top
@@ -68,12 +71,17 @@ const brand = require('../brand');
 const newSettings = require('./new-settings');
 const openingSplash = require('../ui/opening-splash');
 const pageFiles = require('../ui/page-files');
+/* The letter icons Chats starts its rows with and the words another agent's box asks in, as a conversation's page has
+   them, without its code (../ui/agent-marks.js). */
+const agentMarks = require('../ui/agent-marks');
 const { pageUri } = require('../../../src/page-mark');
 const homeAttach = require('../../media/home-attach.js');
 const composer = require('../../media/composer.js');
 const mentions = require('./mentions');
 const { pickedDocument } = require('./picked-files');
 const engineRegistry = require('../../../src/engines/registry');
+/* Undo, Redo and Select All in the right-click menu of the home page's boxes (media/edit-keys.js). */
+const editMenu = require('../../../src/edit-menu');
 
 const VIEW = 'agentTower.chat.sidebar';
 const VIEW_SECONDARY = 'agentTower.chat.sidebarSecondary';
@@ -122,11 +130,12 @@ const GOAL_WORD = 'Goal';
 /* The information button's name, as on a conversation's page. */
 const INFO = require('../../media/composer.js').INFO_TITLE;
 /* The page files Codex's home page runs, embedded in the page: it loads no file of its own. The message box's keys are
-   those of a conversation's page (composer.js, enter-keys.js, codex-cmds.js). */
+   those of a conversation's page (composer.js, enter-keys.js, codex-cmds.js), and every box's editing keys and
+   right-click menu too (edit-keys.js). */
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 /* Sketch's entry and the home page's pictures come last: sketch.js reads the addresses of the editor's files from its
    own tag's data-sketch, as on a conversation's page. */
-const EMBEDDED = Object.freeze(['kit.js', 'codex-composer.js', 'codex-chrome.js', 'slash-match.js', 'codex-home.js', 'composer.js', 'enter-keys.js', 'codex-cmds.js', 'signin-page.js', 'codex-signin.js', 'codex-mcp-reauth.js',
+const EMBEDDED = Object.freeze(['kit.js', 'codex-composer.js', 'codex-chrome.js', 'slash-match.js', 'codex-home.js', 'edit-keys.js', 'composer.js', 'enter-keys.js', 'codex-cmds.js', 'signin-page.js', 'codex-signin.js', 'codex-mcp-reauth.js',
   'sketch.js', 'home-attach.js', 'tower-tips.js']);
 let embedded = null;
 const embeddedScripts = () => {
@@ -182,26 +191,59 @@ const CYBER_LEARN = 'https://learn.chatgpt.com/docs/sandboxing/auto-review#confi
 /* How many of the conversations active last the home page lists. */
 const RECENT = 3;
 /*
- * The home page's Chats, from the history list's rows (src/session-history.js): { rows, total, more }, each row
- * { key, title, hover, time, mark }. On Codex's home page (`codex`) they are Codex's conversations alone, as Codex's
- * own home page lists them: those running, waiting or with a reply nobody has read first, then those active last, at
- * least `recent` of them; each with when it was started, or in its place a mark, 'running' or 'unread', and View all
- * (`more`) only while Codex has more than are listed, `total` counting Codex's. Elsewhere the `recent` conversations of
- * every agent active last, with when each was. Embedded in the page by its source, so it uses nothing from here.
+ * The home page's Chats, from the history list's rows (src/session-history.js): { rows, total, more, mixed }, each row
+ * { key, title, hover, time, mark, agent, other }. On Codex's home page (`codex`) they are Codex's conversations alone,
+ * as Codex's own home page lists them: those running, waiting or with a reply nobody has read first, then those active
+ * last, at least `recent` of them; each with when it was started, or in its place a mark, 'running' or 'unread', and
+ * View all (`more`) only while Codex has more than are listed, `total` counting Codex's. Elsewhere the `recent`
+ * conversations of every agent active last, with when each was. `agent` is the name of a row's agent, its source's
+ * label in the list; `mixed`, that a row is another agent's than the home page's (`agent` of the options), when every
+ * row starts with its agent's mark, and `other`, that this row is. Embedded in the page by its source, so it uses
+ * nothing from here.
  */
-function homeChats(list, { codex = false, recent = 3, now = Date.now(), age = () => '' } = {}) {
+function homeChats(list, { codex = false, recent = 3, now = Date.now(), age = () => '', agent = '' } = {}) {
   const all = (list && Array.isArray(list.rows) ? list.rows : []).filter((r) => r && typeof r.key === 'string');
-  const view = (r, time, mark) => ({ key: r.key, title: String(r.title || ''), hover: String(r.hover || r.title || ''), time, mark });
+  const names = {};
+  for (const s of list && Array.isArray(list.sources) ? list.sources : []) if (s && typeof s.id === 'string') names[s.id] = String(s.label || '');
+  const view = (r, time, mark) => ({ key: r.key, title: String(r.title || ''), hover: String(r.hover || r.title || ''), time, mark, agent: names[r.s] || '' });
+  const marked = (rows) => {
+    const mixed = rows.some((r) => r.agent !== agent);
+    return { rows: rows.map((r) => ({ ...r, other: mixed && r.agent !== agent })), mixed };
+  };
   if (!codex) {
     const rows = all.slice(0, recent).map((r) => view(r, String(r.time || ''), ''));
-    return { rows, total: Number(list && list.total) || rows.length, more: rows.length > 0 };
+    return { ...marked(rows), total: Number(list && list.total) || rows.length, more: rows.length > 0 };
   }
   const own = all.filter((r) => r.s === 'codex');
-  const marked = (r) => (r.runs || r.needs ? 'running' : r.unread ? 'unread' : '');
-  const first = own.filter((r) => marked(r));
-  const picked = first.concat(own.filter((r) => !marked(r))).slice(0, Math.max(recent, first.length));
-  const rows = picked.map((r) => view(r, marked(r) || !(r.createdAt > 0) ? '' : String(age(r.createdAt, now) || ''), marked(r)));
-  return { rows, total: own.length, more: own.length > rows.length };
+  const state = (r) => (r.runs || r.needs ? 'running' : r.unread ? 'unread' : '');
+  const first = own.filter((r) => state(r));
+  const picked = first.concat(own.filter((r) => !state(r))).slice(0, Math.max(recent, first.length));
+  const rows = picked.map((r) => view(r, state(r) || !(r.createdAt > 0) ? '' : String(age(r.createdAt, now) || ''), state(r)));
+  return { rows: rows.map((r) => ({ ...r, other: false })), mixed: false, total: own.length, more: own.length > rows.length };
+}
+/*
+ * A row of the home page's Chats (homeChats), made in document `doc`, with its agent's name in data-agent where it is
+ * known: the agent's mark `mark` first where one is given (a copy of one the page's template holds), then its title,
+ * and how long ago it was or its state in its place. A marked row tells a screen reader its title, the agent of another
+ * agent's row, and its time or state, as a new conversation page's Recent sessions does (media/chat.js paintRecent).
+ * Embedded in the page by its source, so it uses nothing from here.
+ */
+function homeRow(doc, r, mark) {
+  const b = doc.createElement('button');
+  b.type = 'button';
+  b.className = 'home-row';
+  b.title = r.hover;
+  if (r.agent) b.setAttribute('data-agent', r.agent);
+  const t = doc.createElement('span'); t.className = 'home-title'; t.textContent = r.title;
+  const w = doc.createElement('span'); w.className = 'home-time'; w.textContent = r.time;
+  const said = r.mark === 'running' ? 'Running' : r.mark === 'unread' ? 'Unread' : '';
+  if (r.mark) { w.className = 'home-time home-mark ' + r.mark; w.setAttribute('role', 'img'); w.setAttribute('aria-label', said); }
+  if (mark) {
+    b.append(mark);
+    b.setAttribute('aria-label', [r.title, r.other ? r.agent : '', said || r.time].filter(Boolean).join(', '));
+  }
+  b.append(t, w);
+  return b;
 }
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -261,8 +303,10 @@ const boxKeysOf = (k) => ({ ctrlEnter: !!k && k.ctrlEnter === true, ctrlJ: !k ||
 
 /* `sketch`, when given, is where the Sketch editor's files load from: { csp, files } (sketchParts()); without it the
    page offers no Sketch. `tip`, when given, is what the host says of the day's Agent Tower tip
-   (chat/src/host/tower-tip.js info()), which the page draws over its message box (media/tower-tips.js). */
-function emptyPage(nonce = crypto.randomBytes(16).toString('base64'), extra = null, page = 0, keys = BOX_KEYS, sketch = null, tip = null) {
+   (chat/src/host/tower-tip.js info()), which the page draws over its message box (media/tower-tips.js). `ask` is the
+   message box's placeholder and name as the page is drawn: the words of the agent New Conversation starts (homeAgent),
+   which homeCodex gives again once the page runs. */
+function emptyPage(nonce = crypto.randomBytes(16).toString('base64'), extra = null, page = 0, keys = BOX_KEYS, sketch = null, tip = null, ask = PLACEHOLDER) {
   const from = (extra && extra.csp) || (sketch && sketch.csp) || '';
   const src = from ? `${from} ` : '';
   const sketchFiles = sketch && typeof sketch.files === 'string' ? sketch.files : '';
@@ -283,6 +327,12 @@ body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size
 .home-row:focus-visible, #all:focus-visible, #start:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
 .home-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-time { flex: 0 0 auto; color: var(--vscode-descriptionForeground); }
+/* A row's agent mark, once another agent's conversation is among the rows (homeRow), as a new conversation page's
+   Recent sessions draws its own (chat-box.css #recent .recent-mark). */
+#rows .recent-mark { flex: none; width: 14px; height: 14px; align-self: center; }
+/* A mark with a drawing for each theme shows the theme's (chat-log.css .mark-light, .mark-dark). */
+body.vscode-dark .mark-light, body.vscode-high-contrast:not(.vscode-high-contrast-light) .mark-light,
+body:not(.vscode-dark):not(.vscode-high-contrast) .mark-dark, body.vscode-high-contrast-light .mark-dark { display: none; }
 /* In place of the time on Codex's home page, a conversation's state: a turning ring while it runs, a dot while a reply
    waits to be read. */
 .home-mark { align-self: center; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; }
@@ -533,9 +583,9 @@ body.vscode-light .home-effort-persistent:not(.current), body.vscode-high-contra
 .home-effort-name.home-orbit { color: var(--home-persistent-text); }
 </style>${extra && extra.head ? extra.head : ''}</head>
 <body data-look="panel"${tip ? ` data-tower-tip="${esc(JSON.stringify(tip)).replace(/"/g, '&quot;')}"` : ''}><button id="homeSettings" class="home-icon" type="button" hidden title="${esc(SETTINGS)}" aria-label="${esc(SETTINGS)}" aria-haspopup="menu">${GEAR}</button>
-<div id="recent" hidden><div id="empty" class="home-head">${esc(EMPTY)}</div><div id="rows"></div><button id="all" type="button"></button></div>
+<div id="recent" hidden><div id="empty" class="home-head">${esc(EMPTY)}</div><div id="rows"></div><button id="all" type="button"></button><template id="agentMarks">${agentMarks.rowMarkSet()}</template></div>
 <div class="home-space">${extra ? '' : `<p class="hint">${esc(HINT)}</p>`}<p id="homeTip" hidden></p></div>
-<form id="home"><div id="homeNote" role="alert" hidden><span class="home-glyph">${ICONS.error}</span><span class="home-note-text"></span><button class="home-note-x" type="button" title="${esc(homeAttach.WORDS.dismiss)}" aria-label="${esc(homeAttach.WORDS.dismiss)}">${ICONS.close}</button></div><div id="homeChips" hidden></div><div id="homeImages" hidden></div><textarea id="homeInput" rows="3" placeholder="${esc(PLACEHOLDER)}" aria-label="${esc(PLACEHOLDER)}"></textarea><button id="homeAttach" class="home-tool" type="button" title="${esc(homeAttach.WORDS.add)}" aria-label="${esc(homeAttach.WORDS.add)}" aria-haspopup="menu" hidden>${PLUS}</button><div id="homeTools" hidden><button id="homeAdd" class="home-tool" type="button" aria-label="${esc(ADD)}" aria-haspopup="menu">${PLUS}</button><button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button><button id="homeInfo" class="home-tool" type="button" title="${esc(INFO)}" aria-label="${esc(INFO)}" hidden>&#8505;</button><button id="homeSound" class="home-tool" type="button" hidden>&#9834;</button><button id="homeGoal" class="home-tool" type="button" aria-label="${esc(CLEAR_GOAL)}" hidden><span class="home-goal-icon" aria-hidden="true">${ICONS.target}</span><span class="home-goal-x" aria-hidden="true">${ICONS.clear}</span><span class="home-goal-word">${esc(GOAL_WORD)}</span></button><span class="home-tools-gap"></span><span id="homeModelFit" class="home-fit" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeModel" class="home-tool" type="button" aria-haspopup="dialog" hidden></button></span></span><span class="home-fit-size" aria-hidden="true"></span></span><span id="homeIdeFit" class="home-fit home-fit-natural" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeIde" class="home-tool" type="button" aria-pressed="true" hidden>IDE context</button></span></span><span class="home-fit-size" aria-hidden="true">IDE context</span></span></div><div id="homeToolsLine" hidden></div><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button><div id="homeInfoBox" role="dialog" hidden></div></form>
+<form id="home"><div id="homeNote" role="alert" hidden><span class="home-glyph">${ICONS.error}</span><span class="home-note-text"></span><button class="home-note-x" type="button" title="${esc(homeAttach.WORDS.dismiss)}" aria-label="${esc(homeAttach.WORDS.dismiss)}">${ICONS.close}</button></div><div id="homeChips" hidden></div><div id="homeImages" hidden></div><textarea id="homeInput" rows="3" placeholder="${esc(ask)}" aria-label="${esc(ask)}"></textarea><button id="homeAttach" class="home-tool" type="button" title="${esc(homeAttach.WORDS.add)}" aria-label="${esc(homeAttach.WORDS.add)}" aria-haspopup="menu" hidden>${PLUS}</button><div id="homeTools" hidden><button id="homeAdd" class="home-tool" type="button" aria-label="${esc(ADD)}" aria-haspopup="menu">${PLUS}</button><button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button><button id="homeInfo" class="home-tool" type="button" title="${esc(INFO)}" aria-label="${esc(INFO)}" hidden>&#8505;</button><button id="homeSound" class="home-tool" type="button" hidden>&#9834;</button><button id="homeGoal" class="home-tool" type="button" aria-label="${esc(CLEAR_GOAL)}" hidden><span class="home-goal-icon" aria-hidden="true">${ICONS.target}</span><span class="home-goal-x" aria-hidden="true">${ICONS.clear}</span><span class="home-goal-word">${esc(GOAL_WORD)}</span></button><span class="home-tools-gap"></span><span id="homeModelFit" class="home-fit" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeModel" class="home-tool" type="button" aria-haspopup="dialog" hidden></button></span></span><span class="home-fit-size" aria-hidden="true"></span></span><span id="homeIdeFit" class="home-fit home-fit-natural" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeIde" class="home-tool" type="button" aria-pressed="true" hidden>IDE context</button></span></span><span class="home-fit-size" aria-hidden="true">IDE context</span></span></div><div id="homeToolsLine" hidden></div><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button><div id="homeInfoBox" role="dialog" hidden></div></form>
 <div id="homePop" class="home-pop" role="menu" hidden></div><div id="homeAttachPop" class="home-pop" role="menu" hidden></div>
 ${embeddedScripts().map((code, i) => `<script nonce="${nonce}"${EMBEDDED[i] === 'sketch.js' && sketchFiles ? ` data-sketch="${esc(sketchFiles).replace(/"/g, '&quot;')}"` : ''}>${code}</script>`).join('')}
 <script nonce="${nonce}">const vscode = acquireVsCodeApi();
@@ -543,6 +593,9 @@ window.ChatVsCodeApi = () => vscode;
 const box = document.getElementById('homeInput');
 const C = window.ChatComposer, EK = window.EnterKeys;
 const MAC = /Mac/.test(navigator.platform || '');
+/* Select All, Undo and Redo in every box but the message box, whose own keydown takes them, and every box's right-click
+   menu, as VS Code's own boxes have them (media/edit-keys.js). */
+if (window.EditKeys) window.EditKeys.install(document, { mac: MAC, codex: () => document.body.dataset.look === 'codex', post: (m) => vscode.postMessage(m) });
 /* \`next\` in the box, the caret at \`caret\`, through the browser's editing so that Undo takes it back, as a conversation's
    page puts in what its lists pick (media/chat.js putBox); false where the browser would not. */
 const putIn = (next, caret) => {
@@ -615,20 +668,21 @@ box.addEventListener('keydown', (e) => {
 const recent = document.getElementById('recent'), rowsEl = document.getElementById('rows'), all = document.getElementById('all');
 all.addEventListener('click', () => { if (window.ChatHistory) window.ChatHistory.open('top'); });
 const homeChats = ${homeChats.toString()};
-let chatList = null, chatsCodex = false;
+const homeRow = ${homeRow.toString()};
+/* chatsAgent: the agent New Conversation starts, whose home page this is (homeCodex: Codex, else its \`agent\`). */
+let chatList = null, chatsCodex = false, chatsAgent = '';
+/* A copy of agent \`name\`'s mark from the page's template, or null where it has none. */
+const marksEl = document.getElementById('agentMarks');
+const markOf = (name) => {
+  const s = marksEl && marksEl.content ? [...marksEl.content.children].find((x) => x.getAttribute('data-agent') === name) : null;
+  return s ? s.cloneNode(true) : null;
+};
 const drawChats = () => {
   if (!chatList) return;
   const kit = window.agentTowerKit;
-  const c = homeChats(chatList, { codex: chatsCodex, recent: ${RECENT}, now: Date.now(), age: kit && typeof kit.age === 'function' ? kit.age : () => '' });
+  const c = homeChats(chatList, { codex: chatsCodex, recent: ${RECENT}, now: Date.now(), age: kit && typeof kit.age === 'function' ? kit.age : () => '', agent: chatsAgent });
   rowsEl.replaceChildren(...c.rows.map((r) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'home-row';
-    b.title = r.hover;
-    const t = document.createElement('span'); t.className = 'home-title'; t.textContent = r.title;
-    const w = document.createElement('span'); w.className = 'home-time'; w.textContent = r.time;
-    if (r.mark) { w.className = 'home-time home-mark ' + r.mark; w.setAttribute('role', 'img'); w.setAttribute('aria-label', r.mark === 'running' ? 'Running' : 'Unread'); }
-    b.append(t, w);
+    const b = homeRow(document, r, c.mixed ? markOf(r.agent) : null);
     b.addEventListener('click', () => vscode.postMessage({ type: 'historyPick', key: r.key }));
     return b;
   }));
@@ -650,7 +704,7 @@ paintTip();
 window.addEventListener('message', (ev) => { const m = ev.data; if (TT && m && m.type === 'homeTip') { tipInfo = TT.infoOf(m.tip); paintTip(); } });
 window.addEventListener('message', (ev) => {
   const m = ev.data;
-  if (m && m.type === 'homeCodex') { chatsCodex = m.on === true; drawChats(); return; }
+  if (m && m.type === 'homeCodex') { chatsCodex = m.on === true; chatsAgent = chatsCodex ? 'Codex' : String(m.agent || ''); drawChats(); return; }
   if (!m || m.type !== 'historyRows' || !m.list || !Array.isArray(m.list.rows)) return;
   chatList = m.list;
   drawChats();
@@ -793,6 +847,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   let holder = null;
   let shown = memo && typeof memo.get === 'function' ? String(memo.get(KEY, '') || '') : '';
   let blankSub = null;
+  let blankEdit = null;
   let flagged = null;
   /* Waiting for VS Code to build the view, which it does after the command that shows it has returned. */
   const builtWaiters = new Set();
@@ -875,6 +930,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   const offBlank = () => {
     homeShown = null;
     if (blankSub) { try { blankSub.dispose(); } catch (_) { /* gone */ } blankSub = null; }
+    if (blankEdit) { try { blankEdit.dispose(); } catch (_) { /* gone */ } blankEdit = null; }
     if (blankHistory) { try { blankHistory.dispose(); } catch (_) { /* gone */ } blankHistory = null; }
   };
   /* The empty view: a new conversation's page while standby.key() names one, else the home page. */
@@ -946,7 +1002,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     view.webview.options = roots.length ? { enableScripts: true, localResourceRoots: roots } : { enableScripts: true };
     const shownNow = { page: ++homePages, said: null };
     homeShown = shownNow;
-    view.webview.html = emptyPage(undefined, extra, shownNow.page, boxKeysNow(), sketch, tipNow());
+    view.webview.html = emptyPage(undefined, extra, shownNow.page, boxKeysNow(), sketch, tipNow(), homeAgent().ask);
     for (const what of unread.splice(0)) log(`the sidebar's home page is drawn without ${what}`);
     const w = view.webview;
     /* What Codex's home page picked for its message: only while it is Codex's, and only files that are absolute paths. */
@@ -963,6 +1019,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
         ...(Array.isArray(m.mentions) ? { mentions: m.mentions.slice(0, MAX_PICKED) } : {}),
       } : {};
     };
+    blankEdit = editMenu.watch(w);
     blankSub = w.onDidReceiveMessage((m) => {
       if (!m || typeof m.type !== 'string') return;
       if (m.type === 'homeReady') {
@@ -1047,13 +1104,14 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     signInFlag = on;
     Promise.resolve(vscode.commands.executeCommand('setContext', SIGN_IN, on)).catch(() => { signInFlag = null; });
   }
-  /* The agent New Conversation starts, by its name, for another agent's home page ({ agent }, {} where none is known):
-     how far the page makes a large picture smaller is that agent's (media/composer.js imageFit). */
+  /* The agent New Conversation starts, by its name, for another agent's home page ({ agent, ask }, {} where none is
+     known): how far the page makes a large picture smaller is that agent's (media/composer.js imageFit), and the
+     message box asks in the words of its conversation page (askWords), Codex's in its home page's own. */
   function homeAgent() {
     let engine = '';
     try { engine = standby && typeof standby.engine === 'function' ? String(standby.engine() || '') : ''; } catch (_) { engine = ''; }
     const agent = engine ? engineRegistry.labelOf(engine) : '';
-    return agent ? { agent } : {};
+    return agent ? { agent, ask: engine === 'codex' ? PLACEHOLDER : agentMarks.askWords(engine, agent) } : {};
   }
   function tellHome() {
     if (!view || holder || typeof home !== 'function') return;
@@ -1372,4 +1430,4 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   };
 }
 
-module.exports = { createChatSidebar, viewPanel, hasSecondary, emptyPage, homeChats, sketchParts, picturesOf, HOME_STYLES, VIEW, VIEW_SECONDARY, VIEWS, NO_SECONDARY, SHOWS, HISTORY, NARROW, NARROW_BELOW, KEY, STANDBY_KEY, EMPTY, START, HINT, VIEW_ALL, PLACEHOLDER, RECENT };
+module.exports = { createChatSidebar, viewPanel, hasSecondary, emptyPage, homeChats, homeRow, sketchParts, picturesOf, HOME_STYLES, VIEW, VIEW_SECONDARY, VIEWS, NO_SECONDARY, SHOWS, HISTORY, NARROW, NARROW_BELOW, KEY, STANDBY_KEY, EMPTY, START, HINT, VIEW_ALL, PLACEHOLDER, RECENT };

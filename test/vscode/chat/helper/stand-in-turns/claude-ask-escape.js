@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -13,6 +13,7 @@
    ends one the user's answer stopped: the message "[Request interrupted by user for tool use]" and a result whose
    terminal reason is aborted_tools. Otherwise the model goes on with ASK.refused and the turn ends as any does. The
    transcript keeps the call's error and that message, as the program keeps them. */
+const { DECLINED } = require('../claude-stand-in');
 const fs = require('fs');
 
 const ASK = Object.freeze({
@@ -57,7 +58,7 @@ async function play(ctx, words) {
     ctx.end(ASK.done);
     return;
   }
-  const said = answer && typeof answer.message === 'string' && answer.message ? answer.message : 'The user refused this call.';
+  const said = answer && typeof answer.message === 'string' && answer.message ? answer.message : DECLINED;
   const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: said, is_error: true }] };
   ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: `Error: ${said}` });
   ctx.keep({ type: 'user', message, toolUseResult: `Error: ${said}` });

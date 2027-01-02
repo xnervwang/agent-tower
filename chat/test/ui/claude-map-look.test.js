@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -89,7 +89,7 @@ test("a row's time is on its title's line, level with it, and a subagent's token
 });
 
 test("lifted on the narrow box's lines, the pill comes right after the model's name", () => {
-  assert.match(CSS, /#tools:is\(\[data-lowered~="agents-up"\], \[data-lowered~="pills"\]\)\[data-lowered~="readings"\] :is\(#ring, \.cl-cache\),\n\s*body\[data-agent="Claude Code"\] #tools:is\(\[data-lowered~="agents-up"\], \[data-lowered~="pills"\]\)\[data-lowered~="menu"\] :is\(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound\) \{\n\s*order: 4;/);
+  assert.match(CSS, /#tools:is\(\[data-lowered~="agents-up"\], \[data-lowered~="pills"\]\)\[data-lowered~="readings"\] :is\(#ring, \.cl-cache\),\n\s*body\[data-agent="Claude Code"\] #tools:is\(\[data-lowered~="agents-up"\], \[data-lowered~="pills"\]\)\[data-lowered~="menu"\] :is\(#slashBtn, #infoBtn, #focusBtn, #sound\) \{\n\s*order: 4;/);
   assert.match(CSS, /#tools:is\(\[data-lowered~="agents-up"\], \[data-lowered~="pills"\]\) \.ctx-pill \{\n\s*order: 5;/);
   assert.match(CSS, /#tools:is\(\[data-lowered~="agents-up"\], \[data-lowered~="pills"\]\) > #subBtn \{\n\s*order: 5;/, 'the subagent filter\'s pill last, after the selection\'s pill');
 });

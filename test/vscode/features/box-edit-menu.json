@@ -1,0 +1,17 @@
+{
+  "id": "box-edit-menu",
+  "what": "The editing keys and the right-click menu of the boxes on Agent Tower's own pages, as VS Code's own boxes have them: in the Conversations list a conversation's name being edited, a group's name being edited and the search box take Select All, Undo and Redo on the page and leave Cut, Copy and Paste to VS Code, a name taking words alone; a right click in any box of the pages opens VS Code's menu for the webview with Undo and Redo (Undo, Redo), Cut, Copy and Paste, and Select All (Select All), the three of Agent Tower's own carried out in the box the menu opened on; a name being edited stays open while its menu is; a row's right click still opens the list's own menu. Its step is the chat window test's (test/vscode/chat/steps/field-edit-keys.js), with the conversation's tab in front, a custom editor to VS Code, whose own history VS Code would give Undo and Redo. chat/test/ui/edit-keys.test.js covers the keys of each system, the page's side and src/edit-menu.js, chat/test/ui/edit-keys-pages.test.js each page's part, the Answer view's, a scheduled task's form's, the plan's tab's and Codex Settings' among them",
+  "steps": [
+    "chat/field-edit-keys"
+  ],
+  "looks": [
+    "fek1-name-menu"
+  ],
+  "settings": [],
+  "commands": [
+    "agentTower.editUndo",
+    "agentTower.editRedo",
+    "agentTower.editSelectAll"
+  ],
+  "views": []
+}

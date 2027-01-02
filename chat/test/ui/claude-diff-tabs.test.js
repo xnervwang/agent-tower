@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -300,7 +300,8 @@ test('package.json: Accept and Reject Proposed Changes on a Claude Code request\
   for (const id of ['agentTower.chat.diffAllowOnce', 'agentTower.chat.diffDeny']) {
     assert.deepEqual(whenOf(title, id), [`${scheme} && resourcePath in ${OPEN_DIFFS_KEY} && resourcePath not in ${PROPOSED_DIFFS_KEY}`]);
   }
-  assert.deepEqual(title.filter((m) => /^agentTower\.chat\.(accept|reject)ProposedDiff$/.test(m.command)).map((m) => m.group), ['navigation@1', 'navigation@2']);
+  assert.deepEqual(title.filter((m) => /^agentTower\.chat\.(accept|reject)ProposedDiff$/.test(m.command)).map((m) => m.group), ['navigation@-20', 'navigation@-19'],
+    'first in the title bar, as the Claude Code panel orders its own (title-order.test.js)');
   /* The two answer the request as Yes and No do. */
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(index, /registerCommand\(`\$\{brand\.prefix\}\.acceptProposedDiff`, \(arg\) => answerDiff\(arg, 'allowOnce'\)\)/);

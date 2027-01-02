@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* The rules of chat.css for the page's looks: the parts of the page a setting turns off, the Claude Code panel's new
@@ -1361,9 +1361,8 @@ body.vscode-high-contrast .cc-file-version:hover {
   outline-offset: -1px;
 }
 /* The row of buttons under the message box keeps its buttons on one row however narrow the box, on every agent's page:
-   the model's name goes over them first (below), then is cut short, and only in a narrow box do the changes button
-   (under 290px) and the history button (under 250px, so that a 289px side bar keeps the Claude Code panel's two lines)
-   give way; the send button stays at the end. */
+   the model's name goes over them first (below), then is cut short, and only in a narrow box (under 290px) does the
+   changes button give way; the send button stays at the end. */
 body[data-agent] #tools {
   flex-wrap: nowrap;
   container: tools / inline-size;
@@ -1441,7 +1440,7 @@ body[data-agent] #composer {
     order: 2;
   }
   body[data-agent] #tools[data-lowered~="readings"] :is(#ring, .cl-cache),
-  body[data-agent] #tools[data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound) {
+  body[data-agent] #tools[data-lowered~="menu"] :is(#slashBtn, #infoBtn, #focusBtn, #sound) {
     order: 3;
   }
   body[data-look="panel"] #tools[data-lowered] > [data-up] {
@@ -1500,16 +1499,10 @@ body[data-agent] #composer {
     flex: 0 1 auto;
   }
 }
-/* The two give way where the row is narrow, and the … button's menu lists them then (composer-fit.js, which reads
-   --given-way). */
+/* The changes button gives way where the row is narrow, and the … button's menu lists it then (composer-fit.js, which
+   reads --given-way). */
 @container tools (max-width: 290px) {
   body[data-agent] #tools .cl-review {
-    display: none;
-    --given-way: 1;
-  }
-}
-@container tools (max-width: 250px) {
-  body[data-agent] #tools #historyBtn {
     display: none;
     --given-way: 1;
   }

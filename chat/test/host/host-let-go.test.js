@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -70,8 +70,20 @@ test("one that runs a turn or waits for an answer there fails as busy in the bac
     assert.match(err.message, /Agent Tower background process/);
     assert.doesNotMatch(err.message, /another VS Code window/);
   }
-  assert.match(WORDS.waiting, /Answer it below; this tab opens it here once it is done there\./);
+  assert.match(WORDS.waiting, /Answer it below;/);
   assert.doesNotMatch(WORDS.waiting, /turn that setting on again/, 'waiting for an answer there, it is answered in the tab');
+});
+
+test('the banner of a conversation the background process has says it in words, not by a setting key, and when the tab takes it', () => {
+  for (const state of ['working', 'waiting', 'background', 'leaving']) {
+    assert.doesNotMatch(WORDS[state], /agentTower\.[\w.]+/, `${state}: no setting key in the banner`);
+    assert.doesNotMatch(WORDS[state], /\bonce it is done there\b/, `${state}: no "it ... here ... there" to work out`);
+    assert.match(WORDS[state], /\bthis conversation\b/i, `${state}: it says which one the words are about`);
+  }
+  for (const state of ['working', 'waiting', 'background']) {
+    assert.match(WORDS[state], /\bbackground running was turned off\b/, `${state}: why the background process still has it`);
+    assert.match(WORDS[state], /\bThis tab opens the conversation when\b|\bthis tab opens the conversation when\b/, `${state}: the tab opens it on its own`);
+  }
 });
 
 test('a prompt of a conversation the background process has is answered there under the key its peek gave, without attaching to it', async () => {
@@ -278,7 +290,7 @@ test('without a history page the tab still says where it runs, and opens once th
   const s = tabSetup(h, { page: false });
   const panel = control.panel();
   await s.provider.resolveCustomEditor(s.provider.openCustomDocument(uriOf(A)), panel);
-  assert.match(panel.webview.html, /Running in the Agent Tower background process/);
+  assert.ok(panel.webview.html.includes(WORDS.working), 'the page says what the conversation does there');
   assert.doesNotMatch(panel.webview.html, /another VS Code window|could not be opened/);
   h.row = null;
   await s.watches[0].on.gone();

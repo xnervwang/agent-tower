@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -71,7 +71,7 @@ function fontsOf({ reply, lists }) {
   const inl = (n) => document.documentElement.style.getPropertyValue(n).trim();
   const words = [...document.querySelectorAll('#log p')].find((p) => p.textContent.includes(reply));
   return { agent: document.body.dataset.agent || '', theme: document.body.className, width: document.documentElement.clientWidth,
-    body: of(document.body), input: of(document.getElementById('input')), reply: of(words),
+    body: of(document.body), input: of(document.getElementById('input')), reply: of(words), stamp: of(document.querySelector('#log .msg .meta .time')),
     code: of(document.querySelector('#log .code pre code') || document.querySelector('#log .code pre')), lang: of(document.querySelector('#log .code > .code-lang')),
     vars: { chatFamily: v('--vscode-chat-font-family'), chatSize: v('--vscode-chat-font-size'), editorFamily: v('--vscode-editor-font-family'),
       editorSize: v('--vscode-editor-font-size'), mono: getComputedStyle(document.body).getPropertyValue('--mono').trim() },
@@ -190,6 +190,12 @@ async function run(t) {
         seen[`${p.engine}-set`] = f;
         check(want(f, f && f.vscode.family, f && f.vscode.size, f && f.vscode.editorFamily) && f.vars.editorSize === f.vscode.editorSize,
           'page font: the open Codex page keeps the workbench\'s font and size and the editor\'s, whatever VS Code\'s chat fonts are', f);
+        /* Fails for a Codex page given VS Code's chat size, whose times, sized at .8 of it, then grow while its words do
+           not. */
+        const before = seen['codex-dark'];
+        check(!!f && !!f.stamp && !!before && !!before.stamp && f.stamp.size === before.stamp.size
+          && f.vars.chatSize !== `${SET['chat.fontSize']}px` && !same(f.vars.chatFamily, SET['chat.fontFamily']),
+          'page font: and its times keep their size, the page being given neither the chat\'s font nor its size', { before: before && before.stamp, after: f && f.stamp, vars: f && f.vars });
       }
       await putAway();
       await p.shots.set({ features: ['page font'], part: EDITOR,

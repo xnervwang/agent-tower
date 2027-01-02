@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -85,6 +85,15 @@ test('a file on a row is named by its name and then its folder', () => {
   assert.deepEqual(P.pathParts('/hosts'), { name: 'hosts', dir: '/' });
   assert.deepEqual(P.pathParts('C:\\work\\a\\b.txt'), { name: 'b.txt', dir: 'C:\\work\\a' });
   assert.match(PAGE, /put\(entry\.summary, \(ccShell \? commandShown : String\)\(parts \? parts\.name \+ parts\.rest : said\)\);/);
+});
+
+test("the folder a command's request runs in is written whole on its card, not as a file's name and then its folder", () => {
+  assert.equal(P.folderLine('/w'), 'in /w', 'a folder at the top of the disk reads as its path, not "in w /"');
+  assert.equal(P.folderLine('/home/u/budget/'), 'in /home/u/budget');
+  assert.equal(P.folderLine('C:\\work\\budget'), 'in C:\\work\\budget');
+  assert.equal(P.folderLine('/'), 'in /');
+  assert.match(PAGE, /if \(!req\.path && req\.cwd && req\.command && !decided\) \{\n\s*entry\.path\.replaceChildren\(document\.createTextNode\(P\.folderLine\(inFolder\(req\.cwd\)\)\)\);/,
+    'the card writes it so');
 });
 
 test("a call's input shows a command as typed and one-line arguments as name: value lines, anything else as its JSON", () => {
@@ -237,9 +246,8 @@ test("the empty page shows the mark of the conversation's own agent, and on Clau
   assert.equal(mark(page('nobody')), mark(page('opencode')), 'an unknown agent gets OpenCode\'s, as its name');
 });
 
-test('a history button by the info button runs the host\'s /history, shown while the host offers it; a SendMessage sender without a name still reads well', () => {
-  assert.match(PAGE, /historyBtn\.addEventListener\('click', \(\) => api\.postMessage\(\{ type: 'pageCommand', name: 'history' \}\)\);/);
-  assert.match(PAGE, /historyBtn\.hidden = !hostCommands\.some\(\(c\) => c\.name === 'history'\);/);
+test('the row under the message box has no history button, as the Claude Code panel\'s has none; a SendMessage sender without a name still reads well', () => {
+  assert.doesNotMatch(PAGE, /historyBtn/);
   assert.match(PAGE, /\|\| \(s && !s\.sessionId \? 'another Claude Code session' : ''\);/);
   assert.equal(P.senderWords('en', 'another Claude Code session', false).full, 'Message from another Claude Code session');
 });

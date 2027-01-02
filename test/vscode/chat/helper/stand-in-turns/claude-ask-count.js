@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -7,6 +7,7 @@
    the question card's answered count (lib/claude-ask-count.js): the model asks the two questions of ASK.questions with
    AskUserQuestion, waits for the answers and ends the turn with ASK.done; when the card is cancelled, the turn stops
    there if the refusal says to interrupt it, and ends with ASK.refused if it does not. */
+const { DECLINED } = require('../claude-stand-in');
 const ASK = Object.freeze({
   questions: [
     { question: 'Which drink?', header: 'Drink', multiSelect: false, options: [{ label: 'Tea', description: 'Hot leaf tea' }, { label: 'Coffee', description: 'Brewed coffee' }] },
@@ -27,7 +28,7 @@ async function play(ctx) {
     const content = `User has answered your questions: ${Object.entries(answers).map(([k, v]) => `"${k}"="${v}"`).join(', ')}. You can now continue with the user's answers in mind.`;
     ctx.result(toolId, content, { questions: ASK.questions, answers });
   } else {
-    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
+    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINED, is_error: true }] },
       parent_tool_use_id: null, ...ctx.base() });
   }
   /* Told to stop the turn with the refusal, as the page tells it when the card is cancelled, it stops as claude does:

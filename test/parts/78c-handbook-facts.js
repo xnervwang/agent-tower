@@ -6,7 +6,8 @@
 /*
  * Statements of the handbook in docs/ and the README that the code decides, each read against the code it describes:
  * which agents a supervisor of each agent can start and suggest answers for, when the token mode is first asked for,
- * what /tasks opens on a Claude Code page, that a Claude Code conversation keeps its own permission mode, what a
+ * what /tasks opens on a Claude Code page, what the background pill opens on each page and on which pages a card of
+ * the agent map with no details opens its list, that a Claude Code conversation keeps its own permission mode, what a
  * supervisor's icon is in the Supervisor panel, where the chat page's scheduled task cards are and which buttons they
  * have, that a Commands table of commands left out of the Command Palette says so, which card the agent map's tables
  * leave out, how the 100 active conversations of a supervisor's list limit it, what the background pill says when a
@@ -66,6 +67,29 @@ module.exports = async ({ eq, root }) => {
   const tasksRow = claudeDoc.split('\n').find((l) => l.startsWith('| `/tasks`')) || '';
   eq([/dialog/.test(tasksRow), /Open the \[Agent map\]\([^)]*\) from the background pill under the message box, or type `\/tasks`/.test(claudeDoc)], [true, false],
     "claude.md says /tasks opens the Agent map's list in a dialog");
+
+  /* The pill opens the agent map view on every page, the view made whatever the page's agent (chat/media/chat.js MV,
+     the pill's click); only a Claude Code page has the /tasks and /workflows that open the dialog (ClaudeExtras
+     openTasks, the page's /workflows); and on a page of the panel look, a Claude Code, an OpenCode or an Antigravity
+     page, a card with no details of its own opens the map's list beside the picture (pickOnMap). chat.md's Agent map
+     names the pages each of these holds on. */
+  const script = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).script();
+  eq([/const MV = window\.ChatMapView && window\.ChatMapGraph \? window\.ChatMapView\.create\(/.test(script),
+    /bgSum\.addEventListener\('click', \(e\) => \{\s*if \(!MV\) return;\s*e\.preventDefault\(\);\s*setMapView\(!mapOn\);/.test(script),
+    /const CL = AGENT === 'Claude Code' && window\.ClaudeExtras \?/.test(script),
+    /if \(AGENT === 'Claude Code'\) \{[^]*?name: 'workflows'[^]*?run: \(\) => openAfterPick\(openMap\)/.test(script),
+    /showDetail\(has && LOOK === 'panel' \? key : ''\)/.test(script)], [true, true, true, true, true],
+  'the pill opens the map view on every page, /tasks and /workflows open the dialog on a Claude Code page alone, and a card with no details opens the list on a page of the panel look');
+  const mapSection = section(doc('chat.md'), 'Agent map');
+  const sentences = mapSection.split(/(?<=[.!?])\s+|\n+/);
+  const names = (re) => (sentences.find((x) => re.test(x)) || '');
+  const pillSays = names(/pill opens/);
+  const noDialog = names(/`\/tasks` and `\/workflows` do not open a dialog/);
+  const listSays = names(/no details of its own/);
+  eq([['Claude Code', 'Codex', 'OpenCode', 'Antigravity'].filter((a) => !pillSays.includes(a)),
+    ['Codex', 'OpenCode', 'Antigravity'].filter((a) => !noDialog.includes(a)), /Claude Code/.test(noDialog),
+    ['Claude Code', 'OpenCode', 'Antigravity'].filter((a) => !listSays.includes(a)), /Codex/.test(listSays)], [[], [], false, [], false],
+  "chat.md's Agent map says the pill opens the map on all four pages, that /tasks opens no dialog on the other three, and on which pages a card with no details opens the list");
 
   /* Each Claude Code conversation keeps the mode it was last in, and starts again in it (src/engines/claude/index.js,
      choices.js). */

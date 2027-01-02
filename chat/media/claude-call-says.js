@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -9,15 +9,18 @@
  * (media/chat.js ownRow, fill):
  *
  *   rowOf(item, opts) for a ScheduleWakeup, CronCreate, CronDelete, CronList, TaskStop, KillShell, KillBash or
- *                     TodoWrite call: { name, summary, end, fields, opens, listsResult }, null for any other. `name` is
- *                     the panel's name of the tool ("Schedule wakeup", "Schedule", "Stop task", "Update todos").
+ *                     TodoWrite call: { name, summary, end, fields, opens, listsResult }, and a job's `line`, null for
+ *                     any other. `name` is the panel's name of the tool ("Schedule wakeup", "Schedule", "Stop task",
+ *                     "Update todos").
  *                     `summary` is the words after it: a wake-up's reason, a job's prompt, or the stopped task's id
  *                     followed, in quotes, by the words of the call that started it (`opts.taskTitle(id)`, '' where the
  *                     page has none). `end` is the words at the row's right once the call is done: when a wake-up comes
- *                     ("10m · until 09:13"), when a job runs (the schedule the program wrote for it), how many todos
- *                     are done ("1 of 2 done"). `fields` is the input its box lists, as JSON of an object, less the
- *                     field the summary shows and those `end` covers: '' when none is left, undefined for a row that
- *                     lists no fields. `opens` is true for a job, a stopped task, and a wake-up whose result gives no
+ *                     ("10m · until 09:13"), how many todos are done ("1 of 2 done"). A job's row has none there;
+ *                     its `line` is the one line its box shows in place of the program's reply once it is done (jobOf:
+ *                     "Fri, Jan 1 at 11:06 AM · session-only · 3f9a", with `opts.now` and `opts.timeZone` for the
+ *                     time), '' when the reply does not say when the job runs. `fields` is the input its box lists, as
+ *                     JSON of an object, less the field the summary shows and those `end` or `line` covers: '' when
+ *                     none is left, undefined for a row that lists no fields. `opens` is true for a job, a stopped task, and a wake-up whose result gives no
  *                     time: their rows show the box from the start, as the panel shows those calls' fields and result
  *                     under the row. `listsResult` is true when a result in JSON is listed field by field (jsonFields),
  *                     as a TaskStop's is. On a stopped task's row, `code` is the start of the summary that is in the
@@ -103,12 +106,27 @@
     if (m) return `${minutes(Number(m[2]))} · until ${m[1]}`;
     return STOPPED.test(r) ? 'Loop stopped' : '';
   }
-  /* When a CronCreate's job runs, read from the program's reply: a recurring job's schedule or a one-shot task's next
-     run, '' when the reply gives neither. */
-  function jobWords(result) {
+  /* A time `ms` as the Claude Code panel writes a job's next run: its day ("Fri, Jan 1", with the year after it in a year
+     other than `now`'s) "at" its time ("11:06 AM"), in `timeZone` (the page's own where it is not given). */
+  function runAt(ms, { now = Date.now(), timeZone } = {}) {
+    const zone = timeZone ? { timeZone } : {};
+    const year = (t) => Number(new Date(t).toLocaleDateString('en-US', { year: 'numeric', ...zone }));
+    const d = new Date(ms);
+    const day = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(year(ms) !== year(now) ? { year: 'numeric' } : {}), ...zone });
+    return `${day} at ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hourCycle: 'h12', ...zone })}`;
+  }
+  /* When a CronCreate's job runs, read as the panel reads it from the program's reply `result` and, for a one-shot
+     task, from the next run of the program's account of the call (`nextRun`, display.nextRun), which it takes over the
+     reply's, to the minute: { words, line }, `line` being the one line the panel draws under the row in place of the
+     reply, when the job runs, "session-only" for one its session alone keeps, and the job's id. null when the reply is
+     worded otherwise or gives no time. */
+  function jobOf(result, nextRun, opts = {}) {
     const m = SCHEDULED.exec(String(result || '').trim());
-    if (!m) return '';
-    return m[1] === 'recurring job' ? m[3] : m[4] || '';
+    if (!m) return null;
+    const next = Number(nextRun);
+    const words = m[1] === 'recurring job' ? m[3] : Number.isFinite(next) && next > 0 ? runAt(Math.round(next / 60000) * 60000, opts) : m[4] || '';
+    if (!words) return null;
+    return { words, line: [words, m[5].startsWith('Session') ? 'session-only' : '', m[2]].filter(Boolean).join(' \u00b7 ') };
   }
 
   function rowOf(item, opts = {}) {
@@ -135,9 +153,11 @@
     }
     const key = summaryKey(name, input);
     const summary = key ? input[key].trim() : '';
+    /* A job's row says nothing at its right; the line under it says when it runs (jobOf), and its input then leaves
+       out the fields that line covers, as the panel's row for the call does. */
     if (name === 'CronCreate') {
-      const end = done ? jobWords(it.result) : '';
-      return { name: NAMES[name][0], summary, end, fields: fieldsBut(input, end ? [key, ...JOB_FIELDS] : [key]), opens: true, listsResult: false };
+      const job = done ? jobOf(it.result, it.display && typeof it.display === 'object' ? it.display.nextRun : undefined, opts) : null;
+      return { name: NAMES[name][0], summary, end: '', fields: fieldsBut(input, job ? [key, ...JOB_FIELDS] : [key]), opens: true, listsResult: false, line: job ? job.line : '' };
     }
     if (STOPS.has(name)) {
       const own = NAMES[name][1];
@@ -332,5 +352,5 @@
     summary.insertBefore(span, first);
   }
 
-  return { rowOf, jsonFields, records, paintRecords, paintHead, wakeWords, jobWords, NAMES, SUMMARY_KEYS };
+  return { rowOf, jsonFields, records, paintRecords, paintHead, wakeWords, jobOf, runAt, NAMES, SUMMARY_KEYS };
 }));

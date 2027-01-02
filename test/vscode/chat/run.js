@@ -319,6 +319,7 @@ const deadline = require('./lib/run-deadline');
 const LIVE = { root: '', window: null, step: () => 'start' };
 const stepGuard = require('./lib/step-guard');
 const shotPlace = require('./lib/shot-place');
+const { givenExpect } = require('./lib/given-view');
 const { pickMenuItem } = require('./lib/menu-pick');
 const MAP_DIALOG = require('./lib/map-dialog');
 const { stepLog } = require('./lib/step-log');
@@ -977,8 +978,10 @@ async function main() {
      one before. `settle` is the wait before it, for a state that lasts only a moment, and is not waited in a run
      without pictures (NO_SHOTS); `on`, the page of another window a step opened, to shoot that one. `screen`
      ({ display, xauthority }, lib/screen-shot.js screenOf()) takes the whole screen instead, for a dialog the system
-     draws outside every page; then { ok: false, why } when no picture could be taken. */
-  const shot = async (name, { features, expect, unchanged = null, part = null, frame = null, note, settle = 600, on = null, screen = null } = {}) => {
+     draws outside every page; then { ok: false, why } when no picture could be taken. `given`, for a picture of a tab
+     whose log the step gave the page itself, adds to its expect what that means for the tab and the header
+     (lib/given-view.js). */
+  const shot = async (name, { features, expect, unchanged = null, part = null, frame = null, note, settle = 600, on = null, screen = null, given = false } = {}) => {
     const pg = on || page;
     if (!NO_SHOTS) await sleep(settle);
     if (!on) await clearAgentHostNotice().catch(() => {});
@@ -1009,7 +1012,7 @@ async function main() {
     /* The size of `image`, from its PNG header. */
     const head = fs.readFileSync(image);
     const size = { width: head.readUInt32BE(16), height: head.readUInt32BE(20) };
-    steps.push({ name, features: features || [name], expect, unchanged, image: path.basename(image), full: path.basename(full),
+    steps.push({ name, features: features || [name], expect: given ? givenExpect(expect) : expect, unchanged, image: path.basename(image), full: path.basename(full),
       previous: previous ? path.basename(previous) : null, width: size.width, height: size.height, log: await logSince(), ...(notes.length ? { note: notes.join('; ') } : {}) });
     previous = full;
     fs.writeFileSync(path.join(shots, 'look.json'), JSON.stringify(steps, null, 2));
@@ -1068,6 +1071,20 @@ async function main() {
   };
 
   const focusDiff = () => focusDiffGroup(call);
+  /* The actions shown in the title bar of the editor group whose bar has Allow Once, in their order, by their labels:
+     VS Code draws the first nine and puts the rest in the bar's "..." menu, which leaves them out of this list. */
+  const diffBarActions = () => page.evaluate(() => {
+    const bar = [...document.querySelectorAll('.editor-actions')].find((b) => b.querySelector('[aria-label="Allow Once"]'));
+    return bar ? [...bar.querySelectorAll('.action-item .action-label')].filter((a) => a.getClientRects().length).map((a) => a.getAttribute('aria-label') || '') : null;
+  });
+  /* Whether the answers of a request's diff (Allow Once, Allow in This Project, Deny) are all in sight in its title
+     bar, in that order and before Agent Tower's own buttons there. */
+  const answersFirst = (labels) => {
+    if (!Array.isArray(labels)) return false;
+    const at = ['Allow Once', 'Allow in This Project', 'Deny'].map((l) => labels.indexOf(l));
+    const ours = labels.findIndex((l) => /^Agent Tower[: ]/.test(l));
+    return at.every((i) => i >= 0) && at[0] < at[1] && at[1] < at[2] && (ours < 0 || at[2] < ours);
+  };
 
   /* ---------- steps the fake and the real runs share ---------- */
 
@@ -1513,8 +1530,10 @@ async function main() {
           await focusDiff();
           const allow = await page.waitForSelector('.editor-actions [aria-label="Allow Once"]', { timeout: 15000 }).catch(() => null);
           if (allow) {
+            const bar = await until(async () => { const l = await diffBarActions(); return answersFirst(l) ? l : null; }, 5000) || await diffBarActions();
+            check(answersFirst(bar), "the request's diff shows Allow Once, Allow in This Project and Deny in its title bar, before Agent Tower's own buttons, none of them in its ... menu", bar);
             await shot('03b-diff-title-bar', { features: ['diff title bar answers'],
-              expect: 'A diff editor "sum.js (proposed change)" is open in a group to the right of the conversation, the old line and the new one; its title bar, at the right end of its tab row, has a check, a double check and a cross icon (Allow Once, Allow in This Project, Deny) before the usual editor actions.' });
+              expect: 'A diff editor "sum.js (proposed change)" is open in a group to the right of the conversation, the old line and the new one; its title bar, at the right end of its tab row, starts with a check, a double check and a cross icon (Allow Once, Allow in This Project, Deny), before Agent Tower\'s other buttons and the usual editor actions.' });
             /* VS Code redraws the title bar as context keys change, so the button is looked up at the moment it is clicked. */
             await viaUi('agentTower.chat.diffAllowOnce', () => page.locator('.editor-actions [aria-label=\"Allow Once\"]').first().click());
             /* The chat page was hidden behind the diff, so VS Code drew it again when the diff closed. */
@@ -3315,8 +3334,10 @@ async function main() {
               await focusDiff();
               const allow = await page.waitForSelector('.editor-actions [aria-label="Allow Once"]', { timeout: 15000 }).catch(() => null);
               if (!allow) return;
+              const bar = await until(async () => { const l = await diffBarActions(); return answersFirst(l) ? l : null; }, 5000) || await diffBarActions();
+              check(answersFirst(bar), "the request's diff shows Allow Once, Allow in This Project and Deny in its title bar, before Agent Tower's own buttons, none of them in its ... menu", bar);
               await shot('16-diff-title-bar', { features: ['diff title bar answers'],
-                expect: 'A diff editor "… (proposed change)" for rewind-me.txt or notes.txt is open in a group to the right of the conversation; at the right end of its tab row, before the usual editor actions, a check, a double check and a cross icon (Allow Once, Allow in This Project, Deny).' });
+                expect: 'A diff editor "… (proposed change)" for rewind-me.txt or notes.txt is open in a group to the right of the conversation; at the right end of its tab row a check, a double check and a cross icon (Allow Once, Allow in This Project, Deny) come first, before Agent Tower\'s other buttons and the usual editor actions.' });
               /* VS Code redraws the title bar as context keys change, so the button is looked up at the moment it is clicked. */
               await viaUi('agentTower.chat.diffAllowOnce', () => page.locator('.editor-actions [aria-label=\"Allow Once\"]').first().click());
               viaTitle = await until(() => call('return !vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((t) => /proposed change/.test(t.label));'), 10000);

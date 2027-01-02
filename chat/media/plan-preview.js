@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -23,6 +23,8 @@
   const C = window.ChatComposer;
   const PN = window.ChatPlanNotes;
   const mac = /^Mac/.test(window.navigator.platform || '');
+  /* The editing keys and the right-click menu of the Find field and the note boxes (media/edit-keys.js). */
+  if (window.EditKeys) window.EditKeys.install(document, { mac, post: (m) => api.postMessage(m) });
   const HL = window.hljs && typeof window.hljs.highlight === 'function' ? window.hljs : null;
   const md = typeof window.markdownit === 'function'
     ? window.markdownit({ html: false, linkify: true, breaks: true, highlight: (str, lang) => (HL && lang ? P.highlightCode(HL, str, lang) : '') })

@@ -6,8 +6,8 @@
 /*
  * The history list: the conversations of this window's session list, of every agent, in a box the page opens over
  * itself, as Codex's Recent chats and Claude Code's session history open in their panels. The chat page opens it from
- * the history button under its message box and from /history, above the message box; the sidebar's page also from the
- * history button in the view's title bar and from Session History, at its top. The sidebar's page without a
+ * /history, above the message box; the sidebar's page also from the history button in the view's title bar and from
+ * Session History, at its top. The sidebar's page without a
  * conversation has it too. The rows come from the host (src/host/history-list.js) while the box is open.
  *
  * The box has a search field at its top, which has the focus while the box is open and narrows the rows to those whose
@@ -288,8 +288,8 @@
   }
 
   /* `where` 'top' puts the box at the page's top right, as under the sidebar's title bar, or `top` and edgeAt (open()'s
-     `opts.right`) from the page's top and right, as under a page's header; 'bottom' just above the message box, whose
-     history button opened it, its right edge at the box's. */
+     `opts.right`) from the page's top and right, as under a page's header; 'bottom' just above the message box, where
+     /history opened it, its right edge at the box's. */
   let edgeAt = 0;
   function place(where, top) {
     box.classList.toggle('hl-recent', recent);
@@ -347,8 +347,10 @@
   input.addEventListener('input', () => { at = -1; draw(); });
   clear.addEventListener('click', () => { input.value = ''; at = -1; draw(); input.focus(); });
   box.addEventListener('keydown', (e) => {
-    /* The page's own keys (Esc stops a turn, 1 to 9 answer a request) are not the box's. */
-    e.stopPropagation();
+    /* The page's own keys (Esc stops a turn, 1 to 9 answer a request) are not the box's; in the search field the editing
+       keys go on, to EditKeys and to VS Code (media/edit-keys.js). */
+    const edit = window.EditKeys;
+    if (!(edit && edit.fieldOf(e.target) && edit.goesOn(e, /Mac/.test(navigator.platform || ''), document.body.dataset.look === 'codex'))) e.stopPropagation();
     if (e.isComposing) return;
     const n = rowsShown().length;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); mark(L.step(at, e.key === 'ArrowDown' ? 1 : -1, n)); }
@@ -406,9 +408,8 @@
     const i = r ? rowsShown().indexOf(r) : -1;
     if (i >= 0 && i !== at) mark(i, false);
   });
-  /* A click outside the box closes it, except on the history button, which opens and closes it itself. */
   document.addEventListener('pointerdown', (e) => {
-    if (!opened || box.contains(e.target) || (e.target.closest && e.target.closest('#historyBtn'))) return;
+    if (!opened || box.contains(e.target)) return;
     close();
   }, true);
   window.addEventListener('resize', () => { if (opened) place(box.classList.contains('hl-bottom') ? 'bottom' : 'top', parseInt(box.style.top, 10) || 0); });

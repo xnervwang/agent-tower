@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -156,6 +156,20 @@ async function run(t) {
     check(!!pointed && pointed.ink === pointed.wordsInk && pointed.fill === pointed.pageBg, 'in the count\'s quiet ink on the page\'s fill, as the theme resolves them', pointed && { ink: pointed.ink, words: pointed.wordsInk, fill: pointed.fill, page: pointed.pageBg });
     const found = await f.evaluate(hitOf, 'edit');
     check(!!found && found.button, 'the pointer at its middle finds the button, not the row under it', found);
+    /* Fails for a button shown only while the head is pointed at, as it was on an OpenCode page: the Claude Code panel
+       shows it while the pointer is anywhere on the call, its change's box under the row among it. */
+    await pointAway();
+    await when('edit', (x) => present(x) && x.opacity === 0);
+    const onBody = await act(f.hover(`#log .tool[data-tool="edit"] > .tool-body`, { position: { x: 40, y: 10 }, timeout: 5000 }));
+    const bodyPointed = await when('edit', shows) || await read('edit');
+    const bodyTakes = await f.evaluate(() => {
+      const t = [...document.querySelectorAll('#log .tool[data-tool="edit"]')].pop();
+      const b = t && t.querySelector(':scope > .tool-head > .tool-open-diff');
+      return { pointer: b ? getComputedStyle(b).pointerEvents : null, headHovered: !!t && t.querySelector(':scope > .tool-head').matches(':hover'), bodyHovered: !!t && !!t.querySelector(':scope > .tool-body:hover') };
+    });
+    check(onBody === true && shows(bodyPointed) && bodyTakes.pointer === 'auto' && bodyTakes.bodyHovered && !bodyTakes.headHovered,
+      'shown too while the pointer is on the change\'s box under the row, not on its head, and takes the pointer there', { hover: onBody, opacity: bodyPointed && bodyPointed.opacity, ...bodyTakes });
+    await pointHead('edit');
 
     const hit = await f.evaluate(hitOf, 'edit');
     const went = await act(f.hover(buttonOf('edit'), { timeout: 5000 }));

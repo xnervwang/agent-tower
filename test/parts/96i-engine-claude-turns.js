@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -213,5 +213,46 @@ module.exports = async ({ eq, tmp, root }) => {
       'Scheduled task started: Reply with the single word WOKE.', 'Background command "Never answered" completed (exit code 0)']), true,
     'the page draws the replay\'s lines as it draws those of the running conversation');
     eq(page(h).filter((l) => /^took/.test(l)), ['took 2s', 'took 2s', 'took 2s', 'took 2s'], 'and each reply\'s length from the message that began its turn');
+  }
+
+  /* A CronCreate call's next run, from the program's account of it (nextFireAt), is on the call's item for its row
+     (display.nextRun, media/claude-call-says.js), while the conversation runs and replayed from the transcript; a call
+     whose account gives no next run has none. */
+  {
+    const ONCE = 'Scheduled one-shot task j9 (2 10 1 12 *). Session-only (not written to disk, dies when Claude exits). It will fire once then auto-delete.';
+    const EVERY = 'Scheduled recurring job j8 (Every 20 minutes). Session-only (not written to disk, dies when Claude exits). Auto-expires after 7 days. Use CronDelete to cancel sooner.';
+    const nextOf = (evs) => {
+      const tools = VM.reduceAll([{ type: 'ui.agent', engine: 'claude' }, ...evs], null, () => clock).items.filter((it) => it.kind === 'tool' && it.name === 'CronCreate');
+      return tools.map((it) => (it.display && 'nextRun' in it.display ? it.display.nextRun : null));
+    };
+    const m = mapper();
+    m.startTurn('t9');
+    const live = feedAll(m, [
+      call(40000, 'cr9', 'CronCreate', { cron: '2 10 1 12 *', prompt: 'Look again.', recurring: false }),
+      answer(40100, 'cr9', ONCE, { id: 'j9', humanSchedule: '2 10 1 12 *', recurring: false, durable: false, nextFireAt: T0 + 180000 }),
+      call(40200, 'cr8', 'CronCreate', { cron: '*/20 * * * *', prompt: 'Look often.' }),
+      answer(40300, 'cr8', EVERY, { id: 'j8', humanSchedule: 'Every 20 minutes', recurring: true, durable: false }),
+      say(40400, 'm9', 'SCHEDULED'),
+      result(40500),
+    ]);
+    eq(nextOf(live), [T0 + 180000, null], 'a one-shot task\'s next run reaches its row as the conversation runs; a call whose account gives none has none');
+    const dir = tmp('claude-next-run');
+    const proj = path.join(dir, 'projects', '-work-here');
+    const R = '9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d';
+    fs.mkdirSync(proj, { recursive: true });
+    let n = 0;
+    const rec = (ms, o) => JSON.stringify({ sessionId: R, cwd: '/work/here', uuid: `n-${++n}`, timestamp: iso(ms), ...o });
+    const asst = (ms, id, blocks, stop = 'end_turn') => rec(ms, { type: 'assistant', message: { id, model: 'claude-x', role: 'assistant', content: blocks, stop_reason: stop,
+      usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 100, cache_creation_input_tokens: 0 } } });
+    const user = (ms, content, o = {}) => rec(ms, { type: 'user', message: { role: 'user', content }, ...o });
+    fs.writeFileSync(path.join(proj, `${R}.jsonl`), [
+      user(0, [{ type: 'text', text: 'Remind me twice.' }], { origin: { kind: 'human' } }),
+      asst(1000, 'n1', [{ type: 'tool_use', id: 'cr9', name: 'CronCreate', input: { cron: '2 10 1 12 *', prompt: 'Look again.', recurring: false } }], 'tool_use'),
+      user(1100, [{ type: 'tool_result', tool_use_id: 'cr9', content: ONCE }], { toolUseResult: { id: 'j9', humanSchedule: '2 10 1 12 *', recurring: false, durable: false, nextFireAt: T0 + 180000 } }),
+      asst(1200, 'n2', [{ type: 'tool_use', id: 'cr8', name: 'CronCreate', input: { cron: '*/20 * * * *', prompt: 'Look often.' } }], 'tool_use'),
+      user(1300, [{ type: 'tool_result', tool_use_id: 'cr8', content: EVERY }], { toolUseResult: { id: 'j8', humanSchedule: 'Every 20 minutes', recurring: true, durable: false } }),
+      asst(1400, 'n3', [{ type: 'text', text: 'SCHEDULED' }]),
+    ].join('\n') + '\n');
+    eq(nextOf(await H.historyOf(path.join(proj, `${R}.jsonl`))), [T0 + 180000, null], 'and replayed from the transcript, as while it ran');
   }
 };

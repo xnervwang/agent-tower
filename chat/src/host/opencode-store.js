@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -169,7 +169,7 @@ function createOpenCodeStore({ vscode, backend, cwd = () => '', twoHere = () => 
       }
       const items = got.rules.map((r) => ({ label: `${r.action}: ${r.resource}`, description: 'allowed',
         detail: r.created ? `Saved ${new Date(r.created).toLocaleString()}` : undefined, rule: r, buttons: [button('trash', 'Remove')] }));
-      const chosen = await pick({ title: `Permission rules saved for ${scope}`, placeholder: 'Allow in this project saved these. Pick one to remove it; OpenCode then asks again.', items });
+      const chosen = await pick({ title: `Permission rules saved for ${scope}`, placeholder: 'Saved with Allow in this project. Pick one to remove it; you confirm first.', items });
       if (!chosen) return true;
       const r = chosen.item.rule;
       /* A rule is a command or a path of any length: the dialog keeps what fits on the screen (src/long-dialog.js). */

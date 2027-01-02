@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -66,7 +66,7 @@ test('no OpenCode: with OpenCode the agent of new conversations the list says ho
   const notice = source.sessionsNotice();
   assert.ok(notice, 'once one has been asked for, the list says OpenCode is missing');
   assert.match(notice.text, /^OpenCode was not found\. Download it with the button here/);
-  assert.deepStrictEqual(notice.actions.map((a) => [a.label, a.command]), [['Download OpenCode', 'agentTower.chat.downloadOpenCode'], ['Show Logs', 'agentTower.chat.showLogs']]);
+  assert.deepStrictEqual(notice.actions.map((a) => [a.label, a.command]), [['Download OpenCode', 'agentTower.chat.downloadOpenCode'], ['Show logs', 'agentTower.chat.showLogs']]);
   /* The dialog of an agent not installed (src/host/agent-install.js) has the download among its buttons. */
   const dialogs = () => control.state.said.filter((s) => s.message === 'OpenCode is not installed.');
   assert.strictEqual(dialogs().length, 1);

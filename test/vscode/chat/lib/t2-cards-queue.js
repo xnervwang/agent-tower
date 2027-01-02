@@ -116,6 +116,12 @@ async function run(t) {
     check(kept.box && kept.page && !!first && first[2].active && shown.includes('Accept Proposed Changes') && shown.includes('Reject Proposed Changes'),
       "the diff opening by itself leaves the focus in the conversation's message box, its group the active one with Accept Proposed Changes and Reject Proposed Changes in its title bar",
       { focus: kept, active: first && first.map((g) => g.active), buttons: shown });
+    /* First in that title bar, as the Claude Code panel orders its own: behind Agent Tower's and the other extensions'
+       buttons VS Code would put them in the bar's ... menu once it holds nine. */
+    const answerAt = ['Accept Proposed Changes', 'Reject Proposed Changes'].map((l) => shown.indexOf(l));
+    const towerAt = shown.findIndex((l) => /^Agent Tower[: ]/.test(l));
+    check(answerAt[0] >= 0 && answerAt[0] < answerAt[1] && (towerAt < 0 || answerAt[1] < towerAt),
+      "Accept Proposed Changes, then Reject Proposed Changes, come before Agent Tower's own buttons in the diff's title bar", shown);
     /* The three waiting: none over another, and only the first, which the keys answer, with its answer lit. */
     await stacked('three cards waiting');
     const lit = await f.evaluate(readStack);

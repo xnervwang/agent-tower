@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -11,7 +11,8 @@
  * across the log "Switched to" and the model's name. A todo list's row is "Update todos" with "1 of 2 done" at its
  * right; an MCP call's JSON result lists its fields, one name and value per line; a wake-up whose result gives its
  * time is "Schedule wakeup", its reason and "10m · until 09:13", and one whose result does not give it shows its
- * fields and that result; a recurring job is "Schedule", its prompt and its schedule, a box of its result; a command
+ * fields and that result; a recurring job is "Schedule" and its prompt, and under it, in place of the program's
+ * words, one line of its schedule, session-only and its id, as the Claude Code panel draws it; a command
  * auto mode refused says Blocked and "Auto mode:" before the reason. A subagent started in the background says Stopped
  * at the right of its row, after its title, and its end line has the time its session ended, not the time the program
  * reported it. With Focus view on, the figures of /cost, the model's line and the todo list stay in view, and the
@@ -137,8 +138,9 @@ async function steps(t, reloaded) {
     check(!!wake2 && wake2.name === 'Schedule wakeup' && wake2.open && JSON.stringify(wake2.inFields) === JSON.stringify([['delaySeconds', '600'], ['prompt', LINES.wakePrompt]])
       && wake2.out === LINES.wakeOther, 'a wake-up whose result does not give its time shows its fields except the reason, and its result', wake2);
     const cron = tool('CronCreate');
-    check(!!cron && cron.name === 'Schedule' && cron.summary === LINES.cronPrompt && cron.state === LINES.cronWhen && cron.open && cron.outShown && !cron.inShown,
-      'a recurring job is "Schedule", its prompt and its schedule, with its result under it', cron);
+    check(!!cron && cron.name === 'Schedule' && cron.summary === LINES.cronPrompt && cron.state === '' && cron.open && cron.outShown && !cron.inShown
+      && cron.out === `${LINES.cronWhen} · session-only · ${LINES.cronId}`,
+      'a recurring job is "Schedule" and its prompt, and under it, in place of the program\'s words, one line of its schedule, session-only and its id, as the Claude Code panel draws it', cron);
     const blocked = r.tools.find((x) => x.tool === 'Bash' && x.blocked);
     check(!!blocked && blocked.state === 'Blocked' && blocked.lead === 'Auto mode:' && blocked.out.startsWith(`Auto mode: ${LINES.blockedReason}`),
       'a command auto mode refused shows Blocked at the right of its row and "Auto mode:" before the reason', blocked || r.tools.filter((x) => x.tool === 'Bash'));
@@ -182,7 +184,7 @@ async function steps(t, reloaded) {
     await scrollTo('#log .msg.user', '/cost', 'start');
     await t.sleep(300);
     await shot('claude-own-rows-01-rows', { features: ['claude-own-row-words'], part: common.EDITOR,
-      expect: 'A Claude Code page drawn from its transcript: under "/cost" a box of two lines in the code font, "Total cost:" and "Total duration (API):" with their values lined up; under "/model sonnet" a wavy line across the log "Switched to Sonnet 5.5"; rows "Update todos" with "1 of 2 done" at the right over a list, an MCP row whose box lists "version 3" and "entries 12", "Schedule wakeup waiting for the slow test" with "10m · until 09:13" at the right, a second one open on "delaySeconds 600" and "prompt …" over its result, "Schedule Summarise yesterday\'s notes." with "Every day at 9:00 AM" at the right, a Bash "Deploy" row with an amber dot, a Blocked pill and "Auto mode:" in bold. Not: "TodoWrite", "ScheduleWakeup", "CronCreate", raw JSON braces.' });
+      expect: 'A Claude Code page drawn from its transcript: under "/cost" a box of two lines in the code font, "Total cost:" and "Total duration (API):" with their values lined up; under "/model sonnet" a wavy line across the log "Switched to Sonnet 5.5"; rows "Update todos" with "1 of 2 done" at the right over a list, an MCP row whose box lists "version 3" and "entries 12", "Schedule wakeup waiting for the slow test" with "10m · until 09:13" at the right, a second one open on "delaySeconds 600" and "prompt …" over its result, "Schedule Summarise yesterday\'s notes." with nothing at its right and under it one line "Every day at 9:00 AM · session-only · c7f3", a Bash "Deploy" row with an amber dot, a Blocked pill and "Auto mode:" in bold. Not: "TodoWrite", "ScheduleWakeup", "CronCreate", raw JSON braces.' });
     await scrollTo('#log .tool.tl.auto-blocked', '', 'start');
     await t.sleep(300);
     await shot('claude-own-rows-02-later', { features: ['claude-own-row-words'], part: common.EDITOR,

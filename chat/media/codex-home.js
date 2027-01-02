@@ -318,8 +318,10 @@
     const $ = (id) => document.getElementById(id);
     const CH = chromeOf();
     const CC = composerOf();
+    /* `ask`: the placeholder and name of the box on another agent's home page, which names that agent (homeCodex's
+       `ask`, at first the page's own); Codex's home page has PLACEHOLDER. */
     const H = { codex: null, mode: '', plan: false, goal: false, files: [], refs: [], model: '', effort: '', picked: false, explicit: null, ide: null, plugins: null, found: [], foundFor: null, speeds: null,
-      tools: { info: false, sound: { shown: false, on: true } } };
+      tools: { info: false, sound: { shown: false, on: true } }, ask: box && typeof box.placeholder === 'string' ? box.placeholder : '' };
     const form = $('home'), tools = $('homeTools'), gear = $('homeSettings'), chips = $('homeChips'), pop = $('homePop');
     const addBtn = $('homeAdd'), modeBtn = $('homeMode'), goalBtn = $('homeGoal'), modelBtn = $('homeModel'), ideBtn = $('homeIde');
     const infoBtn = $('homeInfo'), soundBtn = $('homeSound'), infoBox = $('homeInfoBox'), line = $('homeToolsLine'), gapEl = tools ? tools.querySelector('.home-tools-gap') : null;
@@ -407,7 +409,8 @@
     function paint() {
       const on = !!H.codex;
       gear.hidden = !on; tools.hidden = !on; form.classList.toggle('codex', on);
-      if (!on) { box.placeholder = PLACEHOLDER; closeInfo(); return; }
+      if (!on) { box.placeholder = H.ask || PLACEHOLDER; box.setAttribute('aria-label', box.placeholder); closeInfo(); return; }
+      box.setAttribute('aria-label', PLACEHOLDER);
       const mode = modeName(H.mode);
       iconWords(modeBtn, '', mode, modeMark(H.mode));
       modeBtn.hidden = !mode;
@@ -1388,6 +1391,7 @@
       if (m.type === 'homeCodex') {
         H.codex = m.on === true ? { modes: Array.isArray(m.modes) ? m.modes : [], title: String(m.title || ''), learn: m.learn === true, model: m.model && typeof m.model === 'object' ? m.model : null,
           init: m.init === true, modelState: ['loading', 'failed'].includes(m.modelState) ? m.modelState : '' } : null;
+        if (!H.codex) H.ask = typeof m.ask === 'string' ? m.ask : '';
         /* Could not be listed: loading still while Codex's composer would ask again (codex-chrome.js modelRetries). */
         if (H.codex && H.codex.model) homeRetries.listed();
         else if (H.codex && H.codex.modelState === 'failed') H.codex.modelState = homeRetries.failed();

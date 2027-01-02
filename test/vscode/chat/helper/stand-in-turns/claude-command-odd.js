@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -10,6 +10,7 @@
    looks like a Latin one and a soft hyphen, the fifth Chinese words and an emoji sequence. It waits for the answer,
    which gives no output when allowed, and then ends the turn. The characters are written by their code points, so that
    none of them is in this file as it is. */
+const { DECLINED } = require('../claude-stand-in');
 const c = (...cps) => String.fromCodePoint(...cps);
 const LINES = Object.freeze([
   `cd notes && grep --line-number al${c(0x200b)}pha file-one.txt | sort --reverse`,
@@ -37,7 +38,7 @@ async function play(ctx) {
   const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'Bash', input, tool_use_id: toolId, display_name: 'Bash', description: ODD.description });
   if (answer && answer.behavior === 'allow') ctx.result(toolId, '', { stdout: '', stderr: '', interrupted: false, isImage: false });
   else {
-    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
+    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINED, is_error: true }] },
       parent_tool_use_id: null, ...ctx.base() });
   }
   ctx.answer([{ type: 'text', text: ODD.done }], 'end_turn');

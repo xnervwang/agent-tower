@@ -8,10 +8,10 @@
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
-  const api = factory(node ? () => require('./slash-match.js') : () => root.SlashMatch);
+  const api = factory(node ? () => require('./slash-match.js') : () => root.SlashMatch, node ? () => require('./edit-keys.js') : () => root.EditKeys);
   if (node) module.exports = api;
   else root.ChatComposer = api;
-}(typeof self !== 'undefined' ? self : this, (matchOf) => {
+}(typeof self !== 'undefined' ? self : this, (matchOf, editKeysOf) => {
   /* The most commands the slash menu lists for one query. */
   const COMMANDS_SHOWN = 300;
 
@@ -507,14 +507,12 @@
   }
 
   /* Whether keydown `e` is the platform's Select All: Cmd+A on a Mac (`mac`), Ctrl+A elsewhere, with no other
-     modifier. VS Code's webview sends every key on to the window, and Select All comes back from there as a select
-     all of the page's own a few milliseconds later; a key typed in that moment, as an @ typed at once into a box just
-     emptied, was selected by it and replaced by the next key. So the message box lets the browser select its words
-     and keeps this key from going further. */
+     modifier, as every box of the pages reads it (edit-keys.js selectAllKey). VS Code's webview sends every key on to
+     the window, and Select All comes back from there as a select all of the page's own a few milliseconds later; a key
+     typed in that moment, as an @ typed at once into a box just emptied, was selected by it and replaced by the next
+     key. So the message box lets the browser select its words and keeps this key from going further. */
   function selectAllKey(e, mac) {
-    if (!e || e.isComposing || e.keyCode === 229 || e.altKey || e.shiftKey) return false;
-    if (mac ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey) return false;
-    return String(e.key || '').toLowerCase() === 'a';
+    return editKeysOf().selectAllKey(e, mac);
   }
 
   /* Whether keydown `e` is the Undo that removes a Pasted text card just added, as Claude Code's panel reads it: Ctrl+Z
@@ -526,14 +524,10 @@
 
   /* What keydown `e` does to the box's own history, with VS Code's bindings: 'undo' for Cmd+Z on a Mac (`mac`) and
      Ctrl+Z elsewhere; 'redo' for the same with Shift, and for Ctrl+Y off a Mac. A Codex page (`codex`) also takes Cmd+Y
-     on a Mac for redo, as Codex's composer does. '' for any other key, and while an input method composes. */
+     on a Mac for redo, as Codex's composer does. '' for any other key, and while an input method composes. As every
+     box of the pages reads it (edit-keys.js historyKey). */
   function historyKey(e, mac, codex = false) {
-    if (!e || e.isComposing || e.keyCode === 229 || e.altKey) return '';
-    if (mac ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey) return '';
-    const k = e.keyCode === 90 ? 'z' : e.keyCode === 89 ? 'y' : String(e.key || '').toLowerCase();
-    if (k === 'z') return e.shiftKey ? 'redo' : 'undo';
-    if (k === 'y' && !e.shiftKey && (!mac || codex)) return 'redo';
-    return '';
+    return editKeysOf().historyKey(e, mac, codex);
   }
 
   /* The Pasted text cards that Undo can still take off: `marks` maps a card's id to the box's words just after the
@@ -1455,15 +1449,29 @@
     return c;
   }
 
+  /* When a prompt scheduled to fire once (recurring false) fires: its next time `nextMs` written by `stamp(ms)`, where
+     both are known, else the month, day, hour and minute its cron expression pins, as MM/DD HH:MM; '' when neither
+     says. */
+  function onceAt(t, stamp) {
+    const at = t.nextMs > 0 && typeof stamp === 'function' ? stamp(t.nextMs) : '';
+    if (at) return at;
+    const m = /^(\d{1,2}) (\d{1,2}) (\d{1,2}) (\d{1,2}) \*$/.exec(String(t.cron || '').trim());
+    const two = (n) => String(Number(n)).padStart(2, '0');
+    return m ? `${two(m[4])}/${two(m[3])} ${two(m[2])}:${two(m[1])}` : '';
+  }
+
   /* The parts of the second line of a scheduled prompt's card: its schedule, then when it last fired, with `ago(ms)`
      writing how long ago ("5m"); and, for one that will not be delivered now (armed false), that it will not be, as the
      Agent map view's card says, or, for one of its session only, which the conversation's next process takes up, that
-     it waits for a turn, as a wake-up does (wakeupMeta). */
-  function scheduledMeta(x, ago = (ms) => String(ms)) {
+     it waits for a turn, as a wake-up does (wakeupMeta). The schedule of one that fires once is when it fires ("once at
+     01/01 11:06", with `stamp(ms)` writing its next time), as the Claude Code panel's row for the call that scheduled it
+     says, rather than the cron expression that pins that time. */
+  function scheduledMeta(x, ago = (ms) => String(ms), stamp = null) {
     const t = x && typeof x === 'object' ? x : {};
     const fired = t.firedMs > 0 ? ago(t.firedMs) : '';
     const off = t.armed === false ? (t.durable ? 'will not be delivered' : 'paused until a turn starts') : '';
-    return [cronText(t.cron) || 'one-shot', !fired ? 'never fired' : fired === 'now' ? 'fired just now' : `last fired ${fired} ago`, off].filter(Boolean);
+    const once = t.recurring === false ? onceAt(t, stamp) : '';
+    return [once ? `once at ${once}` : cronText(t.cron) || 'one-shot', !fired ? 'never fired' : fired === 'now' ? 'fired just now' : `last fired ${fired} ago`, off].filter(Boolean);
   }
 
   /* A claude --bg session's state in words, and its dot: green while it runs, orange while it waits
@@ -1853,6 +1861,34 @@
     return d ? d.id : '';
   }
 
+  /*
+   * The model menu's row over Set as default for new conversations while the settings of the page's agent fix the model
+   * or the effort its new conversations start with (chat.js renderNewDefault): { name, desc, title }, or null while
+   * neither is fixed. `fixed` is the host's { model, modelId, effort, keys } (chat/src/host/new-settings.js fixedOf),
+   * `list` the page's models, where the model is named as its row is, else as the setting holds it, and `efforts` the
+   * levels of the conversation's effort, which name the effort, else it is the setting's with a capital. `agent` is
+   * the page's agent, for the tooltip.
+   */
+  function newFixedRow(fixed, { list = [], efforts = [], agent = '' } = {}) {
+    if (!fixed || typeof fixed !== 'object') return null;
+    const model = typeof fixed.model === 'string' ? fixed.model : '';
+    const effort = typeof fixed.effort === 'string' ? fixed.effort : '';
+    const keys = Array.isArray(fixed.keys) ? fixed.keys.filter((k) => typeof k === 'string' && k) : [];
+    if ((!model && !effort) || !keys.length) return null;
+    const id = typeof fixed.modelId === 'string' && fixed.modelId ? fixed.modelId : model;
+    const row = model ? (Array.isArray(list) ? list : []).find((m) => m && (m.id === id || m.id === model || (m.invokeId && m.invokeId === model))) : null;
+    const modelName = !model ? '' : row && row.name ? (row.description ? modelWords(row.name, row.description).name : row.name) : model;
+    const level = effort ? (Array.isArray(efforts) ? efforts : []).find((v) => v && v.value === effort) : null;
+    const effortName = !effort ? '' : (level && level.name) || effort.charAt(0).toUpperCase() + effort.slice(1);
+    const parts = model && effort ? 'model and effort' : model ? 'model' : 'effort';
+    const picked = model && effort ? 'A model or effort' : model ? 'A model' : 'An effort';
+    return {
+      name: `New conversations: ${[modelName, effortName ? `effort ${effortName}` : ''].filter(Boolean).join(', ')}`,
+      desc: 'Set in Settings',
+      title: `${keys.join(' and ')} ${keys.length > 1 ? 'set' : 'sets'} the ${parts} new ${agent ? `${agent} ` : ''}conversations start with. ${picked} you pick here is for this conversation alone. Click to open ${keys.length > 1 ? 'these settings' : 'the setting'}.`,
+    };
+  }
+
   function filterModelFamilies(groups, query) {
     const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return groups;
@@ -1867,5 +1903,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, MAX_IMAGE_BYTES, IMAGE_READ_MAX, IMAGE_FITS, imageFit, FIT_LEAST_SIDE, fitImage, imageTools, IMAGE_WORDS, shiftHint, shiftHintWords, SHIFT_HINT_MS, SHIFT_HINT_EVERY_MS, attachedWords, attachRefusal, overMessageNote, tooLargeNote, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, unsetEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, MAX_IMAGE_BYTES, IMAGE_READ_MAX, IMAGE_FITS, imageFit, FIT_LEAST_SIDE, fitImage, imageTools, IMAGE_WORDS, shiftHint, shiftHintWords, SHIFT_HINT_MS, SHIFT_HINT_EVERY_MS, attachedWords, attachRefusal, overMessageNote, tooLargeNote, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, unsetEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, newFixedRow, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
 }));

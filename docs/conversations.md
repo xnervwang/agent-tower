@@ -57,9 +57,9 @@ If there's no published OpenCode download for your machine, the note starts with
 
 With an OpenCode version older than 1.19.6, you see `OpenCode <version> is too old: Agent Tower needs 1.19.6 or later. Update it with npm install -g opencode-ai@latest.` This note appears even if you haven't used OpenCode in this window.
 
-The version note has a **Show Logs** button. If `agentTower.chat.opencode.path` is empty and a download is available for your machine, you'll also see `Or download it with the button here.` and a **Download OpenCode** button.
+The version note has a **Show logs** button. If `agentTower.chat.opencode.path` is empty and a download is available for your machine, you'll also see `Or download it with the button here.` and a **Download OpenCode** button.
 
-For any other error reading OpenCode's conversations, you see `Couldn't list OpenCode's conversations: <error>` with a **Show Logs** button.
+For any other error reading OpenCode's conversations, you see `Couldn't list OpenCode's conversations: <error>` with a **Show logs** button.
 
 ## Start a conversation
 
@@ -202,6 +202,7 @@ Rest your pointer on a row for 600 ms to see its details.
 
 | Line | When it is there |
 | --- | --- |
+| The conversation's full title | When it has one, even if the row cuts it short |
 | `Codex · Ungrouped` | Always: the agent and the section |
 | `Session ID: <id>` | Always |
 | `Started <date and time>`, `Last active <date and time>` | When its agent reports them; the time is written like `2026-03-01 09:12` |

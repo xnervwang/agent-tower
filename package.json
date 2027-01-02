@@ -2,7 +2,7 @@
   "name": "agent-tower",
   "displayName": "Agent Tower",
   "description": "Run dozens of Claude Code, Codex, Antigravity and OpenCode conversations, with one supervisor bringing you only what needs your decision.",
-  "version": "2.30.9",
+  "version": "2.31.0",
   "publisher": "xnervwang",
   "license": "BSD-3-Clause",
   "icon": "images/icon.png",
@@ -458,6 +458,21 @@
       {
         "command": "agentTower.chat.copyLink",
         "title": "Copy Link",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.editUndo",
+        "title": "Undo",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.editRedo",
+        "title": "Redo",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.editSelectAll",
+        "title": "Select All",
         "category": "Agent Tower"
       },
       {
@@ -1152,6 +1167,18 @@
           "when": "false"
         },
         {
+          "command": "agentTower.editUndo",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.editRedo",
+          "when": "false"
+        },
+        {
+          "command": "agentTower.editSelectAll",
+          "when": "false"
+        },
+        {
           "command": "agentTower.chat.markSessionUnread",
           "when": "false"
         },
@@ -1658,27 +1685,27 @@
         {
           "command": "agentTower.chat.acceptProposedDiff",
           "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.proposedDiffs",
-          "group": "navigation@1"
+          "group": "navigation@-20"
         },
         {
           "command": "agentTower.chat.rejectProposedDiff",
           "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.proposedDiffs",
-          "group": "navigation@2"
+          "group": "navigation@-19"
         },
         {
           "command": "agentTower.chat.diffAllowOnce",
           "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs",
-          "group": "navigation@1"
+          "group": "navigation@-20"
         },
         {
           "command": "agentTower.chat.diffAllowInProject",
           "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.grantDiffs",
-          "group": "navigation@2"
+          "group": "navigation@-19"
         },
         {
           "command": "agentTower.chat.diffDeny",
           "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.openDiffs && resourcePath not in agentTower.chat.proposedDiffs",
-          "group": "navigation@3"
+          "group": "navigation@-18"
         },
         {
           "command": "agentTower.chat.refreshSessionChanges",
@@ -1756,6 +1783,21 @@
           "command": "agentTower.chat.copyLink",
           "when": "webviewId =~ /^agentTower\\.chat\\./ && agentTowerChatLink",
           "group": "0_link@2"
+        },
+        {
+          "command": "agentTower.editUndo",
+          "when": "webviewId =~ /^agentTower\\./ && agentTowerEditField",
+          "group": "4_agentTower.edit@1"
+        },
+        {
+          "command": "agentTower.editRedo",
+          "when": "webviewId =~ /^agentTower\\./ && agentTowerEditField",
+          "group": "4_agentTower.edit@2"
+        },
+        {
+          "command": "agentTower.editSelectAll",
+          "when": "webviewId =~ /^agentTower\\./ && agentTowerEditField",
+          "group": "6_agentTower.edit@1"
         },
         {
           "command": "agentTower.chat.quoteSelection",
@@ -2126,7 +2168,7 @@
         "agentTower.chat.openCodeNewConversationModel": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Leave empty to start new OpenCode conversations with the model you used last, the first row of **Recent models**. To use a fixed model, enter its OpenCode ID in the form `provider/model`, such as `amazon-bedrock/<model>`. Existing conversations keep the model they last used."
+          "markdownDescription": "Without a fixed model, new OpenCode conversations start with the last model you picked while this setting was empty. Models you pick on an OpenCode chat page go to the top of **Recent models** even if this setting has a value. To use a fixed model, enter its OpenCode ID in the form `provider/model`, such as `amazon-bedrock/<model>`. Existing conversations keep the model they last used."
         },
         "agentTower.chat.openCodeNewConversationEffort": {
           "type": "string",
@@ -3175,7 +3217,7 @@
           {
             "id": "agentTower.chatWalkthrough.conversations",
             "title": "Find your conversations",
-            "description": "The Conversations sidebar lists the conversations of every agent and marks the ones waiting for you. The history button under the message box, or /history, lists this folder's.\n[Show the Conversations sidebar](command:agentTower.sessions.focus)",
+            "description": "The Conversations sidebar lists the conversations of every agent and marks the ones waiting for you. To list this folder's conversations, type /history in a chat, or click Session History in the Agent Tower Chat view's title bar.\n[Show the Conversations sidebar](command:agentTower.sessions.focus)",
             "media": { "markdown": "images/walkthrough/conversations.md" },
             "completionEvents": ["onView:agentTower.sessions"]
           }

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -10,9 +10,10 @@
  * - agentTower.chat.runInBackground off: a box over the list says no task runs, as only the background host runs them,
  *   with Open the Setting, which opens the Settings editor on that setting; enabled.json says runInBackground false.
  *   Turned on again, the box goes.
- * - Stop Background Conversations: the host stops, and the view says the background conversations are stopped; the task
- *   it listed last stays, its buttons greyed out, saying why in their hover: the task cannot be changed now, and on Show
- *   All Runs, which changes nothing, that the runs cannot be read now. With the pointer on the greyed-out Edit, which
+ * - Stop Background Conversations: the host stops, and the view says the background conversations are stopped and that
+ *   the list is as it was last read; the task it listed last stays, its buttons greyed out, giving the banner's reason
+ *   in their hover: the task cannot be changed now, and on Show All Runs, which changes nothing, the runs cannot be read
+ *   now. With the pointer on the greyed-out Edit, which
  *   takes no pointer events, the page shows that hover text.
  * - A new conversation starts the host again (the user's stop is undone by using it), and the view is as before.
  */
@@ -22,10 +23,11 @@ const { windowFor, storeOf, kit, PANEL, ROOT } = require('./scheduled-kit');
 const NAME = 'scheduled-host';
 const TASK = 'Host check';
 const OFF_WORDS = 'Scheduled tasks do not run. Background running is off (agentTower.chat.runInBackground), and only the background process runs them.';
-const STOPPED_WORDS = 'The background conversations are stopped (Stop Background Conversations), so no task runs and the list cannot be read.';
-const LOCKED = 'The background process does not answer, so the task cannot be changed now';
-/* Show All Runs changes nothing, so its hover says what it cannot do instead (src/scheduled-tasks/view.js HISTORY_OFF). */
-const RUNS_LOCKED = 'The background process does not answer, so the runs cannot be read now';
+/* The view keeps the list it read before the stop, and the banner and the greyed buttons say why in the same words. */
+const STOPPED_WORDS = 'The background conversations are stopped (Stop Background Conversations), so no task runs, and the list below is as it was last read.';
+const LOCKED = 'The background conversations are stopped, so the task cannot be changed now';
+/* Show All Runs changes nothing, so its hover says what it cannot do instead (src/scheduled-tasks/view.js historyOff). */
+const RUNS_LOCKED = 'The background conversations are stopped, so the runs cannot be read now';
 /* The why a greyed-out button of a task's row ends its hover with while the host does not answer. */
 const lockedWhy = (act) => (act === 'history' ? RUNS_LOCKED : LOCKED);
 
@@ -93,8 +95,8 @@ async function run(t) {
     await k.away();
     await k.toastsAway();
     await shot('scheduled-host-01-stopped', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
-      expect: 'The bottom panel on its Scheduled tasks tab, the view across it: a yellow-edged box "The background conversations are stopped (Stop Background Conversations), so no task runs '
-        + 'and the list cannot be read. The background process starts again when you open a conversation." over the task "Host check", Pause All greyed out. Nothing is cut '
+      expect: 'The bottom panel on its Scheduled tasks tab, the view across it: a yellow-edged box "The background conversations are stopped (Stop Background Conversations), so no task runs, '
+        + 'and the list below is as it was last read. The background process starts again when you open a conversation." over the task "Host check", Pause All greyed out. Nothing is cut '
         + 'off or overlaps.' });
 
     // H3. A conversation starts the host again.

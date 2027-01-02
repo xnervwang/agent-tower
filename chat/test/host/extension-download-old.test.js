@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -78,7 +78,7 @@ test('a too-old OpenCode: the list says so with its version and offers the downl
   assert.ok(notice, 'the list has a note');
   assert.match(notice.text, TOO_OLD);
   assert.match(notice.text, /Or download it with the button here\.$/);
-  assert.deepStrictEqual(notice.actions.map((a) => [a.label, a.command]), [['Download OpenCode', 'agentTower.chat.downloadOpenCode'], ['Show Logs', 'agentTower.chat.showLogs']]);
+  assert.deepStrictEqual(notice.actions.map((a) => [a.label, a.command]), [['Download OpenCode', 'agentTower.chat.downloadOpenCode'], ['Show logs', 'agentTower.chat.showLogs']]);
   assert.strictEqual(control.state.said.filter((s) => /^OpenCode was not found\. Download/.test(s.message)).length, 0, 'no offer made for an OpenCode not found');
 });
 

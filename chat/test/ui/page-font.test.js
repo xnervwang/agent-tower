@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -78,13 +78,29 @@ test("every agent's page carries them in a style element of its own, after its s
     const at = head.indexOf(`<style id="${fonts.ID}" data-code-size="14" data-code-size-set="false">`);
     assert.ok(at > head.lastIndexOf('<link rel="stylesheet"'), `${engine}: the style element after the page's style sheets`);
     const text = head.slice(at, head.indexOf('</style>', at));
-    assert.match(text, /:root \{\n {2}--vscode-chat-font-size: 15px;\n {2}--vscode-chat-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;\n\}/, `${engine}: the chat font and size on the root`);
+    assert.match(text, /:root:not\(:has\(> body\[data-look="codex"\]\)\) \{\n {2}--vscode-chat-font-size: 15px;\n {2}--vscode-chat-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;\n\}/,
+      `${engine}: the chat font and size on the root of a page that is not Codex's`);
     assert.match(text, /:root:has\(> body\[data-look="panel"\]\) \{\n {2}--vscode-editor-font-size: 14px !important;\n {2}--vscode-editor-font-family: Fira Code !important;\n\}/,
       `${engine}: the code's font and size, for a page that is not Codex's`);
   }
   const plain = fonts.css(fonts.read(vscodeWith()));
   assert.ok(!plain.includes('--vscode-editor-font-family'), 'with chat.editor.fontFamily at its default the code keeps the editor\'s font');
   assert.ok(plain.includes('--vscode-editor-font-size: 14px !important;'), "chat.editor.fontSize's value in place of the editor's");
+});
+
+/* Fails for a rule that gives VS Code's chat font or size to every page's root: a Codex page's times, which every page
+   sizes at .8 of the chat's size (chat-log.css --at-stamp-size), and its other parts sized by it would grow with
+   chat.fontSize while its words keep the workbench's size. */
+test("a Codex page is given none of VS Code's chat fonts, so nothing on it follows them", () => {
+  const css = fonts.css(fonts.read(vscodeWith({ 'chat.fontSize': 16, 'chat.editor.fontFamily': 'Fira Code', 'chat.editor.fontSize': 15 })));
+  const setting = rules(css).filter(([, body]) => /--vscode-(?:chat|editor)-font-/.test(body));
+  assert.ok(setting.length >= 2, 'the rules that set them are read');
+  for (const [sel] of setting) {
+    assert.ok(/:root:not\(:has\(> body\[data-look="codex"\]\)\)|:root:has\(> body\[data-look="panel"\]\)/.test(sel), `${sel}: not on a Codex page's root`);
+    assert.ok(!/^:root$/.test(sel), `${sel}: not on every page's root`);
+  }
+  assert.match(CSS, /\n {2}--at-stamp-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 0\.8\);/,
+    "a time's size follows the chat's size where a page is given it, and 13px's on a Codex page");
 });
 
 test('a change of those settings reaches an open page, which puts it in that style element', () => {

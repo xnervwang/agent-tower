@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -206,4 +206,12 @@ test('the header\'s marks are the drawings of the Claude Code panel\'s new look'
   assert.match(html, /<svg class="title-edit" viewBox="0 0 16 16"[^>]*><path fill="none" d="M5\.915 12\.52L3\.825 13\.18C/, 'the rename pencil');
   /* The auto mode's mark in the mode pill: a ring of radius 6.375 around the panel's A. */
   assert.match(PAGE, /auto: \['M8 1\.625a6\.375 6\.375 0 1 1 0 12\.75A6\.375 6\.375 0 0 1 8 1\.625z', 'M5\.5 10\.625L8 4\.875L10\.5 10\.625M6\.375 8\.875L9\.625 8\.875'\],/);
+});
+
+test('the handbook says an untitled conversation\'s Untitled shows only under the pointer or with the focus, as the sheet draws it', () => {
+  assert.match(CSS, /\.title-text:not\(\[data-named\], :hover, :focus-visible\) \{\s*opacity: 0;/, 'the button of an untitled conversation is drawn only under the pointer and with the keyboard\'s focus');
+  const doc = fs.readFileSync(path.join(ROOT, '..', 'docs', 'codex.md'), 'utf8');
+  const para = doc.split(/\n\n/).find((p) => p.includes('title button')) || '';
+  assert.match(para, /`Untitled`/, 'docs/codex.md names the button\'s Untitled');
+  assert.match(para, /\bpoint\b[^.]*\bfocus\b/, 'and says it shows only when you point at it or move the focus to it');
 });
