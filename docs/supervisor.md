@@ -82,7 +82,7 @@ The heading names the conversation; tick the rows you want it to manage. The fir
 
 A supervisor's own row reads `a supervisor` after its title. Its box is greyed out; hovering over it shows `This conversation is a supervisor, and a supervisor is not managed by another`.
 
-You can make an OpenCode conversation a supervisor in any [token mode](token-costs.md#choose-a-token-mode). In **Interface features**, its plugin adds nothing, not even the supervisor tools. For Claude Code, Codex or Antigravity, choose a token mode other than **Interface features**; in that mode, for one of their conversations that isn't a supervisor yet, the panel shows the message in [When the conversation in front can't be one](#when-the-conversation-in-front-cant-be-one) instead of the list.
+You can make an OpenCode conversation a supervisor in any [token mode](token-costs.md#choose-a-token-mode). In **Interface features**, its plugin adds nothing, not even the supervisor tools. For Claude Code, Codex or Antigravity, choose a token mode other than **Interface features**. Otherwise, the Supervisor panel replaces the list of conversations to tick with the message in [When the conversation in front can't be one](#when-the-conversation-in-front-cant-be-one) when one of their conversations is in front and isn't a supervisor yet.
 
 For Codex, you also need a trusted workspace with the work plan on. Codex must have loaded Agent Tower's own copy of the work plan plugin; check that there's no warning row above the plan and that this is the only copy keeping the conversation's plans. See [Codex conversations](codex.md).
 
@@ -90,7 +90,7 @@ For Antigravity, you also need a trusted workspace with the work plan on. Agent 
 
 ### When the conversation in front can't be one
 
-You'll see a message such as `"Plain Codex" is a Codex conversation, which cannot be a supervisor. To have it managed, bring a conversation that can be a supervisor to the front and tick it there.` An Antigravity conversation gets the same message, naming it an Antigravity conversation, while `agy` has not loaded the [work plan plugin](antigravity-work-plan.md#review-the-work-plan-plugin).
+You'll see a message such as `"Plain Codex" is a Codex conversation, which cannot be a supervisor. To have it managed, bring a conversation that can be a supervisor to the front and tick it there.` If the conversation in front is from Antigravity and `agy` hasn't loaded the [work plan plugin](antigravity-work-plan.md#review-the-work-plan-plugin), the same message says `an Antigravity conversation` in place of `a Codex conversation`.
 
 If other supervisors manage the conversation in front, a line names them: `Led by <lead>; observed by <names>`, or `No supervisor leads it now`. Its list stays visible under this message: `This conversation is managed by <names>, so it cannot be a supervisor and the boxes here are greyed out. To make it one, untick it in the Supervisor panel of that supervisor, or ask a supervisor, in its own conversation, to move conversations to it.`
 
@@ -106,7 +106,7 @@ With **All, including new ones** on, Agent Tower removes a conversation from the
 
 You can untick a row while **New conversations** is on, and it stays unticked. Turning the switch off keeps the conversations it added.
 
-When you turn on **New conversations**, Agent Tower records which conversations you already have open and doesn't tick their rows while the switch stays on. If one of those conversations has no messages yet, its row reads **New conversation**. The row stays unticked after you send the first message, so tick it yourself if you want the supervisor to manage that conversation.
+When you turn on **New conversations**, Agent Tower records which conversations you already have open and doesn't tick their rows. An existing conversation with no messages yet appears as **New conversation**. Its row stays unticked after you send the first message. To add it to the supervisor's list, tick it yourself.
 
 ### Select all and Clear
 
@@ -197,7 +197,7 @@ When the process left running is not one Agent Tower runs, such as `claude` in a
 
 ## Ask a supervisor to act
 
-Ask a supervisor in its own conversation, in your own words; the script and tool names below are what the supervisor calls, not something you run. In the table, Any means every supervisor, of any agent, that has its supervisor tools; a Claude Code or Antigravity supervisor uses `steward-relay.js`, a Codex or OpenCode one its `supervise_*` tools:
+Ask a supervisor in its own conversation by typing your request in plain language; the supervisor calls the script or tools. In the table, Any means every supervisor, of any agent, that has its supervisor tools; a Claude Code or Antigravity supervisor uses `steward-relay.js`, a Codex or OpenCode one its `supervise_*` tools:
 
 | Request | Supervisors that can do it |
 | --- | --- |
@@ -222,15 +222,15 @@ A message the supervisor passes on arrives as a message from you. It starts with
 
 The supervisor puts a label at the end of each sentence it adds. It uses `(the supervisor's arrangement)` (`（主管的安排）` in Chinese) for a task or condition and `(what the supervisor found)` (`（主管查到的）`) for a fact it looked up. The conversation page gives these sentences a purple background and shows `Added by the supervisor itself, not your words` or `Found by the supervisor itself, not your words` when you hover over one.
 
-Any supervisor with your conversation on its list, whether it's the lead or an observer, can send it a message of its own just as other conversations can (see [Messages between conversations](messages.md)). The conversation page shows it as a message from another conversation, with the supervisor's title followed by `supervisor · not from you` on the line above the text. Hover over that line to see `Message from supervisor <title> · not from you`. Like `Sent by`, the words after the title use the language set by `agentTower.chat.supervisorBadgeLanguage`; in Chinese they read `主管 · 不是你的话`. A message the supervisor passes on for you appears in your message box with `Sent by <supervisor>` under it.
+A supervisor can send a message of its own to any conversation on its list. Both the lead and any observers send these messages through the same channel as other conversations (see [Messages between conversations](messages.md)). On the receiving conversation's page, the message appears as one from another conversation. The line above the text shows the supervisor's title followed by `supervisor · not from you`. Hover over those words to see `Message from supervisor <title> · not from you`. A message the supervisor passes on for you appears as one of your messages, with `Sent by <supervisor>` under it. The `agentTower.chat.supervisorBadgeLanguage` setting controls the language of both `Sent by` and the words after the supervisor's title. In Simplified Chinese, `supervisor · not from you` reads `主管 · 不是你的话`.
 
-Only the lead can send a conversation messages, rename it, close or resume it, change its model, or suggest an answer for it. Agent Tower refuses these requests from an observer and tells it to ask you whether it should take over. To take over from another lead, the supervisor asks you in its own conversation and takes over only after you answer there within 30 minutes of the question.
+Only the lead can send a conversation messages for you, rename it, close or resume it, change its model, or suggest an answer for it. Agent Tower refuses these requests from an observer and tells it to ask you whether it should take over. To take over from another lead, the supervisor asks you in its own conversation and takes over only after you answer there within 30 minutes of the question.
 
 ### How Agent Tower checks a request
 
 Before acting on a request, Agent Tower checks the supervisor conversation's own events for the call that made the request. It refuses the request if it finds no such call in the last 5 minutes. A Claude Code or Antigravity supervisor's call is read from the command it ran, so the command has to name `steward-relay.js` by its path rather than through a variable. Before the Node or Python program that runs the script, the command may set variables and use `env`, `exec`, `command`, `nice` and `timeout` with their options, and nothing else.
 
-You must have typed in the supervisor's conversation in the last 30 minutes for it to change its own list, move conversations, change a model, archive conversations or rename a conversation at your request. The latest message typed there must be yours. Agent Tower refuses the request if it typed that message on someone else's behalf within the last day, for example an answer from the **Answer** view, a message passed on from another conversation or supervisor, or your words that a conversation passed on to its lead because they belong elsewhere.
+You must have typed in the supervisor's conversation in the last 30 minutes for it to change its own list, move conversations, change a model, archive conversations or rename a conversation at your request. The latest message typed there must be yours. Agent Tower refuses the request if it typed that message on someone else's behalf within the last day, for example an answer from the **Answer** view, a message passed on from another conversation or supervisor, or your words that a conversation sent to its lead because they belong elsewhere.
 
 When you ask to archive conversations, a conversation that's already in **Archived sessions** stays there, and the supervisor is told it's archived already.
 
@@ -283,7 +283,7 @@ If a window already shows the conversation, the reply to a resume request names 
 
 An open supervisor gets notices from a window that shows it or from the background process, whichever is handling its requests. Each notice begins `Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:`.
 
-While a supervisor manages a conversation, VS Code doesn't show you the `"<title>" finished.` notification for its replies, though you're still notified when it waits for you (see [When you get no notification for a reply](notifications.md#when-you-get-no-notification-for-a-reply)).
+While a supervisor manages a conversation, VS Code doesn't show you the `"<title>" finished.` notification when the conversation ends a turn with a reply, but you still get a notification when the conversation waits for you (see [When you get no notification for a reply](notifications.md#when-you-get-no-notification-for-a-reply)).
 
 When a conversation starts waiting for your permission, your answer or your approval of its plan, its lead gets a notice at once. The lead also gets an immediate notice when Claude Code holds a message from another session for you to review, on a card over the message box that asks you to deliver or deny it (see [Claude Code's dialogs, cards and commands](claude.md#claude-codes-dialogs-cards-and-commands)).
 
