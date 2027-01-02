@@ -115,7 +115,24 @@ function drawAndRead({ html, width }) {
     };
   });
   const sel = holder.querySelector('select[data-subject]');
-  return { width, edge: Math.round(edge), rows, options: sel ? [...sel.options].map((o) => ({ value: o.value, text: o.textContent })) : null };
+  /* The lines the heading's counts are drawn on, word by word as laid out: each line's words. */
+  const said = holder.querySelector('.who .said');
+  const saidLines = [];
+  if (said) {
+    const walker = document.createTreeWalker(said, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      for (const m of n.textContent.matchAll(/\S+/g)) {
+        const r = document.createRange();
+        r.setStart(n, m.index);
+        r.setEnd(n, m.index + m[0].length);
+        const top = Math.round(r.getBoundingClientRect().top);
+        const line = saidLines.find((l) => Math.abs(l.top - top) < 4);
+        if (line) line.words.push(m[0]); else saidLines.push({ top, words: [m[0]] });
+      }
+    }
+  }
+  return { width, edge: Math.round(edge), rows, options: sel ? [...sel.options].map((o) => ({ value: o.value, text: o.textContent })) : null,
+    saidLines: saidLines.map((l) => l.words.join(' ')) };
 }
 
 /* In the panel's page, as window.__supTitleLines (run() puts it there, since a function handed to the page takes
@@ -285,6 +302,8 @@ async function run(t) {
       check(!past.length, `supervisor-narrow: at ${width}px nothing of a row is past the panel's right edge`, past);
       const alone = got.rows.filter((r) => !r.timeBeside).map((r) => r.title);
       check(!alone.length, `supervisor-narrow: at ${width}px each row's time is beside its title, not on a line of its own`, alone);
+      check(got.saidLines.length > 0 && got.saidLines.join(' ') === 'manages 4 conversations: leads 2, observes 2' && !got.saidLines.some((l) => /^[\d,:]+$/.test(l)),
+        `supervisor-narrow: at ${width}px the heading says "manages 4 conversations: leads 2, observes 2", and no line of it is a number alone`, got.saidLines);
       const look = { on: page, part: '#workbench\\.parts\\.panel', features: ['supervisor-narrow-rows'],
         expect: `The bottom panel shows the Supervisor tab, its list ${width} pixels wide at the left. Under the heading Say the single word REPLY, with the crown and manages 4 conversations: leads 2, observes 2, the row Cursor quick, ticked with an orange Lead, `
           + `says "finished, not read yet" in full${width <= 420 ? ' on a line of its own under it' : ' after its title'}; Prior method context layer, ticked as Observer, says "working" and has Lead it from here; `
