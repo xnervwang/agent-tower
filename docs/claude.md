@@ -90,7 +90,7 @@ Agent Tower runs the GitHub CLI command `gh pr view` in the conversation's folde
 
 Before starting `claude`, Agent Tower checks folder trust as Claude Code's panel does. If the folder is untrusted, VS Code shows `Trust this folder in Claude Code?` The box explains what Claude Code can read. Choose **Trust folder** to start the conversation and save trust in Claude Code's `.claude.json`. In a Git repository, the repository root is the folder recorded as trusted.
 
-If you choose **Don’t trust** or close the box, no session starts and your message reappears where you typed it. Above the message box, you see `This folder isn’t trusted, so Claude Code doesn’t start a session here.` and a **Review trust** button. The window asks about that folder again only if you click **Review trust** or reload the window. For your home folder, Claude Code does not save your choice unless `.claude.json` already lists it as trusted, so each new window asks again.
+If you choose **Don’t trust** or close the box, no session starts and your message reappears where you typed it. Above the message box, you see `This folder isn’t trusted, so Claude Code doesn’t start a session here.` and a **Review trust** button. The window asks about that folder again only if you click **Review trust** or reload the window. For your home folder, Claude Code does not save your choice unless `.claude.json` already lists it as trusted, so each new window asks again. Claude Code doesn't start while the folder is untrusted, so the model and mode buttons under the message box read `Model` and `Mode` in a faded colour. Hover over `Mode` to see `The mode shows when Claude Code is ready`. Once you trust the folder and Claude Code starts, the buttons show the current model and mode. The buttons work the same way in Claude Code's panel.
 
 #### Messages and later starts
 
@@ -286,7 +286,7 @@ If a call can move to the background, **Run in background** appears at the right
 
 ### Requests to change a file
 
-A write request asks `Allow write to <file>?` with the file name in bold. Below the prompt, you see the folder and what the write does, such as `Overwrites the file. +N −N`. Unchanged lines between two changes fold to `N unchanged lines`.
+A write request asks `Allow write to <file>?` with the file name in bold. Below the prompt, you see the folder and what the write does, such as `Overwrites the file. +N −N`. If the file is outside the conversation's folder, a line under the folder shows a warning sign followed by `Outside the <folder> folder.`, as in Claude Code's panel. `<folder>` is the name at the end of the conversation's folder path. The card leaves this line out when the request offers to accept edits for the session without opening another folder. Unchanged lines between two changes fold to `N unchanged lines`.
 
 For an edit, you see `Make this edit to <file>?`, the folder and a diff that shows only added and removed lines, without line numbers.
 
@@ -314,13 +314,13 @@ Some questions let you preview each option, for example to see how a page would 
 
 When Claude Code includes a suggested permission with its questions, the card shows **Yes, and don't ask again** below **Submit answers**. If the suggestion names a rule, the button shows what you would allow and where Claude Code would save the permission, for example `Yes, allow AskUserQuestion for this project (just you)`. Selecting **Yes, and don't ask again** sends the answers you've picked so far and keeps the suggested permission.
 
-After you submit, the conversation row takes its name from the questions, showing `2 questions` if you had two. It holds the form with your answers ticked. If you leave two or more options unpicked, counting every question on the card, the row hides them until you select **Show all options**. If you leave only one unpicked, the row lists it with your answer and doesn't show that button. If you close the card with its **x**, the row says `Dismissed`. Reloading doesn't change the row.
+After you submit, the conversation row takes its name from the questions, showing `2 questions` if you had two. It holds the form with your answers ticked. If you leave two or more options unpicked, counting every question on the card, the row hides them until you select **Show all options**. If you leave only one unpicked, the row lists it with your answer and doesn't show that button. To close the card, click its **x** (the tooltip says `Cancel`) or press Esc while the card has keyboard focus. Closing the card cancels the question. You see `Declined` at the right of the row and `Interrupted` on a line under it, as in Claude Code's panel. The turn stops and Claude does not reply. If a subagent asked the question, closing its card does not stop the turn, so there's no `Interrupted` line. Reloading doesn't change the row.
 
 With `agentTower.chat.runInBackground` off, your conversations run in the VS Code window. If you close the tab while an `AskUserQuestion` call waits for your answer, Agent Tower stops Claude Code without answering the question. Reopen the conversation to find the unanswered question's card over the message box again. Agent Tower sends the answers you submit there to Claude as the first message of a new turn. The message uses the Claude Code panel's wording. For one question, it reads `Answering your earlier question "<question>": <answer>`. A message answering several questions starts with `Answering your earlier questions:` and lists each question with its answer on a separate line: `- "<question>": <answer>`.
 
 ## Permission modes
 
-Click the mode pill under the message box to open the **Mode** menu. You see the options for this conversation, with a check beside the current one. The descriptions match those in Claude Code's panel. When you can't select a mode, its description tells you why, for example when auto mode is off in Claude Code's settings or the selected model doesn't support it. The menu includes **Auto** only if Claude Code lists at least one model that supports auto mode. Press Shift+Tab in the message box to move to the next mode.
+Click the mode pill under the message box to open the **Mode** menu. You see the options for this conversation, with a check beside the current one. The descriptions match those in Claude Code's panel. When you can't select a mode, its description tells you why, for example when auto mode is off in Claude Code's settings or the selected model doesn't support it. The menu includes **Auto** only if Claude Code lists at least one model that supports auto mode. As in Claude Code's panel, **Don’t ask** appears only while the conversation is in that mode, and it comes first in the list. Press Shift+Tab in the message box to move to the next mode.
 
 | Mode | Its line in the menu |
 | --- | --- |
@@ -351,7 +351,7 @@ In auto mode, Claude Code's classifier decides which calls run. If it refuses a 
 
 Claude Code may ask **Make auto mode your default permission mode?** above the message box. Choose **Yes** to switch the conversation to auto mode and make it the default in your user settings. The question doesn't appear again after either answer.
 
-If Claude Code starts in auto mode in place of **Bypass permissions**, you can still select **Bypass permissions**. Claude Code then asks **Switch to bypass permissions?**
+If Claude Code starts in auto mode in place of **Bypass permissions**, you can still select **Bypass permissions**. Claude Code then asks **Switch to bypass permissions?** After you answer or close the question, a line appears in the conversation. It says `Switched to <mode>` if the mode changes or `Stayed in <mode>` if it doesn't. Closing the question or pressing Esc keeps the current mode. If the switch is refused, the line continues with ` · couldn't switch to <mode>`. Claude Code's panel shows the same lines.
 
 ## Plan mode
 

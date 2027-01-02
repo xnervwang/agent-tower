@@ -2669,7 +2669,7 @@
         "agentTower.chat.turnFigures": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Beside the time on a turn's last reply: how long the turn took, its share of the context window, its cost where the agent reports one, and its model and effort; over each tool call, the context share, cost and model at that call. Changes take effect at once."
+          "markdownDescription": "Beside the time on a turn's last reply: how long the turn took, its share of the context window, the conversation's cost so far where the agent reports one, and its model and effort; in Claude Code, Antigravity and OpenCode, over each reply block, thinking row and tool call, the context share, cost so far and model at that point. Changes take effect at once."
         },
         "agentTower.chat.replyDuration": {
           "type": "boolean",
@@ -2704,7 +2704,7 @@
         "agentTower.chat.cost": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "The cost in a turn's figures (`agentTower.chat.turnFigures`), such as `cost $0.19`, where the agent reports one. Changes take effect at once."
+          "markdownDescription": "What the conversation has cost so far, up to that row, in the figures (`agentTower.chat.turnFigures`), such as `cost $0.19`, where the agent reports one. Changes take effect at once."
         },
         "agentTower.chat.modelName": {
           "type": "boolean",
