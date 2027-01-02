@@ -114,7 +114,7 @@ async function run(t) {
     check(await opencodeHas(id), 'OpenCode still has it during those 10 minutes');
     /* Closed and waiting to be deleted, it is the folder's latest conversation: the lists of the folder's conversations
        leave it out all the same (a new conversation's Recent sessions, Open Conversation). */
-    const recent = (await ext('return api.test.recent("");').catch(() => null)) || null;
+    const recent = (await ext('return api.test.recentSessions("");').catch(() => null)) || null;
     check(Array.isArray(recent) && !recent.some((r) => r.id === id), "a new conversation's Recent sessions leave it out while it waits to be deleted",
       Array.isArray(recent) ? recent.map((r) => [r.id, r.title]) : recent);
     await shot('16b-temporary-closed', { features: ['temporary conversation'],

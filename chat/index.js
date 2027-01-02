@@ -5135,7 +5135,7 @@ function start(context, log, gate, channel, core) {
       },
       chatPages: () => [...chats].map((c) => c.conversation && c.conversation.id).filter(Boolean),
       /* The rows a new conversation's page lists under Recent sessions, leaving out conversation `except`. */
-      recent: (except) => recentConversations(String(except || '')),
+      recentSessions: (except) => recentConversations(String(except || '')),
       /* The conversation each chat tab of the window names, as the window takes it (agenttower-source sessionOfUri). */
       tabConversations: () => vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => ap.isChatTab(t)).map((t) => ap.sessionOfUri(t.input.uri)),
       /* Draws the tab of conversation `id` as `engine`'s ('claude' or 'codex'; '' for its own) from its next change of look. */
