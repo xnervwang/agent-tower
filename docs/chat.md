@@ -438,7 +438,7 @@ In a narrow sidebar, the menu also lists the history button and, if you're viewi
 
 #### A new conversation's page
 
-A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. If the list includes another agent's conversation, each row starts with the agent's coloured letter icon from the session list. A Codex page shows the agent's logo in that place. Click a row to replace the new conversation with the one you selected. It opens in the same tab, or in the sidebar if you started there. In a folder with no conversations, you see a suggestion for what to ask or [the day's tip](#the-days-tip).
+A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations, leaving out [temporary ones](temporary-conversations.md), with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. If the list includes another agent's conversation, each row starts with the agent's coloured letter icon from the session list. A Codex page shows the agent's logo in that place. Click a row to replace the new conversation with the one you selected. It opens in the same tab, or in the sidebar if you started there. In a folder with no conversations, you see a suggestion for what to ask or [the day's tip](#the-days-tip).
 
 If the conversation uses another worktree of the folder's repository, **In worktree** and the worktree's name appear at the top of the page. Select **Open** to open the worktree's folder in a new window.
 

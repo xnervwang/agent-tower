@@ -3132,7 +3132,9 @@ function start(context, log, gate, channel, core) {
     const [listed, own] = await Promise.all([backend.listSessions({ engines: running ? [...quiet, 'opencode'] : quiet }),
       running ? [] : openCodeRows('the recent conversations').catch(() => [])]);
     const rows = listed.concat(own.map((r) => ({ ...r, engine: 'opencode' })));
-    return rows.filter((r) => r && r.id && !backend.isChild(r.id) && (!vscode.workspace.workspaceFolders || inHere(r.cwd)))
+    /* A temporary conversation stays out of these lists as it stays out of the session list, also while it waits to be
+       deleted after its tab closed (docs/temporary-conversations.md). */
+    return rows.filter((r) => r && r.id && !backend.isChild(r.id) && !temporaries.is(r.id) && (!vscode.workspace.workspaceFolders || inHere(r.cwd)))
       .sort((a, b) => (b.lastActiveAt || 0) - (a.lastActiveAt || 0))
       .map((r) => ({ id: r.id, title: marks.withoutMarks(r.title || '') || '(untitled)', agent: agentWords.agentName(r.engine), at: r.lastActiveAt || 0,
         ...(marks.withoutMarks(r.title || '') ? {} : { untitled: true, engine: r.engine }), ...(Number(r.lastUserAt) > 0 ? { sent: true } : {}),
