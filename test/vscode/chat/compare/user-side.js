@@ -290,7 +290,7 @@ const CHECKS = {
   'hook-context': [{ what: 'what a hook adds to the context is not shown', has: ['Push the fix.'], hasNot: ['Repository policy'] }],
   'hook-prompt-blocked': [{ what: 'a turn whose prompt a hook blocked shows nothing, not even a line of figures', has: ['In src/sync/retry.ts.'], hasNot: ['ctx 9%', 'The prompt was blocked'] }],
   'tower-notice': [{ what: 'an Agent Tower notice is folded to Agent Tower\'s card, its title and one line of what changed, not your message',
-    has: ['Agent Tower notice', 'No longer running: a command this conversation left running detached.'],
+    has: ['Agent Tower notice', 'No longer running: make serve'],
     hasNot: ['[End of this Agent Tower notice', 'not a message from the user'], count: { [USER]: 1, 'details.aside.tower-notice': 1 } }],
   'supervisor-notices': [{ what: 'supervisor notices are drawn as Agent Tower\'s messages, as on every agent\'s page, each one line of what happened, and the quiet reply is not shown',
     has: ['Agent Tower', '"Release checks" has been idle for 31 minutes'], hasNot: ['Supervisor notice from Agent Tower:'], count: { [USER]: 1, 'details.aside.tower-notice': 2 } }],

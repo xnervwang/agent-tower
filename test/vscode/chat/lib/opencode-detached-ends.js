@@ -83,8 +83,8 @@ async function run(t) {
     check(!!n && n.tower && n.name === CARD_NAME && n.raw.includes(path.basename(own)) && !n.raw.includes(path.basename(other)),
       "once the window looks again, the conversation gets one notice of Agent Tower's naming the command its call started, and not the helper no call named",
       told || await now());
-    check(!!n && n.line.includes(path.basename(own)) && !n.line.includes(path.basename(other)),
-      'and its folded line names that command after saying it is no longer running', told || await now());
+    check(!!n && n.line.startsWith('No longer running: ') && !n.line.includes('left running detached') && n.line.includes(path.basename(own)) && !n.line.includes(path.basename(other)),
+      'and its folded line says it is no longer running and then names that command, with nothing between', told || await now());
     await shot('opencode-detached-ends-00-told', { features: ['opencode-detached-ends'], part: oc.EDITOR,
       expect: "An OpenCode chat tab: after the reply \"Both are running.\", a folded line from Agent Tower that reads \"No longer running:\" followed by that command, then the reply \"Noted.\". No error is shown." });
     await sleep(20000);

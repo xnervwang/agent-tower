@@ -1115,10 +1115,14 @@
     let summary = rows.length ? rows.map((r) => `${r.title ? `"${r.title}"` : r.job ? `(${r.job})` : 'a conversation'} ${shortOf(r.status)}`.trim()).join(' · ')
       : towerSummary(blocks.map((b) => b.text).join('\n'));
     /* A notice of detached commands that ended names them after its first sentence, as the Claude Code panel's line of
-       a background command that ended names the command. */
+       a background command that ended names the command. One that starts with what happened ("No longer running:",
+       src/host/detached-ends.js noticeText and the engines' own) names them right after those words; one worded as
+       the notices were before ("A command this conversation left running detached is no longer running.") names them
+       after its first sentence. */
     const cmds = blocks.filter((b) => b.kind === 'text').flatMap((b) => b.text.split('\n'))
       .map((l) => CARD_COMMAND.exec(l)).filter(Boolean).map((m) => (m[1] || m[2]).replace(/\s+/g, ' ').trim());
-    if (cmds.length && !rows.length) summary = `${summary.replace(/[.!?]$/, '')}: ${cmds.join(', ')}`;
+    const status = /^No longer running:/.exec(summary);
+    if (cmds.length && !rows.length) summary = status ? `${status[0]} ${cmds.join(', ')}` : `${summary.replace(/[.!?]$/, '')}: ${cmds.join(', ')}`;
     else if (cmds.length) summary += ` · ${cmds.join(', ')} ${cmds.length === 1 ? 'is' : 'are'} no longer running`;
     return { blocks, rows, summary };
   }

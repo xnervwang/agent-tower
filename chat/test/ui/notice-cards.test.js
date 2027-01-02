@@ -295,8 +295,10 @@ test("the one line of a notice of work that stopped starts with what happened, s
   const sent = [];
   await processStop.tellAbout('button', { key: 'claude-code:00000000-0000-4000-8000-0000000000c9', proc: { pid: 4100 }, windows: [], work,
     send: (k, t) => { sent.push(t); return { outcome: 'submitted' }; } });
-  const GONE = 'No longer running: a command this conversation left running detached.';
-  const BOTH = 'No longer running: 2 commands this conversation left running detached.';
+  /* A notice of detached commands that ended names them right after what happened, as the one line of the Claude Code
+     panel's background command that ended names the command. */
+  const GONE = 'No longer running: sleep 101';
+  const BOTH = 'No longer running: sleep 101, sleep 102';
   const STOPPED = 'Stopped: another process that was also running this conversation.';
   const cases = [
     ['claude', claude.noticeText([cmd(101)]), GONE], ['claude', claude.noticeText([cmd(101), cmd(102)]), BOTH],
@@ -310,7 +312,7 @@ test("the one line of a notice of work that stopped starts with what happened, s
     const item = s.items.find((it) => it.kind === 'aside');
     assert.equal(item && item.label, 'Agent Tower notice', `${engine}: ${text.slice(0, 80)}`);
     const words = page({ agent: engine === 'codex' ? 'Codex' : engine === 'opencode' ? 'OpenCode' : 'Claude Code' }).aside(item).el.querySelector('.tn-words');
-    assert.equal(words && words.textContent, line, `${engine}: the card's one line is the notice's first sentence, what happened first`);
+    assert.equal(words && words.textContent, line, `${engine}: the card's one line starts with what happened`);
   }
 });
 
