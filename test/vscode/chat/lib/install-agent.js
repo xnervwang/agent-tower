@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -176,7 +176,7 @@ async function run(t) {
           && offers(asked, ['Install Codex', 'Installed, Check Again', 'Copy Install Command', 'How to Install']),
         `${NAME}: a new Codex conversation with no codex says in a dialog that Codex is not installed, with OpenAI's install command, Install Codex, Installed, Check Again, Copy Install Command and How to Install`, asked);
         if (asked) await shot('install-agent-01-dialog', { on: w.page, features: ['install-agent'],
-          expect: 'A modal dialog over the window: "Codex is not installed." Under it "Choose Install Codex to run this in a terminal here, or run it yourself, then choose Installed, Check Again:" and the command curl -fsSL https://chatgpt.com/codex/install.sh | sh. Buttons Install Codex, Installed, Check Again, Copy Install Command, How to Install and Cancel. No error.' });
+          expect: 'A modal dialog over the window: "Codex is not installed." Under it "Choose "Install Codex" to run this command in a terminal here:", the command curl -fsSL https://chatgpt.com/codex/install.sh | sh, and "Or run it yourself, then choose "Installed, Check Again".". Buttons Install Codex, Installed, Check Again, Copy Install Command, How to Install and Cancel. No error.' });
         await press('Install Codex');
         const ran = await until(async () => ((await terminals()).includes('Install Codex') ? true : null), 30000, 250);
         check(!!ran, `${NAME}: Install Codex opens the Install Codex terminal`, await terminals());
@@ -229,11 +229,11 @@ async function run(t) {
       failed = await dialogSaying(/is still not found\./, 30000);
       check(!!failed && /VS Code may need a restart to find it/.test(failed.text), `${NAME}: a terminal closed before its command was known to end says the agent is still not found, and that VS Code may need a restart`, failed);
     } else {
-      check(/Its output is in the Install .+ terminal\./.test(failed.text) && /Run this in .+ to install it, then choose Installed, Check Again:/.test(failed.text)
+      check(/Its output is in the Install .+ terminal\./.test(failed.text) && /Run this command in .+ to install it:/.test(failed.text) && /Then choose "Installed, Check Again"\./.test(failed.text)
         && offers(failed, ['Installed, Check Again', 'Copy Install Command', 'How to Install']) && !failed.buttons.includes(`Install ${name}`),
       `${NAME}: a command that fails says so with its exit code, the terminal its output is in and the steps by hand`, failed);
       await shot('install-agent-04-failed', { on: w.page, features: ['install-agent'],
-        expect: `A modal dialog: "The install command did not finish (exit code N).", N a number other than 0 (3 where the stand-in's exit code comes through; PowerShell may report 1). Under it "Its output is in the Install ${name} terminal.", then "Run this in a terminal to install it, then choose Installed, Check Again:" and the install command${WIN ? ', then a line about the Codex extension' : ''}. Buttons Installed, Check Again, Copy Install Command, How to Install and Cancel. Behind it the Install ${name} terminal ends with "stand-in: the download failed". No error notice.` });
+        expect: `A modal dialog: "The install command did not finish (exit code N).", N a number other than 0 (3 where the stand-in's exit code comes through; PowerShell may report 1). Under it "Its output is in the Install ${name} terminal.", then "Run this command in a terminal to install it:", the install command and "Then choose "Installed, Check Again"."${WIN ? ', then a line about the Codex extension' : ''}. Buttons Installed, Check Again, Copy Install Command, How to Install and Cancel. Behind it the Install ${name} terminal ends with "stand-in: the download failed". No error notice.` });
     }
     if (WIN && failed) {
       /* Installed by hand, as the channel's program: Installed, Check Again finds it and starts the conversation. */
