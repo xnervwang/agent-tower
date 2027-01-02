@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -8,6 +8,7 @@
    FILES, held as BEFORE, to AFTER; the three requests come one after the other while none is answered yet. Each
    subagent goes on as its own answer comes: an allow writes its file, and it replies; once all three have, the model
    says which files were changed. */
+const { DECLINED } = require('../claude-stand-in');
 const fs = require('fs');
 const path = require('path');
 
@@ -30,7 +31,7 @@ async function play(ctx) {
   await Promise.all(agents.map((a, i) => asked[i].then((answer) => {
     const allowed = !!answer && answer.behavior === 'allow';
     if (allowed) { fs.writeFileSync(a.file, AFTER); changed.push(a.name); }
-    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: a.edit, content: allowed ? 'Updated.' : 'The user refused this call.', is_error: !allowed }] },
+    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: a.edit, content: allowed ? 'Updated.' : DECLINED, is_error: !allowed }] },
       parent_tool_use_id: a.agent, ...ctx.base() });
     const reply = allowed ? `${a.name} is at version 2.` : `${a.name} was left as it was.`;
     ctx.answer([{ type: 'text', text: reply }], 'end_turn', a.agent);

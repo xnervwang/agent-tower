@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -9,6 +9,7 @@
    a folder, a switch to plan mode alone, a write of a file with a long name or with a backslash in its name, a read
    outside the folder, one in a folder whose name has a mark that turns the direction of text, and one inside it, a Monitor of a command, one of a WebSocket, and an MCP tool's call. An allowed
    call answers with no output, a denied one with the refusal; then the turn ends. */
+const { DECLINED } = require('../claude-stand-in');
 const path = require('path');
 
 const rule = (c) => ({ toolName: 'Bash', ruleContent: c });
@@ -49,7 +50,7 @@ async function play(ctx, words) {
     description: input.description || ask.tool, ...(suggested === 'none' ? { permission_suggestions: null } : suggested ? { permission_suggestions: suggested } : {}) });
   if (answer && answer.behavior === 'allow') ctx.result(toolId, '', { stdout: '', stderr: '', interrupted: false, isImage: false });
   else {
-    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
+    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINED, is_error: true }] },
       parent_tool_use_id: null, ...ctx.base() });
   }
   ctx.answer([{ type: 'text', text: DONE }], 'end_turn');

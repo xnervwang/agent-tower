@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -7,6 +7,7 @@
    the page's focus ring and hover fill (lib/claude-focus-ring.js). The model says a line with a link in it, asks to
    run RING.command with Bash and waits for the answer, then asks RING.question with AskUserQuestion and waits for that,
    and ends the turn. */
+const { DECLINED } = require('../claude-stand-in');
 
 const RING = Object.freeze({
   opening: 'See the [notes](https://example.com/notes) before the command runs.',
@@ -26,7 +27,7 @@ async function asks(ctx, name, input, extra) {
 }
 
 async function play(ctx) {
-  const refused = (id) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'The user refused this call.', is_error: true }] },
+  const refused = (id) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: DECLINED, is_error: true }] },
     parent_tool_use_id: null, ...ctx.base() });
   ctx.answer([{ type: 'text', text: RING.opening }], 'tool_use');
 

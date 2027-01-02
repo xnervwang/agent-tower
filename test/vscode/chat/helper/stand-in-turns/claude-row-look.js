@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -7,6 +7,7 @@
    Claude Code page's column and call rows (lib/claude-row-look.js). The model thinks, reads ROW.file, runs ROW.command
    with its description, edits ROW.file, replacing ROW.old with ROW.new, then asks to edit ASK.file the same way and
    waits for the answer, and ends the turn, each call's result after it. The step writes the files first. */
+const { DECLINED } = require('../claude-stand-in');
 const fs = require('fs');
 const path = require('path');
 
@@ -56,7 +57,7 @@ async function play(ctx) {
     fs.writeFileSync(other, was.replace(ASK.old, ASK.new));
     ctx.result(asked, `The file ${other} has been updated successfully.`, { filePath: other, oldString: ASK.old, newString: ASK.new, originalFile: was,
       structuredPatch: [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, lines: [`-${ASK.old}`, `+${ASK.new}`] }], userModified: false, replaceAll: false });
-  } else ctx.result(asked, 'The user refused this call.');
+  } else ctx.result(asked, DECLINED);
   ctx.answer([{ type: 'text', text: ROW.done }], 'end_turn');
   ctx.end(ROW.done);
 }

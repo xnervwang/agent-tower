@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -7,6 +7,7 @@
    the space between a request card's answers (lib/claude-hc-answer-gap.js). The model asks to run GAP.command with Bash,
    and once that is answered presents GAP.plan with ExitPlanMode, each waiting for its answer. An allowed command answers
    with no output, an accepted plan with the words Claude Code answers one with; then the turn ends. */
+const { DECLINED } = require('../claude-stand-in');
 const GAP = Object.freeze({
   command: { command: 'ls notes', description: 'List the notes folder' },
   plan: '# Tidy the notes\n\nList the notes folder and sort its files by name.\n',
@@ -14,7 +15,7 @@ const GAP = Object.freeze({
 });
 
 /* The tool_result of call `toolId` refused. */
-const refused = (ctx, toolId) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
+const refused = (ctx, toolId) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINED, is_error: true }] },
   parent_tool_use_id: null, ...ctx.base() });
 
 async function play(ctx) {

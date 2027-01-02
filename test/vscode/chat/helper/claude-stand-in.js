@@ -134,6 +134,10 @@ function withSuggestions(request) {
 
 /* How the result of a call the program was told not to run starts (after a can_use_tool request answered with deny). */
 const DECLINED_HEAD = "The user doesn't want to proceed with this tool use.";
+/* The whole result the program gives a call the user declined with no words of their own, which a turn gives such a
+   call: Claude Code's panel marks its row Declined and shows nothing of it in the row's box. */
+const DECLINED = `${DECLINED_HEAD} The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). `
+  + 'STOP what you are doing and wait for the user to tell you how to proceed.';
 /* The id of the call whose declined result is the only content of user message `message`, given as an error; '' for
    any other message. */
 function declinedAlone(message) {
@@ -653,4 +657,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { TURN, VERSION, MODEL, SHORT_MS, TURNS_DIR, PROFILES_DIR, UNNAMED, shortReply, transcriptOf, withSuggestions, withDenialKind };
+module.exports = { TURN, VERSION, MODEL, SHORT_MS, TURNS_DIR, PROFILES_DIR, UNNAMED, DECLINED, shortReply, transcriptOf, withSuggestions, withDenialKind };
