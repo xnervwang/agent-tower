@@ -158,13 +158,14 @@ body.vscode-high-contrast, body.vscode-high-contrast-light { --sl-dim: 70%; }
    It does not shrink, which would leave an icon out at the first pixel the title could still have given; it is at
    most as wide as the row less what comes before it at its shortest: the stripe and its margin, the icon and three gaps
    (40px), the title box at its narrowest (--sl-name-min, as .sl-name keeps it), and a count of processes at its
-   shortest with the gap before it (--sl-procs-gap); and never narrower than its time or Needs input (--sl-end-w). While
-   the row is hovered its buttons take the end as before. */
+   shortest with the gap before it (--sl-procs-gap). The title box's room leaves room for the time or Needs input
+   beside that count, so only a row too narrow for both leaves the end narrower than its time, and fitRows then leaves
+   the count out. While the row is hovered its buttons take the end as before. */
 .sl-meta {
   display: flex; flex: none; flex-direction: row-reverse; flex-wrap: wrap; align-items: center; align-content: flex-start; align-self: stretch;
   overflow: visible clip; gap: 4px; margin-left: auto;
 }
-.sl-row:not(:hover):not(.sl-hl) > .sl-meta { max-width: max(var(--sl-end-w, 2.6em), calc(100% - 40px - var(--sl-name-min) - var(--sl-procs-gap))); }
+.sl-row:not(:hover):not(.sl-hl) > .sl-meta { max-width: calc(100% - 40px - var(--sl-name-min) - var(--sl-procs-gap)); }
 .sl-row:has(> .sl-name > .sl-split) > .sl-meta { --sl-name-min: 6.5em; }
 .sl-row:has(> .sl-name > .sl-alarm:not([hidden])):has(> .sl-name > .sl-split) > .sl-meta { --sl-name-min: calc(6.5em + 20px); }
 .sl-meta > .sl-actions { order: 0; }
