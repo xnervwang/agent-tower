@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -80,7 +80,7 @@ async function run(t) {
   const prof = ownWindow(NAME, { settings, env: { AGENT_TOWER_AUTOSTART_TABLE: path.join(root, `crontab-${NAME}`) } });
   const shared = path.join(prof.home, '.agent-work-plan');
   settings[agy.SETTING] = [{ name: 'Stand-in agy', program: process.execPath, args: [agy.FAKE_AGY],
-    env: { HOME: channelHome, USERPROFILE: channelHome, AGENT_WORK_PLAN_HOME: shared, FAKE_AGY_LOG: log, FAKE_AGY_FIRST: firstId() } }];
+    env: { HOME: channelHome, USERPROFILE: channelHome, AGENT_WORK_PLAN_HOME: shared, FAKE_AGY_LOG: log, FAKE_AGY_FIRST: firstId(), FAKE_AGY_CLOCK: '1' } }];
   const agyHome = path.join(channelHome, '.gemini');
   let w = null;
   const made = [];
