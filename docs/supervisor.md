@@ -82,7 +82,7 @@ The heading names the conversation; tick the rows you want it to manage. The fir
 
 A supervisor's own row reads `a supervisor` after its title. Its box is greyed out; hovering over it shows `This conversation is a supervisor, and a supervisor is not managed by another`.
 
-You can make an OpenCode conversation a supervisor in any [token mode](token-costs.md#choose-a-token-mode). In **Interface features**, its plugin adds nothing, not even the supervisor tools. For Claude Code, Codex or Antigravity, choose a token mode other than **Interface features**; in that mode, the panel shows the message in [When the conversation in front can't be one](#when-the-conversation-in-front-cant-be-one) in place of the list.
+You can make an OpenCode conversation a supervisor in any [token mode](token-costs.md#choose-a-token-mode). In **Interface features**, its plugin adds nothing, not even the supervisor tools. For Claude Code, Codex or Antigravity, choose a token mode other than **Interface features**; in that mode, for one of their conversations that isn't a supervisor yet, the panel shows the message in [When the conversation in front can't be one](#when-the-conversation-in-front-cant-be-one) instead of the list.
 
 For Codex, you also need a trusted workspace with the work plan on. Codex must have loaded Agent Tower's own copy of the work plan plugin; check that there's no warning row above the plan and that this is the only copy keeping the conversation's plans. See [Codex conversations](codex.md).
 
