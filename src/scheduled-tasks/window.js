@@ -1053,7 +1053,12 @@ function create(deps) {
     if (e.affectsConfiguration(SETTING)) {
       writeEnabled(true);
       if (on()) { told = false; ask(); refresh(); tellPages(); } else { stop(); forms.dispose(); paint(); }
-    } else if (e.affectsConfiguration('agentTower.chat.runInBackground')) { writeEnabled(); paint(); }
+    } else if (e.affectsConfiguration('agentTower.chat.runInBackground')) {
+      /* The list is read again with the file just written: the one read while it was off says no task runs, which the
+         view's line over the list would go on saying until the host's next pass. */
+      writeEnabled();
+      if (on()) refresh(); else paint();
+    }
   });
   /* While the view is hidden the list is read only until a host has answered once and the summary has been looked at:
      a host that starts after the window (a conversation starts it) is reached then, and the summary still comes. */

@@ -30,6 +30,12 @@
  *   has not allowed it, on the same row. Its first answer already says that a task can also start a new conversation
  *   or run a command, as enabled.json has both on, though the host's scheduler made its first pass before the window
  *   reached it. Nothing in it is cut off or overlaps.
+ * - Another window turns the tasks off: enabled.json is written with enabled false, as a window whose
+ *   agentTower.chat.scheduledTasks is off writes it as it starts. The host then runs no task, and once the view reads
+ *   the list again (the host's next pass tells it, or its own next reading) a box over the list says that no task runs
+ *   and why, with nothing cut off or overlapping. The file written back, the box goes the same way. The host's other
+ *   reason for running none, Agent Tower taken for uninstalled, is not there while a window asks: a window's request
+ *   reaches it (src/agent-host/schedules.js blocked), so test/parts/66d-scheduled-view-idle.js covers that box.
  * - Off again: the tab and the commands go, and enabled.json says enabled false.
  *
  * Its two pictures take the whole bottom panel, its tabs over the view, to show where the view is.
@@ -42,6 +48,8 @@ const NAME = 'scheduled-view';
 const SETTING = 'agentTower.chat.scheduledTasks';
 const OFF_WORDS = 'Scheduled tasks are off. Turn on agentTower.chat.scheduledTasks to use them.';
 const GONE_WORDS = 'The background process is not running, so no task runs and the list cannot be read.';
+const IDLE_WORDS = 'Scheduled tasks do not run.';
+const SWITCHED_WORDS = 'Another window turned them off, as agentTower.chat.scheduledTasks or agentTower.chat.runInBackground is off in it: turn it on there, or reload this window.';
 const scheduled = (x) => /^scheduled tasks$/i.test(x);
 const tabbed = (x) => /^scheduled tasks\b/i.test(x);
 
@@ -169,6 +177,30 @@ async function run(t) {
       expect: 'The bottom panel on its Scheduled tasks tab, after Conversations among its tabs, the view across it: New Task '
         + '(filled), a greyed Pause All, a greyed Resume All and, at the right end of the same row, a button "Run While Closed" drawn as an ordinary button (not pressed, no check mark), then "No scheduled tasks yet. At the times you choose, a task sends a prompt to one of your conversations, '
         + 'starts a new conversation with it, or runs a command." in grey, with nothing said of VS Code being closed. No box above the list. Nothing is cut off or overlaps.' });
+
+    // V4a. Another window turns the tasks off: the host runs none, and the view says so over the list until they run again.
+    const enabledAt = path.join(store.root, 'enabled.json');
+    const kept = fs.readFileSync(enabledAt, 'utf8');
+    /* As a window writes it (src/scheduled-tasks/enabled.js): a new file renamed over the old one. */
+    const put = (text) => { const t = `${enabledAt}.${process.pid}.tmp`; fs.writeFileSync(t, text, { mode: 0o600 }); fs.renameSync(t, enabledAt); };
+    /* What a window whose agentTower.chat.scheduledTasks is off writes as it starts. */
+    put(`${JSON.stringify({ ...JSON.parse(kept), enabled: false })}\n`);
+    const idleLine = (r) => r && r.banners.find((x) => x.text.startsWith(IDLE_WORDS));
+    const idle = await until(async () => { const r = await k.read(g); return idleLine(r) ? r : null; }, 75000, 1000);
+    const ib = idle && idleLine(idle);
+    check(!!ib && ib.tone === 'warn' && ib.text === `${IDLE_WORDS} ${SWITCHED_WORDS}` && !ib.buttons.length && /^No scheduled tasks yet\./.test(idle.empty),
+      `${NAME}: with enabled.json turned off as another window turns it off, the host runs no task, and a box over the list says so and why`, { read: idle || await k.read(g), enabled: store.enabled(), host: hostSaid() });
+    await k.toastsAway();
+    await k.away();
+    check((await k.look(g)).length === 0, `${NAME}: nothing of the box or the empty view is cut off, overlaps or reaches past its edge`, await k.look(g));
+    await shot('scheduled-view-03-turned-off', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
+      expect: 'The bottom panel on its Scheduled tasks tab, the view across it: New Task (filled), a greyed Pause All, a greyed Resume All and Run While Closed at the right end of the row, '
+        + 'then a yellow-edged box "Scheduled tasks do not run. Another window turned them off, as agentTower.chat.scheduledTasks or agentTower.chat.runInBackground is off in it: turn it on there, '
+        + 'or reload this window." with "Scheduled tasks do not run." in bold and the two settings\' names in the editor\'s font, then "No scheduled tasks yet. …" in grey. '
+        + 'The box\'s words wrap inside it; nothing is cut off or overlaps.' });
+    put(kept);
+    const running = await until(async () => { const r = await k.read(g); return r && !r.banners.length && /^No scheduled tasks yet\./.test(r.empty) ? r : null; }, 75000, 1000);
+    check(!!running, `${NAME}: turned on again in enabled.json, the host runs the tasks, and the box goes`, { read: running || await k.read(g), enabled: store.enabled(), host: hostSaid() });
 
     // V4b. The tab's own icon, which VS Code draws when the panel's tabs show no words.
     await k.setting('workbench.panel.showLabels', false);

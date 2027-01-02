@@ -121,7 +121,8 @@
  * switch is on and a task of this machine is active, approved and set to run with VS Code closed, of an agent the host
  * can continue with no window. Such a task holds the host (holdsHost(), onHold) as well, unless the user chose to run the
  * tasks only while VS Code is open (enabled.json autostart false); a run waiting or under way holds it. Nothing runs while
- * blocked() names a reason (the extension uninstalled, src/agent-host/schedules.js), as while the switch is off.
+ * blocked() names a reason (the extension uninstalled, src/agent-host/schedules.js), as while the switch is off; Run now
+ * of any kind of task is then refused with that reason, or with the switch (off), not with the switch of its kind.
  * notePermission(id, revision, mode) keeps the permission mode a run found for a task made while it could not be read.
  * history({ id, page, anchor }) reads a page of a task's whole history (store.js history), the user's to read for any
  * task listed here, one this host leaves alone included. retitle({ id, title }) keeps `title` as the title of the
@@ -835,12 +836,17 @@ function createScheduler(deps = {}) {
     wakePump();
   }
 
-  /* Why queued run `q` of `task` does not start now, or ''. */
+  /* Why nothing runs now: the reason blocked() names, in the words of the host's log line, else the windows' switch. */
+  const offWhy = () => (blockedWhy ? `off: ${blockedWhy}` : 'off: scheduled tasks are turned off, or agentTower.chat.runInBackground is');
+  /* Why queued run `q` of `task` does not start now, or ''. A task this host never runs says so first; then, while
+     nothing runs, that (offWhy), before the switch of the task's kind, which is off then only because everything is. */
   function startWhy(task, s, q) {
     const ro = readOnlyOf(task, s);
     if (ro) return `${ro}: this host does not run it`;
-    if (!executable(task)) return isCommand(task) ? (!runnable(task) ? 'not-runnable: this version of Agent Tower runs a command that wakes no conversation, an existing one or a new one' : cmdOn ? NEW_OFF : COMMANDS_OFF)
-      : startsNew(task && task.target) ? NEW_OFF : 'not-runnable: its target is not an existing conversation';
+    if (!runnable(task)) return isCommand(task) ? 'not-runnable: this version of Agent Tower runs a command that wakes no conversation, an existing one or a new one'
+      : 'not-runnable: its target is not an existing conversation';
+    if (!on) return offWhy();
+    if (!executable(task)) return isCommand(task) && !cmdOn ? COMMANDS_OFF : NEW_OFF;
     if (!approvedNow(task)) return 'approval-needed: the user has not approved this revision';
     const status = (s && s.status) || 'active';
     if (status === 'cancelled' || status === 'pending') return `${status}: the task does not run`;
@@ -1895,7 +1901,6 @@ function createScheduler(deps = {}) {
     switchesNow();
     const why = startWhy(task, s, { manual: true });
     if (why) return refuse(why);
-    if (!on) return refuse(blockedWhy ? `off: ${blockedWhy}` : 'off: scheduled tasks are turned off, or agentTower.chat.runInBackground is');
     if (inFlight(id)) return refuse('busy: a run of this task is under way or waiting');
     let slot = now();
     while (store.runsOfSlot(id, slot).length) slot += 1;

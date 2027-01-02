@@ -273,7 +273,7 @@ function runOf(r, task, now, title = '') {
  *          reason, whether a task wants it, the user's answer), or null
  *   consent: the user's answer about that entry (true, false, or null before one), else the entry's
  *   lang: VS Code's display language as text.js langOf() gives it ('en' when not given)
- * Returns { host, background, trusted, loaded, active, unseen, attention, pausedAll, entry, closed, groups: [{ key, name, folder, here,
+ * Returns { host, background, trusted, loaded, active, unseen, attention, pausedAll, entry, closed, off, groups: [{ key, name, folder, here,
  * folded, look, rows }] }, `look` what the group's head says waits to be looked at while folded (lookOf), `entry` the line about an entry that failed ({ tone, text, act, label }) or null, `closed` the toggle button
  * ({ pressed, act, label, title }).
  * A row: { id, number (0 for none), name, revision, target: { title, sourceId, sessionId }, next: { text, zone }, freq: { text, title },
@@ -457,6 +457,14 @@ function model(list, ctx = {}) {
      says a task does. */
   out.commands = !!list && list.commands === true && Array.isArray(list.kinds) && list.kinds.includes('command');
   out.newConversations = newOn;
+  /* Why the host that answers runs no task (its list's `on` false), for the line over the list (banners()): the reason
+     it gives ({ blocked }), else, in a trusted window, that another window turned them off ({ switched: true }), as such
+     a window writes its own settings to enabled.json each time it reaches the host (window.js). Null while they run,
+     while this window's own background running is off, whose line says no task runs, and from a host that does not
+     say. */
+  const idle = !!list && host.state === 'ok' && list.on === false && out.background;
+  const why = idle && typeof list.blocked === 'string' ? list.blocked.trim().slice(0, 300) : '';
+  out.off = !idle ? null : why ? { blocked: why } : out.trusted ? { switched: true } : null;
   /* How many tasks the last Pause All paused are still paused, which Resume All resumes; null before a list, or from a
      host of a build that does not count them. */
   out.pausedAll = list && Number.isSafeInteger(list.pausedAll) && list.pausedAll >= 0 ? list.pausedAll : null;
@@ -502,6 +510,24 @@ function offOf(status, reason) {
   }
 }
 
+/* Why the host runs no task, as the line over the list says it (model().off), HTML: the host takes Agent Tower for
+   uninstalled (src/agent-host/schedules.js blocked) until a window reaches it, which this one does as it asks; a reason
+   of another kind in the host's words; or another window turned the tasks off, which this one turns on again as it
+   writes its settings when it reaches the host, on a reload. */
+function offText(off) {
+  if (off.switched) {
+    return 'Another window turned them off, as <code>agentTower.chat.scheduledTasks</code> or <code>agentTower.chat.runInBackground</code> is off in it: '
+      + 'turn it on there, or reload this window.';
+  }
+  const why = String(off.blocked || '');
+  const i = why.indexOf(':');
+  const word = (i < 0 ? why : why.slice(0, i)).trim();
+  if (word === 'uninstalled') {
+    return 'The background process takes Agent Tower for uninstalled, as no window had reached it and it finds no copy in the extensions folders it knows; it runs them once it hears from this window.';
+  }
+  return `The background process gives this reason: ${esc((i < 0 ? why : why.slice(i + 1)).trim() || why)}.`;
+}
+
 function banners(m) {
   const out = [];
   if (!m.background) {
@@ -523,6 +549,7 @@ function banners(m) {
   } else if (h.state === 'failed') {
     out.push(`<div class="banner bad">The scheduled tasks could not be read: ${esc(h.reason || 'no reason given')}. <button data-act="retry">Try Again</button></div>`);
   }
+  if (m.off) out.push(`<div class="banner warn"><b>Scheduled tasks do not run.</b> ${offText(m.off)}</div>`);
   if (!m.trusted) out.push('<div class="banner">This workspace is not trusted, so the tasks are shown but cannot be changed from this window.</div>');
   return out.join('');
 }
