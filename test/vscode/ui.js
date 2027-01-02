@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -1161,7 +1161,7 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
   const SLT = { run: 'Fix the sessions page filter', bg: 'Background build left running', perm: 'Waits for a permission', ask: 'Asked which branch to release',
     askrun: 'Asked a question, still working', unread: 'Review archive sweep', other: 'Open in another window', quiet: 'Nothing going on', kid: 'A sub-agent',
     month: 'Quiet for a month', weeks: 'Quiet for three weeks', cc: 'A Claude Code conversation', ccStop: 'Claude Code, stopped', oc: 'An OpenCode conversation',
-    ocTerm: 'OpenCode in a terminal', ocOld: 'Archived long ago' };
+    ocTerm: 'OpenCode in a terminal', ocOld: 'Archived long ago', hostq: 'Waits on a question, no tab open' };
   let slAt = 0;
   const slConvs = (t) => [
     conv('sl-run', SLT.run, 'working', 'working', false, { lastActiveAt: t - 60e3, actions: ['goal.pause'] }),

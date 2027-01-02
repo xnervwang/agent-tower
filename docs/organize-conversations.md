@@ -130,7 +130,7 @@ For a conversation open in another VS Code window, **Open in Tab** and **Open in
 | **Stop...** | One row is selected, and its agent can stop it from this window now: its turn, its program or its own background work runs. See [Stop a conversation](#stop-a-conversation) |
 | **Make Temporary...** | It is open in this window and not archived, and its agent supports [temporary conversations](temporary-conversations.md) |
 | **Archive**, **Unarchive** | **Archive** when it isn't archived; **Unarchive** when it is |
-| **Delete...** | It isn't pinned and its agent can delete conversations; one that is open or running is [not deleted yet](archive-and-delete.md#delete-a-conversation) |
+| **Delete...** | It isn't pinned and its agent can delete conversations; one that is open is [not deleted yet](archive-and-delete.md#delete-a-conversation), and one that runs with no tab open is stopped first |
 
 ## Stop a conversation
 
@@ -138,7 +138,7 @@ In the **Conversations** sidebar, right-click a row and choose **Stop...**. It a
 
 For Claude Code, the conversation must be open in this window with its `claude` process, turn or background work running. For Codex, OpenCode and Antigravity, the open conversation must have a turn running or waiting for you, or run its own background commands or sub-agents.
 
-Except for OpenCode, you can also choose **Stop...** with no tab open if Agent Tower's background process runs the conversation and its turn or background work is running there.
+You can also choose **Stop...** with no tab open if Agent Tower's background process runs the conversation and its turn is running or waiting for you there, or its background work is running there.
 
 Before anything stops, the `Stop "<title>"?` dialog lists work under `This stops:` and `These keep running:`.
 
@@ -146,7 +146,7 @@ Before anything stops, the `Stop "<title>"?` dialog lists work under `This stops
 |---|---|
 | Claude Code | The turn, background commands, Monitors and background sub-agents stop, then the `claude` process stops. The dialog shows its process ID. If the conversation follows a `claude` process an earlier Agent Tower background process left running, that process stops instead. |
 | Codex | The turn, the background commands it and its sub-agents run, and its sub-agents' turns stop. Other Codex conversations share the app-server, so it keeps running. |
-| OpenCode | The turn stops, as do commands it moved to the background (Linux only) and sub-agents OpenCode can stop individually. Other conversations share OpenCode's program, so it keeps running. |
+| OpenCode | The turn stops, as do commands it moved to the background (Linux only) and sub-agents OpenCode can stop individually. Other conversations share OpenCode's program, so it keeps running. **Stop...** also appears when OpenCode's own background service runs a turn for another of its clients, such as its web client, and no tab, terminal or window has the conversation open; the service then interrupts that turn, as that client's own stop does. |
 | Antigravity | The turn stops. Other Antigravity conversations share `agy`, so it keeps running. |
 
 Work started outside the agent's program keeps running: commands detached with `nohup` or `setsid`, `claude -p` workers and `claude --bg` sessions. Each has its own **Stop** on its card in the conversation's [Agent map](chat.md#agent-map).
