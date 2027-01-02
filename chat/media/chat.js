@@ -2928,6 +2928,13 @@
     const i = Math.max(t.lastIndexOf('/'), t.lastIndexOf('\\'));
     return i < 0 ? { name: t, dir: '' } : { name: t.slice(i + 1), dir: t.slice(0, i) || t.slice(0, 1) };
   }
+  /* The line a command's request card names the folder it runs in with: the folder whole, as the log's "Working folder
+     changed" row writes it. Written as a file is, its name and then the folder it is in, a folder at the top of the disk
+     reads backwards ("in w /" for "/w"). */
+  function folderLine(dir) {
+    const d = String(dir || '');
+    return `in ${d.replace(/[\\/]+$/, '') || d}`;
+  }
 
   /* The command a shell call ran, from its input's `command`, or ''. */
   function commandOf(raw) {
@@ -3832,6 +3839,7 @@
     foldFindings,
     foldLines,
     foldedRequests,
+    folderLine,
     folds,
     gluesLanguage,
     grantPlaces,
@@ -11742,8 +11750,7 @@
         entry.path.hidden = !req.path || (req.summary || '').includes(req.path) || !!searchAsk;
         /* A command with no file of its own names the folder it runs in, when the agent says. */
         if (!req.path && req.cwd && req.command && !decided) {
-          const cwd = P.pathParts(inFolder(req.cwd));
-          entry.path.replaceChildren(document.createTextNode(`in ${cwd.name}`), ...(cwd.dir ? [el('span', 'perm-dir', cwd.dir)] : []));
+          entry.path.replaceChildren(document.createTextNode(P.folderLine(inFolder(req.cwd))));
           entry.path.title = req.cwd;
           entry.path.hidden = false;
         }

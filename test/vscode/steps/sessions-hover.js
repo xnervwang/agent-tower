@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 module.exports = {
@@ -13,6 +13,7 @@ module.exports = {
     await slRowLoc(SLT.other).hover();
     const said = await until(async () => { const t = await slHover(); return /Open in the VS Code window "proj-b \[SSH: host-b\]"/.test(t) && t; }, 5000, 200);
     check(!!said && /Session ID: sl-other/.test(said) && /Ungrouped/.test(said), 'the hover box of a conversation open in another window names that window, the section and the session id', said || await slHover());
+    check(!!said && said.split('\n')[0] === SLT.other, 'and its first line is the whole title, which a narrow list cuts short on the row', said);
     /* Hovered, the row keeps its name, and the buttons drawn in place of its time keep theirs. */
     const hoveredName = await sl.evaluate((t) => {
       const r = [...document.querySelectorAll('.sl-row')].find((x) => x.querySelector('.sl-title').textContent === t);
@@ -22,7 +23,7 @@ module.exports = {
     check(!!hoveredName && !!hoveredName.time && hoveredName.name === `Open in another VS Code window, ${SLT.other}, ${hoveredName.time}`
       && hoveredName.buttons.includes('Pin') && hoveredName.buttons.includes('Archive') && hoveredName.buttons.every(Boolean),
     'hovered, that row\'s name for a screen reader is still Open in another VS Code window, its title and its time, and its buttons keep their names', hoveredName);
-    await look('sessions-hover', { pointer: true, expect: 'A hover box next to the row Open in another window (under it, or above it when there is no room below), saying Codex · Ungrouped, the session ID sl-other, when it started and when it was last active on two lines, and Open in the VS Code window "proj-b [SSH: host-b]".' }, sidebarBox());
+    await look('sessions-hover', { pointer: true, expect: 'A hover box next to the row Open in another window (under it, or above it when there is no room below), saying the row\'s title, then Codex · Ungrouped, the session ID sl-other, when it started and when it was last active on two lines, and Open in the VS Code window "proj-b [SSH: host-b]".' }, sidebarBox());
     await page.mouse.move(5, 5);
     await sleep(300);
     await slRowLoc(SLT.ocTerm).hover();

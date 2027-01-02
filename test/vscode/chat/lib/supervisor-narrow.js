@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -25,7 +25,8 @@
  * of the two long plans is cut with an ellipsis while its title is whole, on one line, and nothing is past the right
  * edge. The two observed rows and the one in two processes, drawn alone at 300 pixels, run past nothing, and so do the
  * three rows in two processes (FIXTURE's "c", ticked and led from here, "d", ticked and observed, and 9); in every sweep
- * Lead it from here is on its state's line and Stop the old process on its count's. Last, in the panel's own page at its own size, a list that fits only without a
+ * Lead it from here is on its state's line and Stop the old process on its count's, or on the line under it at its left
+ * edge, and the state or count beside it keeps 8em or its own words on its own line, 4em on the title's. Last, in the panel's own page at its own size, a list that fits only without a
  * scroll bar, drawn after one that needed the bar, shows no scroll bar (the bar's width would wrap the probe's two
  * boxes onto two lines, which no longer fit then). What was read is written to
  * <out>/supervisor-narrow.json; the page then shows its own list again.
@@ -192,11 +193,21 @@ function sweep({ html, from, to, step }) {
         const keep = Math.min(4 * em, words(li, el));
         if (r.width > keep + 1) bad.push({ width, title, what: `is cut (${n.width.toFixed(2)}px of ${whole.toFixed(2)}) while "${el.textContent}" beside it has ${r.width.toFixed(2)}px` });
       }
-      /* Lead it from here stays on its state's line, and Stop the old process on its count's. */
+      /* Lead it from here is on its state's line, and Stop the old process on its count's, or on the line under it at
+         its left edge; the state or count keeps 8em or its own words, not cut to a few letters beside the button. */
       const mid = (el) => { const r = el.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
       for (const [a, b, what] of [['.doing', '.take', 'Lead it from here'], ['.twice', '.stop-old', 'Stop the old process']]) {
         const x = li.querySelector(a), y = li.querySelector(b);
-        if (x && y && Math.abs(mid(x) - mid(y)) > 6) bad.push({ width, title, what: `${what} is not on the line of ${x.textContent}` });
+        if (!x || !y) continue;
+        const rx = x.getBoundingClientRect(), ry = y.getBoundingClientRect();
+        /* The line under it starts with the count of questions where the row has one, then Lead it from here. */
+        const first = (b === '.take' && li.querySelector('.questions')) || y;
+        const same = Math.abs(mid(x) - mid(y)) <= 6;
+        const under = ry.top >= rx.bottom - 1 && ry.top - rx.bottom < em * 1.5 && Math.abs(first.getBoundingClientRect().left - rx.left) <= 1;
+        if (!same && !under) bad.push({ width, title, what: `${what} is neither on the line of ${x.textContent} nor under it at its left edge` });
+        /* On the title's line it keeps its 4em, as above; on a line of its own under the title, 8em. */
+        const keep = Math.min((Math.abs(mid(x) - (n.top + n.bottom) / 2) <= 4 ? 4 : 8) * em, words(li, x));
+        if (rx.width + 0.5 < keep) bad.push({ width, title, what: `"${x.textContent}" is cut to ${rx.width.toFixed(2)}px beside ${what}, under the ${keep.toFixed(2)}px it keeps` });
       }
       if ([...li.children].some((c) => c.getBoundingClientRect().width > 0 && c.getBoundingClientRect().right > edge + 0.5)) bad.push({ width, title, what: 'runs past the right edge' });
     }

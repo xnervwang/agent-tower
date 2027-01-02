@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -40,6 +40,13 @@ module.exports = async ({ eq, root }) => {
   eq([style.includes('@container (max-width:60em){.row.managed:has(.twice){flex-wrap:wrap;row-gap:2px}'), style.includes('.row.managed:has(.twice)::before{order:1}.row.managed:has(.twice)::after{order:3}'),
     style.includes('.row.managed .twice{order:4;flex:1 1 0;min-width:0;max-width:max-content;overflow:hidden;text-overflow:ellipsis;margin-left:calc(18px + 6px + 4.6em * .85 + 6px + 8px + 6px)}.row.managed .stop-old{order:4}}')], [true, true, true],
   'a ticked row that runs in more than one process puts its count and Stop the old process on a third line under its state up to 60em, indented as the state is, the count cut there first');
+  const INDENT = '18px + 6px + 4.6em * .85 + 6px + 8px + 6px';
+  const narrow = (/@container \(max-width:30em\)\{([\s\S]*?\})\}/.exec(style) || ['', ''])[1];
+  eq([style.lastIndexOf('@container') === style.indexOf('@container (max-width:30em){'),
+    narrow.includes(`.row:has(.doing) .doing:has(~ .questions,~ .take),.row:has(.twice) .twice:has(~ .stop-old){flex:1 0 calc(100% - (${INDENT}));max-width:calc(100% - (${INDENT}))}`),
+    narrow.includes(`.row .doing ~ :is(.questions,.take),.row .twice ~ .stop-old{margin-left:calc(${INDENT})}`), narrow.includes('.row .questions ~ .take{margin-left:0}')],
+  [true, true, true, true],
+  'up to 30em the state and the count each take their indented line, and the questions, Lead it from here and Stop the old process go on the line under it at the same indent, after the rules it overrides');
 
   /* ── The hover the script gives each title ── */
   const src = /\nconst fitNames = \(\) => \{[\s\S]*?\n\};\n/.exec(page);

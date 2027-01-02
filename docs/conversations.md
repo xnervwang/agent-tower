@@ -202,6 +202,7 @@ Rest your pointer on a row for 600 ms to see its details.
 
 | Line | When it is there |
 | --- | --- |
+| The conversation's full title | When it has a title, even where the row cuts it short |
 | `Codex · Ungrouped` | Always: the agent and the section |
 | `Session ID: <id>` | Always |
 | `Started <date and time>`, `Last active <date and time>` | When its agent reports them; the time is written like `2026-03-01 09:12` |

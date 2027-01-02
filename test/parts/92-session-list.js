@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -584,6 +584,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const lines = list.model().sections.flatMap((s) => s.rows).find((r) => r.title === 'With badges').hover.split('\n');
     eq([lines.includes('Has a goal: ship it'), lines.includes('goal'), lines.includes('draft')], [true, false, true],
       'a badge\'s hover line is its tooltip, or its text when it has none');
+    list.dispose();
+  }
+  {
+    /* A narrow list cuts a title short on its row; its hover starts with the whole of it. */
+    const t = setup();
+    const LONG = 'Renamed by the supervisor after the parser split, second try (fork)';
+    t.entries.push({ id: 'codex', source: source('codex', [conv('t1', { title: LONG }), conv('t2', { title: '' })]) });
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    await list.refresh();
+    const rows = list.model().sections.flatMap((s) => s.rows);
+    const first = (id) => rows.find((r) => r.id === id).hover.split('\n')[0];
+    eq([first('t1'), /^codex · /.test(first('t2'))], [LONG, true], 'a row\'s hover starts with its whole title; one with no title starts with its agent and section');
     list.dispose();
   }
 

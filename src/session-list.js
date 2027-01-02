@@ -2405,7 +2405,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     if (held) where.push(...heldLines(r.sourceId));
     else if (rules.stripeOf(r) === 'live') where.push('Running in the background, no tab open');
     const deps = depsOf(r);
-    const hover = [`${src.label} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
+    /* The hover starts with the whole title, which a narrow list cuts short on the row. */
+    const hover = [withoutMarks(r.title), `${src.label} · ${sectionLabel}`, `Session ID: ${r.sessionId}`,
       r.createdAt ? `Started ${stampOf(r.createdAt)}` : '', r.lastActiveAt ? `Last active ${stampOf(r.lastActiveAt)}` : '',
       deletion ? deletion.hover : '', dotWords(r, dot), supervisorsLine(r), ...depLines(deps), ...where, r.worktree ? `Worktree: ${r.worktree}` : '',
       r.project ? `Project: ${r.project}` : '', ...processesSaid(r, src.label),
