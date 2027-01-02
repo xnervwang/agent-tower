@@ -21,7 +21,8 @@ const ROOT = path.join(__dirname, '..', '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const CLAUDE = read('docs/claude.md').split('\n');
 const CHAT = read('docs/chat.md').split('\n');
-const PAGE = read('chat/media/chat.js');
+/* The page's script, read as chat/test/ui/page-text.js gives it. */
+const PAGE = require('./page-text').script();
 /* The one line of `lines` that starts with `head`. */
 const line = (lines, head) => {
   const hits = lines.filter((l) => l.startsWith(head));
