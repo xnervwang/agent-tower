@@ -14,7 +14,8 @@
  *   LR2  OpenCode, on the run's fake backend (lib/opencode-turns.js): a turn whose thinking comes with its start
  *        (`withStart`, chat/test/ui/fake-conversation.js) says "Thinking…" while the model thinks and "Thought for Ns"
  *        once a call comes after it; that call's time line and that of the question the step dismisses are spans
- *        with no "Ns" after them.
+ *        with no "Ns" after them, and that question's row says Dismissed, neither its words nor its dot in the
+ *        colours of a call that failed.
  * Afterwards the step puts back the Claude Code channel setting it changed for the stand-in and closes the tabs.
  */
 const fs = require('fs');
@@ -181,9 +182,24 @@ async function opencode(t) {
     check(!!v.think && THOUGHT.test(v.think.label), 'once the call after it has come, the thinking row says how long the model thought, "Thought for Ns"', v.think);
     check(spanned(v.rows.run), 'the command\'s row writes its start and its end, "HH:MM:SS→HH:MM:SS", and no seconds after them', v.rows.run);
     check(spanned(v.rows.ask), 'so does the dismissed question\'s row', v.rows.ask);
+    /* The user let the question go: its row is not drawn as a failure, its dot and its Dismissed not in the colours of
+       one, as a Claude Code page draws a question it declines. The colours are read where the row is. */
+    const inks = await c.f.evaluate(() => {
+      const row = document.querySelector('#log .question.settled');
+      const words = row && row.querySelector('.perm-result');
+      if (!row || !words) return null;
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;color:var(--vscode-errorForeground);background:var(--fail-dot, var(--fail))';
+      row.append(probe);
+      const error = getComputedStyle(probe).color, fail = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return { said: words.textContent, words: getComputedStyle(words).color, dot: getComputedStyle(row, '::before').backgroundColor, error, fail };
+    }).catch(() => null);
+    check(!!inks && inks.said === 'Dismissed' && inks.words !== inks.error && inks.dot !== inks.fail && inks.dot !== inks.error,
+      'the dismissed question\'s row says Dismissed, its words and its dot not in the colours of a call that failed', inks);
     await t.page.mouse.move(5, 5).catch(() => {});
     await shot('live-rows-opencode', { features: ['live-rows'], part: oc.EDITOR,
-      expect: `An OpenCode chat tab: the message "${OC.words}", a folded thinking row "Thought for 4s" (or 5s), a bash row "List the totals folder" with its name first and no line of times over it, as on a Claude Code page, a question row that says Dismissed, its small grey time line two clock times joined by an arrow (as 09:14:07→09:14:09) with no seconds after them, and the reply "${OC.done}".` });
+      expect: `An OpenCode chat tab: the message "${OC.words}", a folded thinking row "Thought for 4s" (or 5s), a bash row "List the totals folder" with its name first and no line of times over it, as on a Claude Code page, a question row that says Dismissed in grey with a hollow grey dot, its small grey time line two clock times joined by an arrow (as 09:14:07→09:14:09) with no seconds after them, and the reply "${OC.done}". Not: a red dot or a red Dismissed.` });
   } finally {
     await c.close();
   }
