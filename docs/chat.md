@@ -96,7 +96,7 @@ A chat tab's icon is a large white letter on a rounded square that fills the ico
 
 The square is filled while the conversation's own program runs, whether or not a tab shows it, and an outline once it has stopped. A chat tab can stay open after its program stops. When a Claude Code conversation has been idle for a while, its program exits and the tab's icon changes to an outline. Your next message starts the program again, and the square fills in.
 
-In the **Conversations** sidebar, a row shows an outline with the letter in the agent's colour when the conversation's program isn't running. This icon also appears, without a status dot, on a tab VS Code has restored but hasn't shown yet, even while its conversation runs or waits for you; the tab gets its icon and dot once you bring it up. It also appears on a Codex tab whose conversation couldn't be resumed. The stripe at the start of a row in the sidebar (see [Read a row](conversations.md#read-a-row)), not the icon, says whether a tab is open.
+In the **Conversations** sidebar, a row shows an outline with the letter in the agent's colour when the conversation's program isn't running. A tab that VS Code has restored but hasn't shown yet uses the same outline without a status dot, even if its conversation is running or waiting for you. When you bring up the tab, it gets its icon and dot. A Codex tab shows the outline if its conversation couldn't be resumed. The stripe at the start of a row in the sidebar (see [Read a row](conversations.md#read-a-row)), not the icon, says whether a tab is open.
 
 In a light theme, Codex's green outline is a little thicker so that it stays visible. The **New** bar shows the outlined icon.
 
@@ -438,7 +438,7 @@ In a narrow sidebar, the menu also lists the history button and, if you're viewi
 
 #### A new conversation's page
 
-A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations, leaving out [temporary ones](temporary-conversations.md), with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. If the list includes another agent's conversation, each row starts with the agent's coloured letter icon from the session list. A Codex page shows the agent's logo in that place. Click a row to replace the new conversation with the one you selected. It opens in the same tab, or in the sidebar if you started there. In a folder with no conversations, you see a suggestion for what to ask or [the day's tip](#the-days-tip).
+A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. It leaves out [temporary conversations](temporary-conversations.md). If the list includes another agent's conversation, each row starts with the agent's coloured letter icon from the session list. A Codex page shows the agent's logo in that place. Click a row to replace the new conversation with the one you selected. It opens in the same tab, or in the sidebar if you started there. In a folder with no conversations, you see a suggestion for what to ask or [the day's tip](#the-days-tip).
 
 If the conversation uses another worktree of the folder's repository, **In worktree** and the worktree's name appear at the top of the page. Select **Open** to open the worktree's folder in a new window.
 

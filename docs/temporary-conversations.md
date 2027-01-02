@@ -6,7 +6,7 @@ While a temporary conversation is open, its chat tab's title starts with an hour
 
 If a [scheduled task](scheduled-tasks-manage.md#conversations-with-an-alarm-clock) will also send its prompt to a temporary conversation, an alarm clock follows the hourglass in its tab's title: `⏳ ⏰ Fix the parser`.
 
-It doesn't count toward the totals in the list, on the **Conversations** sidebar icon's badge or in the status bar. **Agent Tower: Find Conversation by Title or ID...**, **Agent Tower: Open Conversation** and **Recent sessions** on a new conversation's page leave it out, also while it waits to be deleted, and **Agent Tower: Next Conversation** and **Agent Tower: Previous Conversation** skip it.
+It doesn't count toward the totals in the list, on the **Conversations** sidebar icon's badge or in the status bar. From the time the conversation opens until Agent Tower deletes it, **Agent Tower: Find Conversation by Title or ID...**, **Agent Tower: Open Conversation** and **Recent sessions** on a new conversation's page leave it out. **Agent Tower: Next Conversation** and **Agent Tower: Previous Conversation** skip it.
 
 ## Start a temporary conversation
 
