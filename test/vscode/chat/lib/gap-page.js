@@ -219,12 +219,12 @@ async function run(t) {
     }), 15000);
     const states = todos ? todos.rows.map((r) => r.state) : [];
     check(todoDone && !!todos && todos.open && !todos.inShown && todos.name === 'todowrite' && (real ? todos.rows.length >= 3 && states.includes('in_progress')
-      : states.join() === 'completed,in_progress,pending,cancelled' && todos.rows[0].strike === 'line-through' && Number(todos.rows[1].weight) >= 600 && todos.rows[3].strike === 'line-through'),
-    "a todowrite call shows its list open: done items struck through, the one under way in bold, dropped ones struck through", todos);
+      : states.join() === 'completed,in_progress,pending,cancelled' && todos.rows[0].strike === 'line-through' && Number(todos.rows[1].weight) >= 600 && todos.rows[3].strike !== 'line-through'),
+    "a todowrite call shows its list open: done items struck through, the one under way in bold, dropped ones faded and not struck through", todos);
     await chat.evaluate(() => { const e = [...document.querySelectorAll('#log .tool')].reverse().find((x) => x.querySelector('.todo-list:not([hidden]) .todo')); const l = document.getElementById('log');
       if (e) l.scrollTop += e.getBoundingClientRect().top - l.getBoundingClientRect().top - 80; });
     await picture('g05-todo-dark', { features: ['todo list'], part: EDITOR,
-      expect: `A todowrite row open to a list of ${real ? 'three or more items' : 'four items'}, one per line with an icon: ${real ? 'the item under way has a filled blue circle and bold text, the others an empty circle' : 'a green tick and grey struck-through text for "Read the exporter", a filled blue circle and bold text for "Write the CSV export", an empty circle for "Run the tests", and a faded, struck-through "Ask about an Excel export" with a crossed-circle icon'}. No IN or OUT box under the list.` });
+      expect: `A todowrite row open to a list of ${real ? 'three or more items' : 'four items'}, one per line with an icon: ${real ? 'the item under way has a filled blue circle and bold text, the others an empty circle' : 'a green tick and grey struck-through text for "Read the exporter", a filled blue circle and bold text for "Write the CSV export", an empty circle for "Run the tests", and a faded "Ask about an Excel export", not struck through, with a crossed-circle icon'}. No IN or OUT box under the list.` });
   } else {
     console.log('  note  OpenCode 1 has no todowrite tool, so the todo list is checked on OpenCode 2 only');
   }

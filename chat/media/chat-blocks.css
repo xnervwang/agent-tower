@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* The rules of chat.css for the blocks a row or a reply holds and the ways the log is shown: code colours, an edit's
@@ -377,15 +377,14 @@
   color: color-mix(in srgb, var(--vscode-foreground) 70%, transparent);
   text-decoration: line-through;
 }
-/* A cancelled item looks as Claude Code draws a finished one: the row at 70% opacity, its words struck through in the
-   description colour at 70% again. */
+/* A cancelled item is faded as Claude Code fades a finished one, the row at 70% opacity and its words in the description
+   colour at 70% again, but not struck through: Claude Code strikes through a finished item only. */
 .todo-cancelled {
   opacity: 0.7;
 }
 .todo-cancelled .todo-text {
   color: var(--muted);
   opacity: 0.7;
-  text-decoration: line-through;
 }
 
 /* ---------- files a reply names ---------- */
