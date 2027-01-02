@@ -201,11 +201,11 @@ You can set both offer settings to whole numbers of 1 or more. They apply to Cla
 
 ## Limits
 
-When you use Simplified Chinese as VS Code's display language, waiting rows show text such as `在等「<title>」` and `在等第 3 行「<title>」`. A row reference can end with `（已完成）`, `（已放弃）` or `（没有这一行）`. The hover and dialog also use Simplified Chinese for `它在做：…` and `现在不在列表里；标题是这一行记下的。`. The dialog buttons are **打开第 N 行** and **打开「<title>」**.
+When you use Simplified or Traditional Chinese as VS Code's display language, waiting rows show text such as `在等「<title>」` and `在等第 3 行「<title>」`. A row reference can end with `（已完成）`, `（已放弃）` or `（没有这一行）`. The hover and dialog also use Chinese for `它在做：…` and `现在不在列表里；标题是这一行记下的。`. The dialog buttons are **打开第 N 行** and **打开「<title>」**.
 
-The pen's tooltip reads `Agent Tower：在对话里写这一行`. Its notifications and the text it adds are also in Simplified Chinese, for example `关于第 2.1 行（Rewrite the parser）：`.
+The pen's tooltip reads `Agent Tower：在对话里写这一行`. Its notifications and the text it adds are also in Chinese, for example `关于第 2.1 行（Rewrite the parser）：`.
 
-In all other display languages, including Traditional Chinese, those items appear in English. Regardless of your display language, state names, the rest of the hover and dialog, warning rows and the badge's tooltip stay in English.
+In all other display languages, those items appear in English. Regardless of your display language, state names, the rest of the hover and dialog, warning rows and the badge's tooltip stay in English.
 
 If the plan file is over 8 MB, Agent Tower treats the conversation as having no plan. You won't see a notice about its size.
 

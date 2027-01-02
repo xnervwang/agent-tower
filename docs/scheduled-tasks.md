@@ -15,7 +15,7 @@ Agent Tower's background process runs your tasks (see [Conversations in the back
 
 ## Where scheduled tasks appear
 
-Scheduled tasks are on by default. Open the **Scheduled tasks** tab in VS Code's bottom panel. If your VS Code display language is Simplified Chinese, the tab is called **定时任务**. With `workbench.panel.showLabels` set to `false`, or with the tab dragged to the activity bar, the tab shows a calendar icon instead of its name. You can drag the view elsewhere, and VS Code keeps it where you put it.
+Scheduled tasks are on by default. Open the **Scheduled tasks** tab in VS Code's bottom panel. If your VS Code display language is Simplified Chinese, the tab is called **定时任务**, and **排程任務** in Traditional Chinese. With `workbench.panel.showLabels` set to `false`, or with the tab dragged to the activity bar, the tab shows a calendar icon instead of its name. You can drag the view elsewhere, and VS Code keeps it where you put it.
 
 To disable scheduled tasks, set the user setting `agentTower.chat.scheduledTasks` to `false`. This hides the tab, and no task runs until you turn the setting on again.
 
