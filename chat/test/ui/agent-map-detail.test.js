@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -34,19 +34,19 @@ test("the pill of a Claude Code conversation gives the agent count first, then t
   const bg = { key: 'session:0:a1c0ffee', kind: 'session', state: 'working', ended: false };
   /* A subagent at work, with its own background sleep and the conversation's: the agents lead, the tasks come after the timers. */
   assert.equal(D.pillWords(map({ subagents: [sub()], background: [task(), task({ key: 'command:1:b2' })], detached: [{}], scheduled: [{}], sessions: [bg] })),
-    '1 agent · 1 detached · 1 timer · 2 tasks · 1 bg');
+    '1 agent · 1 detached · 1 timer · 2 tasks · 1 claude --bg');
   /* The same with the subagent waiting on its own command after its report: Claude Code counts the tasks, first. */
   assert.equal(D.pillWords(map({ subagents: [sub({ parked: true })], background: [task(), task({ key: 'command:1:b2' })], detached: [{}], scheduled: [{}] })),
     '2 tasks · 1 detached · 1 timer');
   /* The subagent ended: the task leads and is not counted again. */
   assert.equal(D.pillWords(map({ subagents: [sub({ ended: true, status: 'done' })], background: [task()], detached: [{}], scheduled: [{}], sessions: [bg] })),
-    '1 task · 1 detached · 1 timer · 1 bg');
+    '1 task · 1 detached · 1 timer · 1 claude --bg');
   /* All of it over but the scheduled prompt: every subagent the map holds, then the timer. */
   assert.equal(D.pillWords(map({ subagents: [sub({ ended: true, status: 'done' })], scheduled: [{}] })), '1 agent · 1 timer');
   assert.equal(D.pillWords(map({ subagents: [sub({ ended: true, status: 'done' })] })), 'Agents', 'with nothing else, as Claude Code\'s own pill says it');
-  assert.equal(D.pillWords(map({ subagents: [sub({ ended: true })], sessions: [{ ...bg, ended: true, state: 'done' }] })), '1 agent · 1 bg done');
-  assert.equal(D.pillWords(map({ sessions: [{ ...bg, state: 'blocked' }, { ...bg, key: 'session:0:2' }] })), '2 bg (1 waiting)');
-  assert.equal(D.pillWords(map({ workers: [{}, {}] }), 1), '1 task · 2 workers', 'a command the turn runs now counts as a task');
+  assert.equal(D.pillWords(map({ subagents: [sub({ ended: true })], sessions: [{ ...bg, ended: true, state: 'done' }] })), '1 agent · 1 claude --bg done');
+  assert.equal(D.pillWords(map({ sessions: [{ ...bg, state: 'blocked' }, { ...bg, key: 'session:0:2' }] })), '2 claude --bg (1 waiting)');
+  assert.equal(D.pillWords(map({ workers: [{}, {}] }), 1), '1 task · 2 claude -p', 'a command the turn runs now counts as a task');
   assert.equal(D.pillWords(map({ subagents: [sub({ ended: true, status: 'failed' })] }), 0, 2), '2 agents failed');
   assert.equal(D.pillWords({ shown: false }), '');
 });

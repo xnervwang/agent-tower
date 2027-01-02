@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -99,7 +99,7 @@ function create({ page, call, until, sleep }) {
     } catch (_) { return ''; }
   };
   h.notice = () => h.sl.evaluate(() => [...document.querySelectorAll('.sl-notice')].filter((n) => n.offsetParent).map((n) => ({ text: n.querySelector('.sl-note-text').textContent,
-    buttons: [...n.querySelectorAll('.sl-note-btn')].map((b) => b.textContent) })));
+    buttons: [...n.querySelectorAll('.sl-note-btn')].map((b) => b.textContent), logo: (n.querySelector('.sl-logo-img') || {}).alt || '' })));
   h.box = () => page.locator(SIDEBAR);
   /* A row's hover box stays up until the pointer leaves the row inside the list, so the pointer first goes to an empty
      spot of the list's page, searched from the bottom up since a full list reaches the bottom, then out of the window's

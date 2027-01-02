@@ -1327,10 +1327,12 @@
       if (failures > 0) return `${failures} ${failures === 1 ? 'agent' : 'agents'} failed`;
       const subs = listOf(map, 'subagents'), sessions = listOf(map, 'sessions');
       const live = sessions.filter(runsNow), waiting = live.filter((x) => x.state === 'blocked' || x.needs).length;
+      /* The claude -p workers and claude --bg sessions are named by their commands, as the agent map's sections and a
+         Codex conversation's pill name them. */
       const parts = [part(subs.filter(runsNow).length, 'agent', 'agents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled') + n('schedules'), 'timer', 'timers'),
-        part(commands, 'task', 'tasks'), part(n('workers'), 'worker', 'workers'), live.length ? `${live.length} bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
+        part(commands, 'task', 'tasks'), part(n('workers'), 'claude -p', 'claude -p'), live.length ? `${live.length} claude --bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
       if (parts.length) return parts.join(' · ');
-      return sessions.length ? part(sessions.length, 'bg done', 'bg done') : subs.length ? 'Agents' : '';
+      return sessions.length ? part(sessions.length, 'claude --bg done', 'claude --bg done') : subs.length ? 'Agents' : '';
     }
     /* A Codex conversation's claude -p workers and claude --bg sessions come after its codex exec runs. */
     const subs = listOf(map, 'subagents'), running = subs.filter(runsNow).length;

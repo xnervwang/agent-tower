@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -87,10 +87,11 @@
     const sessions = listOf(map.sessions);
     const live = sessions.filter(runsNow);
     const waiting = live.filter((x) => x.state === 'blocked' || x.needs).length;
-    /* The timers are the conversation's scheduled prompts and Agent Tower's scheduled tasks that send to it. */
+    /* The timers are the conversation's scheduled prompts and Agent Tower's scheduled tasks that send to it; the
+       claude -p workers and claude --bg sessions are named by their commands, as the map's sections name them. */
     const parts = [part(n('detached'), 'detached', 'detached'), part(n('scheduled') + n('schedules'), 'timer', 'timers'), working ? part(tasks, 'task', 'tasks') : '',
-      part(n('workers'), 'worker', 'workers'), live.length ? `${live.length} bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
-    if (!live.length && sessions.length && !working && !tasks && !parts.length) parts.push(part(sessions.length, 'bg done', 'bg done'));
+      part(n('workers'), 'claude -p', 'claude -p'), live.length ? `${live.length} claude --bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
+    if (!live.length && sessions.length && !working && !tasks && !parts.length) parts.push(part(sessions.length, 'claude --bg done', 'claude --bg done'));
     const lead = working ? part(working, 'agent', 'agents') : tasks ? part(tasks, 'task', 'tasks')
       : subs.length ? (parts.length ? part(subs.length, 'agent', 'agents') : 'Agents') : '';
     return [lead, ...parts].filter(Boolean).join(' · ');

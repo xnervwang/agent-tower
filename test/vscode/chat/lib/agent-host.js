@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -197,7 +197,7 @@ async function run(t) {
   if (f) await f.evaluate(() => { const q = [...document.querySelectorAll('#log .question.settled')].pop(); if (q) q.scrollIntoView({ block: 'center' }); });
   await page.mouse.move(2, 450);
   await shot('ah0-question-reload', { part: EDITOR, features: ['background conversations', 'reload', 'question answered'],
-    expect: 'The chat tab in front, after a reload. In its log, the question "Do you prefer red or blue?": its time line with a start and an end time, "Question" and, at the right, "Answered" with a chevron, then its box with "Blue" picked (a filled radio button). Below it the reply "Blue". No error notice.' });
+    expect: 'The chat tab in front, after a reload. In its log, the question "Do you prefer red or blue?": its time line with a start and an end time, "Question" alone and, at the right, "Answered" with a chevron, then its box with the question once and "Blue" picked (a filled radio button). Below it the reply "Blue". No error notice.' });
 
   // H3. A reply under way when the window reloads comes back whole.
   await f.fill('#input', SLOW);

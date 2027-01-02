@@ -3009,9 +3009,9 @@ async function main() {
             });
             check(askedOnce.calls === 0 && /red|blue/i.test(askedOnce.asked) && /→/.test(askedOnce.time),
               "the question shows once, in place of the question tool's row, which goes once it is answered", askedOnce);
-            /* On an OpenCode page the answered question keeps the question after "Question" and says under its title
-               what was answered, above its box, as OpenCode Agent Plus writes the row; the button at the right that folds
-               the box shows its arrow alone. */
+            /* On an OpenCode page the answered question is drawn as on the other pages, as the Claude Code panel draws
+               it: "Question" alone on its title line, "Answered" and the arrow that folds the box at the right, and the
+               question once, in its box. */
             const answeredLook = await chat.evaluate(() => {
               const c = [...document.querySelectorAll('#log .question.settled')].pop();
               const seen = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
@@ -3025,9 +3025,8 @@ async function main() {
                 stateWords: state ? [...state.children].filter((x) => !x.classList.contains('chev') && seen(x)).map((x) => x.textContent) : null,
                 arrow: !!state && seen(state) && seen(state.querySelector('.chev')) };
             });
-            check(/red|blue/i.test(answeredLook.asked) && /^Answered: .*Blue/i.test(answeredLook.result) && answeredLook.under
-              && Array.isArray(answeredLook.stateWords) && answeredLook.stateWords.length === 0 && answeredLook.arrow,
-              'the answered question still shows the question after "Question", and under its title, above its box, "Answered: " with the choice; its fold button shows only its arrow', answeredLook);
+            check(!answeredLook.asked && !answeredLook.result && Array.isArray(answeredLook.stateWords) && answeredLook.stateWords.join('|') === 'Answered' && answeredLook.arrow,
+              'the answered question shows no question after "Question" and no "Answered: " line under its title, the question being in its box; its fold button says "Answered" with its arrow, as on the other pages', answeredLook);
             /* The answered question's row ends with its box, the form and Show all options in it, so the reply sits as
                far below that as below an open call's box. */
             const formGap = await chat.evaluate(() => {
