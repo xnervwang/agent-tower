@@ -719,20 +719,36 @@ function createScheduler(deps = {}) {
     if (wasWanting !== wanting && deps.onWant) { try { deps.onWant(wanting); } catch (_) { /* the listener's own */ } }
   }
 
-  async function pass() {
-    const sw = store.enabled();
+  /*
+   * Takes the switches as enabled.json `sw` and deps.blocked() have them now, as each pass does first and as list() and
+   * runNow() do before they answer: between two passes a window that reaches the host writes enabled.json and asks for
+   * the list at once, and the host's first pass may have come while no window had reached it (blocked() then says
+   * uninstalled where no editor's extensions folder it knows holds a copy). What the windows show of every task follows
+   * the switches (schedules.list on, newConversations, commands): a change of one is told as a change of all, after the
+   * first pass. Turned off, or Agent Tower uninstalled, the commands under way stop. Whether a switch changed.
+   */
+  function takeSwitches(sw) {
     try { blockedWhy = typeof deps.blocked === 'function' ? String(deps.blocked() || '') : ''; } catch (_) { blockedWhy = ''; }
     const switchWas = `${on} ${newOn} ${cmdOn}`;
     on = sw.enabled && sw.runInBackground && !blockedWhy;
     newOn = on && sw.newConversations === true;
     const cmdWas = cmdOn;
     cmdOn = on && sw.commands === true;
-    /* What the windows show of every task follows the switches (schedules.list on, newConversations, commands): a change
-       of one is told as a change of all, after the first pass. */
-    if (passed && switchWas !== `${on} ${newOn} ${cmdOn}`) emit('');
-    passed = true;
-    /* Turned off, or Agent Tower uninstalled, the commands under way stop. */
+    const changed = switchWas !== `${on} ${newOn} ${cmdOn}`;
+    if (passed && changed) emit('');
     if (cmdWas && !cmdOn) stopCommands(String(blockedWhy).startsWith('uninstalled') ? 'uninstall' : 'switch-off');
+    return changed;
+  }
+  /* The switches taken now for a request's answer; a change is acted on by a pass right after, once the scheduler has
+     started. */
+  function switchesNow() {
+    if (takeSwitches(store.enabled()) && started) tick();
+  }
+
+  async function pass() {
+    const sw = store.enabled();
+    takeSwitches(sw);
+    passed = true;
     const days = Number(sw.removeOneTimeAfterDays);
     number();
     beat();
@@ -1467,6 +1483,7 @@ function createScheduler(deps = {}) {
     const folder = args && typeof args.folder === 'string' && args.folder ? path.resolve(args.folder) : '';
     const model = byModel(by);
     if (model && callerFault(by)) return refuse(callerFault(by));
+    switchesNow();
     const tasks = [];
     /* The days a one-time task stays, while tasks are removed after them. */
     const days = on ? store.enabled().removeOneTimeAfterDays : 0;
@@ -1875,6 +1892,7 @@ function createScheduler(deps = {}) {
     if (!task) return refuse('there is no such task');
     const stored = store.state(id);
     const s = plainState(stored || blankState(id));
+    switchesNow();
     const why = startWhy(task, s, { manual: true });
     if (why) return refuse(why);
     if (!on) return refuse(blockedWhy ? `off: ${blockedWhy}` : 'off: scheduled tasks are turned off, or agentTower.chat.runInBackground is');
