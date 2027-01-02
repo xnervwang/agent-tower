@@ -175,7 +175,7 @@ Without your request, a supervisor can move a conversation brought to it by **Ne
 
 On a Claude Code row showing `N processes`, you can choose **Stop the old process**. When several processes have the same conversation open, anything sent to the conversation can reach any of them. A Codex row can show `N processes` too, without this button. OpenCode doesn't list its processes, so its rows never show this.
 
-Hover over **Stop the old process** to see `Stops pid <pid>, started <YYYY-MM-DD HH:MM>, in <where>`.
+Hover over **Stop the old process** to see `Stops pid <pid>, started <YYYY-MM-DD HH:MM>, in <where>; the conversation itself does not stop`.
 
 When the processes run the conversation from different folders, Claude Code keeps a separate copy of the transcript for each folder. Each process continues from its folder's copy. Agent Tower compares the newest entry in each copy at the time the later process started. If one entry is at least 10 minutes older than the other, the button stops the process using the older copy, regardless of which process started first. If neither copy is 10 minutes behind, the row still shows `N processes` but has no **Stop the old process** button.
 
