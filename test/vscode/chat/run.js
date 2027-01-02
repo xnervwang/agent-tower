@@ -333,6 +333,7 @@ const rowFold = require('./lib/cx-row-fold');
 const approvalTyped = require('./lib/cx-approval-typed');
 const ccCompare = require('./lib/cc-compare');
 const officialPackage = require('./lib/official-package');
+const tagGap = require('./lib/card-tag-gap');
 
 /*
  * The real backend's AWS profile in the window's own home: <home>/.aws/config holds the profile of --aws-profile with
@@ -1813,6 +1814,11 @@ async function main() {
         await shot('04t-subagents-hidden', { features: ['subagent filter'],
           expect: 'In the row of buttons under the message box a lit pill "Show: Main". In the log, a task row "Look around the repository" with no Subagent box under it, then, right above the message box, the open permission box for "rm -rf build" tagged "#from subagent Look around" with its numbered Allow once, Allow in this project and Deny rows; no bash row and no "Second helper" box. The conversation\'s own edit_file row stays.',
           part: '#workbench\\.parts\\.editor' });
+        /* The open request of the subagent names it after the question, a space apart from the question mark: the open
+           card's title runs as one line of words, with no gap of a row's between its parts (lib/card-tag-gap.js). */
+        const tagGaps = await chat.evaluate(tagGap.readTagGaps);
+        check(tagGaps.length === 1 && tagGaps.every((g) => g.gap === null || g.gap >= tagGap.ROOM),
+          "on the open card of a subagent's request, the tag that names the subagent stands a space apart from the question before it", tagGaps);
         /* One subagent's entry: only that subagent's card, and the other one's request that still waits. */
         await pickSubView(chat, 'ses_childfake11111111111111');
         const subOne = await until(() => chat.evaluate(() => {
