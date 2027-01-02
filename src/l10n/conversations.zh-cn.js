@@ -11,6 +11,7 @@ module.exports = {
   activity: { working: '在跑一回合', background: '这一回合结束了，只剩后台活在跑', waiting: '在等你', stopped: '停下了' },
   unseen: '有你没看过的回复',
   alarm: '定时任务会把提示发到这个对话',
+  alarmCommand: '定时任务的命令可以唤醒这个对话',
   questions: (n) => `${n} 个问题`,
   open: (n) => `${n} 项未完成`,
   noPlan: '没有工作计划',

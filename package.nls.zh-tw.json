@@ -1,0 +1,15 @@
+{
+  "agentTower.writeAboutRow.title": "Agent Tower：在對話裡寫這一行",
+  "agentTower.resources.name": "資源",
+  "agentTower.resources.removeNow.title": "Agent Tower：現在就清除",
+  "agentTower.resources.unregister.title": "Agent Tower：取消登記",
+  "agentTower.scheduledTasks.name": "排程任務",
+  "agentTower.chat.chooseReplyStreaming.title": "選擇回覆顯示方式",
+  "agentTower.chat.replyStreaming.description": "對話頁上正在寫的回覆怎麼顯示。改了以後，正在寫的回覆從下一段起照新的方式顯示。",
+  "agentTower.chat.replyStreaming.paragraphs": "按段，和 Claude Code 面板一樣：第一段邊寫邊顯示，之後每段等它後面的空行出現才顯示，清單幾項幾項地出。回覆一停下就把剩下的全部顯示出來。",
+  "agentTower.chat.replyStreaming.lines": "按行：一行寫完才顯示，一行寫了 1 秒還沒寫完就先顯示已寫的部分。回覆一停下就把剩下的全部顯示出來。",
+  "agentTower.chat.replyStreaming.asItArrives": "逐字：回覆每來一段就顯示一段。",
+  "agentTower.chat.resumeInterruptedTurns.description": "對話被 Agent Tower 更新或機器重新啟動打斷時，如果這一輪還沒答完，或者還有命令或子代理在背景執行，Agent Tower 的背景處理程序會給這個對話發一則通知，讓它先看看自己留下的命令裡哪些在中斷期間執行完了，再繼續原來的任務。對話要是本來就閒置，或是停下時在等你核准權限或回答問題，就不會收到通知；停下後已經自己接著執行了，也不會收到。預設開著；想自己決定停下的對話什麼時候接著執行，就關掉它。這項設定只在 `#agentTower.chat.runInBackground#` 開著時起作用，所有工作區都用你在使用者設定裡選的值。",
+  "agentTower.chat.scheduledTasksRemoveOneTimeAfterDays.description": "一次性排程任務執行過或錯過之後，在排程任務檢視裡留幾天，可以填 0 到 3650。到期後，就算一個 VS Code 視窗都沒開，Agent Tower 的背景處理程序也會把這個任務連同它的執行記錄刪掉。任務傳過訊息的既有對話不動，點 **Delete** 也不動。任務新開的一般對話不動，也不封存，點 **Delete** 卻會封存。任務開的臨時對話會被刪掉，點 **Delete** 也會刪。只有一次性任務會這樣刪：週期任務不會，還沒到點、在等你核准或已暫停的一次性任務也不會。設成 `0` 就一直留著，直到你自己刪。",
+  "agentTower.supervisors.noticeBatchMinutes.description": "主管的例行變化通知（例如對話回完一輪、背景作業結束）按 N 分鐘合成一則，N 取 0 到 60。主管距上次收到通知還不滿 N 分鐘，就等滿了再把累積的一起傳送，否則立刻傳送。`0` 表示不累積，有變化就傳送。"
+}

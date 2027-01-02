@@ -25,6 +25,8 @@ const REPO = path.join(ROOT, '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
 const NLS = JSON.parse(fs.readFileSync(path.join(REPO, 'package.nls.json'), 'utf8'));
 const NLS_ZH = JSON.parse(fs.readFileSync(path.join(REPO, 'package.nls.zh-cn.json'), 'utf8'));
+/* Read in each check that needs it, so that the others run while it is missing. */
+const NLS_TW = new Proxy({}, { get: (_, k) => JSON.parse(fs.readFileSync(path.join(REPO, 'package.nls.zh-tw.json'), 'utf8'))[k] });
 const KEY = 'agentTower.chat.replyStreaming';
 const COMMAND = 'agentTower.chat.chooseReplyStreaming';
 const MODES = ['paragraphs', 'lines', 'asItArrives'];
@@ -99,7 +101,21 @@ test('in Chinese while VS Code runs in Simplified Chinese', async () => {
     assert.deepEqual(shown.items.map((i) => [i.label, i.description, i.detail]), [
       ['按段', '', '和 Claude Code 面板一样：第一段边写边显示'], ['按行', '', '一行写完才显示，一行写了 1 秒还没写完就先显示已写的部分'], ['逐字', '$(check) 当前', '回复每来一段就显示一段']]);
   }
-  for (const language of ['en', 'zh-tw', 'ja', '']) assert.equal(made(language).item.text, '$(quote) Replies: By paragraphs', `English otherwise: ${language}`);
+  for (const language of ['en', 'ja', 'ko', '']) assert.equal(made(language).item.text, '$(quote) Replies: By paragraphs', `English otherwise: ${language}`);
+});
+
+test('in Traditional Chinese while VS Code runs in Traditional Chinese', async () => {
+  for (const language of ['zh-tw', 'zh-TW', 'zh-hk', 'zh-hant']) {
+    const { control, item, s } = made(language);
+    assert.deepEqual([item.name, item.text], ['Agent Tower 回覆顯示方式', '$(quote) 回覆：按段'], language);
+    assert.equal(item.tooltip, ['回覆顯示方式：按段', NLS_TW[`${KEY}.description`], `點擊換一種。設定項目是 ${KEY}。`].join('\n'));
+    assert.deepEqual(item.accessibilityInformation, { label: '回覆顯示方式：按段。點擊換一種。' });
+    control.setConfig(KEY, 'asItArrives');
+    assert.equal(item.text, '$(quote) 回覆：逐字');
+    const { shown } = await pickFrom(s, control, () => undefined);
+    assert.deepEqual([shown.title, shown.placeholder], ['回覆顯示方式', '對話頁上正在寫的回覆怎麼顯示']);
+    assert.deepEqual(shown.items.map((i) => [i.label, i.description]), [['按段', ''], ['按行', ''], ['逐字', '$(check) 目前']]);
+  }
 });
 
 test('a click lists the three ways, the one in effect marked and under the cursor; the one picked goes to the user settings', async () => {

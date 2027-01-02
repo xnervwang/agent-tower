@@ -54,8 +54,21 @@
       counted: { rows: (n) => `线上有 ${n} 行`, messages: (n) => `${n} 条消息` },
       question: (q) => `问题：${q}`, since: (t) => `开始等于 ${t}`, started: (t) => `开始于 ${t}`,
     }),
+    'zh-tw': Object.freeze({
+      subagents: '子代理', work: '背景任務', timers: '排程',
+      cols: { name: '名稱', details: '說明', pid: 'PID', started: '啟動時間', state: '狀態', count: '次數', waits: '在等', rows: '行', ran: '用時', tokens: 'tokens', acts: '' },
+      state: { working: '在做', needs: '在等', background: '背景在執行', idle: '閒置', ended: '已結束', doing: '在做', waits: '在等', asks: '等你' },
+      empty: '沒有可列的：這個對話沒啟動任何東西，也沒有和別的對話的關係。',
+      colTips: { count: '次數：它那條線上的行數，或訊息則數', rows: '行：本對話在等它的那些行', ran: '用時：它已經執行了多久' },
+      badge: { you: (t) => `${t}：它在等你回答的行`, unknown: (t) => `${t}：它在等計畫沒寫名字的對話的行`,
+        same: (t) => `${t}：${t.replace(/^\u00d7/, '')} 個同名的子代理，合在一列` },
+      counted: { rows: (n) => `線上有 ${n} 行`, messages: (n) => `${n} 則訊息` },
+      question: (q) => `問題：${q}`, since: (t) => `開始等於 ${t}`, started: (t) => `開始於 ${t}`,
+    }),
   });
-  const wordsOf = (lang) => (/^zh/i.test(String(lang || '')) ? WORDS.zh : WORDS.en);
+  /* The words for `lang`, the plan bar's language (chat.js planLanguage): Traditional Chinese for Taiwan, Hong Kong,
+     Macau and zh-Hant as the plan bar tells them apart, Simplified for any other Chinese, English otherwise. */
+  const wordsOf = (lang) => (/^zh[-_](tw|hk|mo|hant)\b/i.test(String(lang || '')) ? WORDS['zh-tw'] : /^zh/i.test(String(lang || '')) ? WORDS.zh : WORDS.en);
   const str = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
   const p2 = (n) => (n < 10 ? '0' : '') + n;
   /* The full date and time of `ms`, for a hover: 2026-12-23 14:05. */

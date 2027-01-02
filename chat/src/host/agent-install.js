@@ -35,8 +35,8 @@
  * 0 is said, with its exit code, the terminal its output is in and the steps to install it by hand; one that ended well
  * or whose end is not known, with the program still not found, says so, that VS Code may need a restart to find a
  * program just installed, and How to Install opens the guide's section on what to do when Agent Tower still cannot find
- * it. The dialog's words are Simplified Chinese while VS Code runs in it (src/conversations-text.js language), and
- * English otherwise.
+ * it. The dialog's words are Simplified or Traditional Chinese while VS Code runs in one of them
+ * (src/conversations-text.js language), and English otherwise.
  *
  * Once the program is found, what was asked for goes on (`then`: the new conversation, the tabs opened again), or, when
  * nothing was, a new conversation of the agent opens (deps.openNew); and what the agent still needs before it works is
@@ -66,7 +66,7 @@
  *   STEPS             each agent's install steps, the registry's install of each engine
  *   stepOf(engine, platform)  { command, shell, page, name, doc, setup }, or null for an agent STEPS has not
  *   docOf(engine)     the address of the guide's section on installing `engine`; STILL_DOC the one on a program not found
- *   wordsOf(lang)     the dialog's words in `lang`, 'en' or 'zh-cn'
+ *   wordsOf(lang)     the dialog's words in `lang`, 'en', 'zh-cn' or 'zh-tw'
  */
 const brand = require('../brand');
 const newEnginePick = require('./new-engine');
@@ -143,6 +143,31 @@ const TEXT = {
     found: '已安装',
     absent: '没有安装',
     unknown: '现在无法判断',
+  },
+  'zh-tw': {
+    missing: (label) => `${label} 沒有安裝。`,
+    still: (label) => `還是沒找到 ${label}。`,
+    failed: (code) => `安裝命令沒有完成（結束代碼 ${code}）。`,
+    output: (name) => `輸出在「Install ${name}」終端機裡。`,
+    runHere: (name, shell) => `點「安裝 ${name}」在這裡的${shell === 'powershell' ? ' PowerShell ' : '終端機'}裡執行下面這條命令：`,
+    hereThen: '或者自己執行，裝好後點「裝好了，重新偵測」。',
+    run: (shell) => `在${shell === 'powershell' ? ' PowerShell ' : '終端機'}裡執行下面這條命令安裝：`,
+    orDownload: (product, label) => `可以點「下載 ${label}」讓 ${product} 下載，或者在終端機裡執行下面這條命令安裝：`,
+    then: '裝好後點「裝好了，重新偵測」。',
+    extension: (label, id) => `也可以裝它的 VS Code 擴充功能（${id}），擴充功能內建 ${label}。`,
+    restart: '如果剛裝好，可能要重新啟動 VS Code 才能找到它。',
+    install: (name) => `安裝 ${name}`,
+    check: '裝好了，重新偵測',
+    copy: '複製安裝命令',
+    how: '怎麼安裝',
+    download: (label) => `下載 ${label}`,
+    installed: (label) => `${label} 已經裝好了。`,
+    installing: (name) => `正在「Install ${name}」終端機裡安裝 ${name}…`,
+    pickTitle: '安裝 Agent',
+    pickHint: '選擇要安裝的 agent',
+    found: '已安裝',
+    absent: '沒有安裝',
+    unknown: '現在無法判斷',
   },
 };
 const wordsOf = (lang) => TEXT[lang] || TEXT.en;

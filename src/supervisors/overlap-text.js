@@ -1,16 +1,17 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
  * The words of the mark of a conversation whose changes overlap another's (src/supervisors/overlap-marks.js): the
  * Supervisor panel's (src/supervisors/view.js) and the dependency graph tab's (src/dep-graph-view.js, which sends them
- * to its page). English, and Simplified Chinese (src/l10n/supervisor-overlap.zh-cn.js) while VS Code runs in it. Each
- * entry is a template whose {n} and {y} a caller fills, so that the graph's page gets plain strings.
+ * to its page). English, and Simplified or Traditional Chinese (src/l10n/supervisor-overlap.zh-cn.js, .zh-tw.js) while
+ * VS Code runs in it. Each entry is a template whose {n} and {y} a caller fills, so that the graph's page gets plain
+ * strings.
  *
- *   textFor(lang)      the entries for 'zh-cn' or 'en' (src/conversations-text.js language())
- *   langOf(editor)     'zh-cn' or 'en' for VS Code's display language
+ *   textFor(lang)      the entries for 'zh-tw', 'zh-cn' or 'en' (src/conversations-text.js language())
+ *   langOf(editor)     'zh-tw', 'zh-cn' or 'en' for VS Code's display language
  *   fill(t, n, y)      template `t` with {n} and {y} put in
  *
  * What the hover says and in what order is chat/media/graph-cards.js overlapLines() and overlapWhere(), which the panel
@@ -37,7 +38,8 @@ const EN = Object.freeze({
   overlapUntitled: 'a conversation with no title',
 });
 
-const TEXT = Object.freeze({ en: EN, 'zh-cn': Object.freeze({ ...EN, ...require('../l10n/supervisor-overlap.zh-cn') }) });
+const TEXT = Object.freeze({ en: EN, 'zh-cn': Object.freeze({ ...EN, ...require('../l10n/supervisor-overlap.zh-cn') }),
+  'zh-tw': Object.freeze({ ...EN, ...require('../l10n/supervisor-overlap.zh-tw') }) });
 
 const textFor = (lang) => TEXT[lang] || TEXT.en;
 const langOf = (editor) => language(editor);

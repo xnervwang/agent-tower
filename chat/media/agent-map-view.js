@@ -86,8 +86,17 @@
       asks: (n) => `对话里有 ${n} 个请求在等你回答。`,
       endedTip: (n) => `也显示已结束的子 agent 和任务，最多 ${n} 个`, ran: (t) => `已跑 ${t}`,
     }),
+    'zh-tw': Object.freeze({
+      title: 'Agent map', back: '回到對話', ended: '顯示已結束', noLinks: '這個視窗拿不到和別的對話的關係。', answer: '去回答',
+      graphMode: '圖', tableMode: '表格', modes: '圖或表格', open: '打開', openTip: '打開這個對話',
+      graph: '依賴圖', graphTip: '打開依賴圖，並選取這個對話',
+      asks: (n) => `對話裡有 ${n} 個請求在等你回答。`,
+      endedTip: (n) => `也顯示已結束的子代理和任務，最多 ${n} 個`, ran: (t) => `已執行 ${t}`,
+    }),
   });
-  const wordsOf = (lang) => (/^zh/i.test(String(lang || '')) ? WORDS.zh : WORDS.en);
+  /* The words for `lang`, the plan bar's language (chat.js planLanguage): Traditional Chinese for Taiwan, Hong Kong,
+     Macau and zh-Hant as the plan bar tells them apart, Simplified for any other Chinese, English otherwise. */
+  const wordsOf = (lang) => (/^zh[-_](tw|hk|mo|hant)\b/i.test(String(lang || '')) ? WORDS['zh-tw'] : /^zh/i.test(String(lang || '')) ? WORDS.zh : WORDS.en);
 
   function create({ middle, pick, answer, back, graph, mode: onMode, actions, numbers, facts }) {
     const doc = root.document;
@@ -747,5 +756,5 @@
     };
   }
 
-  return { create, WORDS, PAINT_MS, HOVER_MS, LIT_CHECK_MS, MIN_SCALE, SCROLL_ROOM, SIDE_ROOM, SIDE_MIN, SIDE_EDGE, widthFor };
+  return { create, WORDS, wordsOf, PAINT_MS, HOVER_MS, LIT_CHECK_MS, MIN_SCALE, SCROLL_ROOM, SIDE_ROOM, SIDE_MIN, SIDE_EDGE, widthFor };
 }));

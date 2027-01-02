@@ -85,19 +85,42 @@ const WORDS = Object.freeze({
     allTip: '把收进“其他”框的对话也画出来', manageTip: '画出主管到被管对话的线',
     fitTip: '把整张图缩放到窗口里', resetTip: '把挪过的卡片都放回自动排列的位置', updatedTip: (n) => `这张图读于 ${n}`,
   }),
+  'zh-tw': Object.freeze({
+    tabTitle: '對話依賴圖', title: '誰在等誰', updated: '更新於', showAll: '顯示全部', onlyNear: '只看相連',
+    supervisors: '主管關係', fit: '符合視窗', resetLayout: '恢復自動排列', waitsYou: '等你', unknown: '?', others: (n, y) => `其他 ${n} 個${y ? ` · ${y} 行等你` : ''}`,
+    here: '本視窗', window: '視窗', background: 'Tower 背景', none: '未打開', open: '打開對話', openMap: '看 agent map',
+    last: '最近一句', waitingFor: '在等', subagents: '子代理', unknownCount: '不知道', nothing: '沒有', you: '你',
+    unnamed: '沒寫是哪個對話', rowsWait: '行在等', empty: '本視窗沒有正在做或在等的對話。',
+    legend: ['實線框：本視窗', '灰框：別的視窗', '虛線框：Tower 背景', '點線框：未打開', '黃色：在等你', '紅線：兩個對話互相等', '?：在等別的對話、沒寫是哪個', '細虛線：主管 → 被管'],
+    more: (n) => `另有 ${n} 個相連的已收起`, doing: '在做', waits: '在等', supervisor: '主管', close: '關閉',
+    doingN: (n) => `在做 ${n}`, windowNamed: (n) => `視窗 ${n}`, backgroundShort: '背景',
+    legendItems: { here: '本視窗', window: '別的視窗', background: 'Tower 背景', none: '未打開', you: '等你', wait: '在等', mutual: '互相等',
+      manage: '主管', observe: '旁觀', unknown: '?：在等沒寫名字的對話' },
+    dots: { working: '在做', waiting: '在等', background: '背景在執行', stopped: '閒置', idle: '閒置' },
+    rowsTip: (n, y) => `行：在做 ${n}，在等 ${y}`, waitsYouTip: (n) => `${n} 行在等你回答`,
+    unknownTip: (n) => `${n} 行在等計畫沒寫名字的對話`, waitedByTip: (n) => `別的對話有 ${n} 行在等它`,
+    subagentsTip: (n) => `${n} 個子代理在執行`, supervisorTip: '主管別的對話', latestTip: (n, y) => `最近一句（${n}）：${y}`,
+    foldedTip: '收在這個框裡的：', othersClick: '點一下全部畫出來',
+    waitTip: (n, y) => `${n} 在等 ${y}`, mutualTip: (n, y) => `${n} 和 ${y} 互相等`, leadsTip: (n, y) => `${n} 主管 ${y}`,
+    observesTip: (n, y) => `${n} 旁觀 ${y}`, rowsWaitTip: (n) => `${n} 行在等`,
+    allTip: '把收進「其他」框的對話也畫出來', manageTip: '畫出主管到被管對話的線',
+    fitTip: '把整張圖縮放到視窗裡', resetTip: '把移動過的卡片都放回自動排列的位置', updatedTip: (n) => `這張圖讀於 ${n}`,
+  }),
 });
 
 /* `text` with its first lone 1 (no digit beside it) written as `mark`, or its last with `last`. */
 const oneAs = (text, mark, last) => text.replace(last ? /(?<!\d)1(?!\d)(?![\s\S]*(?<!\d)1(?!\d))/ : /(?<!\d)1(?!\d)/, mark);
 
-/* The page's words for the editor's language: Chinese for a Chinese editor, else English. Functions become their
-   results for the counts the page needs, so the page gets plain strings and templates; where a count of one reads
-   otherwise ("1 row waits", not "1 rows wait"), the template for one too, under the key and One, as the overlap badge's
-   overlapHeadOne. The overlap badge's are the Supervisor panel's (src/supervisors/overlap-text.js). */
+/* The page's words for the editor's language: Chinese for a Chinese editor, Traditional for one the Conversations view
+   gives Traditional (src/conversations-text.js language()), else English. Functions become their results for the
+   counts the page needs, so the page gets plain strings and templates; where a count of one reads otherwise ("1 row
+   waits", not "1 rows wait"), the template for one too, under the key and One, as the overlap badge's overlapHeadOne.
+   The overlap badge's are the Supervisor panel's (src/supervisors/overlap-text.js). */
 function wordsFor(language) {
   const zh = /^zh/i.test(String(language || ''));
-  const w = zh ? WORDS.zh : WORDS.en;
-  const out = { ...overlapText.textFor(zh ? 'zh-cn' : 'en') };
+  const tw = overlapText.langOf(language) === 'zh-tw';
+  const w = tw ? WORDS['zh-tw'] : zh ? WORDS.zh : WORDS.en;
+  const out = { ...overlapText.textFor(tw ? 'zh-tw' : zh ? 'zh-cn' : 'en') };
   for (const [k, v] of Object.entries(w)) {
     if (typeof v !== 'function') { out[k] = v; continue; }
     out[k] = v('{n}', '{y}');
