@@ -1026,17 +1026,19 @@
   const TOWER_NOTICE = /^(?:Supervisor|Steward) notice from /;
   /* The one line of Agent Tower's notice `text` (its words as the page draws them, media/../src/notices.js noticeParts):
      for each conversation it tells of, its name and what happened, its turn ended, it waits for the user, it has a
-     question or asks it no longer, up to the first stop or comma, without its id; else the notice's first sentence,
-     with the id taken off each conversation it names ("you now lead "Docs pass", as ...", src/supervisors/service.js
-     tellLead), and a conversation it names by its id alone called "a conversation". */
+     question or asks it no longer, up to the first stop or comma, without its id, and with the colon the line has
+     after the id where what follows is a sentence of its own ("Agent Tower stopped its process ...", "its last turn
+     ended ..."); else the notice's first sentence, with the id taken off each conversation it names ("you now lead
+     "Docs pass", as ...", src/supervisors/service.js tellLead), and a conversation it names by its id alone called
+     "a conversation". */
   const KEY_AFTER_NAME = /\s*\([a-z][a-z-]*:[^)\s]+\)/g;
   const BARE_KEY = /\b[a-z][a-z-]*:(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\b/g;
   function towerSummary(text) {
     const lines = String(text || '').split('\n').map((l) => l.trim().replace(/^- /, '')).filter(Boolean);
     const told = [];
     for (const l of lines) {
-      const m = /^("[^"\n]*"|a conversation)\s*\([^)\s]+\)[:,]?\s*([^.,:;]*)/.exec(l);
-      if (m && m[2].trim()) told.push(`${m[1]} ${m[2].trim()}`);
+      const m = /^("[^"\n]*"|a conversation)\s*\([^)\s]+\)([:,]?)\s*([^.,:;]*)/.exec(l);
+      if (m && m[3].trim()) told.push(`${m[1]}${m[2] === ':' ? ':' : ''} ${m[3].trim()}`);
     }
     if (told.length) return told.join(' · ');
     const first = lines.join(' ').replace(KEY_AFTER_NAME, '').replace(BARE_KEY, 'a conversation');
@@ -1062,8 +1064,9 @@
   const CARD_FOR_MODEL = [/^Read one with (?:supervise_peek|the supervisor skill's steward-peek\.(?:py|js)) only if you need its latest reply\./,
     /^For each of these: if a command can tell when the wait is over, ask the conversation to start one background command/];
   /* A line of a notice about one conversation, "- "<title>" (<key>) <what happened>", or about a `claude --bg` session,
-     "- "<title>" (<id>) …" (src/engines/claude/notices.js sessionLine), its title left out for one with none. */
-  const CARD_ROW = /^- (?:"([^"\n]*)" |a conversation )?\(([^)\s]+)\)[:,]?\s*(.*)$/;
+     "- "<title>" (<id>) …" (src/engines/claude/notices.js sessionLine), its title left out for one with none. A colon
+     after the key starts a sentence of its own ("(<key>): Agent Tower stopped its process ..."). */
+  const CARD_ROW = /^- (?:"([^"\n]*)" |a conversation )?\(([^)\s]+)\)([:,]?)\s*(.*)$/;
   const CARD_KEY = /^(?:([a-z][a-z0-9-]*):)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)$/i;
   const CARD_JOB = /^[0-9a-f]{8}$/i;
   const CARD_KEYS = /\s*\((?:[a-z][a-z0-9-]*:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/gi;
@@ -1095,7 +1098,7 @@
       if (m && (key || CARD_JOB.test(m[2]))) {
         flush();
         const row = { kind: 'row', title: m[1] || '', sourceId: key ? key[1] || 'claude-code' : '', sessionId: key ? key[2] : '', job: key ? '' : m[2],
-          status: noKeys(m[3]).replace(/\.\s*$/, '').trim(), more: [] };
+          status: noKeys(m[4]).replace(/\.\s*$/, '').trim(), more: [], ...(m[3] === ':' ? { colon: true } : {}) };
         blocks.push(row);
         rows.push(row);
         continue;
@@ -1106,7 +1109,8 @@
     }
     flush();
     const shortOf = (status) => status.split(/[.,;](?:\s|$)|:\s/)[0].trim();
-    const summary = rows.length ? rows.map((r) => `${r.title ? `"${r.title}"` : r.job ? `(${r.job})` : 'a conversation'} ${shortOf(r.status)}`.trim()).join(' · ')
+    /* The title and what happened, with the colon the line had between them where that starts a sentence of its own. */
+    const summary = rows.length ? rows.map((r) => `${r.title ? `"${r.title}"` : r.job ? `(${r.job})` : 'a conversation'}${r.colon ? ':' : ''} ${shortOf(r.status)}`.trim()).join(' · ')
       : towerSummary(blocks.map((b) => b.text).join('\n'));
     return { blocks, rows, summary };
   }

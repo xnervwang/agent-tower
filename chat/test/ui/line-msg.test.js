@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -146,6 +146,20 @@ test("Agent Tower's notice to a supervisor says in one line which conversations 
   assert.match(PAGE, /const tower = item\.system === true && P\.TOWER_CARD\.test\(String\(item\.label \|\| ''\)\);\n\s*entry\.el\.classList\.toggle\('sys-line', item\.system === true && !tower\);/);
   assert.match(PAGE, /const tpl = \$\('towerMark'\);/, "the mark from the page's template");
   assert.match(CSS, /#log details\.aside\.tower-notice \.tn-words \{[^}]*overflow: hidden;\s*text-overflow: ellipsis;\s*white-space: nowrap;/);
+});
+
+test("a notice line whose words after the id start a sentence of their own keeps the colon before them in the summary", () => {
+  const head = 'Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:\n';
+  const stop = '- "Release notes" (claude-code:00000000-0000-4000-8000-0000000000c1): Agent Tower stopped its process pid 7096, started 2026-03-01 09:12 UTC, '
+    + 'in an extension host whose window is gone, as it was idle and its window was gone.';
+  const failed = '- "Fix CI" (codex:00000000-0000-4000-8000-0000000000c2): its last turn ended with an error at 10:00, 3 minutes ago, and no turn has started since: "timeout".';
+  const ended = '- "Docs pass" (claude-code:00000000-0000-4000-8000-0000000000c3) finished its turn.';
+  const card = P.noticeCard(`${head}${stop}\n${failed}\n${ended}\n[End of this Agent Tower notice.]`);
+  assert.equal(card.summary, '"Release notes": Agent Tower stopped its process pid 7096 · "Fix CI": its last turn ended with an error at 10:00 · "Docs pass" finished its turn',
+    'the title and a sentence with its own subject are not run together; a status that goes on from the title stays after a space');
+  assert.deepEqual(card.rows.map((r) => r.status.slice(0, 24)), ['Agent Tower stopped its ', 'its last turn ended with', 'finished its turn'], 'the opened rows keep their words as they were');
+  assert.equal(P.towerSummary(`"Release notes" (claude:a1): Agent Tower stopped its process pid 7096, started 2026-03-01 09:12 UTC.`), '"Release notes": Agent Tower stopped its process pid 7096');
+  assert.equal(P.towerSummary(`- "Release notes" (claude:a1) finished its turn.`), '"Release notes" finished its turn');
 });
 
 test("the summary line of Agent Tower's notice to a new lead supervisor names the conversation without its id", () => {
