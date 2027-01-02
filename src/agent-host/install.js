@@ -97,8 +97,10 @@ const COPIED = Object.freeze([
   /* What a conversation registered as its own, which the host removes with a scheduled task's temporary conversation
      (temp-delete.js). */
   'src/resources.js',
-  /* What the supervisors' relay requires to refuse a message for a temporary conversation whose tab closed. */
+  /* What the supervisors' relay requires to refuse a message for a temporary conversation whose tab closed, and the
+     words it names a conversation with no title by. */
   'src/temp-words.js',
+  'src/untitled-name.js',
   /* Whether the work plan runs in Codex, and in Antigravity, for those sources' 'supervise' (checks.js). */
   'src/codex-plan-on.js',
   'src/antigravity-plan-on.js',

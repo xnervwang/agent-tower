@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -567,5 +567,55 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([listA.isTemporary('codex', 'w'), listB.isTemporary('codex', 'w')], [false, false], 'Keep there makes it ordinary in both');
     listA.dispose();
     listB.dispose();
+  }
+
+  /* ── One with no title, as a Codex thread the user never named, which the list shows as (untitled): its notices, its
+     line above the list and Make Temporary... name it by its agent, as the list's other notices do, never by its id ── */
+  {
+    const t = setup();
+    const UNNAMED = '0000bbbb-0000-4000-8000-00000000bb01';
+    const OPEN = '0000bbbb-0000-4000-8000-00000000bb02';
+    const fresh = { title: '', createdAt: now0, lastUserAt: now0 };
+    const codex = source('codex', [conv(UNNAMED, fresh), conv(OPEN, fresh)]);
+    codex.label = 'Codex';
+    let fail = 'the disk is full';
+    const run = codex.runSessionAction;
+    codex.runSessionAction = async (action, ids, args) => {
+      if (action !== 'delete' || !fail) return run(action, ids, args);
+      codex.calls.push([action, ids, args]);
+      return { results: ids.map((x) => ({ sessionId: x, outcome: 'failed', reason: fail })) };
+    };
+    t.entries.push({ id: 'codex', source: codex });
+    const list = L.createSessionList(t.host, { now });
+    await list.refresh();
+    list.addTemporary('codex', UNNAMED);
+    t.control.setTabs([tab(UNNAMED)], 0);
+    await list.refresh({ relist: true });
+    t.control.setTabs([], 0);
+    clock = now0 + MIN;
+    await list.refresh();
+    const k = `["codex","${UNNAMED}"]`;
+    const line = () => (list.model().temps.find((x) => x.key === k) || {}).text || '';
+    eq([said(t, /was closed\. It will be deleted in 10 minutes\./).map((x) => x.message), line()],
+      [['An untitled temporary Codex conversation was closed. It will be deleted in 10 minutes.'], 'An untitled Codex conversation will be deleted in 10 minutes.'],
+      'closed, its notice and its line above the list name it by its agent');
+    list.deleteTempNow(k);
+    await list.deleteDueTemps();
+    eq([t.control.state.said.filter((x) => x.kind === 'error').map((x) => x.message), line()],
+      [['Couldn’t delete an untitled Codex conversation: the disk is full'], 'An untitled Codex conversation couldn’t be deleted.'],
+      'a delete that fails says so of it the same way, in the notice and in its line');
+    fail = '';
+    list.deleteTempNow(k);
+    await list.deleteDueTemps();
+    await list.refresh({ relist: true });
+    list.keepTemp(k);
+    eq(said(t, /has already been deleted/).map((x) => x.message), ['An untitled Codex conversation has already been deleted.'], 'Keep pressed after it was deleted names it the same way');
+    t.control.setTabs([tab(OPEN)], 0);
+    await list.refresh({ relist: true });
+    t.control.answer('Make an untitled Codex conversation temporary?', 'Make Temporary');
+    eq([await list.act('makeTemp', [`["codex","${OPEN}"]`]), list.isTemporary('codex', OPEN)], ['done', true], 'Make Temporary... asks about one with no title by its agent');
+    eq(t.control.state.said.filter((x) => `${x.message}`.includes(UNNAMED) || `${x.message}`.includes(OPEN)).map((x) => x.message), [],
+      'no notice or dialog names either by its id');
+    list.dispose();
   }
 };

@@ -74,6 +74,7 @@ const longDialog = require('./long-dialog');
 const supervisorLabel = require('./supervisor-label');
 const { createTempRetry, waitText } = require('./temp-retry');
 const tempWords = require('./temp-words');
+const { untitledName } = require('./untitled-name');
 const { sizeLabel } = require('./resources');
 /* How long ago, as Claude Code's own session list writes it: now, then whole minutes, hours, days, months of 30 days
    and years. The same rule as agentTowerKit.age in shared/page/kit.js, which the package does not carry. */
@@ -1187,13 +1188,19 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const pairOf = (key) => { try { const p = JSON.parse(key); return Array.isArray(p) && p.length === 2 ? [String(p[0]), String(p[1])] : null; } catch (_) { return null; } };
   /* The titles of the temporary conversations this window deleted, for a notice's button pressed later. */
   const goneTitles = new Map();
-  /* The title a notice gives conversation `key`. */
-  const tempTitle = (key, got) => withoutMarks((rows.get(key) || {}).title || '') || (got && got.temp.title) || goneTitles.get(key) || (pairOf(key) || ['', key])[1];
+  /* The title this window knows for conversation `key`, or '' for one with none. */
+  const tempTitle = (key, got) => withoutMarks((rows.get(key) || {}).title || '') || (got && got.temp.title) || goneTitles.get(key) || '';
+  /* What a notice or a line of temp-words.js names conversation `key` by: its title, or its agent for one with none. */
+  const tempName = (key, got) => tempTitle(key, got) || { agent: agentName((pairOf(key) || [''])[0]) };
+  /* The same for row `r`, as Make Temporary... and the notice of its closing name it. */
+  const rowName = (r) => withoutMarks(r.title) || { agent: agentName(r.sourceId) };
+  /* The log's name for conversation `key`: its title, or its id. */
+  const tempLogName = (key, got) => tempTitle(key, got) || (pairOf(key) || ['', key])[1];
   /* What a Keep, Delete Now or Open button says when pressed after it no longer applies: the conversation is kept
      already, or deleted already. */
   function tellStale(key) {
     const r = rows.get(key);
-    tell(r && !r.temp ? tempWords.keptAlready(tempTitle(key, null)) : tempWords.goneAlready(tempTitle(key, null)));
+    tell(r && !r.temp ? tempWords.keptAlready(tempName(key, null)) : tempWords.goneAlready(tempName(key, null)));
   }
   /* Keep, Delete Now and Open come from a notification or from the list's countdown lines (tempAction), and may be
      pressed long after: each goes by what the store holds for the conversation then, and says what it finds when that
@@ -1205,7 +1212,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     setTempIn(got.project, [pair], null);
     tempSeenHere.delete(key);
     tempRetry.clear(key);
-    say(`session list: "${tempTitle(key, got)}" is kept as an ordinary conversation`);
+    say(`session list: "${tempLogName(key, got)}" is kept as an ordinary conversation`);
     schedule(0);
   }
   function deleteTempNow(key) {
@@ -1213,7 +1220,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const got = pair && tempRecordOf(pair[0], pair[1]);
     if (!got) { if (pair) tellStale(key); return; }
     const r = rows.get(key);
-    if (r && tempOpen(r)) { tell(tempWords.openAgain(tempTitle(key, got))); return; }
+    if (r && tempOpen(r)) { tell(tempWords.openAgain(tempName(key, got))); return; }
     const at = now();
     tempRetry.clear(key);
     const t = Object.assign({}, got.temp, { closedAt: got.temp.closedAt || at, deleteAt: at });
@@ -1230,8 +1237,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   function tellTempClosed(r, ms) {
     const mins = Math.round(ms / 60e3);
-    const title = withoutMarks(r.title) || r.sessionId;
-    Promise.resolve(noticeTime.info(vscode, tempWords.closedNotice(title, mins, r.backgroundCount || 0), 'Keep', 'Delete Now', 'Open'))
+    Promise.resolve(noticeTime.info(vscode, tempWords.closedNotice(rowName(r), mins, r.backgroundCount || 0), 'Keep', 'Delete Now', 'Open'))
       .then((pick) => { if (pick === 'Keep') keepTemp(r.key); else if (pick === 'Delete Now') deleteTempNow(r.key); else if (pick === 'Open') openTemp(r.key); }, () => {});
   }
   /* Open somewhere: this window or another shows it, or another program has it open. What still runs in it does not
@@ -1392,7 +1398,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (!(t.closedAt > 0) || !(t.deleteAt > 0) || hostHeld(t)) return;
       const k = keyOf(sourceId, sessionId);
       if (!entryOf(sourceId) || out.some((x) => x.key === k)) return;
-      const title = tempTitle(k, { temp: t });
+      const title = tempName(k, { temp: t });
       const text = tempRetry.stopped(k, t.deleteAt) ? tempWords.notDeletedLine(title) : tempWords.countdownLine(title, minutesLeft(t.deleteAt));
       out.push({ key: k, title, deleteAt: t.deleteAt, text });
     };
@@ -1437,7 +1443,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       if (!(t.deleteAt > 0) || t.deleteAt > now() || hostHeld(t) || tempRetry.waiting(k) || tempRetry.stopped(k, t.deleteAt) || due.some((x) => x.key === k)) return;
       if (r ? tempOpen(r) : look.here.has(k)) return;
       if (!r) { const st = lists.get(sourceId); if (!st || !st.complete) return; }
-      due.push({ key: k, sourceId, sessionId, title: (r && r.title) || t.title || sessionId, deleteAt: t.deleteAt });
+      due.push({ key: k, sourceId, sessionId, title: withoutMarks((r && r.title) || '') || t.title || '', deleteAt: t.deleteAt });
     };
     for (const [sourceId, sessionId, t] of store.temps()) take(sourceId, sessionId, t, rows.get(keyOf(sourceId, sessionId)) || null);
     for (const r of rows.values()) if (r.tempIn && r.temp) take(r.sourceId, r.sessionId, r.temp, r);
@@ -1456,7 +1462,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         const results = await deleteWithResources(e, mine.map((d) => d.sessionId), { temporary: true });
         for (const res of results) {
           const k = keyOf(e.id, res.sessionId);
-          const d = mine.find((x) => x.sessionId === res.sessionId) || { title: res.sessionId };
+          const d = mine.find((x) => x.sessionId === res.sessionId) || { title: '' };
+          const logged = d.title || res.sessionId;
           const r = rows.get(k);
           if (res.outcome === 'done') {
             tempSeenHere.delete(k);
@@ -1465,12 +1472,12 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
             if (r && r.temp) r.temp = null;
             goneTitles.set(k, withoutMarks(d.title) || d.title);
             if (goneTitles.size > 200) goneTitles.delete(goneTitles.keys().next().value);
-            deleted.push(d.title);
+            deleted.push(logged);
           } else if (res.outcome === 'failed') {
             /* Its program could not delete it: trying again by itself would fail the same way, unseen. */
             tempRetry.stop(k, d.deleteAt);
-            failed.push([{ title: d.title, sessionId: res.sessionId }, res.reason || 'it could not be deleted']);
-          } else left.push(`"${d.title}" (${res.reason || res.outcome}; tried again in ${waitText(tempRetry.failed(k))})`);
+            failed.push([{ title: d.title, sessionId: res.sessionId, sourceId: e.id }, res.reason || 'it could not be deleted']);
+          } else left.push(`"${logged}" (${res.reason || res.outcome}; tried again in ${waitText(tempRetry.failed(k))})`);
         }
         dropDeleted(e, results);
       }
@@ -1510,6 +1517,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
 
   const entryOf = (sourceId) => entries().find((e) => e.id === sourceId) || entries().find((e) => sourceIds.same(e.id, sourceId)) || null;
+  /* The name of the agent of source `sourceId`, as the list names it, or ''. */
+  const agentName = (sourceId) => { const e = entryOf(sourceId); return e ? sources.labelOf(e.source) : ''; };
   /* The conversations of source `e` that a delete reports done leave the store and this copy of the source's list at
      once. Otherwise, until the source stops listing them, they would be drawn without a record, as if never
      archived. */
@@ -1760,10 +1769,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
 
   /* A conversation's title as the Claude Code panel's dialogs give it: in curly quotes, each run of white space one space,
-     cut at a word to at most TITLE_MAX characters, with an ellipsis. */
+     cut at a word to at most TITLE_MAX characters, with an ellipsis. One with no title, which the list shows as
+     (untitled), is named by its agent as src/untitled-name.js words it ("an untitled Codex conversation"; with `agent`
+     false, where the agent is named after it, "an untitled conversation"), not by its id, which the list shows nowhere. */
   const TITLE_MAX = 60;
-  function quoted(r) {
-    const t = String(withoutMarks(r.title) || r.sessionId || '').replace(/\s+/g, ' ').trim();
+  function quoted(r, { agent = true } = {}) {
+    const t = String(withoutMarks(r.title) || '').replace(/\s+/g, ' ').trim();
+    if (!t) return untitledName(agent ? agentName(r.sourceId) : '');
     const chars = Array.from(t);
     if (chars.length <= TITLE_MAX) return `“${t}”`;
     const cut = chars.slice(0, TITLE_MAX - 1).join('');
@@ -1882,9 +1894,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       for (const r of mine) {
         const w = (said && said.get(r.sessionId)) || { what: '', scratch: [] };
         told.set(r.key, w);
-        const line = !one ? `${quoted(r)} (${sources.labelOf(e.source)})${w.what ? `: ${w.what}` : ''}` : w.what ? `${sources.labelOf(e.source)}: ${w.what}` : '';
+        const line = !one ? `${quoted(r, { agent: false })} (${sources.labelOf(e.source)})${w.what ? `: ${w.what}` : ''}` : w.what ? `${sources.labelOf(e.source)}: ${w.what}` : '';
         if (line) whatLines.push(line);
-        heading.set(r.key, line || (one ? '' : `${quoted(r)} (${sources.labelOf(e.source)})`));
+        heading.set(r.key, line || (one ? '' : `${quoted(r, { agent: false })} (${sources.labelOf(e.source)})`));
       }
     }
     const planned = resources ? await resources.plan(go.map((r) => ({ sourceId: r.sourceId, sessionId: r.sessionId, scratch: keeps.has(r.sourceId) ? told.get(r.key).scratch : [] })),
@@ -2147,7 +2159,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const mins = Math.round(graceMs() / 60e3);
     let pick;
     try {
-      pick = await longDialog.ask(vscode, { message: go.length === 1 ? `Make "${withoutMarks(go[0].title) || go[0].sessionId}" temporary?` : `Make ${go.length} conversations temporary?`,
+      pick = await longDialog.ask(vscode, { message: go.length === 1 ? `Make ${tempWords.named(rowName(go[0]))} temporary?` : `Make ${go.length} conversations temporary?`,
         detail: `${go.length === 1 ? 'It leaves' : 'They leave'} the Conversations list and ${go.length === 1 ? 'is' : 'are'} deleted from disk ${mins} minute${mins === 1 ? '' : 's'} after ${go.length === 1 ? 'it is' : 'they are'} closed, unless you choose Keep in the notification.`,
         buttons: ['Make Temporary'] });
     } catch (_) { pick = undefined; }

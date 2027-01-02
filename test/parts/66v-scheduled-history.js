@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -45,8 +45,11 @@ module.exports = async ({ eq, root, wait }) => {
   eq([/data-act="history" data-id="aaaaaaaaaaa1" title="Show All Runs" aria-label="Show All Runs">/.test(untrusted), /data-act="edit" data-id="aaaaaaaaaaa1" title="Edit: Trust/.test(untrusted)], [true, true],
     'a window that is not trusted shows the history, and changes nothing');
   const gone = V.body(V.model(list, ctx({ host: { state: 'gone' } })));
-  eq(/data-act="history" data-id="aaaaaaaaaaa1" title="Show All Runs: The background process does not answer, so the runs cannot be read now"[^>]*disabled/.test(gone), true,
-    'while no host answers it is greyed out, and says why');
+  eq(/data-act="history" data-id="aaaaaaaaaaa1" title="Show All Runs: The background process is not running, so the runs cannot be read now"[^>]*disabled/.test(gone), true,
+    'while no host runs it is greyed out, and gives the reason the view\'s banner gives');
+  const mute = V.body(V.model(list, ctx({ host: { state: 'failed', reason: 'no answer' } })));
+  eq(/data-act="history" data-id="aaaaaaaaaaa1" title="Show All Runs: The background process does not answer, so the runs cannot be read now"[^>]*disabled/.test(mute), true,
+    'while a host runs but does not answer it is greyed out, and says so');
 
   /* ── One drawing of a run, the view's and the history's ── */
   const newTask = task('aaaaaaaaaaa1', 'Morning triage', { target: fresh });

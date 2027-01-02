@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -44,7 +44,7 @@ test('the state of an OpenCode or Antigravity engine, its words, and a change to
   assert.deepEqual(er.stateOf('opencode'), { pending: false, text: '', action: '' });
   oc.set(true);
   assert.deepEqual(told, ['opencode'], 'a change of the engine it read is told');
-  assert.deepEqual(er.stateOf('opencode'), { pending: true, text: textOf('OpenCode'), action: ACTION });
+  assert.deepEqual(er.stateOf('opencode'), { pending: true, text: textOf('opencode'), action: ACTION });
   assert.deepEqual(er.stateOf('antigravity'), { pending: false, text: '', action: '' }, 'an engine the window cannot reach yet waits for nothing');
   assert.deepEqual(er.stateOf('claude'), { pending: false, text: '', action: '' }, 'an engine with no such wait gets no banner');
   assert.deepEqual(er.stateOf('nobody'), { pending: false, text: '', action: '' }, 'nor an id no engine has');
@@ -54,6 +54,22 @@ test('the state of an OpenCode or Antigravity engine, its words, and a change to
   er.dispose();
   oc.set(true);
   assert.deepEqual(told, ['opencode', 'opencode'], 'nothing is told once it was disposed');
+});
+
+test('the notice says what changed, what the program waits for, and that Restart now stops that work beyond this tab', () => {
+  const oc = textOf('opencode');
+  const ag = textOf('antigravity');
+  assert.match(oc, /\bsettings\b/, 'OpenCode restarts for its settings');
+  assert.match(oc, /\benvironment\b/, 'and for the environment a window gave it, as another AWS_PROFILE');
+  assert.match(oc, /\bbackground command\b/, 'it waits for the background commands too');
+  assert.match(oc, /\bsubagent\b/, 'and for the subagents');
+  assert.match(ag, /\bchannels\b/, 'agy restarts for the channels');
+  assert.match(ag, /\bagy\b/, 'the notice names the program it restarts');
+  for (const t of [oc, ag]) {
+    assert.ok(t.includes(ACTION), 'the notice names its button');
+    assert.doesNotMatch(t, /your changes|across its chats/, 'no words that leave out what changed or which conversations stop');
+    assert.match(t, /\bnot only this one\b/, 'Restart now reaches the conversations beyond this tab');
+  }
 });
 
 test('the page draws the banner with Restart now on top of the message box, and takes it down', () => {
@@ -109,8 +125,8 @@ test('the panel sends the banner as the page loads and as it changes, and Restar
     await tick();
     await tick();
     assert.deepEqual([loaded, sent(), oc.restarted], [
-      [{ pending: true, text: textOf('OpenCode'), action: ACTION }],
-      [{ pending: true, text: textOf('OpenCode'), action: ACTION }, { pending: false, text: '', action: '' }, { pending: true, text: textOf('OpenCode'), action: ACTION },
+      [{ pending: true, text: textOf('opencode'), action: ACTION }],
+      [{ pending: true, text: textOf('opencode'), action: ACTION }, { pending: false, text: '', action: '' }, { pending: true, text: textOf('opencode'), action: ACTION },
         { pending: false, text: '', action: '' }, { pending: false, text: '', action: '' }],
       1], 'after Restart now the page is told again where it stands, whatever came meanwhile');
     panel.fromPage({ type: 'ready' });

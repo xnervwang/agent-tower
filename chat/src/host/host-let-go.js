@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -65,12 +65,14 @@ const LEAVE_MS = 90000;
 const LEAVE_RETRY_MS = 20000;
 
 const WHERE = 'the Agent Tower background process';
-/* What the tab says while the host has the conversation, by what it does there. */
-const SINCE = 'from when agentTower.chat.runInBackground was on';
+/* What the tab says while the host has the conversation, by what it does there: why the host still has it, in words
+   rather than by the setting's key, and that the tab opens the conversation on its own once the host lets go of it
+   (watch()). The same words show where the tab has no history page, with no message box, so they do not speak of it. */
+const SINCE = 'where it started before background running was turned off';
 const WORDS = Object.freeze({
-  working: `Running in ${WHERE}, ${SINCE}. This tab opens it here once it is done there.`,
-  background: `Running work in the background in ${WHERE}, ${SINCE}. This tab opens it here once that is done.`,
-  waiting: `Waiting for an answer in ${WHERE}, ${SINCE}. Answer it below; this tab opens it here once it is done there.`,
+  working: `This conversation is still running a turn in ${WHERE}, ${SINCE}. This tab opens the conversation when the turn ends.`,
+  background: `This conversation still has work running in ${WHERE}, ${SINCE}. This tab opens the conversation when that work ends.`,
+  waiting: `This conversation is waiting for your answer in ${WHERE}, ${SINCE}. Answer it below; this tab opens the conversation when the turn ends.`,
   leaving: `The Agent Tower background process is letting go of this conversation. This tab opens it here shortly.`,
 });
 
