@@ -115,8 +115,9 @@ async function run(t) {
       'Error lead gets a notice that Nightly port\'s turn ended with an error, quoting its first line and naming the row in progress', told || eventsOf(X).filter((e) => e.type === 'userMessage').map((e) => e.text).slice(-3));
     const lf = await frameOf(X);
     const lastSysLine = () => lf.evaluate(() => { const l = [...document.querySelectorAll('#log .sys-line, #log details.tower-notice')].pop(); return l ? l.textContent : ''; }).catch(() => '');
-    const line = await until(async () => { const l = await lastSysLine(); return l.includes('"Nightly port"') && /ended with an error/.test(l) ? l : null; }, 20000) || await lastSysLine();
-    check(line.includes('"Nightly port"') && /ended with an error/.test(line), "Error lead's page shows that notice as a line of the program's", line);
+    const line = await until(async () => { const l = await lastSysLine(); return l.includes('"Nightly port"') && /ended its last turn with an error/.test(l) ? l : null; }, 20000) || await lastSysLine();
+    check(line.includes('"Nightly port"') && /ended its last turn with an error at \d\d:\d\d\b/.test(line) && !/ UTC\b/.test(line),
+      "Error lead's page shows that notice as a line of the program's, its time in the reader's own time rather than the UTC written for the model", line);
     await idle(lf);
     await lf.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; }).catch(() => {});
     await picture('sf1-failed-turn-notice', { features: ['supervisor notices', 'failed turn'],
