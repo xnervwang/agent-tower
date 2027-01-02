@@ -10,8 +10,8 @@
  * supervisor's icon is in the Supervisor panel, where the chat page's scheduled task cards are and which buttons they
  * have, that a Commands table of commands left out of the Command Palette says so, which card the agent map's tables
  * leave out, how the 100 active conversations of a supervisor's list limit it, what the background pill says when a
- * Claude Code conversation's subagent failed, and how a Claude Code command left running in the background looks once
- * it ends.
+ * Claude Code conversation's subagent failed, how a Claude Code command left running in the background looks once
+ * it ends, and that a Claude Code conversation asks to sign in with its sign-in page, not a card.
  */
 const fs = require('fs');
 const path = require('path');
@@ -120,4 +120,12 @@ module.exports = async ({ eq, root }) => {
   const left = section(doc('claude.md'), 'Work left running');
   eq([/`Failed`/.test(left), /`Stopped`/.test(left), /doesn't record how the command ended, its dot is grey/.test(left)], [true, true, true],
     'claude.md says how a command left running looks once it fails, is stopped, or ended unrecorded');
+
+  /* A Claude Code conversation with no sign-in, or one whose turn was refused for want of one, shows the sign-in page
+     over the whole conversation, as Claude Code's panel does (chat/media/claude-signin.js cover); no card over the
+     message box asks to sign in. */
+  eq(/function cover\(on\)/.test(read('chat/media/claude-signin.js')), true, "the Claude Code sign-in page covers the conversation's page");
+  const signInCard = [...docs.map((f) => [f, doc(f)]), ['README.md', read('README.md')]]
+    .flatMap(([f, text]) => text.split('\n').filter((l) => /Sign in to Claude Code/.test(l) && /\bcard\b|message box/.test(l)).map(() => f));
+  eq(signInCard, [], 'no page tells of a Sign in to Claude Code card over the message box');
 };
