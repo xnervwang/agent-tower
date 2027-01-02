@@ -169,7 +169,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Agent Tower: Show a Conversation's Work Plan** | no | A click on a plan bar | [Plan bar](plan-bar.md#read-the-bar) |
 | **Agent Tower: Answer a Question in a Conversation's Plan** | no | `to decide` on a plan bar, a question row in the Work plan view | [Plan bar](plan-bar.md#read-the-bar) |
 | **Agent Tower: Write About This Row in Its Conversation** | no | The pen at the end of a row in the Work plan view | [Work plan](work-plan.md#write-about-a-row-in-its-conversation) |
-| **Agent Tower: Archive Closed Rows** | no | The Work plan view's title bar; **Archive closed rows** in the Supervisor panel's heading | [Work plan](work-plan.md#archive-closed-rows) |
+| **Agent Tower: Archive Closed Rows** | no | The Work plan view's title bar; **Archive closed plan rows** in the Supervisor panel's heading | [Work plan](work-plan.md#archive-closed-rows) |
 | **Agent Tower: Search Conversations** | no | The Conversations sidebar's title bar | [Conversations sidebar](conversations.md#narrow-the-list) |
 | **Agent Tower: Choose the Agents Shown** | no | The Conversations sidebar's title bar | [Conversations sidebar](conversations.md#narrow-the-list) |
 | **New Session** | no | The plus button in the Conversations sidebar's title bar | [Conversations sidebar](conversations.md#start-a-conversation) |
