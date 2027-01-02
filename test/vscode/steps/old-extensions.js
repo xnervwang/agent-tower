@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 /* The extensions Agent Tower replaces, installed beside it (src/old-extensions.js): two stand-ins under their ids, a
@@ -80,7 +80,7 @@ module.exports = {
       check(!!labels && labels.some((t) => /^Agent Tower - Conversations/.test(t)), 'the activity bar has the stand-in core\'s conversation list as well as Agent Tower\'s', labels || await bar());
       await look('old-extensions-activity-bar', { toasts: true, expect: 'The activity bar on the left with the icon of Agent Tower - Conversations, a box over two boxes, and further down the icon of Earlier Core - Conversations, the same box over two boxes. Hovering or the names tell the two apart, not their icons.' },
         page.locator('#workbench\\.parts\\.activitybar'));
-      await look('old-extensions-warning', { toasts: true, expect: `A warning notification at the bottom right that starts with a time in brackets and says "${WARN} While they are, a second conversation list sits beside Agent Tower's in the activity bar, and the conversations it opens go to the Claude Code and Codex panels rather than to Agent Tower.", with the buttons Uninstall Them and Don't Show Again. No text cut off.` },
+      await look('old-extensions-warning', { toasts: true, expect: `A warning notification at the bottom right that starts with a time in brackets and says "${WARN} While they are, a second conversation list sits beside Agent Tower's in the activity bar, and the conversations it opens go to the Claude Code and Codex panels rather than to Agent Tower. Uninstalling them deletes no conversation: the agents keep their conversations themselves.", with the buttons Uninstall Them and Don't Show Again. No text cut off.` },
         toastLoc(WARN));
       if (!warn) return;
       await press(WARN, 'Uninstall Them');
