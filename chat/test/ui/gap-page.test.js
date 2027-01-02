@@ -718,6 +718,15 @@ test('the page: thinking starts folded, a todo list starts open, an edit row ope
   for (const sel of ['.diff-row.d-add', '.diff-row.d-del', '.todo-completed .todo-text', '.todo-cancelled', '#pinned']) assert.ok(CSS.includes(sel), sel);
 });
 
+test("in a todo list only a finished item is struck through, as Claude Code draws one; a cancelled one is faded, not struck", () => {
+  const block = (sel) => { const m = new RegExp(`(?:^|\\n)${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`).exec(CSS); return m ? m[1] : null; };
+  assert.match(block('.todo-completed .todo-text') || '', /text-decoration: line-through/);
+  const cancelled = block('.todo-cancelled .todo-text');
+  assert.ok(cancelled !== null, 'a cancelled item has its own look');
+  assert.doesNotMatch(cancelled, /line-through/, 'not struck through');
+  assert.match(block('.todo-cancelled') || '', /opacity: 0\.7/, 'faded');
+});
+
 test("while a question waits its call is a Question row in the log, and once answered the question's card takes its place", () => {
   const call = { id: 'i2', kind: 'tool', name: 'question', questionItem: 'i3' };
   const open = { id: 'i3', kind: 'question', decision: null };

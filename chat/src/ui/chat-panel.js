@@ -2704,6 +2704,9 @@ ${files.scripts}
       });
     } finally { this.replaying = false; }
     if (otherModel(this.state, model)) this.dispatch({ type: 'ui.model', model });
+    /* A request the history leaves waiting, as one of a conversation run in the background has after a reload, opens
+       its diff by itself as Claude Code's panel opens it again then: the first of the queue, as followQueue opens it. */
+    if (this.state.engine === 'claude') this.followQueue(null, null);
   }
 
   /* Whether its view has a row of the conversation's (rowsIn). */
@@ -4203,7 +4206,7 @@ ${files.scripts}
       /* A text an editor command attached, clicked on its card above the message box: the text in an editor of its own,
          titled Attachment, as Claude Code's panel opens it (src/host/open-content.js). */
       case 'openAttachment':
-        if (typeof msg.text === 'string' && msg.text) openContent(this.vscode, { title: 'Attachment', text: msg.text }).catch((err) => this.showError(err));
+        if (typeof msg.text === 'string' && msg.text) openContent(this.vscode, { title: 'Attachment', text: msg.text, named: true }).catch((err) => this.showError(err));
         break;
       /* Open in editor over a Claude Code request card's cut lines: the call's own change as the page gives it, in a
          read-only editor beside the conversation titled Proposed change, as the Claude Code panel opens it in VS Code
@@ -4217,7 +4220,7 @@ ${files.scripts}
          names them (src/host/open-content.js). */
       case 'openPasted': {
         const text = typeof msg.text === 'string' ? msg.text : '';
-        if (text.trim()) openContent(this.vscode, { title: 'Attachment', text }).catch((err) => this.showError(err));
+        if (text.trim()) openContent(this.vscode, { title: 'Attachment', text, named: true }).catch((err) => this.showError(err));
         break;
       }
       /* A web fetch's Fetched: the page it got, as its address, a blank line and the text, wrapped in a read-only
@@ -5235,8 +5238,8 @@ ${files.scripts}
    * View diff opens that of any request. As there, only the request at the head of the conversation's queue opens by
    * itself: one that comes while another waits opens once those before it are answered, allowed, denied or cancelled,
    * NEXT_DIFF_MS later and only if it is at the head still. `before` is the head before event `ev`. Not during a replay:
-   * a request in the history a tab draws when it opens was asked before, and is answered by the time the history ends,
-   * or waits on its card's View diff.
+   * a request in the history a tab draws when it opens was asked before, and is answered by the time the history ends;
+   * one still waiting then opens once the replay is done (replay()), null then for `before` and `ev`.
    */
   followQueue(before, ev) {
     const head = this.queueHead();

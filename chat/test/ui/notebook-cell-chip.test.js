@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -272,7 +272,7 @@ test('a click on an editor text\'s card opens its text in an editor titled Attac
     panel.fromPage({ type: 'openAttachment', text: 'Cell 1 of /w/nb.ipynb (cell id c1):\nx = 1' });
     const { doc, options } = await opened;
     assert.equal(doc.uri.scheme, SCHEME);
-    assert.match(doc.uri.path, /^\/Attachment \([a-z0-9]+\)$/);
+    assert.match(doc.uri.path, /^\/[a-z0-9]+\/Attachment $/, 'named Attachment with nothing after it, as the panel names it');
     assert.deepEqual(options, { preview: true });
     assert.equal(vscode.rec.providers.get(SCHEME).provideTextDocumentContent(doc.uri), 'Cell 1 of /w/nb.ipynb (cell id c1):\nx = 1');
   } finally { chat.dispose(); }

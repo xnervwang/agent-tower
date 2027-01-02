@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -191,4 +191,18 @@ test('a conversation whose working folder is gone shows a notice, not a row with
   assert.match(CSS, /\.cwd-notice\.cwd-warning \{\s*color: var\(--vscode-editorWarning-foreground\);/, 'one Codex could not move on from in the warning colour');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'copy', text: p\.path \}\);/);
   assert.match(CSS, /button\.cwd-path \{/);
+});
+
+test("a folder too long for its line breaks inside its button with each line starting at the button's left edge", () => {
+  const pageFiles = require('../../src/ui/page-files');
+  const { rulesOf, el, cascade } = require('./css-cascade');
+  const media = path.join(ROOT, 'media');
+  const rules = pageFiles.STYLES.filter((s) => s[0] === 'media')
+    .flatMap(([, file]) => rulesOf(fs.readFileSync(path.join(media, file), 'utf8'), file));
+  const { computed } = cascade(rules);
+  const folder = el('button', { classes: ['cwd-path'] });
+  el('body', { attrs: { 'data-agent': 'Codex' } }, [el('main', { id: 'log' }, [
+    el('div', { classes: ['cwd-notice'] }, [el('span', { classes: ['cwd-text'] }, [folder])])])]);
+  assert.match(String(computed(folder, 'text-align')), /^(start|left)$/,
+    "a button centres its text unless told otherwise, which would centre the folder's second line");
 });

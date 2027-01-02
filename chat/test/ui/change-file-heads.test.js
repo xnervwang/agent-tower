@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -85,4 +85,23 @@ test("Claude Code's edits are of one file each: an Edit, a MultiEdit and a Write
     assert.deepEqual(heads(pg, change, true), [], name);
     assert.deepEqual(heads(pg, change, false), [], name);
   }
+});
+
+test("an OpenCode or Antigravity patch of one file it updates, whose row names the file, draws no row naming it again, and a bare @@ is no line of words", () => {
+  const one = ['*** Begin Patch', '*** Update File: README.md', '@@', ' # Demo project', '+one', '@@', ' two', '+three', '*** End Patch'].join('\n');
+  for (const engine of ['opencode', 'antigravity']) {
+    const change = vm.changeOf('apply_patch', { patchText: one }, engine);
+    assert.equal(change.path, 'README.md', `${engine}: the row still names its file`);
+    assert.deepEqual(change.rows.map((r) => r.k + r.t), [' # Demo project', '+one', '@', ' two', '+three'],
+      `${engine}: no "Update README.md" row, no "@@" at the top, the gap between hunks without the marks`);
+    assert.deepEqual(heads(page(WS), change, false), [], `${engine}: no row naming a file`);
+  }
+  const two = vm.changeOf('apply_patch', { patchText: ['*** Begin Patch', '*** Update File: a.py', '@@', '-x', '+y', '*** Add File: b.py', '+z', '*** End Patch'].join('\n') }, 'opencode');
+  assert.deepEqual(two.rows.map((r) => r.k + r.t), ['fUpdate a.py', '-x', '+y', 'fAdd b.py', '+z'], 'a patch of two files still names each');
+  const added = vm.changeOf('apply_patch', { patchText: ['*** Begin Patch', '*** Add File: c.py', '+z', '*** End Patch'].join('\n') }, 'opencode');
+  assert.deepEqual(added.rows.map((r) => r.k + r.t), ['fAdd c.py', '+z'], 'one it adds says so');
+  const hunk = vm.changeOf('apply_patch', { patchText: ['*** Begin Patch', '*** Update File: a.py', '@@ def f', '-x', '+y', '*** End Patch'].join('\n') }, 'opencode');
+  assert.deepEqual(hunk.rows.map((r) => r.k + r.t), ['@@@ def f', '-x', '+y'], 'a hunk line that says where keeps its words');
+  const codex = vm.changeOf('apply_patch', { patchText: one }, 'codex');
+  assert.deepEqual(codex.rows.map((r) => r.k + r.t).slice(0, 2), ['fUpdate README.md', '@@@'], "a Codex page's patch as Codex's page draws it");
 });

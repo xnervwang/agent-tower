@@ -180,6 +180,38 @@ test('on a Claude Code or OpenCode page your words draw a file named with an @ a
   assert.match(PAGE, /const atts = CM \? item\.attachments \|\| \[\] : P\.cardsBesideWords\(withSentPictures\(entry, item\), item\.supervisor \? '' : item\.text\);/);
 });
 
+test("a message's pictures are Image 1, Image 2 … on their cards, as the Claude Code panel numbers them and as their larger view is headed; one alone is Image", () => {
+  const src = /\n  function numberPictures\(box\) \{[\s\S]*?\n  \}\n/.exec(PAGE);
+  assert.ok(src, 'the page numbers the pictures of a message');
+  const number = new Function('P', `${src[0]}\nreturn numberPictures;`)(P);
+  const { Doc } = require('./home-dom');
+  const doc = new Doc();
+  const card = (kind, name) => {
+    const c = doc.createElement('span');
+    c.className = `att-card att-${kind}`;
+    const img = doc.createElement('img');
+    img.className = 'att-img';
+    img.alt = name;
+    const n = doc.createElement('span');
+    n.className = 'att-name';
+    n.textContent = name;
+    c.append(img, n);
+    return c;
+  };
+  const box = doc.createElement('div');
+  box.append(card('image', 'Image'), card('file', 'README.md'), card('image', 'Image'), card('image', 'Image'));
+  number(box);
+  assert.deepEqual(box.children.map((c) => c.querySelector('.att-name').textContent), ['Image 1', 'README.md', 'Image 2', 'Image 3']);
+  assert.deepEqual(box.children.filter((c) => c.classList.contains('att-image')).map((c) => c.querySelector('img').alt), ['Image 1', 'Image 2', 'Image 3'], 'their pictures too');
+  assert.deepEqual([0, 1, 2].map((i) => P.pictureName('', i, 3)), ['Image 1', 'Image 2', 'Image 3'], 'the names their larger view is headed with (viewerName)');
+  const one = doc.createElement('div');
+  one.append(card('image', 'Image'));
+  number(one);
+  assert.equal(one.children[0].querySelector('.att-name').textContent, 'Image');
+  assert.match(PAGE, /else entry\.att\.replaceChildren\(\.\.\.atts\.map\(attachmentEl\)\);\n\s*numberPictures\(entry\.att\);/, 'a message in the log');
+  assert.match(PAGE, /att\.append\(\.\.\.cards\.map\(queuedCardEl\)\);\n\s*numberPictures\(att\);/, 'and one waiting');
+});
+
 test("a picture's chip is its thumbnail and Image, or an image's icon as wide when there is nothing to draw, on every agent's page", () => {
   const draw = /function attachmentEl\(a\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(draw, /if \(c\.kind === 'image'\) \{[\s\S]*?c\.name = 'Image';\n\s*if \(!c\.dataUrl && !c\.thumb\) \{\n\s*const slot = el\('span', 'att-slot'\);\n\s*slot\.append\(icon\('file-media'\)\);/);

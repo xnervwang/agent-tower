@@ -11141,6 +11141,7 @@
           entry.attKey = attKey;
           if (CM) CM.userAttachments(entry, atts, attachmentEl);
           else entry.att.replaceChildren(...atts.map(attachmentEl));
+          numberPictures(entry.att);
         }
         entry.att.hidden = !atts.length;
         paintWakeup(entry, item);
@@ -12833,6 +12834,18 @@
   /* A card for what went with a message (P.attachmentCard): a picture the agent names by its file shows small and opens
      large on a click, a file or selection opens in the editor. It is the Claude Code panel's chip on every agent's
      page: a picture's is its thumbnail and Image, or with nothing to draw it from an image's icon as wide. */
+  /* The cards of the pictures a message carried, in `box`, named by their place among them as the Claude Code panel names
+     them and as their larger view is headed (P.pictureName, viewerName): Image 1, Image 2 …, or Image for one alone. */
+  function numberPictures(box) {
+    const cards = box ? [...box.children].filter((c) => c.classList.contains('att-card') && c.classList.contains('att-image')) : [];
+    cards.forEach((c, i) => {
+      const name = P.pictureName('', i, cards.length);
+      const words = c.querySelector('.att-name');
+      if (words && words.textContent !== name) words.textContent = name;
+      const img = c.querySelector('img.att-img');
+      if (img && img.alt !== name) img.alt = name;
+    });
+  }
   /* The words of each sent Pasted text's card (attachmentEl), for a click on it. */
   const sentPastes = new WeakMap();
   function attachmentEl(a) {
@@ -13534,12 +13547,12 @@
   function renderSide() {
     const entries = ordered;
     markDays(entries);
-    /* Your messages and the compactions, a Codex conversation's as rules timed to the minute. A Claude Code page lists
-       only the messages you typed (`own`): none a supervisor passed on, another conversation, a subagent or a
-       background session sent, and no scheduled prompt.
+    /* Your messages and the compactions, a Codex conversation's as rules timed to the minute. Every page lists only the
+       messages you typed (`own`), as its list is named Your messages: none a supervisor passed on, another
+       conversation, a subagent or a background session sent, and no scheduled prompt.
        A page with no Bookmarks panel, a Codex one in the sidebar, lists its bookmarked replies here too. */
     const rows = C.outlineRows(MP ? entries.map((e) => e.item).filter(Boolean) : markedItems(), MP ? null : markedAll(),
-      LOOK === 'codex' ? { rules: true, clock: (ms) => (KIT ? KIT.stamp(ms, false) : stamp(ms)) } : AGENT === 'Claude Code' ? { own: true } : undefined);
+      LOOK === 'codex' ? { rules: true, own: true, clock: (ms) => (KIT ? KIT.stamp(ms, false) : stamp(ms)) } : { own: true });
     /* The rail's buttons step through every message in the log, those the list leaves out too. */
     const users = entries.filter((e) => e.item && e.item.kind === 'user' && e.item.hidden !== true).length;
     rail.hidden = !users;
@@ -15162,6 +15175,7 @@
     if (cards.length) {
       const att = el('div', 'user-att');
       att.append(...cards.map(queuedCardEl));
+      numberPictures(att);
       box.append(att);
       row.dataset.chips = '';
     }

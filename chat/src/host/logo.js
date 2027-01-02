@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -22,7 +22,7 @@
  * red while it waits for the user, none otherwise. The square and the letter are the same with a dot or without: the
  * dot is laid over them, nothing cut away round it, in the top right corner of the square, its ring reaching the icon's
  * top and right edges, whose edges go on past it on both sides, in a thin black ring of its own that parts it from the
- * square in either theme; it may cover the tip of the letter's top right. A reply nobody has read is not marked on the
+ * square in either theme; it may cover the tip of a stroke's end at the letter's top right, never cut a stroke through. A reply nobody has read is not marked on the
  * icon: the window puts a bell after the tab's title (../src/title-marks.js).
  * A supervisor has an icon of its own for each state (STEWARD_STATES, TAB_STEWARD): the state's square or frame in the
  * agent's colour and its dot, with a crown filled in a bright gold in place of the letter, no other colour round it,
@@ -100,9 +100,11 @@ const TAB_SQUARE = Object.freeze({ x: 0, y: 0, size: 24, r: 4 });
 const TAB_LETTER = Object.freeze({ colour: '#FFFFFF', width: 4.2, widths: Object.freeze({ A: 3.8 }), scale: 1.45, cx: 12, cy: 12.5 });
 const TAB_FRAME = Object.freeze({ width: 2.2, light: Object.freeze({ codex: 2.8 }), dark: Object.freeze({}) });
 /* The dot on the square's top right corner: its centre and the middle of its black ring, `r` from the centre and `edge`
-   wide, in the 24-unit box: its colour about 5.9px across at 16px in a ring 0.8px wide, reaching 5.6 from its centre, to
-   the box's top and right edges and no further (its centre is 24 less r and half the ring's width from each). */
-const TAB_DOT = Object.freeze({ cx: 18.4, cy: 5.6, r: 5, edge: 1.2, edgeColour: '#000000' });
+   wide, in the 24-unit box: its colour about 4.5px across at 16px in a ring 0.8px wide, reaching 4.6 from its centre, to
+   the box's top and right edges and no further (its centre is 24 less r and half the ring's width from each). That
+   small, it leaves over half of the O's stroke at its top right in view: a larger dot cuts the O through there, and
+   the O then reads as a C. */
+const TAB_DOT = Object.freeze({ cx: 19.4, cy: 4.6, r: 4, edge: 1.2, edgeColour: '#000000' });
 /* A supervisor's crown, which takes the letter's place on the filled square and in the frame alike: `crown`, a band
    with three points in a 24-unit figure of its own, filled with `gold` and its corners rounded by a stroke of the same
    gold `join` wide, so that no other colour edges it; drawn `scale` times its size from (`x`, `y`) of the icon's box,

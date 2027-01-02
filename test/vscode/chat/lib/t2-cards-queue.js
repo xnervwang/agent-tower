@@ -16,7 +16,7 @@
  * another, with the log at its end and scrolled to its top, nor is the button to the latest message laid over them; only
  * the card the keys answer draws its lit answer, the first, or the one with the focus in it, and 4 with the focus on an
  * answer of the second card takes the focus to that card's box for other words, not to the first one's; Down there
- * goes to that card's next answer.
+ * goes to that card's next answer. One figure only stands on the cards' top edge, on the card held over the box.
  */
 const C = require('./t2-cards');
 
@@ -45,6 +45,16 @@ function readStack() {
   const jump = document.getElementById('toBottom');
   const j = jump && shown(jump) && getComputedStyle(jump).visibility !== 'hidden' && Number(getComputedStyle(jump).opacity) > 0.5 ? jump.getBoundingClientRect() : null;
   return { cards, jump: j ? { top: j.top, bottom: j.bottom } : null, scroll: { top: log.scrollTop, height: log.scrollHeight, client: log.clientHeight } };
+}
+/* In the conversation's page: the figures drawn on the waiting cards' top edge (media/claude-perch.js), each with the
+   bottom of its strip, and the top of the card drawn highest, which the keys answer and which is held over the box. */
+function readFigures() {
+  const log = document.getElementById('log');
+  const drawn = [...log.querySelectorAll(':scope > .cc-perch')].filter((e) => e.getClientRects().length > 0 && e.dataset.off === undefined
+    && getComputedStyle(e.querySelector('.cc-perch-stage')).visibility !== 'hidden');
+  const tops = [...log.querySelectorAll(':scope > .permission:not(.settled)')].filter((c) => c.getClientRects().length > 0)
+    .map((c) => c.getBoundingClientRect().top);
+  return { figures: drawn.map((e) => Math.round(e.getBoundingClientRect().bottom)), cardTop: tops.length ? Math.round(Math.min(...tops)) : null, cards: tops.length };
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
@@ -79,6 +89,11 @@ async function run(t) {
     }
     await f.evaluate(() => { const log = document.getElementById('log'); log.scrollTop = log.scrollHeight; });
     await until(async () => { const r = await f.evaluate(readStack); return r.scroll.top + r.scroll.client >= r.scroll.height - 1 ? true : null; }, 3000, 100);
+    /* As the Claude Code panel draws one request at a time, one figure only, on the card held over the box: the
+       others' figures, left where those cards were, would stand one over another above it. */
+    const figs = await f.evaluate(readFigures);
+    check(figs.cards > 1 && figs.figures.length === 1 && Math.abs(figs.figures[0] - figs.cardTop) <= 1,
+      `${what}: one figure only is drawn, on the top edge of the card held over the message box`, figs);
   };
   try {
     // TQ0. notes.txt in a second group, alpha.txt in a third, notes.txt the text editor last in front; then the

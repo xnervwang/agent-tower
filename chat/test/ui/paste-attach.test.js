@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -262,7 +262,7 @@ test('the panel sends a Pasted text to the agent marked pasted, and opens its wo
   panel.fromPage({ type: 'openPasted', text: 'the whole paste\n' });
   await settle();
   assert.equal(opened.length, 1);
-  assert.match(opened[0].path, /^\/Attachment \([a-z0-9]+\)$/);
+  assert.match(opened[0].path, /^\/[a-z0-9]+\/Attachment $/, 'named Attachment with nothing after it, as the panel names it');
   panel.fromPage({ type: 'openPasted', text: '  ' });
   await settle();
   assert.equal(opened.length, 1, 'nothing to open');

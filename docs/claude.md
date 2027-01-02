@@ -298,9 +298,9 @@ A write request asks `Allow write to <file>?` with the file name in bold. Below 
 
 For an edit, you see `Make this edit to <file>?`, the folder and a diff that shows only added and removed lines, without line numbers.
 
-If the request's diff has no tab yet, it opens in the editor group that Claude Code's own panel would use (see [Where a request's diff opens](chat.md#where-a-requests-diff-opens)). The tab is named for the file and Claude Code, such as `pyproject.toml · Claude Code`. If several requests are waiting, only the first diff opens automatically, and the next one opens after you answer the previous request. Diffs open this way only while the conversation's page is visible. If you can see the page but another tab is active, the diff opens behind the front tab in its editor group without taking focus. When you bring the conversation to the front, the diff becomes the active tab. Select **View diff** on a card to open that request's diff or bring it to the front.
+If the request's diff has no tab yet, it opens in the editor group that Claude Code's own panel would use (see [Where a request's diff opens](chat.md#where-a-requests-diff-opens)). The tab is named for the file and Claude Code, such as `pyproject.toml · Claude Code`. If several requests are waiting, only the first diff opens automatically, and the next one opens after you answer the previous request. Diffs open this way only while the conversation's page is visible. If you can see the page but another tab is active, the diff opens behind the front tab in its editor group without taking focus. When you bring the conversation to the front, the diff becomes the active tab. As in Claude Code's own panel, a card has no **View diff**.
 
-Opening a conversation's history in a tab leaves the diffs of its requests closed. On a request you have already answered, **View diff** shows the change without the answer buttons.
+Opening a conversation's history in a tab leaves the diffs of its answered requests closed. If a request is still waiting, as after a reload of a window whose conversations run in the background, its diff opens again as above.
 
 If you fold a waiting request's card, you can still open its change: click the change under the call's row, or press Enter on it, and it opens in a dialog over the page, as in Claude Code's panel. Press Esc, choose **Close** or click outside the dialog to close it.
 
@@ -678,7 +678,6 @@ Agent Tower lacks several features of Claude Code's panel that depend on claude.
 | **Remove** in the MCP servers dialog edits the configuration file | It runs `claude mcp remove` with the channel's program |
 | Clear session replaces the session without asking | It asks first while Claude is working or waiting for an answer |
 | A request card takes the keyboard focus | The focus stays in the message box; Enter with the box empty presses the highlighted answer |
-| After a reload, the first waiting edit request opens its diff again | Click **View diff** on its card |
 | A request in a conversation you are not looking at opens its diff after a notice | Only a conversation whose tab is visible opens a diff by itself |
 | Mind maps, architecture diagrams and formulas in diagram labels are drawn | They show their source instead |
 | `.claude/settings.json` is checked against the Claude Code extension's own schema | It is checked against SchemaStore's schema, which can lag behind a new Claude Code |

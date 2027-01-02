@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -34,7 +34,10 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
-const { tabDrawings, towerBlocks, TAB_BLOCKS, TAB_LOOK, DOTS } = require(path.join(ROOT, 'chat', 'src', 'host', 'logo.js'));
+const { tabDrawings, towerBlocks, TAB_BLOCKS, TAB_LOOK, DOTS, TAB_DOT } = require(path.join(ROOT, 'chat', 'src', 'host', 'logo.js'));
+/* Where readIcon reads the dot (its centre), its ring (where it reaches the icon's right edge) and the O's stroke at its
+   top right, the point of it nearest the dot. */
+const DOT_AT = Object.freeze({ dot: [TAB_DOT.cx, TAB_DOT.cy], rim: [TAB_DOT.cx + TAB_DOT.r, TAB_DOT.cy], oStroke: [16, 7.9] });
 const { COLOUR, TEXT } = require(path.join(ROOT, 'src', 'envelope.js'));
 const SCHEME = 'agenttowerchat-session';
 const VIEW = 'agentTower.chat.chat';
@@ -83,7 +86,10 @@ const FIGURE = (agent) => `a rounded square filled ${HUE[agent]} with a bold whi
    tips; and a point on its black ring, at the icon's right edge, which the square covers when there is no dot. An A is
    read at its own points: the middle of its left stroke, the middle of its bar and the gap between its legs just under
    the bar. */
-async function readIcon(url) {
+async function readIcon(arg) {
+  /* `arg`: the icon's URL, or { url, dot, rim, oStroke }, the points to read the dot, its ring and the O's stroke at its
+     top right at (DOT_AT, from chat/src/host/logo.js TAB_DOT). */
+  const { url, dot = [19.4, 4.6], rim = [23.4, 4.6], oStroke = [16, 7.9] } = typeof arg === 'string' ? { url: arg } : arg;
   const load = (src) => new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(new Error(`cannot load ${src.slice(0, 80)}`)); i.src = src; });
   const S = 4, cv = document.createElement('canvas');
   cv.width = cv.height = 24 * S;
@@ -95,8 +101,8 @@ async function readIcon(url) {
     data = paint(await load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`));
   }
   const at = (u, v) => { const i = (Math.floor(v * S) * cv.width + Math.floor(u * S)) * 4; return [data[i], data[i + 1], data[i + 2], data[i + 3]]; };
-  return { inside: at(2.5, 12.5), side: at(6.5, 12.5), middle: at(12, 12.5), right: at(21.5, 12), dot: at(18.4, 5.6), rim: at(23.4, 5.6),
-    aStroke: at(8.5, 12.5), aBar: at(12, 15.8), aGap: at(12, 18.6) };
+  return { inside: at(2.5, 12.5), side: at(6.5, 12.5), middle: at(12, 12.5), right: at(21.5, 12), dot: at(...dot), rim: at(...rim),
+    oStroke: at(...oStroke), aStroke: at(8.5, 12.5), aBar: at(12, 15.8), aGap: at(12, 18.6) };
 }
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -129,6 +135,7 @@ function wrongIn(px, agent, state, theme) {
   } else {
     if (!isColour(px.rim, '#000000')) out.push('no black ring round the dot');
     if (!isColour(px.dot, dot)) out.push(`dot not ${dot}`);
+    if (LETTER[agent] === 'O' && !isColour(px.oStroke, WHITE)) out.push('the dot cuts through the O at its top right, where it reads as a C');
   }
   return out;
 }
@@ -280,7 +287,7 @@ async function run(t) {
       const lookOf = async (image) => {
         const url = (/url\("?([^")]+)"?\)/.exec(String(image || '')) || [])[1];
         if (!url) return { error: `no image URL in ${String(image).slice(0, 120)}` };
-        return page.evaluate(readIcon, url).catch((e) => ({ error: String(e && e.message || e).slice(0, 200) }));
+        return page.evaluate(readIcon, { url, ...DOT_AT }).catch((e) => ({ error: String(e && e.message || e).slice(0, 200) }));
       };
       /* The image the tab row draws for the tab of conversation `id`. */
       const iconOf = async (id) => {
@@ -465,4 +472,4 @@ async function run(t) {
   void sleep;
 }
 
-module.exports = { run, pack, readIcon, wrongIn, iconName, fileOf, FILES, TITLES };
+module.exports = { run, pack, readIcon, wrongIn, iconName, fileOf, FILES, TITLES, DOT_AT };

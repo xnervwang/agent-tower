@@ -480,7 +480,7 @@ In any of these chats, the row you are reading stays in place on the screen. The
 
 #### Moving between messages and conversations
 
-The handle on the rail at the right edge of the page lists your messages. On a Claude Code page the list leaves out messages you didn't type: those a [supervisor](supervisor.md) sends for you, messages from other conversations, subagents and background sessions, and scheduled prompts. On a Codex page in the sidebar, the list also includes your bookmarked replies because the page has no **Bookmarks** panel. When no text field has focus, press `,` for your previous message or `.` for your next message. Navigation stops at your last message, and the keys do nothing when `agentTower.chat.conversationNavigation` is off.
+The handle on the rail at the right edge of the page lists your messages. On every agent's page the list leaves out messages you didn't type: those a [supervisor](supervisor.md) sends for you, messages from other conversations, subagents and background sessions, and scheduled prompts. On a Codex page in the sidebar, the list also includes your bookmarked replies because the page has no **Bookmarks** panel. When no text field has focus, press `,` for your previous message or `.` for your next message. Navigation stops at your last message, and the keys do nothing when `agentTower.chat.conversationNavigation` is off.
 
 The rail sits beside the scrollbar. While a permission request, question or plan waits for your answer, the rail moves above its card. If the window is too short for the rail to fit there, it disappears. It returns when you answer the request or the window has room again.
 
@@ -558,7 +558,7 @@ If a turn ends in an error, you can select **Copy error**, **Try again** or **Sh
 
 On the OpenCode and Antigravity pages, an error starts with its kind, such as `Throttled`, `Conversation too long for this model` or `Model not enabled`, followed by the provider's message. On the Claude Code and Codex pages, you see only the error message, just as in those agents' own panels.
 
-A red dot marks the row for a failed turn. **Try again** appears only when resending your message may work, such as when the server is busy or didn't answer. If the agent's program didn't start or isn't installed, choose **Show logs** on the Claude Code, OpenCode or Antigravity page to open Agent Tower's log in the Output panel. Claude Code's panel has the same button when a session can't start.
+A red dot marks the row for a failed turn. **Try again** appears only when resending your message may work, such as when the server is busy or didn't answer. If the agent's program didn't start or isn't installed, choose **Show logs** on the Claude Code, OpenCode or Antigravity page to open Agent Tower's log in the Output panel. Claude Code's panel has the same button when a session can't start. On the Claude Code, OpenCode and Antigravity pages, as in Claude Code's panel, only the latest failed turn has **Try again**, **Switch model** or **Show logs** under it; an earlier one shows **Copy error** and its bookmark when you point at it.
 
 If the agent's program quits during a turn on a Claude Code, OpenCode or Antigravity page, a red box appears at the top of the page. It sits over the conversation, as it does in Claude Code's own panel. The first line names the agent: `<agent> stopped unexpectedly.` On an OpenCode page, it reads `OpenCode stopped unexpectedly.` The next line says `Send a message to continue this session.`
 
@@ -676,9 +676,9 @@ On Claude Code and OpenCode pages, selecting text in a reply shows a bar beside 
 
 Right-click a web link in a reply and select **Open in Integrated Browser** to open it in VS Code. In versions without an integrated browser, the link opens in **Simple Browser**. Right-click a file link for **Reveal in Explorer View**, or select **Copy Link** for either kind of link.
 
-Right-click elsewhere on the page and select **Add to Group...** (on a Claude Code, Antigravity or OpenCode page, **Add Session Tab to Group**) to put the conversation in a group in the **Conversations** sidebar. Choose an existing group or select **New group…** and name it. On such a page in an editor tab, the menu also has **Mark Session as Unread** and, except on an Antigravity page, **Rename Session Tab**.
+Right-click elsewhere on the page and select **Add to Group...** (on a Claude Code, Antigravity or OpenCode page, **Add Session Tab to Group**) to put the conversation in a group in the **Conversations** sidebar. Choose an existing group or select **New group…** and name it. On such a page in an editor tab, the menu also has **Mark Session as Unread**, and on a Claude Code or OpenCode page **Rename Session Tab**.
 
-Click an image displayed smaller than its real size to open it over the page, as large as the panel allows. In Claude Code and OpenCode, the image opens in a box with the image's name at the top, or `Image` for a pasted or sent picture. Select **Open in editor** to view the image in an editor tab beside the conversation. To close the box, select **Close preview**, press Esc or click outside it.
+Click an image displayed smaller than its real size to open it over the page, as large as the panel allows. In Claude Code and OpenCode, the image opens in a box with the image's name at the top, or `Image` for a pasted or sent picture, `Image 1`, `Image 2` and so on for the pictures of a message that carried several, as their cards are named. Select **Open in editor** to view the image in an editor tab beside the conversation. To close the box, select **Close preview**, press Esc or click outside it.
 
 The Codex preview shows **Download image**, zoom buttons and the alt text. If the reply has several images, use **Previous image** and **Next image**. Press Esc or click anywhere except a button to close the preview.
 
@@ -706,11 +706,11 @@ A Claude Code request's diff has the same title as one from Claude Code's own pa
 
 #### Answering in the diff
 
-Select **View diff** to open a request's diff or bring it to the front. In a Claude Code diff, the title bar has **Accept Proposed Changes** and **Reject Proposed Changes**. To review changes individually, use **Accept this change** or **Reject this change** on a change's bar, or **Accept Change at Cursor** or **Reject Change at Cursor** in the editor's context menu. If you reject some changes and then allow the request, only the remaining changes apply.
+On a Codex, OpenCode or Antigravity page, select **View diff** on a request's card to open its diff or bring it to the front; a Claude Code card has none, as in Claude Code's own panel. In a Claude Code diff, the title bar has **Accept Proposed Changes** and **Reject Proposed Changes**. To review changes individually, use **Accept this change** or **Reject this change** on a change's bar, or **Accept Change at Cursor** or **Reject Change at Cursor** in the editor's context menu. If you reject some changes and then allow the request, only the remaining changes apply.
 
 For a file edit in OpenCode or Antigravity, the diff's title bar has **Allow Once**, **Allow in This Project** and **Deny**. In Codex, it has **Allow Once**, **Allow All Edits** and **Deny**, the words of Codex's card. You can give the same three answers from the request card.
 
-Requests in a conversation's history don't open diffs. You see this history when you open the conversation in a chat tab or the **Agent Tower Chat** view. If the conversation is open elsewhere, you see it below the banner. Select **View diff** on an answered request to see its change without the response buttons.
+Requests in a conversation's history don't open diffs, except that in Claude Code the first request still waiting opens its diff again, as after a window reload. You see this history when you open the conversation in a chat tab or the **Agent Tower Chat** view. If the conversation is open elsewhere, you see it below the banner. On a Codex, OpenCode or Antigravity page, select **View diff** on an answered request to see its change without the response buttons.
 
 ## Images in replies
 
