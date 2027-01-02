@@ -146,7 +146,7 @@ Choose **Yes** to leave **Plan**. Agent Tower returns to the mode the conversati
 
 ## Questions
 
-With OpenCode 2.4.1 or later, the model can ask you questions. They appear in a card above the message box, under a **Question** row in the conversation. For each question, the card shows a heading such as `Colour`, the question text, its options, and a box with the placeholder `Type your own answer`.
+With OpenCode 2.4.1 or later, the model can ask you questions. They appear in a card above the message box, under a **Question** row in the conversation. For each question, the card shows a heading such as `Colour`, the question text, its options, and a box with the placeholder `Type your own answer`, or `Add your own answer` where you can choose several options.
 
 Choose an option or type your own answer for each question, then select **Submit**. The row shows `Answered:` followed by your answers, for example `Answered: Colour: Blue`.
 

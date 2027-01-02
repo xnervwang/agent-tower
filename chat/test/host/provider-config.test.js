@@ -178,3 +178,11 @@ test('the Bedrock help names how OpenCode starts again in the background process
   assert.match(bedrockHelp(2), /"providers": \{ "amazon-bedrock": \{ "settings"/);
   assert.match(bedrockHelp(1), /"provider": \{ "amazon-bedrock": \{ "options"/);
 });
+
+test("the handbook quotes the connection test's report without Bedrock models and its button as describe() words them", () => {
+  const { cfg } = setup();
+  const d = cfg.describe({ status: { state: 'notListed', help: 'H' }, models: [1, 2], found: { version: { text: '<version>' } } });
+  const handbook = require('fs').readFileSync(require('path').join(__dirname, '..', '..', '..', 'docs', 'opencode.md'), 'utf8');
+  assert.ok(handbook.includes(`\`${d.text.replace(': 2 models', ': N models')}\``), d.text);
+  assert.ok(handbook.includes(`**${d.button}**`), d.button);
+});

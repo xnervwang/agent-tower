@@ -8,6 +8,7 @@
  * the status line beside the buttons as before. In a low panel the status line is below what the view shows, and the
  * question would read as one still waiting for an answer. The page runs here on stand-ins for its elements.
  */
+const fs = require('fs');
 const path = require('path');
 const vmod = require('vm');
 
@@ -52,6 +53,8 @@ module.exports = async ({ eq, root }) => {
     ['When a conversation asks you something, click its question on the left to answer it here.', '有对话问你问题时，点左边的问题，在这里回答。'],
     'before a question is chosen, the Answer view says where questions come from, true also while no row asks one');
   eq(html.includes(`<div id="empty">${textFor('en').answerEmpty}</div>`), true, 'and the page starts with those words');
+  eq(fs.readFileSync(path.join(root, 'docs', 'conversations-panel.md'), 'utf8').includes(`\`${textFor('en').answerEmpty}\``), true,
+    'the handbook quotes those words');
 
   const page = runPage(html);
   const gone = () => page.els.gone || { textContent: '(no such line)', style: { display: '(no such line)' } };
