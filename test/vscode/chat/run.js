@@ -2467,8 +2467,10 @@ async function main() {
               /* 410 pixels wide the bar is full, with no room for Work plan beside its five bubbles and "2 to decide": the
                  words give way, leaving the list icon, rather than the arrow being cut off at the bar's end. */
               await chat.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = '410px'; });
-              const tight = await until(async () => { const p = await parts(); return p && p.compact === '0' && p.width <= 411 ? p : null; }, 10000);
-              check(!!tight && tight.chevron && tight.chevronIn && tight.over <= 1 && tight.bubbles.length === 5 && tight.ask === '2 to decide',
+              /* The bar fits itself to its new width in its ResizeObserver's callback, after the width is set: wait for that. */
+              const tight = await until(async () => { const p = await parts(); return p && p.compact === '0' && p.width <= 411 && p.chevronIn && p.over <= 1 ? p : null; }, 10000)
+                || await parts();
+              check(!!tight && tight.compact === '0' && tight.chevron && tight.chevronIn && tight.over <= 1 && tight.bubbles.length === 5 && tight.ask === '2 to decide',
                 '410 pixels wide the full bar runs past nothing: its arrow is whole inside it, Work plan giving way where it has no room', tight);
               await shot('04b8a-plan-bar-bubbles-410', { features: ['plan bar', 'plan bar bubbles'],
                 expect: 'The bar above the message box, about 410 pixels wide: a list icon, then the five bubbles (blue 1, blue outlined arrow 1, grey clock 1, amber 1, purple 2), the solid amber pill with a question mark and "2 to decide", and the arrow at the right end, whole inside the bar\'s border. The words Work plan after the list icon are there only where the bar has room for them, whole. Nothing is cut off at the right.',
