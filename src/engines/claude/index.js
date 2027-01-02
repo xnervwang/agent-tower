@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -297,6 +297,8 @@ function createEngine(ctx = {}) {
   };
   const open = new Map();
   const listeners = new Set();
+  /* The conversations runningElsewhere() last named a place for (holdsThere()). */
+  const heldThere = new Set();
   const summaries = new Map();
   /* When the user last typed a message in each conversation open here, by conversation. */
   const typedAt = new WeakMap();
@@ -351,7 +353,10 @@ function createEngine(ctx = {}) {
     if (listingOver) return NO_INDEX;
     let x = indexes.get(h.dir);
     if (!x) {
-      x = transcriptIndex.createIndex({ root: sessions.projectsDir(h.env), watch: watchFolder, onChange: () => changed({}), log, skipped, ...indexOpts });
+      /* A transcript changed: the list is read again, and a tab showing the history of a conversation held elsewhere
+         reads it again too (heldThere). */
+      x = transcriptIndex.createIndex({ root: sessions.projectsDir(h.env), watch: watchFolder, onChange: () => { changed({}); for (const id of heldThere) changed({ sessionId: id }); },
+        log, skipped, ...indexOpts });
       indexes.set(h.dir, x);
     }
     return x;
@@ -858,11 +863,31 @@ function createEngine(ctx = {}) {
   const userDefault = (key, value) => {
     for (const h of homes()) { try { userSetting(h.dir, key, value); } catch (e) { log(`${key} could not be written to ${h.dir}: ${e.message}`); } }
   };
+  /* The conversations runningElsewhere() last named a place for, which the router then did not open here: each is looked
+     at again whenever the processes that have conversations open change, and its listeners hear { sessionId, released:
+     true } once nothing holds it, for a tab that shows its history to open it then (chat/src/host/chat-editor.js held).
+     The oldest go once HELD_MAX are kept. */
+  const HELD_MAX = 50;
+  const holdsThere = (id, where) => {
+    heldThere.delete(id);
+    if (!where) return;
+    heldThere.add(id);
+    if (heldThere.size > HELD_MAX) heldThere.delete(heldThere.values().next().value);
+  };
+  const lookAgain = () => {
+    for (const id of [...heldThere]) {
+      elsewhereNow(id).then((where) => {
+        if (where || !heldThere.has(id)) return;
+        heldThere.delete(id);
+        changed({ sessionId: id, released: true });
+      }, () => { /* looked at again on the next change */ });
+    }
+  };
   /* Watches the sessions folder of each Claude Code folder the channels use, once. */
   const watchHomes = () => {
     for (const h of homes()) {
       if (watchers.has(h.dir)) continue;
-      watchers.set(h.dir, sessions.watchOpen({ env: h.env, onChange: () => { catchUp(); changed({}); } }));
+      watchers.set(h.dir, sessions.watchOpen({ env: h.env, onChange: () => { catchUp(); changed({}); lookAgain(); } }));
     }
   };
   /* When the window's settings for Claude Code change, each open conversation says its options again, as its own
@@ -1700,7 +1725,18 @@ function createEngine(ctx = {}) {
       return c;
     },
     session: async (id, o = {}) => conversationOf(id, o.cwd),
-    runningElsewhere: async (id) => elsewhereNow(id),
+    runningElsewhere: async (id) => {
+      const where = await elsewhereNow(id);
+      holdsThere(id, where);
+      if (where) watchHomes();
+      return where;
+    },
+    /* The replay of a conversation's transcript, read without opening it, for the page of a tab whose conversation
+       another program has open (chat/src/host/held-page.js). */
+    readHistory: async (id) => {
+      const l = located(id);
+      return l ? sessions.historyOf(l.file) : [];
+    },
     canRename: () => true,
     canFork: () => true,
     renameSession: async (id, title) => {
@@ -1957,6 +1993,7 @@ function createEngine(ctx = {}) {
       const ending = [...open.values()].map((c) => { try { return typeof c.stopping === 'function' ? c.stopping() : null; } catch (_) { return null; } });
       open.clear();
       listeners.clear();
+      heldThere.clear();
       for (const w of watchers.values()) { try { w.dispose(); } catch (_) { /* gone */ } }
       watchers.clear();
       for (const x of indexes.values()) x.dispose();
@@ -1982,6 +2019,7 @@ function createEngine(ctx = {}) {
       if (settingsSub) { try { settingsSub.dispose(); } catch (_) { /* gone */ } settingsSub = null; }
       if (tableSub) tableSub.dispose();
       listeners.clear();
+      heldThere.clear();
       for (const w of watchers.values()) { try { w.dispose(); } catch (_) { /* gone */ } }
       watchers.clear();
       for (const x of indexes.values()) x.dispose();
@@ -2066,7 +2104,7 @@ function createEngine(ctx = {}) {
   };
   /* A window reaches the rewinds and the copy from before a message with all their arguments through the conversation
      host's engineCall, and rewindModes(), which the host's own calls do not have, through it alone. */
-  engine.remoteCalls.push('rewindModes', 'rewindStage', 'rewindCommit', 'rewindClear', 'forkBefore');
+  engine.remoteCalls.push('rewindModes', 'rewindStage', 'rewindCommit', 'rewindClear', 'forkBefore', 'readHistory');
   /* canTemporary() and deleteTemporary(id) (temporary.js). */
   Object.assign(engine, temporary.create({ open, elsewhereNow, located, deleteSession: (id, o) => engine.deleteSession(id, o), log }).engine);
   /* folderTrust(cwd, channel) and trustFolder(cwd, channel) (trust.js), which a window calls through the conversation
