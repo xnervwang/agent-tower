@@ -550,7 +550,13 @@ On the OpenCode and Antigravity pages, an error starts with its kind, such as `T
 
 A red dot marks the row for a failed turn. **Try again** appears only when resending your message may work, such as when the server is busy or didn't answer.
 
-If the agent's program quits during a turn on a Claude Code, OpenCode or Antigravity page, you see a red box at the top of the page. It appears over the conversation, as it does in Claude Code's own panel. The box says `<agent> stopped unexpectedly.`, using the agent's name (for example, `OpenCode stopped unexpectedly.`). The next line says `Send a message to continue this session.` **Details** shows the signal or exit code when it's known, as in `Details · SIGKILL`. Select **Details** to see what the program said about the exit, such as `OpenCode exited (SIGKILL)`. The box has **Show logs**. On a Claude Code page it also has **Troubleshooting**, which opens Claude Code's troubleshooting page. The box is the only sign of the interruption: no error row appears for the turn. You still see the part of the reply the agent wrote, with no **Copy error** or **Try again** under it. The box goes away when you send your next message. Select × to close it sooner. If the program writes its own error message and exits with code 1, the box says `Error: <agent> process exited with code 1.` and shows the program's message under it. In this case, you see neither the `Send a message to continue this session.` line nor **Details**.
+If the agent's program quits during a turn on a Claude Code, OpenCode or Antigravity page, a red box appears at the top of the page. It sits over the conversation, as it does in Claude Code's own panel. The first line names the agent: `<agent> stopped unexpectedly.` On an OpenCode page, it reads `OpenCode stopped unexpectedly.` The next line says `Send a message to continue this session.`
+
+**Details** shows the signal or exit code if known, as in `Details · SIGKILL`. Select **Details** to see the program's exit message, such as `OpenCode exited (SIGKILL)`. You can select **Show logs** from the box on all three pages. On a Claude Code page, **Troubleshooting** opens Claude Code's page on diagnosing problems.
+
+The box is the only sign of the interruption. No error row appears for the turn. The part of the reply the agent wrote stays visible, with no **Copy error** or **Try again** under it. The box closes when you send your next message. To close it sooner, select ×.
+
+If the program writes its own error message and exits with code 1, the box says `Error: <agent> process exited with code 1.` The program's message appears below it. The box omits the prompt to continue and **Details**.
 
 #### Model, sign-in and account errors
 
