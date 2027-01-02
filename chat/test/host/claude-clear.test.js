@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -87,6 +87,14 @@ test('with words after /clear they are not sent: the old conversation is named a
   calls.length = 0;
   assert.equal(await c.clear(conversation(), tab()), true);
   assert.deepEqual(calls, [['create', 'tab']], 'without words nothing is renamed and nothing said');
+});
+
+test('the manual\'s row for /clear quotes the line the new page shows when words follow /clear', () => {
+  const { NOTE } = require('../../src/host/claude-clear');
+  const docs = fs.readFileSync(path.join(ROOT, '..', 'docs', 'claude.md'), 'utf8');
+  const row = docs.split('\n').find((l) => l.startsWith('| `/clear`'));
+  assert.ok(row, 'the manual has a row for /clear');
+  assert.ok(row.includes(`\`${NOTE}\``), 'quoting that line as the host writes it');
 });
 
 test('a Claude Code page takes /clear with words after it as Clear session with those words, and the host passes them on', () => {

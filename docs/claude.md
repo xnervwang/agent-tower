@@ -54,7 +54,7 @@ Scheduled prompts and background work don't delay the switch to a new `claude` p
 
 #### Messages sent before the switch
 
-Messages you send before the switch wait at the end of the conversation, marked `Queued`. During a turn, the line above the queued messages reads `Claude Code takes these messages in a new process once the turn it is running ends: another process added to this conversation, which this process does not know.` Select **Switch now** to end the turn and shut down the old process without waiting.
+Messages you send before the switch wait at the end of the conversation, marked `Queued`. During a turn, the line above the queued messages reads `Another program added to this conversation. These messages go to a new Claude Code process once the current turn ends. Switch now stops the current turn and sends them at once.` Select **Switch now** to end the turn and shut down the old process without waiting.
 
 When your conversation runs in [Agent Tower's background process](background.md) (the default), closing the tab or reloading the window preserves both the queued messages and the line above them. When you reopen the conversation, Agent Tower sends each message that didn't reach its background process exactly once.
 
@@ -246,7 +246,7 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | `/usage`, **View details** in Account & usage | Claude Code's Account and usage dialog: how you are signed in and, as Claude Code reports them, your plan's limits and usage credits or this session's cost, time, changed lines and usage by model, and what contributed to your limits usage. See [Sign in](#sign-in) and [Account & usage](#account--usage) |
 | `/feedback`, `/bug` | Claude Code's Report a problem box, when Claude Code offers it. With a sign-in whose reports stay on this computer, such as Amazon Bedrock, it saves the report there and **Show folder** shows it. Where your organization turns feedback off, both stay in the menu and say so when you choose them |
 | `/help` | Claude Code's Slash commands dialog |
-| `/clear`, **Clear session** in the `/` menu | Starts a new session in this page's place, in the same folder and channel; the conversation you leave stays in the conversation list. While Claude is working or waiting for your answer, it asks first (`Start a new session?`) |
+| `/clear`, **Clear session** in the `/` menu | Starts a new session in this page's place, in the same folder and channel; the conversation you leave stays in the conversation list. While Claude is working or waiting for your answer, it asks first (`Start a new session?`). Text you type after `/clear` isn't sent: it becomes the name of the conversation you leave, as in Claude Code's panel, and the new page says `The text after /clear wasn’t sent. It’s now the name of the earlier session in Session history.` |
 | `/terminal`, **Open Claude in Terminal** in the `/` menu | Starts a new `claude` in a terminal at the bottom of the window, in the conversation's folder and with its channel. It is a session of its own, not this conversation. It runs in your shell: the terminal closes when `claude` exits with code 0, and otherwise stays open at the shell |
 | `/model`, `/effort` | The model list: [Model and effort](#model-and-effort) |
 | `/context` | The Context usage dialog: [Context usage](#context-usage) |
@@ -264,6 +264,7 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | **Session paused**, or an MCP server's form or link | Cards Claude Code asks you to answer in the conversation: switch models or edit your message and try again; fill in what an MCP server asks for, or open its link and continue |
 | **Blocked** and `Auto mode: <reason>` on a call's row, and a card with **Continue** and **Stop** | Auto mode refused a call, or asks whether to go on: [Permission modes](#permission-modes) |
 | **Blocked** or **Not run** on a call's row, with `Deny rule:`, `Hook:`, `Don’t ask mode:`, `Safety check:` or `Claude Code:` in its box | A rule in your settings, a hook, Don't ask mode, Claude Code's safety check for deletes or Claude Code itself refused the call without asking. Click the line with an arrow to see Claude Code's own words |
+| **Declined** or **Not applied** on a call's row | **Declined**: you said no to the call. **Not applied**: Claude Code didn't record why a change didn't run, as in a conversation saved by an older version of Claude Code. The change on such a row is drawn without red and green, as on any row whose call didn't end normally; a declined change wasn't written to the file |
 | **Interrupted** or **Stopped** on a refused call's row | **Interrupted**: Claude Code has no record of an answer from you on this page and does not say whether the call ran. You may see this in a conversation saved by an older version of Claude Code. **Stopped**: Claude Code cancelled the call because another call of the same reply failed |
 
 ## Permission requests and questions

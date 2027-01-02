@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -284,13 +284,14 @@ test('a command changed on a request card: Alt+Enter starts a new line in the bo
 });
 
 test('Edit message on a Codex page: Alt+Enter starts a new line and sends nothing, Enter sends the edit', () => {
-  const at = PAGE.indexOf('  function openEdit(entry) {');
+  const at = PAGE.indexOf('  const EDIT_WORDS = Object.freeze({');
   const end = PAGE.indexOf('  function editFailed(m) {', at);
-  assert.ok(at > 0 && end > at, 'the page\'s openEdit');
+  assert.ok(at > 0 && end > at && PAGE.indexOf('  function openEdit(entry) {', at) < end, 'the page\'s openEdit, and the words of its box before it');
   const doc = page();
   const el = (tag, cls, text) => { const n = doc.createElement(tag); n.className = cls || ''; if (text != null) n.textContent = text; return n; };
   const posted = [];
-  const openEdit = new Function('el', 'api', 'showRewind', 'EK', 'document', `${PAGE.slice(at, end)}\nreturn openEdit;`)(el, { postMessage: (m) => posted.push(m) }, () => {}, EK, doc);
+  const openEdit = new Function('el', 'icon', 'AGENT', 'api', 'showRewind', 'EK', 'document', `${PAGE.slice(at, end)}\nreturn openEdit;`)(
+    el, () => el('span', 'codicon'), 'Codex', { postMessage: (m) => posted.push(m) }, () => {}, EK, doc);
   const entry = { item: { id: 'msg-ae1', text: 'Plan it' }, box: new El(doc, 'div') };
   doc.body.append(entry.box);
   openEdit(entry);

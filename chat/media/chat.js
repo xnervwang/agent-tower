@@ -11993,7 +11993,16 @@
       entry.editBtn.hidden = !(caps.editMessage && idle && all[all.length - 1] === entry && !entry.editing);
     }
   }
-  /* The box in which Edit message changes the message: its words, Cancel and Send; a refusal says why under it. */
+  /* What Codex's own inline editor says beside its Send: what sending the edit removes, and, behind an info button,
+     that the agent goes on in the same folder, the files and what commands did left as they are. */
+  const EDIT_WORDS = Object.freeze({
+    removes: 'Sending this edit will replace the reply and remove later messages from this chat.',
+    workspace: (a) => `${a} will continue from here in the same workspace. Editing the chat won\u2019t undo file changes or the effects of commands that already ran.`,
+    about: 'About workspace changes',
+  });
+  /* The box in which Edit message changes the message: its words, then what sending it removes with an info button
+     before Cancel and Send (EDIT_WORDS), the info button's words under them once it is clicked; a refusal says why
+     under the words. */
   function openEdit(entry) {
     if (entry.editing || !entry.item) return;
     const box = el('div', 'edit-box');
@@ -12007,9 +12016,20 @@
     cancel.type = 'button';
     const send = el('button', 'primary edit-send', 'Send');
     send.type = 'button';
+    const more = el('div', 'edit-more', EDIT_WORDS.workspace(AGENT));
+    more.hidden = true;
+    const info = el('button', 'edit-info');
+    info.type = 'button';
+    info.append(icon('info'));
+    info.title = EDIT_WORDS.workspace(AGENT);
+    info.setAttribute('aria-label', EDIT_WORDS.about);
+    info.setAttribute('aria-expanded', 'false');
+    info.addEventListener('click', (e) => { e.stopPropagation(); more.hidden = !more.hidden; info.setAttribute('aria-expanded', String(!more.hidden)); });
+    const warn = el('div', 'edit-warn');
+    warn.append(el('span', 'edit-warn-text', EDIT_WORDS.removes), info);
     const row = el('div', 'edit-actions');
-    row.append(cancel, send);
-    box.append(area, note, row);
+    row.append(warn, cancel, send);
+    box.append(area, note, row, more);
     entry.editing = { box, area, note, send };
     entry.box.hidden = true;
     entry.box.after(box);
@@ -12139,7 +12159,7 @@
       if (caps.forkFrom) rewinds.push({ act: 'fork-code', label: 'Fork session and rewind code' });
     }
     const first = userEntries[0] === entry && !(head && head.earlier === true);
-    if (caps.rewind && idle && modes.includes('conversation') && !first && !(NEW_LOOK && C.holdsWork(agentMap, head))) rewinds.push({ act: 'rewind-session', label: 'Rewind session to here' });
+    if (caps.rewind && idle && modes.includes('conversation') && !first && !(NEW_LOOK && C.holdsWork(agentMap, head))) rewinds.push({ act: 'rewind-session', label: 'Rewind session to here', title: 'Takes the conversation back to before this message without asking: your message goes back into the message box, and the files stay as they are.' });
     /* An agent whose rewind takes back the files and the conversation at once and has no Rewind code to here
        (OpenCode's) has that one first, as OpenCode lists its Revert before Revert (keep files); so does one with no
        other rewind. */
@@ -14494,21 +14514,31 @@
     state.after(acts);
   }
   /* The line over the messages the agent holds before it writes them anywhere (head.sendWait). It says why they wait,
-     and while the old program's turn or prompt keeps them it offers Switch now, which has a new program take them at
-     once. While another process has the conversation open, once the messages have waited as long as Claude Code's
+     and while the old program's turn or prompt keeps them it offers Switch now, which stops that turn and has a new
+     program take them at once; the line says so. While another process has the conversation open, once the messages have waited as long as Claude Code's
      panel waits before its notice (`openHere`), it is that notice: a warning block with the panel's caution and its
      Open here anyway, which has the agent start its program here anyway. While the conversation goes on in a program
      an earlier host left, which nothing here reaches (`left`), it names that program, and Switch now stops it. */
   const SEND_WAIT = Object.freeze({
-    turn: (a) => `${a} takes these messages in a new process once the turn it is running ends: another process added to this conversation, which this process does not know.`,
-    answer: (a) => `${a} takes these messages in a new process once you answer what it asks above: another process added to this conversation, which this process does not know.`,
-    going: (a) => `${a} is starting a new process for these messages: another process added to this conversation.`,
+    turn: (a) => `Another program added to this conversation. These messages go to a new ${a} process once the current turn ends.`,
+    answer: (a) => `Another program added to this conversation. These messages go to a new ${a} process once you answer what it asks above.`,
+    going: (a) => `Another program added to this conversation. A new ${a} process is starting for these messages.`,
+    /* What Switch now does, said after `turn` and `answer` while the line offers it: it stops the turn as Stop does. */
+    switching: 'Switch now stops the current turn and sends them at once.',
     elsewhere: (where) => `This conversation is open in ${where}. These messages go once you close it there.`,
     left: (where) => `This conversation goes on in ${where}. No window here can reach that process, so these messages go once it is stopped.`,
     held: (where) => `This conversation is open in ${where}. Using it in two places at once can mix up its messages. These messages go once you close it there or choose Open here anyway.`,
     openHere: 'Open here anyway',
     button: 'Switch now',
     title: 'Stop this process now and send these messages in a new one',
+    staleTitle: 'Stop the current turn now and send these messages in a new process',
+    /* The words of the line for wait `w` (head.sendWait) on agent `a`'s page. */
+    words: (w, a) => (w.reason === 'left' ? SEND_WAIT.left(w.where || 'another Claude Code process')
+      : w.reason === 'elsewhere' ? SEND_WAIT.elsewhere(w.where || 'another process')
+        : w.waitsFor === 'turn' || w.waitsFor === 'answer' ? `${SEND_WAIT[w.waitsFor](a)}${w.canSwitch ? ` ${SEND_WAIT.switching}` : ''}`
+          : SEND_WAIT.going(a)),
+    /* The title of Switch now for wait `w`: it stops the program an earlier host left, or the stale program's turn. */
+    titleOf: (w) => (w.reason === 'left' ? SEND_WAIT.title : SEND_WAIT.staleTitle),
   });
   /* The agent has answered Switch now or Open here anyway without doing it (chat-panel.js sendWaitSettled): the line,
      whose button the press turned off and which is drawn again only once the wait changes, is drawn again now, its
@@ -14529,14 +14559,11 @@
     }
     const line = el('div', 'queue-paused send-wait');
     line.setAttribute('role', 'status');
-    const words = w.reason === 'left' ? SEND_WAIT.left(w.where || 'another Claude Code process')
-      : w.reason === 'elsewhere' ? SEND_WAIT.elsewhere(w.where || 'another process')
-      : w.waitsFor === 'turn' ? SEND_WAIT.turn(AGENT) : w.waitsFor === 'answer' ? SEND_WAIT.answer(AGENT) : SEND_WAIT.going(AGENT);
-    line.append(icon('watch'), el('span', 'queue-paused-text send-wait-text', words));
+    line.append(icon('watch'), el('span', 'queue-paused-text send-wait-text', SEND_WAIT.words(w, AGENT)));
     if (w.canSwitch) {
       const b = el('button', 'secondary queue-resume send-wait-switch', SEND_WAIT.button);
       b.type = 'button';
-      b.title = SEND_WAIT.title;
+      b.title = SEND_WAIT.titleOf(w);
       b.addEventListener('click', () => { b.disabled = true; api.postMessage({ type: 'switchNow' }); });
       line.append(b);
     }

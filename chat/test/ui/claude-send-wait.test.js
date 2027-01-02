@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -24,6 +24,7 @@ const chatText = require('./page-text');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = chatText.script();
+const CSS = chatText.style();
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const posted = (panel, type) => panel.posted.filter((m) => m.type === type);
 const lastHead = (panel) => panel.posted.filter((m) => m.head).pop().head;
@@ -45,13 +46,49 @@ test('a sendWait event is kept in head().sendWait until one with no reason clear
     'a program an earlier host left that no host here reaches: where it goes on, and Switch now, which stops it');
 });
 
+/* The page's words for the line over held messages (SEND_WAIT in media/chat.js), taken from its script. */
+function sendWaitWords() {
+  const at = PAGE.indexOf('  const SEND_WAIT = Object.freeze({');
+  assert.ok(at > 0, 'the page has its words for the line');
+  const end = PAGE.indexOf('\n  });\n', at);
+  return new Function(`${PAGE.slice(at, end)}\n  });\nreturn SEND_WAIT;`)();
+}
+
 test('the page says where a program an earlier host left goes on, and offers Switch now to stop it', () => {
+  const W = sendWaitWords();
+  const where = 'Claude Code process 4242, which an earlier Agent Tower background process left running';
+  assert.equal(W.words({ reason: 'left', where, canSwitch: true }, 'Claude Code'),
+    `This conversation goes on in ${where}. No window here can reach that process, so these messages go once it is stopped.`,
+    'says where it goes on and what lets the messages go');
+  assert.equal(W.words({ reason: 'left', where: '', canSwitch: false }, 'Claude Code'),
+    'This conversation goes on in another Claude Code process. No window here can reach that process, so these messages go once it is stopped.');
+  assert.equal(W.titleOf({ reason: 'left' }), 'Stop this process now and send these messages in a new one', 'the button\'s title says it stops that process');
+  assert.equal(W.button, 'Switch now');
+});
+
+test('the line over messages held for a stale program says plainly why they wait, and what Switch now does to the turn', () => {
+  const W = sendWaitWords();
+  const turn = W.words({ reason: 'stale', waitsFor: 'turn', canSwitch: true }, 'Claude Code');
+  assert.equal(turn, 'Another program added to this conversation. These messages go to a new Claude Code process once the current turn ends. '
+    + 'Switch now stops the current turn and sends them at once.', 'what happened, when they go, and that Switch now cuts the turn short');
+  assert.equal(W.words({ reason: 'stale', waitsFor: 'answer', canSwitch: true }, 'Claude Code'),
+    'Another program added to this conversation. These messages go to a new Claude Code process once you answer what it asks above. '
+    + 'Switch now stops the current turn and sends them at once.');
+  assert.equal(W.words({ reason: 'stale', waitsFor: 'turn', canSwitch: false }, 'Claude Code'),
+    'Another program added to this conversation. These messages go to a new Claude Code process once the current turn ends.',
+    'with no Switch now offered, nothing is said of it');
+  assert.equal(W.words({ reason: 'stale', waitsFor: '', canSwitch: false }, 'Claude Code'),
+    'Another program added to this conversation. A new Claude Code process is starting for these messages.');
+  for (const w of [{ waitsFor: 'turn' }, { waitsFor: 'answer' }, { waitsFor: '' }]) {
+    const said = W.words({ reason: 'stale', canSwitch: true, ...w }, 'Claude Code');
+    assert.doesNotMatch(said, /this process does not know|takes these messages/, `no words about which process knows what (${w.waitsFor || 'going'})`);
+  }
+  assert.equal(W.titleOf({ reason: 'stale' }), 'Stop the current turn now and send these messages in a new process', 'the button\'s title names the turn it stops');
   const at = PAGE.indexOf('function sendWaitLine(w)');
   const fn = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
-  assert.match(fn, /w\.reason === 'left' \? SEND_WAIT\.left\(w\.where \|\| 'another Claude Code process'\)/, 'its own words for that line');
-  assert.match(PAGE, /left: \(where\) => `This conversation goes on in \$\{where\}\. No window here can reach that process, so these messages go once it is stopped\.`/,
-    'says where it goes on and what lets the messages go');
-  assert.match(PAGE, /button: 'Switch now',\n    title: 'Stop this process now and send these messages in a new one',/, 'the button\'s title says it stops that process');
+  assert.match(fn, /SEND_WAIT\.words\(w, AGENT\)/, 'the line says those words');
+  assert.match(fn, /b\.title = SEND_WAIT\.titleOf\(w\);/, 'and its button has that title');
+  assert.match(CSS, /\n\.send-wait-switch \{\n\s*flex: none;\n\s*white-space: nowrap;\n\}/, 'the button keeps its words on one line while the line\'s words wrap beside it');
 });
 
 test('the page draws the line above the held rows like the queue-paused line', () => {

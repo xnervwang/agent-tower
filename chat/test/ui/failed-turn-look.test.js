@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -86,6 +86,19 @@ test('the box over the log once the program quit says so in the panel\'s words, 
   assert.match(body('applyHead'), /\n\s*applyExit\(h\.exited\);\n/);
   assert.match(CSS, /\.exit-box \{[\s\S]*?background: color-mix\(in srgb, var\(--vscode-errorForeground\) 12%, var\(--page-bg\)\);\n\s*border: 1px solid color-mix\(in srgb, var\(--vscode-errorForeground\) 75%, var\(--page-bg\)\);\n\s*border-radius: 8px;/);
   assert.match(CSS, /\.exit-logs,\n\.exit-help \{[\s\S]*?text-decoration: underline;/);
+});
+
+test('the manual\'s section on errors tells of the box over the log in the words and names the box writes', () => {
+  const docs = fs.readFileSync(path.join(ROOT, '..', 'docs', 'chat.md'), 'utf8');
+  const at = docs.indexOf('#### When something goes wrong');
+  assert.ok(at > 0, 'the manual has its section on errors');
+  const part = docs.slice(at, docs.indexOf('\n#### ', at + 1));
+  const quit = P.exitWords('OpenCode', { by: 'SIGKILL' });
+  const failed = P.exitWords('OpenCode', { failed: true, output: 'x' });
+  assert.ok(/`[^`\n]*stopped unexpectedly\.`/.test(part), 'it quotes the box\'s title');
+  assert.ok(part.includes(`\`${quit.next}\``), `it quotes \`${quit.next}\``);
+  assert.ok(/`[^`\n]*process exited with code 1\.`/.test(part) && failed.title.endsWith('process exited with code 1.'), 'and the title of an ordinary exit with code 1');
+  for (const name of ['**Details**', '**Show logs**', `**${P.exitWords('Claude Code', null).help.words}**`]) assert.ok(part.includes(name), `it names ${name}`);
 });
 
 test("an error's web addresses are links, as on Codex's own page, without the full stop or bracket that follows them", () => {

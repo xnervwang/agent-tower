@@ -3371,6 +3371,9 @@ async function main() {
             const menuRows = await openMenu();
             check(!!menuRows && JSON.stringify(menuRows.filter((a) => a !== 'fork')) === '["rewind","rewind-session"]',
               "once the turn ends the message's Fork or rewind menu has Rewind to here, then Rewind session to here, as OpenCode lists Revert, then Revert (keep files)", menuRows);
+            const sessionTip = await chat.evaluate(() => { const r = document.querySelector('.msg-menu .menu-item[data-act="rewind-session"]'); return r ? r.title : null; });
+            check(sessionTip === 'Takes the conversation back to before this message without asking: your message goes back into the message box, and the files stay as they are.',
+              'pointing at Rewind session to here says it goes back at once and leaves the files', sessionTip);
             await shot('17a-rewind-menu', { features: ['rewind menu'],
               expect: 'Under the user message "Use the write tool to create a file named rewind-me.txt…" its Fork or rewind menu is open: Rewind to here, then Rewind session to here, with Fork session from here and a line over them where the conversation forks from a message.',
               part: '#workbench\\.parts\\.editor' });

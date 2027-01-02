@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -55,6 +55,12 @@ test('a call declined where the program did not say why: Not applied for a chang
     'a call the program says was declined says Declined, as the panel\'s does');
   assert.equal(CEW.declinedWord({ name: 'Edit', unrecorded: true }, 'Stopped'), 'Stopped', 'only Declined is worded so');
   assert.equal(CEW.declinedWord({ name: 'Edit', unrecorded: true }, 'Interrupted'), 'Interrupted');
+});
+
+test('the manual\'s table of what a Claude Code page shows has a row for the words Declined and Not applied at a row\'s end', () => {
+  const docs = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'docs', 'claude.md'), 'utf8');
+  const row = docs.split('\n').find((l) => l.startsWith('| ') && l.includes('**Declined**') && l.includes(`**${CEW.NOT_APPLIED}**`));
+  assert.ok(row, 'a row names both words as the page writes them');
 });
 
 test('Not applied is a declined call\'s pill with the caret after it, one button named "Not applied, diff"', () => {
