@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -24,14 +24,14 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
 
   const css = fs.readFileSync(path.join(root, 'chat', 'media', 'claude-log-gaps.css'), 'utf8')
     + fs.readFileSync(path.join(root, 'chat', 'media', 'switch-line.css'), 'utf8');
-  /* The declarations of the rules outside @media whose selector is exactly `sel`, as { property: value }; where two
-     rules set a property, the later one wins. */
+  /* The declarations of the rules outside @media whose selector list has `sel` among its selectors, as
+     { property: value }; where two rules set a property, the later one wins. */
   const rule = (sel) => {
     const re = /([^{}]+)\{([^{}]*)\}/g;
     const flat = css.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '');
     let out = null;
     for (let m; (m = re.exec(flat));) {
-      if (m[1].replace(/\/\*[\s\S]*?\*\//g, '').trim() !== sel) continue;
+      if (!m[1].replace(/\/\*[\s\S]*?\*\//g, '').split(',').map((x) => x.trim()).includes(sel)) continue;
       out = out || {};
       for (const d of m[2].split(';')) {
         const i = d.indexOf(':');
