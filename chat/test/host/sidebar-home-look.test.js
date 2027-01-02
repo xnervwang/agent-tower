@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -86,7 +86,7 @@ test('another agent\'s home page lists the three conversations of every agent ac
 
 test('the page draws its Chats with that function, again when the home page becomes Codex\'s or stops being it', () => {
   assert.ok(html.includes(`const homeChats = ${sidebarMod.homeChats.toString()};`), 'embedded by its source');
-  assert.match(html, /if \(m && m\.type === 'homeCodex'\) \{ chatsCodex = m\.on === true; drawChats\(\); return; \}/);
+  assert.match(html, /if \(m && m\.type === 'homeCodex'\) \{ chatsCodex = m\.on === true; chatsAgent = chatsCodex \? 'Codex' : String\(m\.agent \|\| ''\); drawChats\(\); return; \}/);
   assert.match(html, /all\.hidden = !c\.more;/);
   assert.match(html, /if \(r\.mark\) \{ w\.className = 'home-time home-mark ' \+ r\.mark;/);
   assert.match(html, /\.home-mark\.running \{[^}]*animation: home-turn/);
