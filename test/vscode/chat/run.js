@@ -2534,11 +2534,12 @@ async function main() {
                 "the list of open rows links what each waiting row waits for", en);
               const nowLine = await chat.evaluate(() => {
                 const n = document.querySelector('[data-agent-tower-plan-bar-list] .apb-now');
-                const h = n && n.querySelector('.apb-head'), head = document.querySelector('[data-agent-tower-plan-bar-list] > .apb-head');
-                return n ? { text: n.textContent, label: h ? h.textContent : null, grey: !!h && !!head && getComputedStyle(h).color === getComputedStyle(head).color } : null;
+                const h = n && n.querySelector('.apb-label'), head = document.querySelector('[data-agent-tower-plan-bar-list] .apb-head');
+                return n ? { text: n.textContent, label: h ? h.textContent : null, head: head ? head.textContent : null,
+                  grey: !!h && !!head && getComputedStyle(h).color === getComputedStyle(head).color } : null;
               });
-              check(!!nowLine && nowLine.text === 'Now: 1 list the files' && nowLine.label === 'Now: ' && nowLine.grey,
-                'the line over the rows names the current row after Now:, in the grey of the heading under it', nowLine);
+              check(!!nowLine && nowLine.text === 'Now: 1 list the files' && nowLine.label === 'Now: ' && nowLine.head === '3 rows not done' && nowLine.grey,
+                'the line over the rows names the current row after Now:, in the grey of the heading under it, which stays the list\'s first heading', nowLine);
               await shot('04b10-plan-bar-waits-for', { features: ['plan bar', 'plan bar hover', 'what a row waits for'],
                 expect: `Above the plan bar, a small framed list: "Now: 1 list the files" on top, Now: in the grey of the heading under it, then "3 rows not done", then "1 list the files" with a blue triangle, "2 Ship it" with a grey clock and "3 Merge the docs" with a blue arrow leaving an open box. Under each waiting title, on its own line and aligned with the title, words in the link colour: under Ship it ${toRow ? toRow.text : 'waiting for row 1 "list the files"'}, under Merge the docs ${toConv ? toConv.text : 'waiting for "<the other conversation>"'}.`,
                 part: '#workbench\\.parts\\.editor' });

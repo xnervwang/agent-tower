@@ -281,7 +281,7 @@ var agentTowerPlanBar = (function () {
     + '.apb-wait{grid-column:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:' + MUTED + '}'
     + '.apb-wait[role=link]{cursor:pointer;color:var(--vscode-textLink-foreground, #3794ff)}'
     + '.apb-wait[role=link]:hover{text-decoration:underline;color:var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground, #3794ff))}'
-    + '.apb-head,.apb-more{color:' + MUTED + '}';
+    + '.apb-head,.apb-more,.apb-label{color:' + MUTED + '}';
 
   var plural = function (n, one, many) { return n + ' ' + (n === 1 ? one : many); };
 
@@ -554,11 +554,12 @@ var agentTowerPlanBar = (function () {
       if (list && list.parentNode) list.parentNode.removeChild(list);
       var box = part(doc, 'div', '');
       box.setAttribute(MARK + '-list', '1');
-      /* The current row's whole title, after Now: in the headings' muted words, so that it reads as the row the
-         conversation is on and not as the first of the rows listed under it, where the same row comes again. */
+      /* The current row's whole title, after Now: in the headings' muted colour, so that it reads as the row the
+         conversation is on and not as the first of the rows listed under it, where the same row comes again. Now: has
+         a class of its own: the list's heading is the first .apb-head in it. */
       if (l.now) {
         var now = part(doc, 'div', 'apb-now');
-        now.appendChild(part(doc, 'span', 'apb-head', 'Now: '));
+        now.appendChild(part(doc, 'span', 'apb-label', 'Now: '));
         now.appendChild(part(doc, 'span', '', l.now));
         box.appendChild(now);
       }
