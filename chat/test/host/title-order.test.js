@@ -50,19 +50,21 @@ const CODEX = { group: 'navigation', title: 'Open Codex Sidebar' };
 const CODEX_PLUS = { group: 'navigation', title: 'Codex Plus: New Codex Conversation in a Tab' };
 const GITLENS = { group: 'navigation@97', title: 'Open Changes with Previous Revision' };
 
-/* The buttons package.json adds to a proposed change's tab: the three for an OpenCode or Codex request, and Accept and
-   Reject for a Claude Code one. */
+/* The buttons package.json adds to a proposed change's tab: the three for an OpenCode or Antigravity request, the
+   three for a Codex one (Allow All Edits in place of Allow in This Project), and Accept and Reject for a Claude Code
+   one. */
 const button = (id) => {
   const m = pkg.contributes.menus['editor/title'].find((x) => x.command === id);
   return { command: id, group: m.group, title: pkg.contributes.commands.find((c) => c.command === id).title };
 };
-const DIFFS = [['diffAllowOnce', 'diffAllowInProject', 'diffDeny'], ['acceptProposedDiff', 'rejectProposedDiff']]
+const DIFFS = [['diffAllowOnce', 'diffAllowInProject', 'diffDeny'], ['diffAllowOnce', 'diffAllowAllEdits', 'diffDeny'], ['acceptProposedDiff', 'rejectProposedDiff']]
   .map((ids) => ids.map((id) => button(`agentTower.chat.${id}`)));
 
 test('the button is in the navigation group, with an order just after none; the answers of a diff come first', () => {
   assert.equal(ours().group, 'navigation@0.5');
-  assert.deepEqual(DIFFS.map((DIFF) => DIFF.map((d) => d.group)), [['navigation@-20', 'navigation@-19', 'navigation@-18'], ['navigation@-20', 'navigation@-19']]);
-  assert.equal(pkg.contributes.menus['editor/title'].filter((m) => /^agentTower\.chat\.diff/.test(m.command)).length, 3, 'no other');
+  assert.deepEqual(DIFFS.map((DIFF) => DIFF.map((d) => d.group)),
+    [['navigation@-20', 'navigation@-19', 'navigation@-18'], ['navigation@-20', 'navigation@-19', 'navigation@-18'], ['navigation@-20', 'navigation@-19']]);
+  assert.equal(pkg.contributes.menus['editor/title'].filter((m) => /^agentTower\.chat\.diff/.test(m.command)).length, 4, 'no other');
 });
 
 test('it sorts right after the Claude Code and Codex buttons, before buttons that set a sort order', () => {

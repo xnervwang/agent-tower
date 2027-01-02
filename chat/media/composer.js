@@ -256,7 +256,8 @@
      an OpenCode conversation's Export session writes Markdown, as OpenCode's own export does (session-export.js), an
      Antigravity one's saves the conversation as Markdown to a file (the host's /export), and Codex's Status shows what
      Codex's /status does. An OpenCode page's MCP servers are those its configuration sets, with no state, and its Permissions are the
-     rules saved by Allow in this project, which it can remove (src/host/opencode-store.js). */
+     rules saved by Allow in this project, which it can remove (src/host/opencode-store.js). An Antigravity page's MCP
+     servers are what Show MCP Servers lists for it, which changes none of them (src/host/mcp-servers.js). */
   /* Open in Terminal on those pages names the agent's program and says that it opens a new session of it, not this
      conversation. */
   const AGENT_WORDS = Object.freeze({
@@ -266,7 +267,8 @@
       permissions: Object.freeze({ description: 'View and remove saved permission rules' }),
       terminal: Object.freeze({ label: 'Open new opencode session in Terminal', description: 'Open a new opencode session in the Terminal, not this conversation' }) }),
     [ANTIGRAVITY]: Object.freeze({ instructions: Object.freeze({ description: 'Edit GEMINI.md files', note: 'GEMINI.md files' }),
-      export: Object.freeze({ description: 'Save the session as Markdown to a file', note: 'Save as Markdown' }) }),
+      export: Object.freeze({ description: 'Save the session as Markdown to a file', note: 'Save as Markdown' }),
+      mcp: Object.freeze({ description: 'List Model Context Protocol servers', note: 'Configured servers' }) }),
     [CODEX]: Object.freeze({ instructions: Object.freeze({ description: 'Edit AGENTS.md files', note: 'AGENTS.md files' }),
       status: Object.freeze({ description: 'Show chat ID, context usage, and rate limits', note: 'Chat ID, context, rate limits' }),
       terminal: Object.freeze({ label: 'Open new Codex session in Terminal', description: 'Open a new Codex session in the Terminal, not this chat' }) }),

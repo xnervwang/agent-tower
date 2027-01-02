@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -93,6 +93,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   /* Its hovers, the page's own tip, in the tab's words. */
   const { wordsFor } = require(path.join(root, 'src', 'dep-graph-view.js'));
   const wEn = wordsFor('en');
+  /* A card's field for its subagents is named as the agent map's section is, and as Claude Code's and Codex's panels
+     name theirs. */
+  eq(wEn.subagents, 'Subagents', 'the card names its subagents Subagents, the word of its own hover and of the agent map');
   const t = (h, m) => new Date(2026, 11, 23, h, m, 0).getTime();
   const card = { key: A, sessionId: A, title: 'Add CSV export', where: { kind: 'window', label: 'proj' }, dot: 'working', doing: 1, waitsUser: 2, waitsUnknown: 1, waitedBy: 3,
     subagents: 2, supervisor: true, last: 'Wrote the exporter', lastAt: t(14, 5), rows: [{ number: '1', title: 'Write the exporter', state: 'doing' }, { number: '2', title: 'Column order', state: 'waiting' }] };

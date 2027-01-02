@@ -161,7 +161,9 @@ test("an OpenCode request's diff has the card's three answers in its title bar: 
   assert.deepEqual(whenOf(title, 'agentTower.chat.diffAllowInProject'), [`${scheme} && resourcePath in agentTower.chat.grantDiffs`]);
   assert.deepEqual(ids.map((id) => title.filter((m) => m.command === id).map((m) => m.group)), [['navigation@-20'], ['navigation@-19'], ['navigation@-18']],
     'first in the title bar (title-order.test.js)');
-  assert.equal(title.filter((m) => /^agentTower\.chat\.diff/.test(m.command)).length, 3, 'and no other set of answers');
+  /* The fourth is a Codex request's Allow All Edits, in place of Allow in This Project (codex-diff-answer-words.test.js). */
+  assert.deepEqual(title.filter((m) => /^agentTower\.chat\.diff/.test(m.command)).map((m) => m.command),
+    [...ids.slice(0, 2), 'agentTower.chat.diffAllowAllEdits', ids[2]], 'and no other set of answers');
   assert.ok(!pkg.contributes.commands.some((c) => /^agentTower\.chat\.diff(Yes|YesAlways|No)$/.test(c.command)), 'no Yes, Yes always or No of its own');
   assert.doesNotMatch(INDEX, /\.diff(Yes|YesAlways|No)`/);
   /* They give the same decisions as the card's three answers. */

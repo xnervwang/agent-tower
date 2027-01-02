@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -12,8 +12,9 @@
  *   listed   one whose agy lists /review has the / button and "/ for commands" once it has; the menu a typed / opens
  *            has the panel's sections in their order (Context, Session, Model, Customize, Settings, Slash commands,
  *            Support), Export session beside "Save as Markdown", Instructions beside "GEMINI.md files", the page's
- *            own Bookmarks under Session, as on an OpenCode page, and agy's /review under Slash commands (the page's
- *            /help shows only once words follow the slash, composer.js filterOnly)
+ *            own Bookmarks under Session, as on an OpenCode page, MCP servers beside "Configured servers" under
+ *            Customize, and agy's /review under Slash commands (the page's /help shows only once words follow the slash,
+ *            composer.js filterOnly)
  *   /help    typed in full and sent with Enter, opens the Slash commands dialog, which lists /review; nothing reaches agy
  *   /review  lit by "/rev" and taken with Enter, is put in the box with a space after it, for words to follow, and is
  *            not sent
@@ -22,6 +23,8 @@
  *            `agy plugin list --json` gives as enabled and a line for the folder's workspace configuration, and the way
  *            to add one with `agy mcp add`, and nothing of
  *            OpenCode's
+ *   /mcp     typed on the page and sent with Enter, runs the same Show MCP Servers, whose output shows agy's servers;
+ *            nothing reaches agy
  * The channel and the tabs are put back.
  */
 const path = require('path');
@@ -91,9 +94,11 @@ async function run(t) {
     check(!!exp && exp.desc === 'Save as Markdown' && !!ins && ins.desc === 'GEMINI.md files', 'antigravity commands: Export session says "Save as Markdown" and Instructions "GEMINI.md files"', { exp, ins });
     check(!!named(mm, 'Slash commands', '/review'), 'antigravity commands: agy\'s /review is under Slash commands', rows(mm, 'Slash commands'));
     check(!!named(mm, 'Session', 'Bookmarks'), 'antigravity commands: the page\'s own Bookmarks is under Session, as on an OpenCode page', rows(mm, 'Session'));
+    const mcpRow = named(mm, 'Customize', 'MCP servers');
+    check(!!mcpRow && mcpRow.desc === 'Configured servers', 'antigravity commands: MCP servers is under Customize, beside "Configured servers", for Show MCP Servers, which is not in the Command Palette', rows(mm, 'Customize'));
     await page.mouse.move(2, 450);
     await shot('antigravity-commands-01-menu', { on: page, part: EDITOR, features: ['antigravity-commands'],
-      expect: 'An empty Antigravity conversation in a dark theme, its command menu open over the message box, which holds "/". The menu\'s sections from the top: Context, Session (Export session, "Save as Markdown" beside it), Model, Customize (Instructions, "GEMINI.md files" beside it), Settings, then Slash commands, whose rows run on past the menu\'s foot (the menu scrolls to the rest and to Support). Not: CLAUDE.md, a section twice, or rows cut off at the right.' });
+      expect: 'An empty Antigravity conversation in a dark theme, its command menu open over the message box, which holds "/". The menu\'s sections from the top: Context, Session (Export session, "Save as Markdown" beside it), Model, Customize (MCP servers, "Configured servers" beside it, then Instructions, "GEMINI.md files" beside it), Settings, then Slash commands, whose rows run on past the menu\'s foot (the menu scrolls to the rest and to Support). Not: CLAUDE.md, a section twice, or rows cut off at the right.' });
 
     // CM3. /help opens the Slash commands dialog.
     const prompts0 = k.prompts(log).length;
@@ -130,6 +135,16 @@ async function run(t) {
     const under = (head) => { const i = lines.findIndex((l) => l.startsWith(head)); return i < 0 ? null : lines[i + 1]; };
     check(under("MCP servers of agy's enabled plugins (") === 'work_plan (plugin agent-work-plan)' && /^\(none|\S/.test(under('MCP servers of this workspace') || ''),
       "antigravity commands: after it, the servers of agy's enabled plugins from the channel's agy plugin list --json, and a line for the workspace's .agents/mcp_config.json", said);
+    await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
+
+    // CM6. /mcp on the page runs the same Show MCP Servers, with nothing sent to agy.
+    const p2 = k.prompts(log).length;
+    await f.fill('#input', '/mcp');
+    await sleep(300);
+    await f.press('#input', 'Enter');
+    const PANEL = '#workbench\\.parts\\.panel';
+    const out = await until(() => page.evaluate((sel) => { const p = document.querySelector(sel); const s = p && p.getClientRects().length ? p.innerText : ''; return /MCP Servers/.test(s) && /docs-search/.test(s) ? s.slice(0, 400) : null; }, PANEL), 20000, 300);
+    check(!!out && k.prompts(log).length === p2, "antigravity commands: /mcp on the page opens Show MCP Servers' output, agy's servers in it, and sends nothing to agy", { out, sent: k.prompts(log).slice(p2) });
     await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
   } finally {
     for (const id of made) await k.close(id);

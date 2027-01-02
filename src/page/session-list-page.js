@@ -1323,8 +1323,10 @@ function noteParts(text) {
     const all = rowsOf(k).filter((r) => r._place !== 'closed');
     return all.find(onScreen) || all[0] || null;
   }
+  /* Only a row whose agent can rename it, as its pencil and its menu's Rename are drawn only for one: F2 and the host's
+     startRename come here too. */
   function startRename(r) {
-    if (!r || r._editing || model.restricted) return;
+    if (!r || r._editing || model.restricted || !(r._row && r._row.ctx && r._row.ctx.renamable)) return;
     const k = r._row.key;
     expand(r);
     r._editing = true;

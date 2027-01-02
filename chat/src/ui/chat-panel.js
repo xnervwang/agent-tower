@@ -211,8 +211,9 @@
  * answer within `ms`.
  *
  * The plan bar's fragment brings its own style element, so the page's policy lets inline styles in. A diff opened from
- * an OpenCode or Codex permission card gets Allow Once, Allow in This Project and Deny in its editor's title bar, the
- * words of the card (see answerFromDiff), and a Claude Code request's Accept Proposed Changes and Reject Proposed
+ * an OpenCode, Antigravity or Codex permission card gets Allow Once, Allow in This Project (on a Codex card's, Allow All
+ * Edits) and Deny in its editor's title bar, the words of the card (see answerFromDiff), and a Claude Code request's
+ * Accept Proposed Changes and Reject Proposed
  * Changes instead, as Claude Code's own diff; its right side's path is listed under the context key
  * agentTower.chat.openDiffs while the request is open, and a Claude Code request's under agentTower.chat.proposedDiffs
  * too. The diff of a Claude Code request to edit or write a file is reviewed one change at a time (diff-review.js,
@@ -295,6 +296,9 @@ const PROBLEMS_TITLE = 'Diagnostics: editor problems';
 const OPEN_DIFFS_KEY = 'agentTower.chat.openDiffs';
 /* The open diffs whose tab has Allow in This Project (publishDiffs). */
 const GRANT_DIFFS_KEY = 'agentTower.chat.grantDiffs';
+/* The open diffs of Codex's requests, whose tab has Allow All Edits in its place, the card's second answer to a Codex
+   file change (src/engines/codex/native.js fileChoicesOf), which Codex keeps for the conversation, not the project. */
+const CODEX_GRANT_DIFFS_KEY = 'agentTower.chat.codexGrantDiffs';
 /* The open diffs of Claude Code's requests, whose tab has Accept Proposed Changes and Reject Proposed Changes in
    place of Allow Once and Deny, as Claude Code's own diff has. */
 const PROPOSED_DIFFS_KEY = 'agentTower.chat.proposedDiffs';
@@ -655,9 +659,13 @@ let reviewsShown = '[]';
 function publishDiffs() {
   if (!diffKeyVscode) return;
   /* Allow in This Project only on the diffs of agents other than Claude Code, whose diff has Claude Code's two answers:
-     its grant is named on the request's card, not by this button. */
-  const granting = [...openDiffs].filter(([, v]) => !(v && v.panel && v.panel.state && v.panel.state.engine === 'claude')).map(([k]) => k);
-  Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', GRANT_DIFFS_KEY, granting)).catch(() => {});
+     its grant is named on the request's card, not by this button. A Codex request's diff has Allow All Edits instead,
+     its card's words for the same answer. */
+  const engineOf = (v) => (v && v.panel && v.panel.state ? v.panel.state.engine : '');
+  const granting = [...openDiffs].filter(([, v]) => engineOf(v) !== 'claude').map(([k]) => k);
+  const codexGranting = [...openDiffs].filter(([, v]) => engineOf(v) === 'codex').map(([k]) => k);
+  Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', GRANT_DIFFS_KEY, granting.filter((k) => !codexGranting.includes(k)))).catch(() => {});
+  Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', CODEX_GRANT_DIFFS_KEY, codexGranting)).catch(() => {});
   Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', PROPOSED_DIFFS_KEY, [...openDiffs.keys()].filter((k) => !granting.includes(k)))).catch(() => {});
   Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', OPEN_DIFFS_KEY, [...openDiffs.keys()])).catch(() => {});
   const under = JSON.stringify([...reviews.keys()]);

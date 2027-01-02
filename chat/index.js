@@ -1543,6 +1543,8 @@ function start(context, log, gate, channel, core) {
         /* `args`: what is typed after /goal is the objective. */
         if (codex) list.push({ name: 'goal', description: 'Set a goal to keep pursuing', icon: 'target', args: true });
         if (engine === 'opencode' && !(ocStore && ocStore.runs('mcp'))) list.push({ name: 'mcp', description: "List OpenCode's MCP servers", icon: 'server' });
+        /* Show MCP Servers is not in the Command Palette, so an Antigravity page reaches it through its own /mcp. */
+        if (engine === 'antigravity') list.push({ name: 'mcp', description: "List Antigravity's MCP servers", icon: 'server' });
         /* A new session of the agent's own program in a terminal, not this conversation (terminalHere); a Claude Code
            conversation's is its part's (src/host/claude-extras.js). Its description is the menu row's tooltip. */
         if (engine === 'opencode' || codex) list.push({ name: 'terminal', description: TERMINAL_HOVER[engine], icon: 'terminal' });
@@ -4409,6 +4411,8 @@ function start(context, log, gate, channel, core) {
     }),
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowOnce`, (arg) => answerDiff(arg, 'allowOnce')),
     vscode.commands.registerCommand(`${brand.prefix}.diffAllowInProject`, (arg) => answerDiff(arg, 'allowSession')),
+    /* A Codex request's diff has the same answer in its card's words. */
+    vscode.commands.registerCommand(`${brand.prefix}.diffAllowAllEdits`, (arg) => answerDiff(arg, 'allowSession')),
     vscode.commands.registerCommand(`${brand.prefix}.diffDeny`, (arg) => answerDiff(arg, 'deny')),
     /* A Claude Code request's diff has Claude Code's own two answers in its title bar instead. */
     vscode.commands.registerCommand(`${brand.prefix}.acceptProposedDiff`, (arg) => answerDiff(arg, 'allowOnce')),

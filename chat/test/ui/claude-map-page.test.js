@@ -187,7 +187,7 @@ test("a Claude Code or OpenCode conversation's own card says Main agent and the 
 });
 
 test("a Claude Code or OpenCode conversation's subagent card opens its details, where its Stop agent is, as on the Claude Code panel", () => {
-  assert.match(PAGE, /const SUBS_LABEL = LOOK === 'codex' \? 'Sub-agents' : 'Subagents';/, 'the section is still Subagents');
+  assert.match(PAGE, /const SUBS_LABEL = 'Subagents';/, 'the section is still Subagents');
   assert.match(OWN_CARD, /c\.dataset\.detail = e\.key;\n\s+return c;/);
   assert.doesNotMatch(OWN_CARD, /withStop|stopButton/, 'no Stop on the card');
   assert.match(PAGE, /if \(card && card\.dataset\.detail\) \{ showDetail\(card\.dataset\.detail\); return; \}/);

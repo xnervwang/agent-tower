@@ -757,6 +757,12 @@
         "icon": "$(check-all)"
       },
       {
+        "command": "agentTower.chat.diffAllowAllEdits",
+        "title": "Allow All Edits",
+        "category": "Agent Tower",
+        "icon": "$(check-all)"
+      },
+      {
         "command": "agentTower.chat.diffDeny",
         "title": "Deny",
         "category": "Agent Tower",
@@ -1359,6 +1365,10 @@
           "when": "false"
         },
         {
+          "command": "agentTower.chat.diffAllowAllEdits",
+          "when": "false"
+        },
+        {
           "command": "agentTower.chat.diffDeny",
           "when": "false"
         },
@@ -1700,6 +1710,11 @@
         {
           "command": "agentTower.chat.diffAllowInProject",
           "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.grantDiffs",
+          "group": "navigation@-19"
+        },
+        {
+          "command": "agentTower.chat.diffAllowAllEdits",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.codexGrantDiffs",
           "group": "navigation@-19"
         },
         {
@@ -2214,7 +2229,7 @@
           "scope": "application",
           "minimum": 0,
           "maximum": 100,
-          "description": "Show the context meter under the message box once more than this percentage of the context window is in use. 0 shows it from the first reply."
+          "description": "Show the context ring under the message box once more than this percentage of the context window is in use. 0 shows it from the first reply."
         },
         "agentTower.chat.escapeStops": {
           "type": "boolean",
@@ -2501,7 +2516,7 @@
         "agentTower.chat.codex.contextMeter": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "The context meter in a Codex page's toolbar, as **Show context usage** in Codex Settings sets it: a ring with the share of the context window in use. Off, Codex pages have no meter. Until you set it here or in Codex Settings, Codex pages follow `#agentTower.chat.contextMeter#`. If that setting is also unset, Codex pages have no meter, as in the Codex extension. Changes take effect at once."
+          "markdownDescription": "The context ring in a Codex page's toolbar, as **Show context usage** in Codex Settings sets it, with the share of the context window in use. Off, Codex pages have no ring. Until you set it here or in Codex Settings, Codex pages follow `#agentTower.chat.contextMeter#`. If that setting is also unset, Codex pages have no meter, as in the Codex extension. Changes take effect at once."
         },
         "agentTower.chat.codex.reviewDelivery": {
           "type": "string",
@@ -2694,7 +2709,7 @@
         "agentTower.chat.contextMeter": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "The context meter in the message box's toolbar: a ring with the share of the context window in use, its details on hover. Off, the toolbar has no meter. Changes take effect at once."
+          "markdownDescription": "The context ring in the message box's toolbar, with the share of the context window in use and its details on hover. Off, the toolbar has no ring. Changes take effect at once."
         },
         "agentTower.chat.contextShare": {
           "type": "boolean",
@@ -2779,7 +2794,7 @@
         "agentTower.chat.lowContextOutline": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "An outline round the context meter once little of the context window is left: 15% or less, or for an agent that says where it compacts, less than 15% of the window before that point. Changes take effect at once."
+          "markdownDescription": "An outline round the context ring once little of the context window is left: 15% or less, or for an agent that says where it compacts, less than 15% of the window before that point. Changes take effect at once."
         },
         "agentTower.chat.chime": {
           "type": "boolean",

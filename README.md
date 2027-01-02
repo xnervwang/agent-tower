@@ -61,7 +61,7 @@ An [alarm clock (⏰)](docs/scheduled-tasks-manage.md#conversations-with-an-alar
 - [The day's tip](docs/chat.md#the-days-tip): on a new conversation's page, a line under the agent's name points out one Agent Tower feature, and **Learn more** opens that feature's section of Agent Tower's handbook.
 - [Agent Tower button](docs/chat.md#commands), [temporary conversation button](docs/temporary-conversations.md#from-the-editor-title-bar) and [Codex button](docs/codex.md#start-a-codex-conversation) in the editor title bar
 - [Chat tab menus](docs/chat.md#commands): **Rename Conversation**, **Fork Conversation**, **Archive Conversation**, **Mark as Unread**
-- [Permission request diffs](docs/chat.md#answering-in-the-diff): **Accept Proposed Changes**, **Reject Proposed Changes**, **Allow Once**, **Allow in This Project**, **Deny**
+- [Permission request diffs](docs/chat.md#answering-in-the-diff): **Accept Proposed Changes**, **Reject Proposed Changes**, **Allow Once**, **Allow in This Project** (**Allow All Edits** for Codex), **Deny**
 - [Model menu](docs/chat.md#model-and-effort-of-new-conversations) on every chat page: **Set as default for new conversations**
 - [Show Latest Changes](docs/claude.md#changed-files)
 - [Resolve Merge Conflicts](docs/chat.md#commands)
