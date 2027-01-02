@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -19,17 +19,23 @@
  * - heldCard: the row of those `kinds` (a Claude Code page's by default) in the log that waits for its answer, not
  *   settled and not hidden, null while there is none.
  * - follow: marks the bar (#bottom) with HOLDS while the log holds such a card, and gives the button to the latest
- *   message (#toBottom) the card's height as HEIGHT, which the sheet stands the button over the card with; again as the
- *   log gains or loses a row, as a card there changes its classes or is hidden or shown, and as the held card is
- *   resized. The height is the one the resize observer gives (the card's border box), so no layout is read here. It
- *   also gives the held card and the button REST: the fraction of a pixel by which the bar's height exceeds the whole
- *   pixels the page made the log's bottom padding (media/chat.js floatH, the bar's offsetHeight); the card stands on
- *   it. The bar's box and the lines in it are laid out in fractions of a pixel (a line of 13px text is 19.5px high), so
- *   without it the card would stand up to half a pixel off its 6px. Both are read as the resize observer reports the
- *   bar, when the page is already laid out.
+ *   message (#toBottom) the height of the cards waiting as HEIGHT and their number less one as MORE, which the sheet
+ *   stands the button over them with, the gap between each two counted once; again as the log gains or loses a row, as
+ *   a card there changes its classes or is hidden or shown, and as a card waiting is resized. The heights are the ones
+ *   the resize observer gives (each card's border box), so no layout is read here. It also gives each card waiting and
+ *   the button REST: the fraction of a pixel by which the bar's height exceeds the whole pixels the page made the log's
+ *   bottom padding (media/chat.js floatH, the bar's offsetHeight); the last card stands on it. The bar's box and the
+ *   lines in it are laid out in fractions of a pixel (a line of 13px text is 19.5px high), so without it the card would
+ *   stand up to half a pixel off its 6px. Both are read as the resize observer reports the bar, when the page is already
+ *   laid out.
  * - heldCards: every such row, in the log's order. Requests waiting at once all come after the log's other rows, one
  *   after the other (chat-log.css); follow marks each of them but the last with NEXT, which has another one under it,
- *   so that the sheet can end it over the next one rather than reaching into the bar's strip as the last one does.
+ *   so that the sheet can end it over the next one rather than reaching into the bar's strip as the last one does, and
+ *   gives it UNDER, the height of the ones under it, and UNDER_N, their number: the sheet holds it that far over its
+ *   sticky place, so that as the log scrolls each stays over the ones under it, where it stands at the log's end, and
+ *   the last one, lifted onto the bar, is never laid over the one before it. It marks each but the first with AFTER:
+ *   the keys of the message box answer the first (media/chat.js openPermission()), and the sheet draws the lit answer
+ *   of one marked only while the focus is in it (claude-look.css).
  */
 (function (root, factory) {
   const api = factory();
@@ -44,6 +50,10 @@
   const HEIGHT = '--cc-held-card';
   const REST = '--cc-bar-rest';
   const NEXT = 'data-cc-card-next';
+  const AFTER = 'data-cc-card-after';
+  const UNDER = '--cc-under';
+  const UNDER_N = '--cc-under-n';
+  const MORE = '--cc-held-more';
 
   const HELD = Object.freeze({ 'Claude Code': Object.freeze(['permission']), OpenCode: Object.freeze(['permission', 'question']), Codex: Object.freeze(['permission']),
     Antigravity: Object.freeze(['permission', 'question']) });
@@ -83,19 +93,30 @@
     if (!log || !bar || !bar.classList) return null;
     const kinds = (doc.body && doc.body.dataset && HELD[doc.body.dataset.agent]) || HELD['Claude Code'];
     const jump = doc.getElementById('toBottom');
-    let card = null;
+    const px = (n) => `${Math.round(n * 1000) / 1000}px`;
     let rest = '';
     const put = (e, name, v) => {
       if (!e || !e.style || e.style.getPropertyValue(name) === v) return;
       if (v) e.style.setProperty(name, v);
       else e.style.removeProperty(name);
     };
-    const putHeight = (h) => {
-      if (!jump || !jump.style) return;
-      const v = typeof h === 'number' ? `${h}px` : '';
-      if (jump.style.getPropertyValue(HEIGHT) === v) return;
-      if (v) jump.style.setProperty(HEIGHT, v);
-      else jump.style.removeProperty(HEIGHT);
+    const mark = (e, name, on) => { if (e && typeof e.toggleAttribute === 'function') e.toggleAttribute(name, on); };
+    /* The cards waiting, in the log's order, and the height each was last reported at. */
+    let cards = [];
+    const heights = new Map();
+    /* Each card's height of the ones under it and their number, and the button's height of them all; the height of one
+       not yet reported counts as none, and the button has none until the first one's is. */
+    const paint = () => {
+      let under = 0;
+      for (let i = cards.length - 1; i >= 0; i--) {
+        const last = i === cards.length - 1;
+        put(cards[i], UNDER, last ? '' : px(under));
+        put(cards[i], UNDER_N, last ? '' : String(cards.length - 1 - i));
+        under += heights.get(cards[i]) || 0;
+      }
+      const known = cards.length > 0 && heights.has(cards[0]);
+      put(jump, HEIGHT, known ? px(under) : '');
+      put(jump, MORE, known && cards.length > 1 ? String(cards.length - 1) : '');
     };
     const sizes = typeof Sizes === 'function' ? new Sizes((entries) => {
       const all = Array.from(entries || []);
@@ -103,34 +124,34 @@
       if (foot) {
         rest = restOf(heightOf(foot), bar.offsetHeight);
         put(jump, REST, rest);
-        if (card) put(card, REST, rest);
+        for (const e of cards) put(e, REST, rest);
       }
-      const last = all.filter((e) => e.target === card).pop();
-      const h = heightOf(last);
-      if (card && h !== null) putHeight(h);
+      for (const e of all) {
+        const h = heightOf(e);
+        if (e.target !== bar && h !== null && cards.includes(e.target)) heights.set(e.target, h);
+      }
+      paint();
     }) : null;
     if (sizes) sizes.observe(bar);
-    /* The held rows marked NEXT. */
-    let nexts = new Set();
-    const markNext = (e, on) => { if (e && typeof e.toggleAttribute === 'function') e.toggleAttribute(NEXT, on); };
     const sync = () => {
       const all = heldCards(log, kinds);
-      const want = new Set(all.slice(0, -1));
-      for (const e of nexts) if (!want.has(e)) markNext(e, false);
-      for (const e of want) if (!nexts.has(e)) markNext(e, true);
-      nexts = want;
-      const now = all[0] || null;
-      if (now !== card) {
-        if (sizes && card) sizes.unobserve(card);
-        put(card, REST, '');
-        card = now;
-        if (!card) putHeight(null);
-        else {
-          put(card, REST, rest);
-          if (sizes) sizes.observe(card);
-        }
+      for (const e of cards) {
+        if (all.includes(e)) continue;
+        if (sizes) sizes.unobserve(e);
+        heights.delete(e);
+        for (const name of [REST, UNDER, UNDER_N]) put(e, name, '');
+        mark(e, NEXT, false);
+        mark(e, AFTER, false);
       }
-      if (bar.classList.contains(HOLDS) !== !!card) bar.classList.toggle(HOLDS, !!card);
+      for (const e of all) {
+        if (cards.includes(e)) continue;
+        put(e, REST, rest);
+        if (sizes) sizes.observe(e);
+      }
+      all.forEach((e, i) => { mark(e, NEXT, i < all.length - 1); mark(e, AFTER, i > 0); });
+      cards = all;
+      paint();
+      if (bar.classList.contains(HOLDS) !== cards.length > 0) bar.classList.toggle(HOLDS, cards.length > 0);
     };
     /* Each card is watched for its classes and its hidden attribute once, as it comes into the log. */
     const seen = new WeakSet();
@@ -150,20 +171,22 @@
     }
     sync();
     return {
-      card: () => card,
+      card: () => cards[0] || null,
       stop: () => {
         if (marks) marks.disconnect();
         if (sizes) sizes.disconnect();
-        put(card, REST, '');
-        put(jump, REST, '');
-        for (const e of nexts) markNext(e, false);
-        nexts = new Set();
-        card = null;
-        putHeight(null);
+        for (const e of cards) {
+          for (const name of [REST, UNDER, UNDER_N]) put(e, name, '');
+          mark(e, NEXT, false);
+          mark(e, AFTER, false);
+        }
+        cards = [];
+        heights.clear();
+        for (const name of [REST, HEIGHT, MORE]) put(jump, name, '');
         bar.classList.remove(HOLDS);
       },
     };
   }
 
-  return { HOLDS, HEIGHT, REST, NEXT, HELD, heldCard, heldCards, heightOf, restOf, follow };
+  return { HOLDS, HEIGHT, REST, NEXT, AFTER, UNDER, UNDER_N, MORE, HELD, heldCard, heldCards, heightOf, restOf, follow };
 }));

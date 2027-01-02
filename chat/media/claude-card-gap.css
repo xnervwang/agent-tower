@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* A Claude Code page's request card waiting in the log stands 6px over the message box, open or folded to its title, as
@@ -21,7 +21,7 @@
    gap and moved down by it, in the page's background, under the card's shadow and as wide as the card and the gap at
    either side. Its corners are the card's grown by the gap, so they still cover the gap's at the card's edges while the
    gap is at least 0.42 of the card's radius (5px for its 12px). Nothing of the log shows between the card and the box. The button to the latest message stands 8px over the card, as the panel's
-   stands 8px over its stack. */
+   stands 8px over its stack, and over them all while several wait, each the gap over the next. */
 
 body[data-agent="Claude Code"] {
   --cc-card-gap: 6px;
@@ -33,9 +33,13 @@ body[data-agent="Claude Code"] #log > .permission:not(.settled) {
 }
 /* Requests waiting at once all come last in the log (chat-log.css), one after the other. Only the last stands on the
    bar's strip: one with another waiting under it (media/claude-card-gap.js marks it) ends the gap over that one, in
-   whichever state it is, so that at the log's end the next one is not laid over its lower part. */
+   whichever state it is, so that at the log's end the next one is not laid over its lower part. Its inset is the last
+   one's and the height of the ones under it, each with its gap (the script's --cc-under and --cc-under-n), so that as
+   the log scrolls it stays where it stands at the log's end, over the ones under it, rather than under the last one
+   lifted onto the bar. */
 body[data-agent="Claude Code"] #log > .permission[data-cc-card-next]:not(.settled),
 body[data-agent="Claude Code"] #log > .permission[data-cc-card-next][data-card-state]:not(.settled) {
+  bottom: calc(var(--cc-card-gap) - var(--fade) + var(--cc-bar-rest, 0px) + var(--cc-under, 0px) + var(--cc-under-n, 0) * var(--cc-card-gap));
   margin-bottom: var(--cc-card-gap);
 }
 /* A high contrast theme's card has no shadow of its own (claude-look.css --cc-card-shadow), only the ground. */
@@ -46,15 +50,16 @@ body[data-agent="Claude Code"] #bottom.cc-holds-card {
   background: linear-gradient(transparent var(--fade), var(--page-bg) 0) left top / calc(100% - var(--sb, 0px)) 100% no-repeat;
 }
 body[data-agent="Claude Code"] #bottom.cc-holds-card #toBottom {
-  bottom: calc(var(--float-h, var(--fade)) + var(--cc-bar-rest, 0px) - var(--fade) + var(--cc-card-gap) + var(--cc-held-card, 0px) + 8px);
+  bottom: calc(var(--float-h, var(--fade)) + var(--cc-bar-rest, 0px) - var(--fade) + var(--cc-card-gap) + var(--cc-held-card, 0px) + var(--cc-held-more, 0) * var(--cc-card-gap) + 8px);
 }
 
 /* An OpenCode page holds its request card or question waiting in the log right on the bar (chat.css .permission and
    .question, sticky on the log's bottom padding, which is the bar's height), with no gap of its own: the card's foot is
    --float-h over the page's foot. media/claude-card-gap.js marks the bar and gives the button the card's height there
-   too, and the button stands 8px over the card, as the panel's stands over its stack, not on the card's lower edge. */
+   too, and the button stands 8px over the card, as the panel's stands over its stack, not on the card's lower edge;
+   over them all, 2px apart, while several wait. */
 body[data-agent="OpenCode"] #bottom.cc-holds-card #toBottom {
-  bottom: calc(var(--float-h, var(--fade)) + var(--cc-held-card, 0px) + 8px);
+  bottom: calc(var(--float-h, var(--fade)) + var(--cc-held-card, 0px) + var(--cc-held-more, 0) * 2px + 8px);
 }
 
 /* A Codex page holds its approval or plan waiting in the log the same way (chat.css), over the bar, which then shows

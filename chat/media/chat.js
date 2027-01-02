@@ -17167,7 +17167,7 @@
        it covers nothing. */
     if (bgEl.open && !paneOpen()) return;
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
-      const at = openPermission();
+      const at = openPermission(document.activeElement) || openPermission();
       if (at && (at.places || []).length && document.activeElement === at.decide[1]) {
         e.preventDefault();
         if (!e.repeat) turnPlace(at, e.key === 'ArrowRight' ? 1 : -1);
@@ -17229,7 +17229,9 @@
     /* From the box under a Claude Code card over it, the panel's rule (CS.numberAnswers): a number answers while the box
        is empty or holds what it held when a card was last answered, and is typed into it otherwise. */
     if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && (CS && CS.numberAnswers(document.activeElement, !!menu) !== null ? CS.numberAnswers(document.activeElement, !!menu) : P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu))) {
-      const entry = openPermission();
+      /* Of requests waiting at once, the one with the focus in it, as Enter and Esc take it, else the first, whose
+         answer is the one drawn lit (claude-look.css). */
+      const entry = openPermission(document.activeElement) || openPermission();
       /* The button the key is written on: one of the three, or of the answers the agent offers. */
       const pressed = entry && entry.decide.find((b) => b.dataset.key === e.key && !b.hidden && !b.disabled);
       /* On a Claude Code request all of whose change was rejected, the keys of the two Yes answers press No. */
