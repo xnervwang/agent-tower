@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -31,7 +31,8 @@
  * that place makes in the folder's repository before it opens the conversation there (open-worktree.js).
  *
  * Moving conversations to another supervisor (steward-relay.js --transfer, supervise_transfer): a supervisor moves
- * conversations it leads, or that have no lead, to a Claude Code conversation (`to`), at most TRANSFER_MAX, when the
+ * conversations it leads, or that have no lead, to a conversation of any agent a supervisor can be (`to`, a Claude Code
+ * session id or a key keys.allowed takes), at most TRANSFER_MAX, when the
  * user asked for it typing there in the last 30 minutes (the message --said-at names); with `auto` it moves exactly one
  * that New conversations brought it to a supervisor, on its own, giving its reason as `text` (deps.transfer,
  * service.js, table.js transfer). The answer to a move the user asked for names the user's message it went by (`said`,
@@ -546,7 +547,9 @@ function create(deps) {
     } else if (!mine) {
       return { outcome: 'refused', reason: 'the one asking is not a supervisor' };
     } else if (transferring) {
-      if (!keys.isClaude(to)) return { outcome: 'refused', reason: 'conversations are moved only to a Claude Code conversation' };
+      if (!keys.isClaude(to) && !keys.allowed(to)) {
+        return { outcome: 'refused', reason: keys.isOther(to) ? `a ${keys.labelOf(to)} conversation cannot be a supervisor` : 'no conversation was named to move them to' };
+      }
       if (to === asker) return { outcome: 'refused', reason: 'a supervisor cannot move conversations to itself' };
       if (!ids.length) return { outcome: 'refused', reason: 'the request names no conversations' };
       if (ids.length > TRANSFER_MAX) return { outcome: 'refused', reason: `it names ${ids.length} conversations; at most ${TRANSFER_MAX} go in one request` };

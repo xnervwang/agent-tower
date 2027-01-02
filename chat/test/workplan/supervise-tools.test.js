@@ -404,7 +404,7 @@ test('open, resume, close, archive, transfer and draft write the shared function
     ['supervise_open', { folder: 'docs', text: 'x' }, "Not done: the folder is an absolute path, not 'docs'."],
     ['supervise_open', { folder, text: '  ' }, 'Not done: the first message is empty.'],
     ['supervise_draft', { to: OC, row: 'two', text: 'x' }, "Not done: the row is a row number such as 3 or 2.1, not 'two'."],
-    ['supervise_transfer', { to: OC, ids: CX }, `Not done: ${OC} is not a Claude Code session id; conversations move only to a Claude Code conversation.`],
+    ['supervise_transfer', { to: 'gemini-cli:Other', ids: CX }, 'Not done: a gemini-cli conversation cannot be a supervisor.'],
     ['supervise_transfer', { to: CC_LEAD, ids: CX, auto: true, text: 'It is release work.' },
       `Not moved: "Port the parser" (${CX}): it did not join your list through New conversations, or the user ticked, unticked or moved it since; `
         + "move it only at the user's request.\nNot done: none of them can be moved."],

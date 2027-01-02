@@ -73,6 +73,7 @@ const { createUnsent } = require('./src/host/unsent');
 const { placeChat, lockChatGroup: lockGroupOf, primaryColumn, chatColumn } = require('./src/host/chat-group');
 const { createPageKeys } = require('./src/host/page-keys');
 const { createBackend } = require('./src/host/backend');
+const { supervisesWith: supervises } = require('./src/host/supervises-with');
 const background = require('./src/host/background');
 const longDialog = require('../src/long-dialog');
 const { createChannels } = require('../src/engines/channels');
@@ -1041,20 +1042,12 @@ function start(context, log, gate, channel, core) {
   /* Codex's work plan plugin (src/host/codex-work-plan.js). */
   /* The plugin's hooks are asked about only once a Codex conversation here is about to start a turn, on the Codex pages
      (src/host/codex-trust-ask.js). */
-  /* Whether a Claude Code, Codex or Antigravity conversation can be a supervisor here: the token mode does not unload the
-     work plan plugin, which gives a supervisor its tools and its list each turn; for Codex, also while the work plan is
-     on and Codex loads this copy of the plugin (nothing on the row above the plan); for Antigravity, while the work plan
-     is on and Antigravity loads this build's copy (planOn with `full`). OpenCode's plugin gives its tools in every mode,
-     so an OpenCode conversation is listed in every mode. */
-  const supervisesWith = (engine) => {
-    try {
-      if (engine === 'opencode') return true;
-      if (tokenMode.unloadsPlugin(tokenMode.modeNow(vscode))) return false;
-      if (engine === 'codex') return codexPlan.settings().workPlan !== false && !codexPlan.planNotice();
-      if (engine === 'antigravity') return antigravityPlan.planOn(true);
-      return true;
-    } catch (_) { return true; }
-  };
+  /* Whether a conversation of an agent can be a supervisor here (src/host/supervises-with.js): the token mode does not
+     unload the work plan plugin, which gives a supervisor its tools and its list each turn; for Codex, also while the
+     work plan is on and Codex loads this copy of the plugin (nothing on the row above the plan); for Antigravity, while
+     the work plan is on and Antigravity loads this build's copy (planOn with `full`). */
+  const supervisesWith = (engine) => supervises(engine, { unloaded: () => tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)),
+    codex: () => codexPlan.settings().workPlan !== false && !codexPlan.planNotice(), antigravity: () => antigravityPlan.planOn(true) });
   /* The plugins that can be off where their agent has a work plan, each with whether it runs (the sources' planOn). */
   const pluginPlanOn = Object.freeze({ codex: (full) => codexPlanOn(full), antigravity: (full) => antigravityPlan.planOn(full) });
   /* Codex reading config.toml again once the hooks are trusted, which the messages the window sends wait for. */

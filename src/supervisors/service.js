@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -330,8 +330,10 @@ function create(deps) {
       const them = moved.length === 1 ? 'it' : 'them';
       const how = auto ? `${who(asker)} moved ${them} to you without the user's request${reason ? `, giving its reason: ${reason}` : ''}`
         : `the user asked ${who(asker)} to move ${them} to you`;
+      /* Sent with the tool or the script the target's agent sends with, as tellLead says it. */
       notice(to, `${table.NOTICE_HEAD}, not a message from the user: you now lead ${moved.map((r) => who(r.key)).join(', ')}, as ${how}. `
-        + `Before you go on with what the user asked, send each a message with ${keys.relayScript(to)}; Agent Tower starts that message with a line saying how you came to lead it.`);
+        + `Before you go on with what the user asked, send each a message with ${keys.usesTools(to) ? 'supervise_relay' : keys.relayScript(to)}; `
+        + 'Agent Tower starts that message with a line saying how you came to lead it.');
     }
     const made = out.unticked.length ? ` Its list held ${table.MAX_MANAGED} conversations, so ${out.unticked.length === 1 ? 'the inactive conversation idle longest on it was' : `the ${out.unticked.length} inactive conversations idle longest on it were`} `
       + `unticked to make room: ${out.unticked.map(who).join(', ')}.` : '';

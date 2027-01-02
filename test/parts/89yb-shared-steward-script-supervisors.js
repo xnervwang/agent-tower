@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -149,16 +149,16 @@ module.exports = async ({ eq, tmp, root }) => {
     const become = flat((doc.split('## Make a conversation a supervisor')[1] || '').split('\n## ')[0]);
     const checks = (doc.split('### How Agent Tower checks a request')[1] || '').split('\n## ')[0];
     const move = (doc.split('## Move conversations to another supervisor')[1] || '').split('\n## ')[0];
-    eq([['For Claude Code, Codex or Antigravity, choose a token mode other than **Interface features**',
-      'For Antigravity, you also need a trusted workspace with the work plan on'].filter((w) => !become.includes(w)),
+    eq([['**Interface features**', 'For Antigravity, you also need a trusted workspace with the work plan on'].filter((w) => !become.includes(w)),
+      /in any \[token mode\]/.test(become),
     ['A supervisor is a Claude Code, Codex, OpenCode or Antigravity conversation', 'and a Claude Code or Antigravity supervisor with `steward-relay.js`',
       'a Claude Code or Antigravity supervisor\'s command', 'installs in Claude Code, Codex, OpenCode and Antigravity',
       '`steward-relay.js --close`, `--resume` and `--archive` also take the key of a Codex, OpenCode or Antigravity conversation']
       .filter((w) => !flat(protocol).includes(w)),
     [/Before the interpreter/.test(checks), /exactly one conversation brought/.test(move), /, or a handoff\./.test(checks)]],
-    [[], [], [false, false, false]],
+    [[], false, [], [false, false, false]],
     'docs/supervisor.md says what an Antigravity conversation needs to be a supervisor, docs/protocol.md names Antigravity supervisors and keys '
-      + 'where it means them, and the request checks name what each sentence refers to');
+      + 'where it means them, and the request checks name what each sentence refers to; no agent\'s conversation is said to be a supervisor in any token mode');
   }
 
   const tables = cp.spawnSync(process.execPath, ['-e', `const t = require(${JSON.stringify(path.join(hooksOf.claude, 'steward_table.js'))});\n`

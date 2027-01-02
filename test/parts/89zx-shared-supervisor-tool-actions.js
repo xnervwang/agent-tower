@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -9,7 +9,8 @@
  * request_draft), against a stand-in window: the request each writes (its fields, the caller, `via` and the call as the
  * tool got it), what describe() says of the window's answer and whether succeeded() holds, and the checks that refuse
  * before anything is written: an effort with no model, an agent that is not one of the four, tab with show, a
- * conversation another supervisor leads, a move to another agent's conversation and a row that is not a row number. A
+ * conversation another supervisor leads, a move to a conversation of a source no supervisor can be and a row that is
+ * not a row number. A
  * temporary Antigravity conversation is asked for as any other, and the window's refusal comes back with its reason.
  */
 const cp = require('child_process');
@@ -164,9 +165,16 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(shape(moveReq), { action: 'transfer', to: T, text: '', steward: CX, ids: [CXM], named: [CXM], saidAt: 0, terms: { [CXM]: 2 }, caller: CX, via: 'tool',
       call: { tool: 'supervise_transfer', text: '', to: T, ids: CXM, auto: false } }, 'supervise_transfer writes a move to a Claude Code conversation');
     eq([sup.describe(moved, 'transfer').split('\n'), sup.succeeded(moved, 'transfer')], [[`Moved: "Port the parser" (${CXM}).`, 'It leads it.'], true], 'and says what moved');
-    const [toCodex, none3] = await ask(false, sup.request_transfer, [CX, 'codex:Other', CXM, {}]);
+    const AGT = 'antigravity:64ab-Other9';
+    const [toAgent, agentReq] = await ask({ outcome: 'submitted', reason: '', results: [{ key: CXM, title: 'Port the parser', outcome: 'moved', reason: '' }], targetLine: 'It leads it.' },
+      sup.request_transfer, [CX, AGT, CXM, quick]);
+    eq([sup.succeeded(toAgent, 'transfer'), agentReq && agentReq.to, agentReq && agentReq.call], [true, AGT, { tool: 'supervise_transfer', text: '', to: AGT, ids: CXM, auto: false }],
+      'supervise_transfer writes a move to another agent\'s conversation as to a Claude Code one');
+    const [toUnknown, none3] = await ask(false, sup.request_transfer, [CX, 'gemini-cli:Other', CXM, {}]);
     const [autoNoReason, none4] = await ask(false, sup.request_transfer, [CX, T, CXM, { auto: true }]);
-    eq([toCodex.local.check, none3, autoNoReason.local.check, none4], ['to', null, 'text', null], 'a move to another agent\'s conversation, or with auto and no reason, is refused before anything is written');
+    eq([toUnknown.local.check, sup.describe(toUnknown, 'transfer'), none3, autoNoReason.local.check, none4],
+      ['to', 'Not done: a gemini-cli conversation cannot be a supervisor.', null, 'text', null],
+      'a move to a conversation of a source no supervisor can be, or with auto and no reason, is refused before anything is written');
 
     /* steward-relay.js --open with --agent, --model and --effort, run as a Claude Code supervisor runs it. */
     const script = path.join(root, 'chat', 'claude-plugin', 'agent-work-plan', 'hooks', 'steward-relay.js');

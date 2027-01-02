@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 // Source: agent-tower shared/plugin/claude/steward-relay.js; sync-shared.js copies it, so edit it there.
 
@@ -43,8 +43,8 @@
  *     run-node steward-relay.js --all on|off [<plugin data directory>]
  *     run-node steward-relay.js --new on|off [<plugin data directory>]
  *     run-node steward-relay.js --archive <session id or key> [<session id or key> ...] [<plugin data directory>]
- *     run-node steward-relay.js --transfer <session id> <session id or key> [...] [--said-at <time>] [<plugin data directory>]
- *     run-node steward-relay.js --transfer <session id> --auto <session id or key> [<plugin data directory>] <<'EOF'
+ *     run-node steward-relay.js --transfer <session id or key> <session id or key> [...] [--said-at <time>] [<plugin data directory>]
+ *     run-node steward-relay.js --transfer <session id or key> --auto <session id or key> [<plugin data directory>] <<'EOF'
  *     <why it belongs to that supervisor, in a sentence or two>
  *     EOF
  *     run-node steward-relay.js --draft <session id or key> <row> [<plugin data directory>] <<'EOF'
@@ -159,19 +159,17 @@
  * list. The script prints one line per conversation: "Archived: ..." or "Not archived: ...: <reason>". It exits 0 only if
  * all were archived.
  *
- * --transfer <target session id> <session id or key> [<session id or key> ...] [--said-at <time>] asks Agent Tower to move
- * up to 100 conversations at a time to the target Claude Code conversation. A here-document can
- * supply one session id or key per line. Agent Tower accepts the command only if this steward ran it itself, from the
- * shell tool of a Claude Code or an Antigravity conversation (src/supervisors/keys.js SCRIPT_SOURCES). A subagent cannot
- * run it for this steward. Agent Tower refuses a move to a Codex, OpenCode or Antigravity conversation. To move
- * conversations to a steward of one of those, the user unticks them in this steward's Supervisor panel and ticks them in
- * the target's Supervisor panel. Agent Tower moves the conversations on this
- * steward's list that this steward leads or that have no lead. It skips the target itself, any steward, conversations off
- * this steward's list and conversations being handed over to another steward. If another steward leads a conversation, the
- * script prints which one and skips the conversation. It skips a conversation while the target's list has 100 active
- * conversations. When the target's list holds 1000 conversations, the most it can hold, Agent Tower unticks the inactive
- * conversations idle longest on that list to make room and says which it unticked, and skips a conversation if none on
- * the target's list is inactive. Agent Tower unticks the moved conversations for this steward and ticks them for the
+ * --transfer <target session id or key> <session id or key> [<session id or key> ...] [--said-at <time>] asks Agent Tower
+ * to move up to 100 conversations at a time to the target conversation, of any agent: a Claude Code session id, a key
+ * "<source id>:<session id>" (steward_table.js) or an OpenCode session id alone. A here-document can supply one session
+ * id or key per line. Agent Tower accepts the command only if this steward ran it itself, from the shell tool of a Claude
+ * Code or an Antigravity conversation (src/supervisors/keys.js SCRIPT_SOURCES). A subagent cannot run it for this
+ * steward. Agent Tower moves the conversations on this steward's list that this steward leads or that have no lead. It
+ * skips the target itself, any steward, conversations off this steward's list and conversations being handed over to
+ * another steward. If another steward leads a conversation, the script prints which one and skips the conversation. It
+ * skips a conversation while the target's list has 100 active conversations. When the target's list holds 1000
+ * conversations, the most it can hold, Agent Tower unticks the inactive conversations idle longest on that list to make
+ * room and says which it unticked, and skips a conversation if none on the target's list is inactive. Agent Tower unticks the moved conversations for this steward and ticks them for the
  * target in the Supervisor panel. The target becomes the lead for the moved conversations and is the only steward that
  * acts on them. Any other steward with a moved conversation on its list only observes that conversation. If the target was
  * not a steward, it becomes one and leaves all lists it was on. With "All, including new ones" on, the moved conversations
@@ -188,13 +186,13 @@
  * target's first message to each moved conversation starts with a line saying this steward handed it over at the user's
  * request.
  *
- * --transfer <target session id> --auto <session id or key> moves one conversation on this steward's "byNew" list
- * (steward_table.js) to a Claude Code conversation that is already a steward, without the user's request. It reads the
+ * --transfer <target session id or key> --auto <session id or key> moves one conversation on this steward's "byNew"
+ * list (steward_table.js) to a conversation that is already a steward, without the user's request. It reads the
  * reason from standard input and sends it with the request (`auto`, `text`); it takes no --said-at. The script refuses
  * before writing a request if the conversation is not on that list, the target is not a steward, no reason is given, more
- * than one conversation is given or --said-at is present. Agent Tower checks that the target is already a Claude Code
- * steward, this steward leads the conversation, the "New conversations" switch added it to this steward's list, and the
- * user has not ticked, unticked or moved it since. After the move, neither steward can use --auto on that conversation
+ * than one conversation is given or --said-at is present. Agent Tower checks that the target is already a steward, this
+ * steward leads the conversation, the "New conversations" switch added it to this steward's list, and the user has not
+ * ticked, unticked or moved it since. After the move, neither steward can use --auto on that conversation
  * again. The target's first message to the moved conversation starts with a line saying this steward moved it without the
  * user's request and giving this steward's reason.
  *
@@ -661,8 +659,8 @@ const USAGE = 'usage: steward-relay.js [--rename | --close [--confirmed] | --ope
   + '       steward-relay.js --take | --drop <session id, key or title> [<plugin data directory>]\n'
   + '       steward-relay.js --all | --new on|off [<plugin data directory>]\n'
   + '       steward-relay.js --archive <session id or key> [<session id or key> ...] [<plugin data directory>]\n'
-  + '       steward-relay.js --transfer <session id> <session id or key> [...] [--said-at <time>] [<plugin data directory>]\n'
-  + '       steward-relay.js --transfer <session id> --auto <session id or key> [<plugin data directory>] < reason\n'
+  + '       steward-relay.js --transfer <session id or key> <session id or key> [...] [--said-at <time>] [<plugin data directory>]\n'
+  + '       steward-relay.js --transfer <session id or key> --auto <session id or key> [<plugin data directory>] < reason\n'
   + '       steward-relay.js --model <session id or key> <model or \'\'> [--effort <effort>] --said-at <time> [<plugin data directory>]';
 
 /* The usage error for a flag this script no longer takes, or "". */
@@ -843,8 +841,12 @@ function transfer(args) {
   }
   const [, sup] = folders(rest.length > 1 && isabs(rest[rest.length - 1]) ? rest.pop() : '');
   const target = steward_table.managed_id(rest[0]);
-  if (!target || steward_table.is_other(target)) {
-    print(fmt('Not done: %s is not a Claude Code session id; only a Claude Code conversation can be a supervisor.', rest[0]));
+  if (!target) {
+    print(fmt('Not done: %s is neither a Claude Code session id nor a key.', rest[0]));
+    return 1;
+  }
+  if (steward_table.is_other(target) && !steward_table.allowed(target)) {
+    print(fmt('Not done: a %s conversation cannot be a supervisor.', steward_table.label_of(target)));
     return 1;
   }
   if (auto && (truthy(at) || rest.length !== 2)) {
