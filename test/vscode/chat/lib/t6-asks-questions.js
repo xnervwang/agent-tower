@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -15,9 +15,10 @@
  * the main button, Next question, holds "1 of 2 answered" at its right end. The second's last choice is Other, a choice
  * like the others whose box, "Type your answer…", shows once it is picked and counts once it has words. Answered, the
  * row in the log is still named "2 questions" and holds the form with the answers ticked, and the model's reply names
- * them. One question: its header heads the card, with no title. Closed with the card's ×, its row says Dismissed. After
- * a reload the conversation, read again from its transcript, shows both rows as they were: the answers ticked, the
- * other Dismissed, and no failed call in their place.
+ * them. One question: its header heads the card, with no title. Closed with the card's ×, its row says Declined and the
+ * turn stops, the line Interrupted under it, as the program stops a turn whose question is cancelled. After a reload the
+ * conversation, read again from its transcript, shows both rows as they were: the answers ticked, the other declined,
+ * and no failed call in their place.
  *
  * Its sizes and inks, as the panel's new look draws them: the headers at 12px (12/13 of the chat's 13px text) and 28px
  * high, the one shown in a brighter ink than the one not; each answer 48px high with its description, Other 32px, the
@@ -148,7 +149,7 @@ function readAsked() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const shown = (n) => !!n && n.getClientRects().length > 0;
   const rows = [...document.querySelectorAll('#log .question')].filter((q) => !q.hidden && shown(q)).map((q) => ({
-    decision: (q.className.match(/\bdecision-(\w+)/) || [])[1] || '', result: text(q.querySelector('.perm-result')),
+    decision: (q.className.match(/\bdecision-(\w+)/) || [])[1] || '', result: text(q.querySelector('.perm-result')), state: text(q.querySelector('.q-state')),
     label: text(q.querySelector('.perm-title .perm-label')),
     questions: [...q.querySelectorAll('.q-field legend')].map(text),
     picked: [...q.querySelectorAll('.q-option input:checked')].map((i) => (i.dataset.other ? 'Other' : i.value)),
@@ -157,7 +158,8 @@ function readAsked() {
   }));
   const failed = [...document.querySelectorAll('#log .tool')].filter((r) => shown(r) && !r.hidden).map((r) => ({ name: text(r.querySelector('.tool-name')),
     state: (r.className.match(/\bstate-(\w+)/) || [])[1] || '' }));
-  return { rows, calls: failed, status: document.body.dataset.status || '', log: text(document.getElementById('log')), docked: !!document.querySelector('.question.cc-ask.docked') };
+  return { rows, calls: failed, status: document.body.dataset.status || '', log: text(document.getElementById('log')), docked: !!document.querySelector('.question.cc-ask.docked'),
+    interrupted: [...document.querySelectorAll('#log .interrupted-row')].filter(shown).map(text) };
 }
 
 /* t: { page, call, check, shot, until, sleep, folder, root, reload } */
@@ -268,7 +270,7 @@ async function run(t) {
     await picture('claude-ask-03-answered', { features: ['claude question answered'],
       expect: `The log of the Claude Code tab: the message, "A question first.", then the answered questions' row named "2 questions" with "Answered" and an arrow at its right, under it a box with "Which drink?" and only the picked "Tea" ticked, and "Which color?" with only "Other" ticked and "Purple" beside or under it; the choices not picked are not shown. Then the reply "${reply}". No card above the message box.` });
 
-    // Q5. One question: its header heads the card; closed with the card's ×, its row says Dismissed.
+    // Q5. One question: its header heads the card; closed with the card's ×, its row says Declined and the turn stops.
     await c.send(`${TURN} one`);
     const single = await card((r) => r.card && r.question === 'Ship it now?');
     if (!check(!!single, 'the one question comes as a card above the message box', await cardNow())) return;
@@ -295,26 +297,29 @@ async function run(t) {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => false);
     f = await until(c.pageOf, 20000) || f;
     await f.locator('.question.docked .q-card-close').first().click();
-    const two = await ended(Q.UNANSWERED);
+    /* The × cancels the question, which stops the turn, as on the Claude Code panel: the program writes the
+       interrupted line and gives no reply. */
+    const two = await until(async () => { const r = await f.evaluate(readAsked); return r.status === 'idle' && r.interrupted.length && !r.docked ? r : null; }, 30000, 300);
     const dismissed = two ? two.rows.find((r) => r.questions.includes('Ship it now?')) : null;
-    check(!!dismissed && dismissed.decision === 'dismissed' && dismissed.result === 'Dismissed' && !dismissed.picked.length,
-      "the card's × dismisses the question: its row in the log says Dismissed with nothing ticked, and the model is told there is no answer", two || await f.evaluate(readAsked));
+    check(!!dismissed && dismissed.decision === 'dismissed' && dismissed.state === 'Declined' && !dismissed.picked.length,
+      "the card's × dismisses the question: its row in the log says Declined at its right, with nothing ticked", two || await f.evaluate(readAsked));
+    check(!!two && two.interrupted.join() === 'Interrupted' && !two.log.includes(Q.UNANSWERED), 'and the turn stops: a line Interrupted under it, no reply', two && { interrupted: two.interrupted, log: two.log.slice(-200) });
     await picture('claude-ask-05-dismissed', { features: ['claude question answered'],
-      expect: `At the end of the log: the message "[turn:t6-asks-questions] one", "A question first.", then a question row that says "Dismissed" in red, its box holding "Ship it now?" with nothing ticked, and the reply "${Q.UNANSWERED}". No card above the message box.` });
+      expect: 'At the end of the log: the message "[turn:t6-asks-questions] one", "A question first.", then the question row "Question" with "Declined" in a small grey pill and an arrow at its right, its box holding "Ship it now?" with nothing ticked, and under it a line "Interrupted", no reply after it. No card above the message box. Not: a red "Dismissed", a reply after the row.' });
 
     // Q6. After a reload, read again from the transcript: the same two rows.
     const before = two ? two.rows.map((r) => ({ label: r.label, decision: r.decision, picked: r.picked, own: r.own })) : [];
     await reload();
     f = await until(c.pageOf, 60000);
     if (!check(!!f, 'after a reload the Claude Code tab has its page again')) return;
-    const again = await until(async () => { const r = await f.evaluate(readAsked); return r.rows.length >= 2 && r.log.includes(Q.UNANSWERED) ? r : null; }, 30000, 500);
+    const again = await until(async () => { const r = await f.evaluate(readAsked); return r.rows.length >= 2 && r.interrupted.length ? r : null; }, 30000, 500);
     const after = again ? again.rows.map((r) => ({ label: r.label, decision: r.decision, picked: r.picked, own: r.own })) : [];
     check(!!again && JSON.stringify(after) === JSON.stringify(before),
-      'after a reload, the conversation read again shows the answered row with its name, Tea, Other and Purple ticked, and the other Dismissed, as before', { before, after: again || await f.evaluate(readAsked) });
+      'after a reload, the conversation read again shows the answered row with its name, Tea, Other and Purple ticked, and the other declined, as before', { before, after: again || await f.evaluate(readAsked) });
     check(!!again && !again.calls.some((x) => x.name === 'AskUserQuestion' || x.state === 'error'), 'and no failed AskUserQuestion call in their place', again && again.calls);
     await f.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = 0; });
     await picture('claude-ask-06-reloaded', { features: ['claude question answered'],
-      expect: `The Claude Code tab after the window reloaded, read again from its transcript: the first message and its answered questions' row, named "2 questions", with "Which drink?" and "Tea" ticked and "Which color?" with "Other" ticked and "Purple", the reply "${reply}"; then the second message and a question row saying "Dismissed" in red with nothing ticked; its reply "${Q.UNANSWERED}" may be below the bottom of the log. No failed AskUserQuestion row anywhere.` });
+      expect: `The Claude Code tab after the window reloaded, read again from its transcript: the first message and its answered questions' row, named "2 questions", with "Which drink?" and "Tea" ticked and "Which color?" with "Other" ticked and "Purple", the reply "${reply}"; then the second message and its question row with "Declined" in a small grey pill and nothing ticked, with a line "Interrupted" under it that may be below the bottom of the log. No failed AskUserQuestion row anywhere, no red "Dismissed".` });
   } finally {
     await c.close();
   }

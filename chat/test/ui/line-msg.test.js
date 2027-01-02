@@ -197,12 +197,15 @@ test('the summary line of the notice of a detached command that ended names the 
   const opencode = require('../../src/host/detached-ends.js').noticeText;
   const claude = require('../../../src/engines/claude/notices.js').noticeText;
   const codex = require('../../../src/engines/codex/background.js').noticeText;
-  assert.equal(line(opencode(one)), 'A command this conversation left running detached is no longer running: bash watch-build.sh', 'OpenCode');
-  assert.equal(line(claude(one.map((e) => Object.assign({ type: 'detached' }, e)))),
-    'A command this conversation left running detached is no longer running: bash watch-build.sh', 'Claude Code');
-  assert.equal(line(codex(one)), 'a command this conversation left running detached is no longer running: bash watch-build.sh', 'Codex');
-  assert.equal(line(opencode(two)), 'Commands this conversation left running detached are no longer running: bash watch-build.sh, npm run serve',
-    'each command, in the order they ended');
+  assert.equal(line(opencode(one)), 'No longer running: bash watch-build.sh', 'OpenCode');
+  assert.equal(line(claude(one.map((e) => Object.assign({ type: 'detached' }, e)))), 'No longer running: bash watch-build.sh', 'Claude Code');
+  assert.equal(line(codex(one)), 'No longer running: bash watch-build.sh', 'Codex');
+  assert.equal(line(opencode(two)), 'No longer running: bash watch-build.sh, npm run serve', 'each command, in the order they ended');
+  /* A notice worded as they were before they began with what happened, as a conversation's log may still hold. */
+  const before = 'Agent Tower notice, not a message from the user: A command this conversation left running detached is no longer running. '
+    + 'Its exit code cannot be known; look at its output if you need the result.\n- `bash watch-build.sh` (pid 4242, found gone 02:31)';
+  assert.equal(line(before), 'A command this conversation left running detached is no longer running: bash watch-build.sh',
+    'an older notice names the command after its first sentence');
 });
 
 test("the summary line of Agent Tower's notice to a new lead supervisor names the conversation without its id", () => {

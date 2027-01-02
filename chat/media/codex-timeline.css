@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* What only a Codex conversation's log has (codex-timeline.js marks the page body.cx-tl). Its rows, your messages, the
@@ -1043,7 +1043,8 @@ body.cx-tl #log .tool-end.cx-left {
 }
 /* A command still running shows what it printed so far in a box at most 9rem high that keeps to its last line, its
    edges fading over 2rem where lines run on past them, as Codex's page shows a running command's output
-   (codex-timeline.js paintLiveOutput). Its type is the card's own, as once the command has ended. */
+   (codex-timeline.js paintLiveOutput), and keeps an output shown whole once the command has ended. Its type is the
+   card's own. */
 body.cx-tl #log .tool-out.cx-live pre {
   --cx-fade-top: 0px;
   --cx-fade-bottom: 0px;

@@ -1223,6 +1223,37 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+/* "Outside the <folder> folder." right under the folder line of a file outside the conversation's folder, as the Claude
+   Code panel's new look writes it as a caution there: in the card's secondary size and reading ink, the warning sign
+   at its left. */
+.cc-file-outside {
+  position: relative;
+  flex: none;
+  margin: 2px 0;
+  padding-left: calc(var(--cc-icon, 16px) + 4px);
+  color: var(--cc-ink-read, var(--vscode-foreground));
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.cc-file-outside::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  width: var(--cc-icon, 16px);
+  height: 1lh;
+  background: var(--cc-warning-mark, var(--vscode-editorWarning-foreground));
+  mask: var(--cc-sign-warning) center / contain no-repeat;
+}
+@media (forced-colors: active) {
+  .cc-file-outside::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+.cc-file-outside[hidden] {
+  display: none;
+}
 .cc-file-version {
   position: relative;
   margin-left: 4px;

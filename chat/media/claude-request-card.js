@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -189,6 +189,27 @@
     return dir(shown) || dir(p) || p;
   }
 
+  /* The last name of the conversation's folder `folder` when the file at `path` is outside it, as the Claude Code
+     panel's new look writes under a file request's folder ("Outside the <folder> folder."), else ''. The file is
+     outside when its path, its runs of separators written as one (singleSeparators), is a full path that `inFolder`
+     leaves as it was, or when the part past the folder climbs out of it (climbs). Nothing on a page with no folder.
+     `windows` as in folderOf. */
+  function outsideOf(path, inFolder, windows, folder) {
+    const name = String(folder || '').split(/[\\/]/).filter(Boolean).pop() || '';
+    const raw = String(path || '');
+    if (!name || !raw || typeof inFolder !== 'function') return '';
+    const p = singleSeparators(raw, windows);
+    const rel = String(inFolder(p) || '');
+    const full = rel === p && /^(?:[\\/]|~(?:[\\/]|$)|[A-Za-z]:)/.test(p.trimStart());
+    return full || climbs(rel, !!windows || /^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(raw)) ? name : '';
+  }
+  /* Whether file request `req` stays in the conversation's folders, as the Claude Code panel takes one whose
+     suggestions switch to accepting edits and open no folder: its card then says nothing of a file being outside. */
+  function staysInFolders(req) {
+    const g = req && req.allowSession && typeof req.allowSession === 'object' ? req.allowSession : null;
+    return !!g && g.mode === 'acceptEdits' && !(Array.isArray(g.directories) && g.directories.length);
+  }
+
   /* Folder `folder` cut after each slash or backslash, the pieces the card's folder line may wrap between, as the
      panel's new look wraps a path: "/a/b" is "/", "a/" and "b". */
   function folderParts(folder) {
@@ -358,9 +379,10 @@
    * the button asks for it. `claudes` says the button has asked for Claude's change. For an Edit, `own` is the change
    * of its own old and new strings, which the card shows as Claude's change; an Edit's rows have no line numbers.
    * `windows` says the conversation's folder is a Windows one (folderOf). `named` says the folder names the file too
-   * (namesFile).
+   * (namesFile). `outside` is the last name of the conversation's folder `folder` when the file is outside it and the
+   * request does not stay in its folders (outsideOf, staysInFolders), else ''.
    */
-  function fileCard(req, change, review, claudes, inFolder, own, windows) {
+  function fileCard(req, change, review, claudes, inFolder, own, windows, folder) {
     const r = req && typeof req === 'object' ? req : {};
     const tool = String(r.tool || '');
     if (!FILE_TOOLS.has(tool) || !r.path) return null;
@@ -380,6 +402,7 @@
       change: shown,
       folder: folderOf(r.path, inFolder, windows),
       named: namesFile(r.path, windows),
+      outside: staysInFolders(r) ? '' : outsideOf(r.path, inFolder, windows, folder),
       effect: fileEffect(tool, change, r.hasDiff === true),
       counts,
       note,
@@ -397,7 +420,7 @@
     const r = req && typeof req === 'object' ? req : {};
     if (r.tool !== 'Read' || r.kind !== 'other' || !r.path) return null;
     return { change: null, folder: folderOf(r.path, null, windows), named: namesFile(r.path, windows), effect: '', counts: null, note: '', version: '',
-      notApplied: false, hidesChange: false };
+      notApplied: false, hidesChange: false, outside: '' };
   }
 
   /* Whether every one of Claude's changes in file request `req` was rejected in the diff tab (`review`, reviewOf's).
@@ -819,6 +842,6 @@
     return folded ? 'claim' : 'decline';
   }
 
-  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, namesFile, nameOfFile, readCard, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, countLabel, plainGrant, menuPlaces, menuSpot,
+  return { cardRows, fileEffect, reviewNote, reviewOf, folderOf, outsideOf, staysInFolders, namesFile, nameOfFile, readCard, folderParts, pathShown, folderWhole, folderShown, paintFolder, fileCard, rejectsAll, keyedButton, signOf, countParts, countLabel, plainGrant, menuPlaces, menuSpot,
     menuStep, openPlaceMenu, closePlaceMenu, entersAnswer, highlighted, litAnswer, litOnLeaving, enterDecision, escapeWords, cardEscape, REASON, MENU_ORDER, MENU_WORDS, tipSide, tipSpot, TIP_WAIT, TIP_KEPT };
 }));

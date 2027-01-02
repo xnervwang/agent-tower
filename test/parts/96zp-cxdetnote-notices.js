@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -46,7 +46,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     }
     eq([!!(await nudged), a.holdsAutomaticTurns()], [true, true], 'three approvals by hand bring the suggestion of Approve for me');
     const told = next(a, (ev) => ev.type === 'userMessage' && /a command this conversation left running detached/.test(String(ev.text || '')));
-    const end = await a.sendNotice('Agent Tower notice, not a message from the user: a command this conversation left running detached is no longer running.');
+    const end = await a.sendNotice('Agent Tower notice, not a message from the user: No longer running: a command this conversation left running detached.');
     eq([!!end && end.type, !!(await told)], ['turnEnd', true], 'a detached command\'s end is told while the suggestion stands, in a turn of its own');
     eq(a.holdsAutomaticTurns(), true, 'and the notice is no answer to the suggestion');
     a.dispose();

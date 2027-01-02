@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -311,8 +311,15 @@ const checks = async ({ eq, tmp, root }) => {
     eq(sent.length, 1, 'changes close together are told in one notice once things are quiet');
     eq(sent[0].startsWith(`${N.NOTICE_HEAD} News of a \`claude --bg\` session this conversation started.\n- "sleep 100 bg-done" (1e1e1e1e) finished at 2026-12-14 03:20 UTC. Its result: BG-DONE`), true,
       'the notice says it is not from the user, then the session\'s news');
-    eq(/A command this conversation left running detached is no longer running\. Its exit code cannot be known[^]*`python3 job\.py` \(pid 200, started 2026-12-14 03:19 UTC, ran for about 1 min/.test(sent[0]), true,
+    eq(/\n\nNo longer running: a command this conversation left running detached\. Its exit code cannot be known[^]*`python3 job\.py` \(pid 200, started 2026-12-14 03:19 UTC, ran for about 1 min/.test(sent[0]), true,
       'and the command that stopped, its exit code unknown');
+    /* A notice of commands alone says what happened right after its head: the page folds it to its first sentence,
+       and a narrow log cuts that line at its end. */
+    const gone = (pid) => ({ type: 'detached', pid, command: `sleep ${pid}`, startedAt: T0 - 60000, goneAt: T0 });
+    eq([N.noticeText([gone(201)]), N.noticeText([gone(201), gone(202)])].map((t) => t.split('\n')[0]),
+      [`${N.NOTICE_HEAD} No longer running: a command this conversation left running detached. Its exit code cannot be known; look at its output if you need the result.`,
+        `${N.NOTICE_HEAD} No longer running: 2 commands this conversation left running detached. Their exit codes cannot be known; look at their output if you need the result.`],
+      'a notice of detached commands alone starts, after its head, with "No longer running:" and then which commands, one or how many');
     eq([/old one/.test(sent[0]), /otel/.test(sent[0])], [false, false], 'a session already over when first seen, and a tool\'s helper, are not told');
     eq([sent[0].endsWith(`\n${NOTICE_END}`), sent[0].split(NOTICE_END).length], [true, 2],
       'its last line, once, says where the notice ends, so that words the user typed while it waited are not read as part of it');

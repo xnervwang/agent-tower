@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 module.exports = {
@@ -52,7 +52,7 @@ module.exports = {
       check(!!placed && placed.ok, 'and the notice line scrolled to the top of the log\'s view, right under the pinned message, shows whole', placed);
       const open = await tabs();
       check(open.length === 1 && open[0].label.startsWith('Start the build watch'), 'its tab is the only editor open', open);
-      await look('cx-notice-batch', { expect: `A Codex conversation in a tab, the only editor open, its log scrolled so that right under the pinned message Start the build watch is Agent Tower's notice, folded: Agent Tower's mark (a dark rounded square with three coloured parts) at its left, Agent Tower notice in the link colour and its time, and under them a grey bubble of one line, 2 commands this conversation left running detached …, cut with an ellipsis before the chevron at the bubble's right end (a click on it opens the notice). Under it Codex's reply to the notice begins (Thought, ${REPLIED}), as far as the log shows above Work locally and the message box; the rest of the reply, including its Edited a.txt, is scrolled under the bottom bar and its fading top, which stand over the foot of the log. Only one such notice.` },
+      await look('cx-notice-batch', { expect: `A Codex conversation in a tab, the only editor open, its log scrolled so that right under the pinned message Start the build watch is Agent Tower's notice, folded: Agent Tower's mark (a dark rounded square with three coloured parts) at its left, Agent Tower notice in the link colour and its time, and under them a grey bubble of one line that starts No longer running: 2 commands this conversation, the words No longer running whole, cut with an ellipsis before the chevron at the bubble's right end if it is too long (a click on it opens the notice). Under it Codex's reply to the notice begins (Thought, ${REPLIED}), as far as the log shows above Work locally and the message box; the rest of the reply, including its Edited a.txt, is scrolled under the bottom bar and its fading top, which stand over the foot of the log. Only one such notice.` },
         page.locator('[id="workbench.parts.editor"]'));
     } finally {
       left.forEach(stop);

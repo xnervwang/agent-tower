@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -227,6 +227,12 @@
     }
 
     /* ---- the cards ---- */
+    /* A card's name, outside Codex's home page as a conversation's page writes it (media/chat.js attName): where the
+       card is too narrow for it, the first part is cut short and its extension stays (composer.js attName). */
+    const nameOf = (name) => (codexOn ? node('span', 'att-name', name) : C.attName(node, name));
+    /* The cards are widened where that adds no line to their row, as on a conversation's page (composer.js
+       fitCardRow); the style sheet widens them only outside Codex's home page. */
+    if (row) C.fitCardRow(row);
     function paint() {
       if (!row) return;
       const docCard = (d) => {
@@ -240,7 +246,7 @@
         x.title = WORDS.remove;
         x.setAttribute('aria-label', `${WORDS.remove} ${d.name}`);
         x.setAttribute('data-remove', String(d.id));
-        chip.append(mark, node('span', 'att-name', d.name), x);
+        chip.append(mark, nameOf(d.name), x);
         return chip;
       };
       row.replaceChildren(...images.map((img) => {
@@ -263,7 +269,7 @@
         x.title = WORDS.remove;
         x.setAttribute('aria-label', `${WORDS.remove} ${name}`);
         x.setAttribute('data-remove', String(img.id));
-        chip.append(thumb, node('span', 'att-name', name), x);
+        chip.append(thumb, nameOf(name), x);
         return chip;
       }), ...documents.map(docCard));
       row.hidden = !images.length && !documents.length;

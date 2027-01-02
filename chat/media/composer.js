@@ -813,16 +813,79 @@
     return sent ? `${mentionKeys(platform)} to focus` : '';
   }
 
-  /* Splits a file's name on the editor's pill into [start, end] as the Claude Code panel's new look does, so that a
-     narrow pill cuts the first part short and keeps the last: the end being the extension (one of up to 7 letters
-     or digits, with a short part before it as in .tar.gz) when at least 5 characters are left before it; otherwise the
-     whole name is the start and the end is ''. */
-  const NAME_END = /\.((?:[\w-]{1,4}\.)?[\p{L}\p{N}]{1,7})$/u;
+  /* Splits a name on the editor's pill or on a card over the message box into [start, end] as the Claude Code panel's
+     new look does, so that a narrow pill or card cuts the first part short and keeps the last: the end being the
+     extension (one of up to 7 letters or digits, with a short part before it as in .tar.gz, or the number or version
+     right before its dot as in shot-2.png or notes-v2.md), with what follows it in such a name (a line or lines, as in
+     #12 or #12-20, ", cell 3" or " (cells)"), when at least 5 characters are left before it; otherwise the whole name
+     is the start and the end is ''. */
+  const NAME_END = /(?:\.([\w-]{1,4}\.)|(v?\d{1,3}\.)|\.)([\p{L}\p{N}]{1,7}(?:#\d{1,6}(?:-\d{1,6})?|, cell \d{1,9}| \(cells\))?)$/u;
   function nameParts(name) {
     const whole = String(name || '');
     const m = NAME_END.exec(whole);
-    const cut = m && whole.length - m[1].length >= 5 ? whole.length - m[1].length : whole.length;
+    const end = m ? m.slice(1).join('') : '';
+    const cut = whole.length - end.length >= 5 ? whole.length - end.length : whole.length;
     return [whole.slice(0, cut), whole.slice(cut)];
+  }
+
+  /* A card's name over a message box, as the Claude Code panel's new look writes it, made with `make(tag, cls, text)`
+     (the page's own element maker): an .att-name of the name itself, or, when it has an end that nameParts keeps, an
+     .att-name of three parts: the whole name for a screen reader alone (data-whole-name, which the style sheet gives
+     as the alternative text of its empty content), and the first part and the end, which a screen reader does not
+     read, so that a card too narrow for the name cuts the first part short and keeps the end. Its text is the name in
+     every case. */
+  function attName(make, name) {
+    const whole = String(name == null ? '' : name);
+    const [start, end] = nameParts(whole);
+    if (!end) return make('span', 'att-name', whole);
+    const said = make('span', 'att-name-said');
+    said.setAttribute('data-whole-name', whole);
+    const first = make('span', 'att-name-start', start);
+    const last = make('span', 'att-name-end', end);
+    first.setAttribute('aria-hidden', 'true');
+    last.setAttribute('aria-hidden', 'true');
+    const box = make('span', 'att-name');
+    box.append(said, first, last);
+    return box;
+  }
+
+  /* Gives each card of `row`, a row of cards over a message box, at least 14em and 16px where that adds no line to the
+     row, as the Claude Code panel's new look widens its pills over the box (data-wide-chips, which the row's style
+     sheet reads); else each card takes its share of the row. It reads the row's layout, so a row not drawn (one in a
+     test's stand-in page, without toggleAttribute) is left as it is. */
+  function widenCards(row) {
+    if (!row || typeof row.toggleAttribute !== 'function') return;
+    row.removeAttribute('data-wide-chips');
+    const height = row.scrollHeight;
+    row.setAttribute('data-wide-chips', '');
+    row.toggleAttribute('data-wide-chips', row.scrollHeight <= height);
+  }
+  /* Keeps widenCards(row) true to the row: as its cards come and go, and in the frame after its width or its font size
+     change, once for each row. Widening the cards changes the row's height, which the page's other ResizeObservers
+     watch through the box, and a change made while an observer delivers would leave theirs for the frame after with a
+     "ResizeObserver loop completed with undelivered notifications" error (as claude-standing-bars.js has it). A card
+     added scrolls the row to its end, where the new card is, as the Claude Code panel's new look follows its pills;
+     the row drawn again with as many cards or fewer keeps its scroll. A row in a page without ResizeObserver and
+     MutationObserver is left to its style sheet. */
+  const fittedRows = typeof WeakSet === 'function' ? new WeakSet() : null;
+  function fitCardRow(row) {
+    const win = row && row.ownerDocument ? row.ownerDocument.defaultView : null;
+    if (!win || !fittedRows || typeof win.ResizeObserver !== 'function' || typeof win.MutationObserver !== 'function' || fittedRows.has(row)) return;
+    fittedRows.add(row);
+    const later = typeof win.requestAnimationFrame === 'function' ? (fn) => win.requestAnimationFrame(fn) : (fn) => fn();
+    /* Its width with its scrollbar, so that a scrollbar coming or going as its lines do does not make it measure
+       itself again. */
+    let was = '';
+    new win.ResizeObserver(() => {
+      const now = `${row.offsetWidth} ${win.getComputedStyle(row).fontSize}`;
+      if (now !== was) { was = now; later(() => widenCards(row)); }
+    }).observe(row);
+    new win.MutationObserver((changes) => {
+      widenCards(row);
+      const added = (changes || []).reduce((n, c) => n + c.addedNodes.length - c.removedNodes.length, 0);
+      if (added > 0) row.scrollTop = row.scrollHeight;
+    }).observe(row, { childList: true });
+    widenCards(row);
   }
 
   /* On a Claude Code page, the model pill's tooltip, worded as in the panel's new look: "Switch model or effort" while
@@ -1913,5 +1976,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, MAX_IMAGE_BYTES, IMAGE_READ_MAX, IMAGE_FITS, imageFit, FIT_LEAST_SIDE, fitImage, imageTools, IMAGE_WORDS, shiftHint, shiftHintWords, SHIFT_HINT_MS, SHIFT_HINT_EVERY_MS, attachedWords, attachRefusal, overMessageNote, tooLargeNote, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, unsetEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, putBack, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, newFixedRow, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, MAX_IMAGE_BYTES, IMAGE_READ_MAX, IMAGE_FITS, imageFit, FIT_LEAST_SIDE, fitImage, imageTools, IMAGE_WORDS, shiftHint, shiftHintWords, SHIFT_HINT_MS, SHIFT_HINT_EVERY_MS, attachedWords, attachRefusal, overMessageNote, tooLargeNote, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, unsetEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, putBack, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, newFixedRow, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, attName, widenCards, fitCardRow, commandRange, subagentsRun };
 }));

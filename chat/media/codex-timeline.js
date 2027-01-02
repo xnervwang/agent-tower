@@ -1314,9 +1314,20 @@
       const pre = entry.outPre;
       const win = pre && pre.ownerDocument && pre.ownerDocument.defaultView;
       if (!win || typeof win.ResizeObserver !== 'function' || barButtons.get(pre) === entry.cxCopyOut) return;
-      if (!barWatch) barWatch = new win.ResizeObserver((list) => { for (const r of list) { const b = barButtons.get(r.target); if (b) offBar(r.target, b); } });
+      if (!barWatch) barWatch = new win.ResizeObserver((list) => { for (const r of list) { const b = barButtons.get(r.target); if (b) offBar(r.target, b); keepLast(r.target); } });
       barButtons.set(pre, entry.cxCopyOut);
       barWatch.observe(pre);
+    }
+    /* The box of a command's output that keeps to its last line (paintLiveOutput) is brought there again whenever its
+       size changes, the first time it is laid out among them: a log drawn at once lays out its rows a frame after they
+       are written (chat-log.css, data-drawn), so the box has no height to scroll yet when it is painted. Its entry by
+       its <pre>, while the box is in that look. */
+    const livePres = new WeakMap();
+    function keepLast(pre) {
+      const entry = livePres.get(pre);
+      if (!entry || !entry.cxLive || !entry.cxPinned) return;
+      pre.scrollTop = scrollEnd(pre);
+      liveFade(entry);
     }
     /* The Copy output button over a command's output (`entry.outBox`), shown while the pointer is over the output or the
        button has the focus, which copies what the command printed, without the line the engine adds after it (its exit
@@ -1368,8 +1379,9 @@
      * stopped while Codex runs it on: what it printed so far (the view model's result: its end, after a first line
      * saying its start was cut once it is longer than a result), in a box at most 9rem high (cx-live) that keeps to its
      * last line as the output grows, unless the user scrolled up in it, and whose edges fade where lines run on past
-     * them (cx-fade-top, cx-fade-bottom), as Codex's page fades them. chat.js writes it whole while the command runs,
-     * and as its first lines and a count of the rest once it has ended, which is how the card ends. Only an open card
+     * them (cx-fade-top, cx-fade-bottom), as Codex's page fades them. chat.js writes it whole while the command runs;
+     * once it has ended, a long output as its first lines and a count of the rest, which is how the card ends, and a
+     * shorter one whole, which stays in this box at its last line (`whole` below). Only an open card
      * is written to: a folded one is a line, as on Codex's page. What is written here is kept as chat.js's record of
      * the text in the box (entry.outShown), so the same text is not written twice. chat.js writing the box brings it to
      * its top, so where the user left it is kept from its scroll events (cxTop, cxPinned).
@@ -1386,7 +1398,13 @@
       const box = entry.outBox;
       const pre = entry.outPre;
       const text = String(item.result || '');
-      if (!(item.state === 'running' && entry.open && !box.hidden && text)) {
+      const running = item.state === 'running';
+      /* Once the command has ended, an output chat.js shows whole (no count of the rest under it, which the user has
+         not pressed) stays in the same box at its last line, as Codex's page keeps a command's output once it ends, so
+         the errors a failed command ends with are in sight. chat.js has written it, a failed command's a line at a
+         time, so nothing is written here. */
+      const whole = !running && !!entry.outMore && entry.outMore.hidden && !entry.outAll;
+      if (!((running || whole) && entry.open && !box.hidden && text)) {
         if (entry.cxLive) {
           entry.cxLive = false;
           for (const c of LIVE_CLASSES) box.classList.remove(c);
@@ -1405,10 +1423,13 @@
       /* A box first drawn running, or opened again, starts at its last line. */
       if (!entry.cxLive) entry.cxPinned = true;
       entry.cxLive = true;
+      livePres.set(pre, entry);
       box.classList.add('cx-live');
-      if (entry.outMore) entry.outMore.hidden = true;
-      if (entry.outOpen) entry.outOpen.hidden = true;
-      if (entry.outShown !== text) { entry.outShown = text; pre.textContent = text; }
+      if (running) {
+        if (entry.outMore) entry.outMore.hidden = true;
+        if (entry.outOpen) entry.outOpen.hidden = true;
+        if (entry.outShown !== text) { entry.outShown = text; pre.textContent = text; }
+      }
       pre.scrollTop = entry.cxPinned ? scrollEnd(pre) : Math.min(entry.cxTop || 0, scrollEnd(pre));
       liveFade(entry);
     }

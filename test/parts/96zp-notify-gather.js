@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -70,8 +70,8 @@ const checks = async ({ eq, tmp, root }) => {
   const scanNow = async (part) => { await part.engine.scanLeftRunning(); await flush(); await flush(); };
   const toldTo = (id) => (notices.get(id) || []).map((n) => ({ after: n.at, lines: n.text.split('\n') }));
   const heads = {
-    one: `${NOTICE_HEAD} a command this conversation left running detached is no longer running. Its exit code cannot be known; look at its output if you need the result.`,
-    two: `${NOTICE_HEAD} 2 commands this conversation left running detached are no longer running. Their exit codes cannot be known; look at their output if you need the results.`,
+    one: `${NOTICE_HEAD} No longer running: a command this conversation left running detached. Its exit code cannot be known; look at its output if you need the result.`,
+    two: `${NOTICE_HEAD} No longer running: 2 commands this conversation left running detached. Their exit codes cannot be known; look at their output if you need the results.`,
   };
 
   /* ── two commands that stop three seconds apart: one notice, one turn ── */

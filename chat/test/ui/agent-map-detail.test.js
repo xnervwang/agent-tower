@@ -178,7 +178,7 @@ test('the page draws a Claude Code or OpenCode conversation\'s subagents and bac
 test('a turn an Agent Tower notice of a detached command began does not show the line saying Claude Code began it', () => {
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
   s = vm.reduce(s, { type: 'turnStart', turnId: 'n1', at: 1000, unsolicited: true }, 1000);
-  s = vm.reduce(s, { type: 'userMessage', text: 'Agent Tower notice, not a message from the user: A command this conversation left running detached is no longer running.',
+  s = vm.reduce(s, { type: 'userMessage', text: 'Agent Tower notice, not a message from the user: No longer running: a command this conversation left running detached.',
     at: 1001, synthetic: true, messageId: 'm1' }, 1001);
   const own = s.items.find((i) => i.kind === 'notice' && /started this turn on its own/.test(i.text || ''));
   assert.equal(!!own && own.hidden, true, 'the line is kept hidden');

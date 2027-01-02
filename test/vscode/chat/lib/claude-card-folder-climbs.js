@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -35,8 +35,11 @@ async function run(t) {
     const want = asked.slice(0, asked.length - CLIMBS.parts[CLIMBS.parts.length - 1].length - 1);
     check(!!x && asked.endsWith(`${path.sep}${CLIMBS.parts.join(path.sep)}`) && x.label === x.title, 'its hover and the words it is read out as are the path as asked, the ".." in it', x && { title: x.title, label: x.label });
     check(!!x && x.folder === want && want.length > relative.length, `the card for ${CLIMBS.parts.join(path.sep)} names its folder in full, ${want}, not ${relative}`, x && { folder: x.folder, want });
+    /* As the panel's new look says it of a file outside the conversation's folder whose request opens a folder. */
+    const outside = `Outside the ${path.basename(folder)} folder.`;
+    check(!!x && x.outside === outside && x.outsideGap >= 0 && x.outsideGap < x.lineHeight, `under the folder line, "${outside}"`, x && { outside: x.outside, gap: x.outsideGap });
     await shot('claude-card-folder-climbs-01-dark', { features: ['claude-card-folder-climbs'], part: common.EDITOR,
-      expect: `A Claude Code chat tab in Dark Modern with the card "Allow write to notes.txt?" over the message box. On the line under the title the grey folder in full, from the ${path.sep === '\\' ? 'drive' : 'root'} to "created${path.sep}..${path.sep}a", the two dots kept. Not: the folder "${relative}" alone.` });
+      expect: `A Claude Code chat tab in Dark Modern with the card "Allow write to notes.txt?" over the message box. On the line under the title the grey folder in full, from the ${path.sep === '\\' ? 'drive' : 'root'} to "created${path.sep}..${path.sep}a", the two dots kept; under it, after a small warning triangle, "${outside}" in the card's smaller type. Not: the folder "${relative}" alone, no line saying the file is outside the folder.` });
     await c.f.locator('#log .permission:not(.settled) .perm-actions > button[data-decision="deny"]').first().click();
     const ended = await c.ended(CLIMBS.done);
     check(!!ended, 'the write declined, the turn ends', ended && ended.log.slice(-300));

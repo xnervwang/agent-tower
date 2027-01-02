@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -22,8 +22,10 @@
  *   LA4  the plan bar coming, changing and going, and a note over the message box: each in the foot above the box, the
  *        bar one line high, the log at its end; Codex's Implement this plan? never shows on an OpenCode page
  *   LA5  the / list, the @ list and the model menu: each over the box, inside the page, nothing under it moving
- *   LA6  images pasted into the box: their strip grows the box once, on one line, and shrinks it once when the last
- *        goes
+ *   LA6  images pasted into the box: they share out the lines of their row as the Claude Code panel's pills do, at
+ *        most three lines in sight, the newest among them and the rest a scroll up, none cut short while its line has
+ *        room, each name keeping its number and extension; the row grows the box a line at a time and it comes back
+ *        when the last goes
  *   LA7  an image in a reply, drawn once it has loaded: the log is still at its end afterwards
  *   LA8  a call's card near the end of the log, opened while the log is at its end: its head stays under the pointer,
  *        and the next update brings the log back to its end
@@ -57,6 +59,9 @@ const SIDE_PARTS = { [VIEWS[0]]: '#workbench\\.parts\\.sidebar', [VIEWS[1]]: '#w
 const NEAR = 2;
 /* How far apart two places can be and still count as the same, in pixels. */
 const SAME = 0.5;
+/* The most lines of cards the row over the box shows: the Claude Code panel's two, and one more where the view has room
+   to spare (claude-chat.css #attachments). */
+const ATT_LINES = 3;
 /* Lines enough to make a log longer than its view. */
 const FILLER = Array.from({ length: 50 }, (_, i) => `- Layout note ${i + 1}, a line to fill the log.`).join('\n');
 const STREAM = ['Here is how the run went:\n\n', '- the first step', ' passed\n', '- the second step passed\n\n', 'Then a paragraph ',
@@ -133,6 +138,24 @@ function partsNow(arg) {
     out.att = vis(box) ? r(box) : null;
     out.chips = box ? [...box.children].filter(vis).map(r) : [];
     out.attScroll = box ? [box.scrollWidth, box.clientWidth] : null;
+    /* The lines of cards: each line's top, whether it is in sight in the row, the room left after its last card and
+       how many of its cards have their names cut short; and each card's name's end, with whether it shows whole. */
+    if (box && vis(box)) {
+      const b = box.getBoundingClientRect();
+      const top = b.top + box.clientTop, bottom = top + box.clientHeight;
+      const right = b.left + box.clientLeft + box.clientWidth - parseFloat(getComputedStyle(box).paddingRight);
+      const cards = [...box.children].filter(vis).map((c) => {
+        const cb = c.getBoundingClientRect(), n = c.querySelector('.att-name');
+        const cut = (n && n.querySelector(':scope > .att-name-start')) || n, end = n && n.querySelector(':scope > .att-name-end');
+        return { top: q(cb.top), bottom: cb.bottom, right: cb.right, cut: !!cut && cut.scrollWidth > cut.clientWidth + 1,
+          end: end ? end.textContent : '', whole: !!end && end.scrollWidth <= end.clientWidth + 0.5 };
+      });
+      out.attLines = [...new Set(cards.map((c) => c.top))].map((t) => {
+        const on = cards.filter((c) => c.top === t);
+        return { top: t, seen: on.every((c) => c.top >= top - 0.5 && c.bottom <= bottom + 0.5), room: q(right - Math.max(...on.map((c) => c.right))), cut: on.filter((c) => c.cut).length };
+      });
+      out.attEnds = cards.map((c) => [c.end, c.whole]);
+    }
   }
   if (a.reply) {
     const m = [...document.querySelectorAll('#log .msg.reply')].filter((n) => (n.textContent || '').includes(a.reply)).pop();
@@ -541,7 +564,7 @@ async function run(t) {
       const full = await c.f.evaluate(partsNow, { att: true });
       await away();
       await shot('lay-03-attachments', { features: ['images in the box'], part: EDITOR,
-        expect: 'An OpenCode conversation at its end; in the message box, above where you type, a single row of eight small image chips side by side, each with a coloured thumbnail, its name cut short and a remove button.' });
+        expect: 'An OpenCode conversation at its end; in the message box, above where you type, small image chips in two or three lines that fill the box\'s width, as many to a line as fit at about half of it each, each with a coloured thumbnail, its name cut short with "…" before its number and ".png", and a remove button; the last line holds the last chips pasted, ending with the one numbered 8, and the chips before them are above, out of sight, a scroll up in that strip. Not: a chip whose name ends without its number and ".png", a line with a chip cut short and empty room beside it, a chip past the box\'s right edge.' });
       const removed = [];
       for (let i = colours.length; i > 0; i--) {
         await c.f.evaluate(() => { const x = [...document.querySelectorAll('#attachments button[data-remove^="img:"]')].pop(); if (x) x.click(); });
@@ -553,11 +576,19 @@ async function run(t) {
       const heights = [];
       for (const x of s) if (x.box && (!heights.length || Math.abs(heights[heights.length - 1] - x.box[3]) > SAME)) heights.push(x.box[3]);
       check(added.every(Boolean) && removed.every(Boolean), 'eight pasted images show in the box one after the other, and each is removed by its remove button', { added, removed });
-      check(heights.length <= 3 && heights[0] === heights[heights.length - 1], 'the box grows once when the first image is added and shrinks once when the last is removed, not for each image',
-        { heights });
-      const rows = s.filter((x) => x.chips && x.chips.length > 1).filter((x) => new Set(x.chips.map((r) => r[1])).size > 1);
-      check(!!full && full.chips.length === 8 && !rows.length && full.chips.every((r) => r[0] >= full.att[0] - SAME),
-        'the images keep to one line, side by side, their names cut short where they do not fit', { full: full && { att: full.att, chips: full.chips, scroll: full.attScroll }, wrapped: rows.slice(0, 1) });
+      const kinds = heights.filter((h, i) => heights.findIndex((g) => Math.abs(g - h) <= SAME) === i);
+      check(kinds.length <= ATT_LINES + 1 && heights[0] === heights[heights.length - 1],
+        `the box grows only as a line of images starts, to at most ${ATT_LINES} lines, not for each image, and comes back to its height once the last is removed`, { heights });
+      const lines = (full && full.attLines) || [];
+      const seen = lines.filter((l) => l.seen).length;
+      check(!!full && full.chips.length === 8 && lines.length > 1 && seen >= Math.min(2, lines.length) && seen <= ATT_LINES && lines[lines.length - 1].seen
+          && full.chips.every((r) => r[0] >= full.att[0] - SAME && r[0] + r[2] <= full.att[0] + full.att[2] + SAME) && !!full.attScroll && full.attScroll[0] <= full.attScroll[1] + 1,
+        `the images wrap into lines within the row's width, two to ${ATT_LINES} of them in sight, the last one added among them, the rest a scroll up, the row not scrolling sideways`,
+        { att: full && full.att, lines, scroll: full && full.attScroll });
+      check(!!full && lines.every((l) => !l.cut || l.room <= 1),
+        'no image\'s name is cut short while its line has room left', lines);
+      check(!!full && (full.attEnds || []).length === 8 && full.attEnds.every(([end, whole], i) => end === `${i + 1}.png` && whole),
+        'each image\'s name keeps its number and extension whole, as the Claude Code panel\'s new look keeps them', full && full.attEnds);
       check(!seenOff(s).length && lastOf(s).end <= NEAR, `the log stays within ${NEAR}px of its end as the box grows and shrinks`, offRuns(s).slice(0, 5));
       check(!flowOf(s).length, 'nothing overlaps or leaves the page', flowOf(s).slice(0, 3));
       await require('./window').pickModel(c.f, 'fake/fake-small').catch(() => {});

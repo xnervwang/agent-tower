@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -133,8 +133,8 @@ async function tellAbout(how, ctx = {}) {
     lines.push(`- ${w.type || 'task'} ${w.id || ''}${what ? ' - ' + what : ''}`.replace(/ +-/, ' -'));
   }
   /* Its last line says where it ends (withEnd), as a notice the program may join with words the user typed meanwhile. */
-  const text = withEnd('Agent Tower notice, not a message from the user: another process was also running this '
-    + 'conversation and has been stopped. The background work below was running in it and stopped with it; this process '
+  const text = withEnd('Agent Tower notice, not a message from the user: Stopped: another process that was also running '
+    + 'this conversation. The background work below was running in it and stopped with it; this process '
     + `does not have it. Start again whatever is still needed.\n${lines.join('\n')}`);
   const sent = await Promise.resolve().then(() => ctx.send(ctx.key, text)).catch((e) => ({ outcome: 'notReceived', reason: String((e && e.message) || e) }));
   if (took(sent)) return;

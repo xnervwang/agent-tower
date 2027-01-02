@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -162,7 +162,10 @@ function readDrop() {
   const officialBox = towerBox ? null : document.querySelector('[role="textbox"][contenteditable], .ProseMirror[contenteditable="true"], [contenteditable="true"]');
   const cover = document.getElementById('dropCover') || [...document.querySelectorAll('[class*="dropInfoOverlay"]')][0] || null;
   const row = document.getElementById('attachments') || document.getElementById('homeImages');
-  const chips = row ? [...row.children].filter(shown).map((c) => words(c) || c.title || String(c.className).slice(0, 40)) : [];
+  /* A card's words with its name as one word: a name cut in two parts (composer.js attName) reads as two lines in
+     innerText. */
+  const chipWords = (c) => { const n = c.querySelector('.att-name'); const all = words(c); return n && n.children.length ? all.replace(words(n), n.textContent.trim()) : all; };
+  const chips = row ? [...row.children].filter(shown).map((c) => chipWords(c) || c.title || String(c.className).slice(0, 40)) : [];
   const homeChips = document.getElementById('homeChips');
   const banner = [...document.querySelectorAll('.att-banner, #homeNote')].find(shown) || null;
   const note = document.getElementById('note');

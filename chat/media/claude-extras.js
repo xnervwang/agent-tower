@@ -2725,9 +2725,11 @@
      * is approximate, Day and Week with the period's span beside them, then for the period picked its advice, each after
      * its share, the button of its fix under them (fixOffered), and the skills, subagents, plugins and MCP servers by their
      * share, each after its share with its kind after its name: the first INSIGHT_SHOWN, then Show N more, when there are
-     * more than one over that; or that nothing is over the least share in this period. The list's heading is for a screen
-     * reader alone, as the panel has it. The fix closes the dialog and has the host send its messages (claudeUsageFix),
-     * as the panel's Fix does; offered no longer by the time it is pressed, it goes from the dialog instead.
+     * more than one over that, with the panel's caret after its words, as the panel's fold button has it, turned to point
+     * down and up once it says Show less (claude-extras.css); or that nothing is over the least share in this period. The
+     * list's heading is for a screen reader alone, as the panel has it. The fix closes the dialog and has the host send
+     * its messages (claudeUsageFix), as the panel's Fix does; offered no longer by the time it is pressed, it goes from
+     * the dialog instead.
      */
     function drawInsights(v) {
       const part = section(INSIGHT_TITLE);
@@ -2792,6 +2794,7 @@
             const more = el('button', 'cl-insight-more', insightAll ? 'Show less' : `Show ${w.uses.length - INSIGHT_SHOWN} more`);
             more.type = 'button';
             more.setAttribute('aria-expanded', String(insightAll));
+            more.append(Signs.sign('chevron'));
             more.addEventListener('click', () => { insightAll = !insightAll; paint(); const b = body.querySelector('.cl-insight-more'); if (b) b.focus(); });
             list.append(more);
           }

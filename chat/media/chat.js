@@ -1119,10 +1119,14 @@
     let summary = rows.length ? rows.map((r) => `${r.title ? `"${r.title}"` : r.job ? `(${r.job})` : 'a conversation'}${r.colon ? ':' : ''} ${shortOf(r.status)}`.trim()).join(' · ')
       : towerSummary(blocks.map((b) => b.text).join('\n'));
     /* A notice of detached commands that ended names them after its first sentence, as the Claude Code panel's line of
-       a background command that ended names the command. */
+       a background command that ended names the command. One that starts with what happened ("No longer running:",
+       src/host/detached-ends.js noticeText and the engines' own) names them right after those words; one worded as
+       the notices were before ("A command this conversation left running detached is no longer running.") names them
+       after its first sentence. */
     const cmds = blocks.filter((b) => b.kind === 'text').flatMap((b) => b.text.split('\n'))
       .map((l) => CARD_COMMAND.exec(l)).filter(Boolean).map((m) => (m[1] || m[2]).replace(/\s+/g, ' ').trim());
-    if (cmds.length && !rows.length) summary = `${summary.replace(/[.!?]$/, '')}: ${cmds.join(', ')}`;
+    const status = /^No longer running:/.exec(summary);
+    if (cmds.length && !rows.length) summary = status ? `${status[0]} ${cmds.join(', ')}` : `${summary.replace(/[.!?]$/, '')}: ${cmds.join(', ')}`;
     else if (cmds.length) summary += ` · ${cmds.join(', ')} ${cmds.length === 1 ? 'is' : 'are'} no longer running`;
     return { blocks, rows, summary };
   }
@@ -4308,6 +4312,9 @@
      panel, 'panel' for one drawn as the Claude Code panel, as is a page that does not say. What differs only by the look
      reads it, not the agent's name. */
   const LOOK = document.body.dataset.look === 'codex' ? 'codex' : 'panel';
+  /* On a page in the panel's look the cards over the box are widened where that adds no line to their row, as the
+     Claude Code panel's new look widens its pills (C.fitCardRow, claude-chat.css #attachments). */
+  if (LOOK === 'panel') C.fitCardRow(attachEl);
   /* The abilities of the page's program, by the names of the caps message's fields that are on (caps): the words of the
      body's data-caps, which the host writes as it builds the page, until the first caps message, then those of each caps
      message (noteCaps), which writes them on the body again for the style sheets. */
@@ -10854,16 +10861,17 @@
     const own = entry.item.editChange || null;
     const m = entry.fileMemo;
     if (m && m.req === req && m.change === change && m.review === review && m.claudes === claudes && m.own === own) return m.out;
-    const out = RC.fileCard(req, change, review, claudes, inFolder, own, winCwds.length > 0);
+    const out = RC.fileCard(req, change, review, claudes, inFolder, own, winCwds.length > 0, CWDS[0] || '');
     entry.fileMemo = { req, change, review, claudes, own, out };
     return out;
   }
   /* The lines RC.fileCard gives a file's request, over its change: its folder with, for a write, what it does to the
-     file and then the lines added and removed (for an edit those at the right of the folder); and under it what a
-     review in the diff tab rejected, with Show or Hide Claude's version. */
+     file and then the lines added and removed (for an edit those at the right of the folder); right under it, for a
+     file outside the conversation's folder, "Outside the <folder> folder." as the Claude Code panel's new look writes
+     it there; and under them what a review in the diff tab rejected, with Show or Hide Claude's version. */
   function paintFileCard(entry, file) {
     if (!file) {
-      if (entry.fileLine) { entry.fileLine.hidden = true; entry.fileNote.hidden = true; RC.paintFolder(entry.fileDir, '', document); }
+      if (entry.fileLine) { entry.fileLine.hidden = true; entry.fileOutside.hidden = true; entry.fileNote.hidden = true; RC.paintFolder(entry.fileDir, '', document); }
       return;
     }
     if (!entry.fileLine) {
@@ -10882,7 +10890,12 @@
       });
       entry.fileNote.append(entry.fileNoteText, entry.fileVersion);
       entry.cardDiff.before(entry.fileLine, entry.fileNote);
+      entry.fileOutside = el('div', 'cc-file-outside');
+      entry.fileLine.after(entry.fileOutside);
     }
+    /* Its folder's unseen characters by their code (RC.pathShown). */
+    put(entry.fileOutside, file.outside ? `Outside the ${RC.pathShown(file.outside)} folder.` : '');
+    entry.fileOutside.hidden = !file.outside;
     entry.fileLine.hidden = false;
     entry.fileLine.classList.toggle('has-words', !!file.effect);
     /* A folder line that names the file too (RC.namesFile) holds the card's title to four lines (claude-file-named.css). */
@@ -19367,7 +19380,7 @@
       x.title = 'Remove attachment';
       x.setAttribute('aria-label', `Remove attachment ${imageLabel(img)}`);
       x.dataset.remove = `img:${img.id}`;
-      chip.append(thumb, el('span', 'att-name', imageLabel(img)), x);
+      chip.append(thumb, attName(imageLabel(img)), x);
       chip.title = img.name;
       chips.push(chip);
     }
@@ -19389,7 +19402,7 @@
       x.setAttribute('aria-label', `Remove attachment ${doc.name}`);
       x.dataset.remove = `doc:${doc.id}`;
       chip.title = doc.name;
-      chip.append(icon('file'), el('span', 'att-name', doc.name), x);
+      chip.append(icon('file'), attName(doc.name), x);
       if (doc.editor) chip.dataset.open = String(doc.id);
       /* A Pasted text card opens its words (openPasted), named for a screen reader as Claude Code's panel names it. */
       if (doc.pasted) {
@@ -19408,13 +19421,19 @@
       x.title = 'Remove this selection';
       x.dataset.remove = `sel:${sel.id}`;
       chip.title = sel.path;
-      chip.append(el('span', 'chip-label', 'Selection'), el('span', 'att-name', sel.label), x);
+      chip.append(el('span', 'chip-label', 'Selection'), attName(sel.label), x);
       chips.push(chip);
     }
     /* A Codex page's own cards go with them: the file ranges an @ named and a long paste sent as a file. */
     attachEl.replaceChildren(...(CM ? CM.rangeChips() : []), ...chips, ...(CM ? CM.pasteChips() : []));
     renderCtx();
     paintSend();
+  }
+  /* A card's name, outside a Codex page as the Claude Code panel's new look writes it: where the card is too narrow for
+     it, the first part is cut short and its extension stays (C.attName, claude-chat.css .att-name-start). A Codex
+     page writes it whole, as Codex's own page does. */
+  function attName(name) {
+    return CM ? el('span', 'att-name', name) : C.attName(el, name);
   }
 
   /* The banner at the top of the message box for the files a drop, a paste or Attach file left out, as Claude Code's
