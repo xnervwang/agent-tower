@@ -35,7 +35,10 @@
  * session id or a key keys.allowed takes), at most TRANSFER_MAX, when the
  * user asked for it typing there in the last 30 minutes (the message --said-at names); with `auto` it moves exactly one
  * that New conversations brought it to a supervisor, on its own, giving its reason as `text` (deps.transfer,
- * service.js, table.js transfer). The answer to a move the user asked for names the user's message it went by (`said`,
+ * service.js, table.js transfer). Either is refused when `to` cannot be a supervisor as the Supervisor panel judges it
+ * (deps.cannotSupervise: the token mode's Interface features, or a Codex or Antigravity without the work plan plugin
+ * running), with the panel's words and the reason, since it could not act as one; steward-relay.js and the shared
+ * function check only the key's form. The answer to a move the user asked for names the user's message it went by (`said`,
  * its time and text: the one --said-at names, else the latest the user typed there), as the answer to a rename the user
  * asked for does, so that the supervisor can check which of the user's messages it was.
  *
@@ -252,6 +255,9 @@ const introWhy = (why) => (why === 'unhanded' ? 'did not hand you over' : why ==
  *                        steward-relay.js, the message before it has to be one the user typed there, and the message
  *                        --said-at names one the user typed there in the 30 minutes before it
  *   full(key)            optional: why supervisor `key`'s list takes no more conversations now, or '' (service.js fullFor)
+ *   cannotSupervise(key) optional: why conversation `key` cannot be a supervisor, as the Supervisor panel judges it,
+ *                        or '' when it can (a value or a Promise; service.js passes on the place's own); a move to it is
+ *                        refused then, one with auto too. Left out, a thrown error or '' counts as can
  *   titleOf(key)         its title, or ''
  *   send(key, text)      optional: deliver() for a lead's own message (the send action), which the conversation host gives
  *                        to open one it let go of first (host-supervisors.js); deliver() when not given
@@ -511,6 +517,15 @@ function create(deps) {
      supervisor's own --drop or supervise_manage drop is carried out only at the user's request (USER_ONLY). */
   const fullFor = (s) => { try { return typeof deps.full === 'function' ? String(deps.full(s) || '') : ''; } catch (_) { return ''; } };
   const fullRefusal = (why) => ({ outcome: 'refused', reason: `${why}; a conversation it opens is ticked for it, so first ask the user to untick one in the Supervisor panel, or wait until one is no longer active` });
+  /* The refusal of a move to conversation `key` when it cannot be a supervisor, as the Supervisor panel judges it where
+     this runs (deps.cannotSupervise), naming it as the panel does; '' when it can, and when this place cannot tell. */
+  const supervisorRefusal = async (key) => {
+    let why = '';
+    try { why = typeof deps.cannotSupervise === 'function' ? String((await deps.cannotSupervise(key)) || '') : ''; } catch (_) { why = ''; }
+    if (!why) return '';
+    const label = keys.isClaude(key) ? 'Claude Code' : keys.labelOf(key);
+    return `${titled(key)} is ${/^[AEIOU]/i.test(label) ? 'an' : 'a'} ${label} conversation, which cannot be a supervisor: ${why}`;
+  };
 
   /* The request's text for `action`, or a reason to refuse it. */
   const textFor = (action, raw) => {
@@ -615,6 +630,12 @@ function create(deps) {
     if (req.via === 'command' && (action === 'model' || asked || (transferring && !auto))) {
       const not = saidBefore(asker, req.saidAt, at);
       if (not) return { outcome: 'refused', reason: `only the user, typing in this supervisor conversation in the last 30 minutes, can ${what}: ${not}` };
+    }
+    /* A conversation the Supervisor panel would not make a supervisor gets none moved to it, though it may be one
+       already (auto): it could not act as one. */
+    if (transferring) {
+      const cannot = await supervisorRefusal(to);
+      if (cannot) return { outcome: 'refused', reason: cannot };
     }
     if (action === 'take-lead') return takeLead(req, asker, to, said);
     const st = leadState();

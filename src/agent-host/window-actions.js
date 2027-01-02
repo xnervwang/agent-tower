@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -8,7 +8,9 @@
  * bringing one to the front, opening a conversation in a window, putting a draft on a plan row or a message in a
  * conversation's box, archiving, changing the model of a conversation a window shows, telling the user that a
  * scheduled command that wakes nobody failed (notice), keeping a supervisor's new conversation whose agent is not
- * installed until the user installs it there (keepStart, src/supervisors/window.js), and asking the user whether to
+ * installed until the user installs it there (keepStart, src/supervisors/window.js), saying whether a conversation can
+ * be a supervisor as the window's Supervisor panel judges it, for a move of conversations to it (canSupervise, the
+ * same file), and asking the user whether to
  * delete a scheduled task a conversation asked to delete but did not make (scheduleAsk, src/scheduled-tasks/window.js).
  * A window says which of these it takes with the request `windowActions { names }`;
  * the host then sends it the notification `windowAction { id, name, args }`, and the window answers with the request
@@ -29,7 +31,7 @@ const crypto = require('crypto');
 
 const ACTION_MS = 60000;
 /* The names a window may take. */
-const NAMES = Object.freeze(['close', 'reveal', 'openHere', 'draft', 'deliver', 'archive', 'temporary', 'setModel', 'keepStart', 'notice', 'scheduleAsk']);
+const NAMES = Object.freeze(['close', 'reveal', 'openHere', 'draft', 'deliver', 'archive', 'temporary', 'setModel', 'keepStart', 'notice', 'scheduleAsk', 'canSupervise']);
 const NO_WINDOW = Object.freeze({ outcome: 'noWindow', reason: 'no VS Code window is connected to the conversation host' });
 const NOT_HERE = 'notHere';
 

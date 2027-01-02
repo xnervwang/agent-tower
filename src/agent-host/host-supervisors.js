@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -44,6 +44,9 @@
  *   model              a window that shows the conversation changes it as its chat tab does, and tells the user there;
  *                      with none, the host changes the conversation's own model and effort
  *   draft, archive     a window does them; with none open they are not received
+ *   transfer           refused when the conversation the others move to cannot be a supervisor, as a window's
+ *                      Supervisor panel judges it (the window action canSupervise, asked first of the windows showing
+ *                      it); carried out when no window can say
  *
  * After each pass, as a window does while it carries the requests out (src/supervisors/process-stop.js autoStop): of a
  * conversation that two or more processes run, one idle in an extension host whose window is gone while another has a
@@ -82,6 +85,7 @@ const openChoice = require('../../chat/src/host/open-choice');
 const openWorktree = require('../supervisors/open-worktree');
 const windowEntries = require('../../chat/src/shared/window-entries');
 const { ownDomain } = require('../../chat/src/claude-workplan/pythons');
+const { WHY } = require('../../chat/src/host/supervises-with');
 
 const PASS_MS = 3000;
 const SETTLE_MS = 30000;
@@ -424,6 +428,16 @@ function createHostSupervisors(api, deps) {
     return r.outcome === 'drafted' ? Object.assign(rest, { where: tier === 0 ? 'steward' : tier === 1 ? 'conversation' : 'other' }) : rest;
   }
 
+  /* Why conversation `k` cannot be a supervisor, which only a window can judge, as its Supervisor panel does (its
+     sources, the token mode, each agent's work plan plugin): asked of the windows, first of those showing it; '' when
+     it can, and when no window can say. */
+  async function cannotSupervise(k) {
+    const p = parse(k);
+    if (!p) return '';
+    const r = await api.windowAction('canSupervise', { sourceId: p.sourceId, sessionId: p.sessionId }, { key: hostKey(k) }).catch(() => null);
+    return r && r.outcome === 'no' ? String(r.reason || '') || WHY.other : '';
+  }
+
   /* A window showing the conversation answers as src/set-model.js does; none does it when no window shows it. */
   async function setModel(k, a = {}) {
     const p = parse(k);
@@ -489,7 +503,7 @@ function createHostSupervisors(api, deps) {
       deliver,
       send,
       rename: (k, title, by) => api.rename(hostKey(k), title, by || {}),
-      close, resume, open, draft, archive, setModel,
+      close, resume, open, draft, archive, setModel, cannotSupervise,
       confirm: (...a) => deps.checks.confirm(...a),
     });
   }

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -43,6 +43,8 @@ const windowEvents = require('./window-events');
 const processStop = require('./process-stop');
 const { mergeEnded, newerFailed } = require('./turn-ends');
 const noticeBatch = require('./notice-batch');
+const tokenMode = require('../token-mode');
+const { whyNot } = require('../../chat/src/host/supervises-with');
 
 const CONTEXT = 'agentTower.supervisorsKept';
 const BATCH_SETTING = 'agentTower.supervisors.noticeBatchMinutes';
@@ -112,6 +114,17 @@ function create(deps) {
 
   const parse = (key) => keys.parse(key);
   const showsKey = (key) => { const p = parse(key); return !!p && deps.showsHere(p.sourceId, p.sessionId) === true; };
+  /* Why conversation `key` cannot be a supervisor, as the Supervisor panel judges it in this window: its source here
+     lists no 'supervise' (view.js, which the chat pages' sources decide with chat/src/host/supervises-with.js), the
+     reason as that file words it; '' when it can, and null when no source here has it. */
+  const cannotSupervise = (key) => {
+    const p = parse(key);
+    let source = null;
+    try { source = p ? host.registry.get(p.sourceId) : null; } catch (_) { source = null; }
+    if (!source) return null;
+    if (sources.supports(source, 'supervise')) return '';
+    return whyNot(engineOfSource(p.sourceId), { unloaded: () => tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)) });
+  };
   const folders = () => ((vscode.workspace.workspaceFolders || []).map((f) => f.uri && f.uri.fsPath).filter(Boolean));
   /* What conversations registered as their own (src/resources.js), where the worktree of one a supervisor opens is
      recorded. */
@@ -415,6 +428,7 @@ function create(deps) {
       setModel: (k, a) => call('setModel', Object.assign({}, target(k), a), { outcome: 'refused', reason: 'this window cannot change its model' }),
       draft: (k, row, text, from) => call('answerDraft', Object.assign({}, target(k), { row, text, from }), no('this window has no Answer view')),
       confirm: (...a) => { const x = api(); return x && typeof x.confirmRequest === 'function' ? x.confirmRequest(...a) : Promise.resolve(false); },
+      cannotSupervise: (k) => cannotSupervise(k) || '',
     });
     host.supervisors = { stewardsOf: (sourceId, sessionId) => svc.stewardsOf(keys.keyOf(sourceId, sessionId)),
       managedBy: (sourceId, sessionId) => svc.managedBy(keys.keyOf(sourceId, sessionId)), onDidChange: (fn) => svc.onDidChange(fn) };
@@ -593,6 +607,13 @@ function create(deps) {
       let t = null;
       try { t = await api().addTemporary(sourceId, sessionId, { by: 'supervisor' }); } catch (e) { t = { ok: false, reason: String((e && e.message) || e) }; }
       return { outcome: t && t.ok ? 'done' : 'refused', ok: !!(t && t.ok), reason: (t && t.reason) || '' };
+    },
+    /* Whether a conversation can be a supervisor, as this window's Supervisor panel judges it, for a move of
+       conversations to it that the host carries out: 'yes', or 'no' with the reason; another window is asked when no
+       source here has it. */
+    canSupervise: ({ sourceId, sessionId }) => {
+      const why = cannotSupervise(keys.keyOf(sourceId, sessionId));
+      return why === null ? notHere('no source in this window has it') : why ? { outcome: 'no', reason: why } : { outcome: 'yes', reason: '' };
     },
   };
   /* While the host keeps the supervisors, the panel's changes are requests to it. The chat pages are told as soon as it

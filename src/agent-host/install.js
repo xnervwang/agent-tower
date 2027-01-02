@@ -73,6 +73,9 @@ const COPIED = Object.freeze([
   'chat/media/claude-tool-names.js',
   /* The host's modules (modules.js): the supervisors and the messages between conversations. */
   'src/supervisors',
+  /* The reason a conversation cannot be a supervisor, which a move of conversations to it is refused with
+     (src/supervisors/window.js, host-supervisors.js). */
+  'chat/src/host/supervises-with.js',
   /* The supervisor's gold crown icon the Supervisor panel draws (src/supervisors/view.js). */
   'chat/src/host/logo.js',
   /* The Supervisor panel's question before it leads a conversation (src/supervisors/view.js), which keeps long text to

@@ -25,6 +25,9 @@
  *                        as src/supervisors/relay.js takes them; archive() is not given a conversation archived already
  *   lastTyped(key), latestOf(key, before), typedAt(key, at), knows(key, at)
  *                        optional, as relay.js takes them
+ *   cannotSupervise(key) optional, as relay.js takes it: why conversation `key` cannot be a supervisor, as the
+ *                        Supervisor panel judges it, or '' (a value or a Promise); a move of conversations to it is
+ *                        refused then. Left out, every conversation can
  *   arrivedAt(key)       optional: when the latest message a supervisor sent reached that conversation, or 0
  *                        (typed.js createLastTyped)
  *   arrivedFrom(key)     optional: { s, at }, that supervisor's key and the same time, as typed.js keeps it on disk,
@@ -364,6 +367,7 @@ function create(deps) {
     typedAt: (k, at) => (deps.typedAt ? deps.typedAt(k, at) : null),
     knows: (k, at) => (deps.knows ? deps.knows(k, at) === true : false),
     full: (s) => fullFor(s), transfer: (asker, to, ids, o) => transferFor(asker, to, ids, o),
+    cannotSupervise: (k) => (typeof deps.cannotSupervise === 'function' ? deps.cannotSupervise(k) : ''),
     deliver: (k, text) => deps.deliver(k, text), send: (k, text) => (deps.send || deps.deliver)(k, text),
     rename: (k, title, by) => deps.rename(k, title, by), close: (k, c) => deps.close(k, c),
     resume: (k, text, o) => deps.resume(k, text, o), open: (a, folder, text, o) => deps.open(a, folder, text, o), setModel: (k, a) => deps.setModel(k, a),
