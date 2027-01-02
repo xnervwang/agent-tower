@@ -61,7 +61,7 @@ To use the current conversation's model and effort for new conversations with th
 
 If either setting has a value for this agent, a row just above **Set as default for new conversations** shows `New conversations:` followed by the model (as listed, or as entered if unlisted), the effort, or both, with `Set in Settings` on the right. The tooltip names the setting for each value and says your model and effort choices on the page apply only to this conversation; choose the row to open those settings in VS Code's Settings editor.
 
-To set just the model, run **Choose Model for New Conversations** from the Command Palette. It lists Claude Code models first, then Codex, Antigravity and OpenCode models. The command writes your choice to that agent's model setting at the settings level that already sets it, or to your user settings if none does. It leaves Claude Code's `settings.json` and Codex's `config.toml` unchanged. If the **New** bar shows another agent, the command selects the agent you chose.
+To set just the model, run **Choose Model for New Conversations** from the Command Palette. It lists Claude Code models first, then Codex, Antigravity and OpenCode models, each agent's models under its name. The command writes your choice to that agent's model setting at the settings level that already sets it, or to your user settings if none does. It leaves Claude Code's `settings.json` and Codex's `config.toml` unchanged. If the **New** bar shows another agent, the command selects the agent you chose.
 
 When Agent Tower first starts after the update, it moves `agentTower.chat.model` to the model setting for the agent it named. For `claude/<model>`, `codex/<model>` and `antigravity/<model>`, it saves `<model>` in the Claude Code, Codex or Antigravity setting. For any other `provider/model`, it saves the whole value in the OpenCode setting. The value stays in the same user or workspace settings. Agent Tower then removes `agentTower.chat.model`. If the old value names no agent's model, Agent Tower removes it without setting a model.
 
@@ -218,13 +218,13 @@ You can also press Alt+Enter (Option+Enter on macOS) for a new line in the page'
 
 #### Slash commands
 
-Type `/` to list commands. Enter takes the row you moved to with the arrow keys, or else the first row if it is highlighted; Tab puts that command in the message box. In Claude Code and OpenCode, you can press Ctrl+Enter (Cmd+Enter on macOS) to select the same command as Enter.
+Type `/` to list commands. Enter takes the row you moved to with the arrow keys, or else the first row if it is highlighted; Tab puts that command in the message box. In Claude Code, OpenCode and Antigravity, you can press Ctrl+Enter (Cmd+Enter on macOS) to select the same command as Enter.
 
-In Claude Code and OpenCode, the first row is highlighted by default only while the text you type matches the start of its name or of any word in it. With no row highlighted, Enter sends what you typed; with only `/` in the box, it does nothing.
+In Claude Code, OpenCode and Antigravity, the first row is highlighted by default only while the text you type matches the start of its name or of any word in it. With no row highlighted, Enter sends what you typed; with only `/` in the box, it does nothing.
 
 ![The menu that opens when you type / in the message box](../images/shots/chat-slash-menu.png)
 
-Use these commands from the message box. If OpenCode has a command with the same name, its `/` menu lists that command instead:
+Use these commands from the message box. If OpenCode or Antigravity has a command with the same name, its `/` menu lists that command instead:
 
 | Command | What it does |
 | --- | --- |
@@ -233,12 +233,12 @@ Use these commands from the message box. If OpenCode has a command with the same
 | `/docs` | Opens this handbook |
 | `/copy`, `/copy 2` | Copies the latest reply, or the one before it |
 | `/export <file name>` | In Codex, saves the conversation as Markdown, asking before it replaces a file; without a name, offers **Copy to clipboard** and **Save to file**. In OpenCode, saves it as Markdown in the conversation's folder, asking before it replaces a file; without a name, opens **Export session** (also under **Session** in the `/` menu), with **Copy to clipboard** and **Save to file**; saving asks where. The Markdown uses the same format as OpenCode's own session export. It includes the input and the output or error for each tool call, plus the attachments, permission requests and errors, for every turn of the conversation, including turns the page no longer shows. In Claude Code, opens the conversation as text in a new editor, as Claude Code's own panel does |
-| `/bookmarks` | In Claude Code and OpenCode, opens the list of your messages and bookmarked replies |
+| `/bookmarks` | In Claude Code, OpenCode and Antigravity, opens the list of your messages and bookmarked replies |
 | `/rewind` | In Claude Code and OpenCode, opens **Rewind to before…**: your messages, newest first, each with how long ago you sent it. Pick one with the arrow keys and Enter, or click it, and the conversation rewinds to before that message. When the log starts with **Show older messages**, the list ends with the same button; each click adds earlier messages you sent without changing the log. In OpenCode, this is the same as **Rewind to here** on the message. When no turn runs, pressing Esc twice in the empty message box also opens the list. In OpenCode, the list is also **Rewind** under **Session** in the `/` menu, where typing `/undo` or `/checkpoint` finds it |
-| `/mention` | In Claude Code and OpenCode, starts an `@` at the beginning of the message box to add a file from the project |
-| `/effort` | In OpenCode, opens the model list at its effort levels; the level you pick applies from the next turn. In Claude Code, see [Model and effort](claude.md#model-and-effort) |
-| `/help` | In Claude Code and OpenCode, opens the Slash commands dialog. In OpenCode, the dialog lists the page's commands and OpenCode's own commands, but not skills |
-| `/focus`, `/focus on`, `/focus off` | In Claude Code and OpenCode, switches [Focus view](#tool-calls-and-thinking) in this conversation, or sets it, even when `agentTower.chat.focusViewButton` hides its button |
+| `/mention` | In Claude Code, OpenCode and Antigravity, starts an `@` at the beginning of the message box to add a file from the project |
+| `/effort` | In OpenCode and Antigravity, opens the model list at its effort levels; the level you pick applies from the next turn. In Claude Code, see [Model and effort](claude.md#model-and-effort) |
+| `/help` | In Claude Code, OpenCode and Antigravity, opens the Slash commands dialog with the commands under **Slash Commands** in the `/` menu. The commands the menu lists under its other headings, such as `/new` and `/docs`, are not in the dialog. In OpenCode and Antigravity, the dialog lists no skills |
+| `/focus`, `/focus on`, `/focus off` | In Claude Code, OpenCode and Antigravity, switches [Focus view](#tool-calls-and-thinking) in this conversation, or sets it, even when `agentTower.chat.focusViewButton` hides its button |
 
 Type `@` to list files and folders. Select a folder or drop it on the page to insert `@<folder>/`. The list omits files that Git ignores while `agentTower.chat.respectGitIgnore` is on.
 
@@ -248,7 +248,9 @@ In Claude Code and OpenCode, pasting more than 50k characters adds a **Pasted te
 
 Each chip counts toward the limit of 8 PDF and text files per message. If the text in the box, the chips and the new paste together exceed 150 KB, the paste isn't added. A banner at the top of the message box shows how many KB over the limit the message would be. Models with a context window under 200k tokens have a lower limit.
 
-In Codex, pasted text goes straight into the message box, as it does in Codex's own panel.
+In a Codex conversation, pasting works as it does in Codex's own panel. If you paste fewer than 5k characters, the text goes into the message box. At 5k characters or more, Agent Tower writes the text to `Pasted text.txt` and attaches the file to your message. A card at the top of the box shows the first words of your paste (up to 80 characters, with runs of whitespace shown as single spaces). The card says `Adding pasted text…` while Agent Tower writes the file. If Agent Tower can't write the file, it shows a note on the page and puts the text in the box instead.
+
+Click the card to open the file in an editor. Select **Show in text field** to remove the card and insert the text at your cursor in the message box, as if you'd typed it. If your paste is over 25k characters, the card says `Pasted text` instead, and you can't put the text back in the box. To remove the paste from your message, hover over the card or move keyboard focus into it, then select the **x** that appears.
 
 #### Messages sent while a turn runs
 
@@ -436,8 +438,6 @@ Under the message box, **+**, **/**, the [context ring](#context-and-background-
 
 When the message box is narrow, the model moves to a line above the buttons, and the context ring follows it while that line has room. In Claude Code and OpenCode, the information, **Focus** and note buttons then follow one at a time. The **More actions** (**…**) menu lists buttons by name when they don't fit on either line. If the mode's name would still be cut short, the **/** button goes into that menu too.
 
-In a narrow sidebar, the menu also lists the history button and, if you're viewing a Claude Code page, the button for the session's changes.
-
 #### A new conversation's page
 
 A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. It leaves out [temporary conversations](temporary-conversations.md). If the list includes another agent's conversation, each row starts with the agent's coloured letter icon from the session list. A Codex page shows the agent's logo in that place. Click a row to replace the new conversation with the one you selected. It opens in the same tab, or in the sidebar if you started there. In a folder with no conversations, you see a suggestion for what to ask or [the day's tip](#the-days-tip).
@@ -541,7 +541,7 @@ If a tool call's **IN** or **OUT** box cuts off text, contains a line wider than
 
 On a Codex, Antigravity or OpenCode page, the tab uses the tool's own name, as in `bash output`. If a tab with that name is already open, the new tab's name gets a number, for example `Bash output (2)`. Clicking a command or its output in Codex opens no editor tab, just as in its own panel. To read a long output in an editor tab, select **Open in editor** beneath it.
 
-In Claude Code and OpenCode, select **Open diff** on a successful edit or write to see the change in VS Code's diff editor. The diff opens in the same group as a [request's diff](#where-a-requests-diff-opens) would.
+In Claude Code and OpenCode, point at an open edit or write row and select **Open diff**, the icon at the row's right end, to see the change in VS Code's diff editor. The diff opens in the same group as a [request's diff](#where-a-requests-diff-opens) would.
 
 #### When something goes wrong
 
@@ -588,7 +588,7 @@ The pill's dot is red while the conversation waits for you and green while anyth
 
 #### Agent map
 
-The map shows how one conversation connects to others and what work it started. You can see its active and waiting work plan rows and who each waiting row is waiting for. To open **Agent map** in place of the conversation, click the background pill under the message box. The message box stays below the map, so you can still write to the conversation. The pill looks pressed while the map is open.
+The map shows how one conversation connects to others and what work it started. You can see its active and waiting work plan rows and who each waiting row is waiting for. To open **Agent map** in place of the conversation, click the background pill under the message box. The pill opens the same map on Claude Code, Codex, OpenCode and Antigravity pages. The message box stays below the map, so you can still write to the conversation. The pill looks pressed while the map is open.
 
 ![Agent map in place of a Claude Code conversation, above the message box. In the left column, you can see which conversation supervises the open conversation and which one is waiting on it. The middle column shows the conversation and its work plan rows. For each work plan row in the waiting state, the right column shows who the row is waiting for: another conversation, you, or a question mark if the row names no one. At the view's right, halfway down, the buttons that go back to the conversation and open the dependency graph.](../images/shots/chat-agent-map-view.png)
 
@@ -630,13 +630,13 @@ In **Timers**, use **Remove** to delete a wake-up. For scheduled tasks, use **Pa
 
 If the call that started an item is in the conversation, click **Show in conversation** to close the map and go to that call.
 
-Clicking a row, or pressing Enter or Space on it, works like clicking its card. **Show ended** adds ended items to their tables. To return to the drawing, click **Graph**. Each conversation remembers which view you last used, even after you close its tab or reload the window.
+Clicking a row, or pressing Enter or Space on it, works like clicking its card. **Show ended** adds ended items to their tables. To return to the drawing, click **Graph**. Each conversation remembers which view you last used, even after you close its tab or reload the window, so a conversation you left on **Table** opens the map on its tables.
 
 In a Claude Code conversation, type `/tasks` or `/workflows` in the message box to open a dialog over the page. It lists the conversation itself and everything it started. Click the row for a running subagent or background task, then choose **Stop agent** or **Stop** in its details. Cards for work left running have **Stop** on the card itself. Either command opens the dialog even when nothing is running in the background. In that case, the conversation's own row is the only row. If scheduled tasks are on, you can also choose **Schedule a task for this conversation** in the **Scheduled tasks** section. See [scheduled tasks in the Agent map](scheduled-tasks-manage.md#in-the-agent-map).
 
-In Codex and OpenCode conversations, `/tasks` and `/workflows` do not open a dialog. Choose **Table** in the map instead. In OpenCode, clicking a card or table row for an item with no details of its own opens, beside the drawing or tables, a list of everything the conversation started. This applies to a scheduled task, a [wake-up](opencode.md#wake-ups), or a command left running detached. Clicking a subagent or a background command shows its details. To open the same list beside the Codex drawing, click the conversation's own card.
+In Codex, OpenCode and Antigravity conversations, `/tasks` and `/workflows` do not open a dialog. Choose **Table** in the map instead. In Claude Code, OpenCode and Antigravity, clicking a card or table row for an item with no details of its own opens, beside the drawing or tables, a list of everything the conversation started. This applies to a scheduled task, a scheduled prompt, a [wake-up](opencode.md#wake-ups), or a command left running detached. Clicking a subagent or a background command shows its details. To open the same list beside the Codex drawing, click the conversation's own card.
 
-In Claude Code and OpenCode conversations, the list shows these items in order:
+In Claude Code, OpenCode and Antigravity conversations, the list shows these items in order:
 
 - A line below the dialog title shows the subagent count, such as `2 agents`, or reads `Agents and tasks show here while they run.` if there are no subagents or background tasks.
 - The conversation's own row shows its title (`This session` if it has no title yet), the label `Main agent`, the model, and the number of tokens in context (`0 tokens in context` before the first reply).

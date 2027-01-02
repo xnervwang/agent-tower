@@ -35,6 +35,7 @@ const fs = require('fs');
 const path = require('path');
 const ICONS = require('./cx-icons');
 const { sideLeftAsFound } = require('./editor-room');
+const { keysOf, pressRaw } = require('./box-edit-keys');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -787,6 +788,48 @@ function readUpgrade() {
   return { title: text(b.querySelector('.cx-upgrade-title')), desc: text(b.querySelector('.cx-upgrade-desc')), buttons: [...b.querySelectorAll('button')].map((x) => text(x) || x.getAttribute('aria-label')) };
 }
 
+/* The search field of MCP servers and of Plugins, with the keys of the test machine's system: words that find nothing,
+   then other letters typed over them selected, the section showing the same as they are typed; one Undo takes back all
+   those letters, Redo brings them back and Select All selects the field's words alone, in the same field throughout,
+   the one with the keyboard. `visit(label)` shows a section and waits for it. */
+async function searchKeys(t, tab, visit) {
+  const { page, check, until } = t;
+  const KEYS = keysOf(process.platform);
+  const cdp = KEYS.mac ? await page.context().newCDPSession(page) : null;
+  const press = async (combo) => { if (cdp && KEYS.raw.includes(combo)) await pressRaw(cdp, combo); else await page.keyboard.press(combo); };
+  const FIELD = '.tabs-row .search input';
+  const field = () => tab.evaluate((s) => {
+    const i = document.querySelector(s);
+    return i ? { value: i.value, start: i.selectionStart, end: i.selectionEnd, same: i.dataset.cxTyped === '1', keys: document.hasFocus() && document.activeElement === i } : null;
+  }, FIELD).catch((e) => ({ error: e.message }));
+  const held = (want, ms = 3000) => until(() => field().then((f) => (f && !f.error && want(f) ? f : null)), ms, 50);
+  try {
+    for (const label of ['MCP servers', 'Plugins']) {
+      if (!check(!!await visit(label), `${label} shows, for its search field`)) continue;
+      await tab.evaluate((s) => { const i = document.querySelector(s); if (i) { i.dataset.cxTyped = '1'; i.focus(); } }, FIELD);
+      await page.keyboard.type('zqx', { delay: 10 });
+      const none = await held((f) => f.value === 'zqx');
+      await press(KEYS.selectAll);
+      await page.keyboard.type('xjqzk', { delay: 10 });
+      const typed = await held((f) => f.value === 'xjqzk');
+      await press(KEYS.undo);
+      const undone = await held((f) => f.value === 'zqx') || await field();
+      check(!!none && !!typed && !!undone && undone.value === 'zqx' && undone.same && undone.keys,
+        `${label}'s search: one Undo (${KEYS.undo}) takes back all the letters typed over the words selected, in the field they were typed in`, { none, typed, undone });
+      await press(KEYS.redo);
+      const redone = await held((f) => f.value === 'xjqzk') || await field();
+      check(redone.value === 'xjqzk' && redone.same, `${label}'s search: Redo (${KEYS.redo}) brings them back`, redone);
+      await press(KEYS.selectAll);
+      const all = await held((f) => f.start === 0 && f.end === f.value.length && f.value === 'xjqzk') || await field();
+      check(all.start === 0 && all.end === 'xjqzk'.length && all.same && all.keys, `${label}'s search: Select All (${KEYS.selectAll}) selects the field's words alone`, all);
+      await page.keyboard.press('Backspace');
+      await held((f) => f.value === '');
+    }
+  } finally {
+    if (cdp) await cdp.detach().catch(() => {});
+  }
+}
+
 /* t: { page, call, ext, check, shot, until, sleep, frameWith, root } */
 async function runSettings(t) {
   const { page, call, check, shot, until, sleep, frameWith } = t;
@@ -889,6 +932,7 @@ async function runSettings(t) {
     for (const label of ['Configuration', 'MCP servers', 'Hooks', 'Plugins']) { const s = await visit(label); heads[label] = s ? s.refresh : null; }
     check(heads.Hooks && heads.Hooks.join(', ') === 'Reload hooks' && ['Configuration', 'MCP servers', 'Plugins'].every((l) => heads[l] && !heads[l].length),
       'Reload hooks is in the head of Hooks alone, the other sections having no refresh button', heads);
+    await searchKeys(t, tab, visit);
     /* Opened at one layer of Codex's configuration (Hook feedback opens it at the layer of the hooks that sent the
        feedback), Hooks opens that layer's lists and folds the others: first the user's layer, then the plugins'. */
     const hookFolds = () => tab.evaluate(() => {

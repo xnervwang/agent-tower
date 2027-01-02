@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -53,6 +53,15 @@ function moveOldKept(memo) {
 }
 
 const groupOf = (m) => (providerOf(m) === OPENCODE ? "OpenCode's free models (opencode.ai)" : (m && (m.vendor || m.providerId)) || 'Other');
+/* The heading of a model in the list of every agent's models, where a pick also selects its agent on the New bar: the
+   agent's name, OpenCode's models under it with their provider. */
+function headingOf(m) {
+  const agent = engineOfModel(m);
+  const name = engineRegistry.labelOf(agent);
+  if (!name) return groupOf(m);
+  if (agent !== OPENCODE) return name;
+  return `${name} · ${providerOf(m) === OPENCODE ? 'free models (opencode.ai)' : groupOf(m)}`;
+}
 /* `list` sorted by agent in new-engine.js ORDER (Claude Code, Codex, Antigravity, OpenCode), each agent's models in
    listed order. */
 const byAgent = (list) => list.map((m, i) => [m, i]).sort((a, b) => ORDER.indexOf(engineOfModel(a[0])) - ORDER.indexOf(engineOfModel(b[0])) || a[1] - b[1]).map(([m]) => m);
@@ -98,7 +107,7 @@ function createModels({ vscode, listModels, memo, kept: startKept = null, log = 
     }
     const groups = new Map();
     for (const m of byAgent(l)) {
-      const g = groupOf(m);
+      const g = agent ? groupOf(m) : headingOf(m);
       if (!groups.has(g)) groups.set(g, []);
       groups.get(g).push(m);
     }
@@ -112,7 +121,8 @@ function createModels({ vscode, listModels, memo, kept: startKept = null, log = 
           detail: m.contextWindow ? `${Math.round(m.contextWindow / 1000)}K context` : undefined, model: m });
       }
     }
-    const picked = await vscode.window.showQuickPick(items, { title: 'Choose a model', placeHolder: placeHolder || 'Model for new conversations', matchOnDescription: true, matchOnDetail: true, ignoreFocusOut: true });
+    const asked = placeHolder || (agent ? 'Model for new conversations' : 'Model for new conversations; picking one also selects its agent on the New bar');
+    const picked = await vscode.window.showQuickPick(items, { title: 'Choose a model', placeHolder: asked, matchOnDescription: true, matchOnDetail: true, ignoreFocusOut: true });
     if (!picked) return null;
     const id = fullId(picked.model);
     const of = engineOfModel(picked.model);

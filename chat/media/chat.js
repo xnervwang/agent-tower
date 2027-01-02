@@ -2928,6 +2928,13 @@
     const i = Math.max(t.lastIndexOf('/'), t.lastIndexOf('\\'));
     return i < 0 ? { name: t, dir: '' } : { name: t.slice(i + 1), dir: t.slice(0, i) || t.slice(0, 1) };
   }
+  /* The line a command's request card names the folder it runs in with: the folder whole, as the log's "Working folder
+     changed" row writes it. Written as a file is, its name and then the folder it is in, a folder at the top of the disk
+     reads backwards ("in w /" for "/w"). */
+  function folderLine(dir) {
+    const d = String(dir || '');
+    return `in ${d.replace(/[\\/]+$/, '') || d}`;
+  }
 
   /* The command a shell call ran, from its input's `command`, or ''. */
   function commandOf(raw) {
@@ -3832,6 +3839,7 @@
     foldFindings,
     foldLines,
     foldedRequests,
+    folderLine,
     folds,
     gluesLanguage,
     grantPlaces,
@@ -11742,8 +11750,7 @@
         entry.path.hidden = !req.path || (req.summary || '').includes(req.path) || !!searchAsk;
         /* A command with no file of its own names the folder it runs in, when the agent says. */
         if (!req.path && req.cwd && req.command && !decided) {
-          const cwd = P.pathParts(inFolder(req.cwd));
-          entry.path.replaceChildren(document.createTextNode(`in ${cwd.name}`), ...(cwd.dir ? [el('span', 'perm-dir', cwd.dir)] : []));
+          entry.path.replaceChildren(document.createTextNode(P.folderLine(inFolder(req.cwd))));
           entry.path.title = req.cwd;
           entry.path.hidden = false;
         }
@@ -13517,17 +13524,6 @@
   };
   focusBtn.append(foldGlyph(true), foldGlyph(false));
   infoBtn.after(focusBtn);
-  /* The conversations of this folder, from the host's /history, as the Claude Code panel has a history button; shown
-     while the host offers that command. */
-  const historyBtn = el('button', 'tool-btn');
-  historyBtn.id = 'historyBtn';
-  historyBtn.type = 'button';
-  historyBtn.hidden = true;
-  historyBtn.title = 'Open another conversation of this folder';
-  historyBtn.setAttribute('aria-label', historyBtn.title);
-  historyBtn.append(icon('history'));
-  infoBtn.before(historyBtn);
-  historyBtn.addEventListener('click', () => api.postMessage({ type: 'pageCommand', name: 'history' }));
   /* The conversation's title in the header, cut short with an ellipsis where it does not fit, whole in its hover; none
      before the conversation has one. */
   /* A Claude Code or OpenCode conversation's title is a button that renames it (claude-page-head.js), through the
@@ -22102,7 +22098,6 @@
       if (!ctxBox.hidden) fillCtxBox();
       /* Whether the dialog offers to compact follows the agent's commands. */
       if (usage) usage.refresh();
-      historyBtn.hidden = !hostCommands.some((c) => c.name === 'history');
       showReplyForks();
       placeholder();
       /* The menu the / button opened over the box's words (its own token at the start) takes the new rows, which

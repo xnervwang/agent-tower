@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -95,7 +95,7 @@ async function run(t) {
     const screen = await require('./screen-shot').screenOf(w.call);
     const took = await shot('scheduled-command-again-native-00-screen', { screen, settle: 0, features: ['scheduled-commands'],
       expect: `The whole screen: VS Code's window and over it the system's own warning dialog (on macOS an alert, on Windows a task dialog, on Linux a GTK dialog) "Approve the scheduled task #1 "${TASK}" again? Its script changed.", `
-        + 'its detail the warning that the conversation it wakes runs every tool without asking, "Runs, each part as given, through no shell:" and the first lines of the rest, then a line "… and <n> more lines"; '
+        + 'its detail the warning that the conversation it wakes runs every tool without asking, then "Changed since you approved it:" and the first of the script\'s changed lines, then a line "… and <n> more lines"; '
         + 'its five buttons Approve, Show Changes, Show Script, Show Details and Cancel all on the screen, none of them cut off by its edge or under the Dock.' });
     check(!took || took.ok !== false, `${NAME}: a picture of the whole screen is taken`, took);
   } finally {

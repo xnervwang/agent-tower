@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -17,10 +17,10 @@
  *   agents-up  on a Claude Code page, the agent map's pill goes up after the model's name, its words whole
  *   agents     on a Claude Code page, the agent map's pill says its count alone after its diagram mark
  *   pills      on a Claude Code page, as agents-up, where the model's line has room for the pill though not for 8em
- *   icon1..4   on a Claude Code or OpenCode page, the first one, two, three or four of this extension's own buttons on
- *              the buttons' line (history, information, Focus view, sound, which the panel's footer has not) go up
- *              after what went up before them, the leftmost first, as OpenCode Agent Plus puts its information button
- *              on the line above, each where that line has room for it
+ *   icon1..4   on a Claude Code or OpenCode page, this extension's own buttons on the buttons' line (information,
+ *              Focus view, sound, which the panel's footer has not) go up one more at each step, after what went up
+ *              before them, the leftmost first, as OpenCode Agent Plus puts its information button on the line above,
+ *              each where that line has room for it
  *   fold       this extension's own buttons left on the buttons' line go into the … button's menu, the … button in
  *              their place (data-folded, data-more)
  *   more-up    the … button goes up after what went up before it, where that line has room for it
@@ -260,21 +260,21 @@
   /* A Claude Code or OpenCode page keeps the mode's words whole (next()), its own buttons going up first. */
   const whole = document.body.dataset.look !== 'codex';
   /* This extension's own buttons on the buttons' line, in the row's order; the panel's footer has none of them. */
-  const OWN = Object.freeze(['historyBtn', 'infoBtn', 'focusBtn', 'sound']);
+  const OWN = Object.freeze(['infoBtn', 'focusBtn', 'sound']);
   const own = () => OWN.map((id) => document.getElementById(id)).filter((e) => e && e.parentElement === tools);
   const mark = (e, name, on) => { if (on) { if (!e.hasAttribute(name)) e.setAttribute(name, ''); } else if (e.hasAttribute(name)) e.removeAttribute(name); };
 
   /*
    * The … button and its menu: this extension's own buttons the row has no room for (the fold step, data-folded), the /
-   * button where even it has none (the slash-fold step), and the ones it gives up where it is narrow (the history and
-   * changes buttons, chat.css's --given-way), by name, in the row's order; a click on one, or Enter on it, clicks the
+   * button where even it has none (the slash-fold step), and the one it gives up where it is narrow (the changes
+   * button, chat.css's --given-way), by name, in the row's order; a click on one, or Enter on it, clicks the
    * button. The button shows while the menu has any (#tools data-more), after this extension's own buttons, or up on
    * the model's line (the more-up and more-swap steps). The menu opens over it as the subagent filter's opens over its
    * pill, and closes on Esc, a click elsewhere or a resize (below, with the fitting's resize).
    */
   /* The names are short enough for the menu in a box 200px wide, its check after them. */
   const MORE_WORDS = 'More actions';
-  const NAMES = Object.freeze({ historyBtn: 'Open another conversation', infoBtn: 'About this conversation', focusBtn: 'Focus view', sound: 'Chime when done' });
+  const NAMES = Object.freeze({ infoBtn: 'About this conversation', focusBtn: 'Focus view', sound: 'Chime when done' });
   const more = document.createElement('button');
   more.id = 'toolsMore';
   more.className = 'tool-btn';
@@ -299,7 +299,7 @@
   const dock = document.getElementById('dock') || composer.parentElement || document.body;
   dock.append(menu);
   const givenWay = (e) => !e.hidden && !e.hasAttribute('data-folded') && getComputedStyle(e).getPropertyValue('--given-way').trim() === '1';
-  const listed = () => [...tools.children].filter((e) => e !== more && (e.hasAttribute('data-folded') || ((e.id === 'historyBtn' || e.classList.contains('cl-review')) && givenWay(e))));
+  const listed = () => [...tools.children].filter((e) => e !== more && (e.hasAttribute('data-folded') || (e.classList.contains('cl-review') && givenWay(e))));
   let rows = [];
   let at = 0;
   const pickRow = (i) => { at = Math.max(0, Math.min(i, rows.length - 1)); rows.forEach((r, k) => r.classList.toggle('active', k === at)); };

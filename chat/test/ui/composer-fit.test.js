@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -311,7 +311,7 @@ test("chat.css draws the steps from the bottom up, the buttons' line lowest: the
   assert.match(block, /body\[data-agent\] #tools\[data-lowered\] \{\n\s*flex-wrap: wrap-reverse;\n\s*\}/, 'what has no room goes on a line over the model\'s');
   assert.match(block, /#tools\[data-lowered\]::before \{\n\s*order: 1;/);
   assert.match(block, /#tools\[data-lowered\] \.model-pill \{\n\s*order: 2;\n\s*\}/, 'the name in its own width, giving way only where it is alone on its line');
-  assert.match(block, /#tools\[data-lowered~="readings"\] :is\(#ring, \.cl-cache\),\n\s*body\[data-agent\] #tools\[data-lowered~="menu"\] :is\(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound\) \{\n\s*order: 3;/);
+  assert.match(block, /#tools\[data-lowered~="readings"\] :is\(#ring, \.cl-cache\),\n\s*body\[data-agent\] #tools\[data-lowered~="menu"\] :is\(#slashBtn, #infoBtn, #focusBtn, #sound\) \{\n\s*order: 3;/);
   assert.match(block, /#tools\[data-lowered\] \.ctx-pill \{\n\s*order: 4;\n\s*box-sizing: border-box;\n\s*\}/, 'the pill keeps its 52px, padding and all, to its own width, cut short before the name');
   assert.match(block, /#tools\[data-lowered~="menu"\] #subBtn \{\n\s*order: 4;\n\s*\}/, 'the subagent filter\'s pill last, after the selection\'s pill');
   /* On a Claude Code or OpenCode page: the page's own buttons that went up one at a time go where / and its neighbours
@@ -320,7 +320,7 @@ test("chat.css draws the steps from the bottom up, the buttons' line lowest: the
   assert.match(block, /body\[data-look="panel"\] #tools\[data-lowered\] #subBtn \{\n\s*order: 5;\n\s*\}/);
   assert.match(CSS, /body\[data-look="panel"\] #tools #subBtn \{\n\s*order: -2;\n\s*\}/, 'before any step, on the model\'s line too');
   assert.match(SCRIPT, /if \(!shown\(e\) \|\| \(whole && e\.id === 'subBtn'\)\) continue;/, 'and not counted in that line\'s room, so that coming and going it moves nothing');
-  assert.match(SCRIPT, /const OWN = Object\.freeze\(\['historyBtn', 'infoBtn', 'focusBtn', 'sound'\]\);/, 'the page\'s own buttons, in the row\'s order');
+  assert.match(SCRIPT, /const OWN = Object\.freeze\(\['infoBtn', 'focusBtn', 'sound'\]\);/, 'the page\'s own buttons, in the row\'s order');
   assert.match(SCRIPT, /const whole = document\.body\.dataset\.look !== 'codex';/, 'a Codex page keeps its own footer');
   assert.match(block, /#tools\[data-lowered~="countdown"\] \.cl-cache\[data-cache-window="warm"\] \{\n\s*display: none;/);
   assert.match(block, /#tools\[data-lowered~="word"\] #addSelection \.sel-word \{\n\s*display: none;/);

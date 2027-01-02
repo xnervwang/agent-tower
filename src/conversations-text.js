@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -31,7 +31,8 @@ const TEXT = {
     folder: (cwd) => `Folder: ${cwd}`,
     status: (n) => (n === 1 ? '1 conversation needs you' : `${n} conversations need you`),
     statusIdle: (n) => `Conversations ${n}`,
-    statusTip: 'Agent Tower: show the conversations of this workspace',
+    /* The hover of the entry while no conversation needs the user: what its number counts, and what a click does. */
+    statusTip: (n) => `Agent Tower: ${n === 0 ? 'no conversation' : n === 1 ? '1 conversation' : `${n} conversations`} running in this workspace. Click to show its conversations.`,
     statusWho: (n) => (n === 1 ? '1 conversation needs you:' : `${n} conversations need you:`),
     statusMore: (n) => `and ${n} more`,
     statusAsking: 'Waiting for your answer to a question in their plan:',

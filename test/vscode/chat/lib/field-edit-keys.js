@@ -167,10 +167,10 @@ async function run(t) {
     await expect('Select All selects the box\'s words and nothing else', KEYS.selectAll, all(words));
     await page.keyboard.type(TYPED, { delay: 10 });
     await expect('words typed replace them', '', (r) => r.text === TYPED);
-    /* The browser decides how much typing one Undo takes back: all of it, or a letter in a box whose page redraws as you
-       type (the list's search, the Find bar). */
-    const undone = (r) => r.text === words || (r.text.length < TYPED.length && TYPED.startsWith(r.text));
-    await expect('Undo takes them back', KEYS.undo, undone);
+    /* One Undo takes back all the letters typed: the browser keeps them one step of its history while the page changes
+       no node as they are typed (the list's titles and counts, the Find bar's count). */
+    const undone = (r) => r.text === words;
+    await expect('Undo takes them back, all the letters typed at once', KEYS.undo, undone);
     await expect('Redo brings them back', KEYS.redo, (r) => r.text === TYPED);
     if (!KEYS.mac) {
       await expect('Undo again', KEYS.undo, undone);
@@ -342,6 +342,15 @@ async function run(t) {
       await shot('fek2-find-menu', { features: ['box edit menu', 'box edit keys'], part: EDITOR,
         expect: `An OpenCode conversation in a tab with its Find bar open under the tab's title, the bar's box holding "${WORDS}", and over it VS Code's right-click menu with Undo and Redo, then Cut, Copy and Paste, then Select All, among the page's own items.` });
       await closeMenu();
+      /* The count's words are a text node of its own (chat/media/claude-find.js); empty, it takes no room. */
+      await oc.f.evaluate(wordsIn, [FIND, '']).catch(() => {});
+      const bare = await until(() => oc.f.evaluate(() => {
+        const c = document.querySelector('#claudeFind .cf-count');
+        if (!c || c.textContent !== '') return null;
+        const s = getComputedStyle(c);
+        return { empty: c.matches(':empty'), pad: `${s.paddingLeft} ${s.paddingRight}` };
+      }).catch(() => null), 3000);
+      check(!!bare && bare.empty && bare.pad === '0px 0px', 'the Find bar: its field emptied, its count is empty and has no padding', bare);
       await page.keyboard.press('Escape');
     }
   } finally {
