@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -71,6 +71,32 @@ test('a chat tab opens its conversation, takes its title and reports focus', asy
   panel.setActive(true);
   assert.strictEqual(s.manager.snapshot(A).unseen, false, 'coming to the front marks it seen');
   assert.deepStrictEqual(s.focused, [A, A]);
+});
+
+test('a tab in front when its window gets the focus back marks its reply seen, as the Claude Code panel does once its window is looked at again; a tab behind keeps it', async () => {
+  const changed = new vscode.EventEmitter();
+  vscode.window.onDidChangeWindowState = changed.event;
+  try {
+    const s = setup();
+    const panel = control.panel();
+    await open(s.provider, uriOf(A), panel);
+    vscode.window.state = { focused: false };
+    s.convs[0].fire({ type: 'turnEnd', reason: 'endTurn', at: 5 });
+    assert.strictEqual(s.manager.snapshot(A).unseen, true, 'the reply landed while the window had no focus');
+    vscode.window.state = { focused: true };
+    changed.fire({ focused: true });
+    assert.strictEqual(s.manager.snapshot(A).unseen, false, 'back in the window with the tab in front, it is seen');
+    panel.setActive(false);
+    s.convs[0].fire({ type: 'turnEnd', reason: 'endTurn', at: 6 });
+    vscode.window.state = { focused: false };
+    changed.fire({ focused: false });
+    vscode.window.state = { focused: true };
+    changed.fire({ focused: true });
+    assert.strictEqual(s.manager.snapshot(A).unseen, true, 'a tab behind another keeps its bell');
+  } finally {
+    delete vscode.window.onDidChangeWindowState;
+    vscode.window.state = { focused: true };
+  }
 });
 
 test('a tab that comes to the front of a focused window records when its page was shown, which the session list counts as seen; not while the window has no focus', async () => {

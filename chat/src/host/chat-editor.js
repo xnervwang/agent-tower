@@ -633,6 +633,12 @@ class ChatEditorProvider {
     subs.push(manager.onDidChange((e) => { if (e && e.sessionId === id) retitle(); }));
     if (this.deps.onDidChangeLook) subs.push(this.deps.onDidChangeLook(retitle, id));
     subs.push(panel.onDidChangeViewState(front));
+    /* A reply that came while the window had no focus is seen once the window has it again with this tab in front, as
+       the Claude Code panel takes its window being looked at again; without this its bell stayed until the tab went
+       behind another and came back. */
+    if (typeof vscode.window.onDidChangeWindowState === 'function') {
+      subs.push(vscode.window.onDidChangeWindowState((st) => { if (st && st.focused && panel.visible !== false) front(); }));
+    }
     /* The page lets go of the conversation: the tab closed, or it was handed over to another (handOver()). */
     const record = { id, tab, panel };
     this.shown.set(tab.panel, record);

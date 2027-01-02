@@ -294,7 +294,9 @@ const quietClose = new Set();
 /* Started by Agent Tower's activation, with `core` its agentTower interface (src/host.js). */
 function activate(context, { core = null } = {}) {
   const channel = vscode.window.createOutputChannel(`${brand.displayName} Chat`, { log: true });
-  const log = (line) => channel.info(String(line));
+  /* An agent's program not found is said whole once, then in a short line (src/host/install-said.js). */
+  const installSaid = require('./src/host/install-said').createInstallSaid();
+  const log = (line) => channel.info(installSaid(String(line)));
   context.subscriptions.push(channel);
   const gate = createTrustGate({ vscode, viewType: ap.VIEW_TYPE, views: chatSidebar.VIEWS, commands: COMMANDS, log });
   context.subscriptions.push(gate);
@@ -4504,13 +4506,14 @@ function start(context, log, gate, channel, core) {
 
   /* What the conversation host and its engines logged since Show Logs last showed it, the programs' standard error among
      it, goes into this log before it is shown (src/host/host-log.js). */
-  const hostLog = require('./src/host/host-log').createHostLog({ file: () => path.join(require('../src/agent-host/dirs').dirs().run, 'host.log') });
+  const hostLog = Object.assign(require('./src/host/host-log').createHostLog({ file: () => path.join(require('../src/agent-host/dirs').dirs().run, 'host.log') }),
+    { shownLine: require('./src/host/host-log').shownLine });
   function showHostLog() {
     if (!backend || !backend.usesHost) return;
     const lines = hostLog.newLines();
     if (!lines.length) return;
-    channel.appendLine(`The conversation host's log (${hostLog.file()}), since it was last shown here:`);
-    for (const l of lines) channel.appendLine(`  ${l}`);
+    channel.appendLine(`The conversation host's log (${hostLog.file()}), since it was last shown here, each line with the time the host wrote it:`);
+    for (const l of lines) channel.appendLine(hostLog.shownLine(l));
   }
 
   /* The Allow and Deny buttons in the title bar of a permission request's diff answer the request and close the
