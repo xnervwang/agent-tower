@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 /*
@@ -630,8 +630,10 @@ function noteParts(text) {
       newSide.disabled = !at.includes('sidebar');
       newTab.classList.toggle('sl-primary', model.newWhere !== 'sidebar' && !newTab.disabled);
       newSide.classList.toggle('sl-primary', model.newWhere === 'sidebar' && !newSide.disabled);
+      /* While the hourglass is on, a half that can start one says it starts a temporary conversation. */
       for (const [b, w] of [[newTab, 'tab'], [newSide, 'sidebar']]) {
         if (tempOn && b.disabled && cur.create.includes(w)) nameButton(b, `${cur.label} starts temporary conversations only in ${w === 'tab' ? 'the sidebar' : 'a tab'}`);
+        else if (tempOn && !b.disabled) nameButton(b, w === 'tab' ? 'Start a temporary conversation in a new editor tab' : 'Start a temporary conversation in the sidebar');
         else nameButton(b, w === 'tab' ? 'Start a conversation in a new editor tab' : 'Start a conversation in the sidebar');
       }
       nameButton(newTemp, cur.temporary ? (tempOn ? 'Temporary conversation: on. The next one you start is temporary. Click to turn off'
