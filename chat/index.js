@@ -687,7 +687,7 @@ function start(context, log, gate, channel, core) {
   const reopensAfterDownload = (f) => (f.code === 'notFound' || f.code === 'tooOld') && (!f.engine || f.engine === 'opencode');
   /* Whether the path setting names the OpenCode to use, which a download does not take the place of. */
   const openCodeConfigured = () => !!String(vscode.workspace.getConfiguration(brand.prefix).get('opencode.path') || '').trim();
-  const models = createModels({ vscode, listModels: () => backend.listModels(), memo: context.globalState, kept: startKept, log });
+  const models = createModels({ vscode, listModels: () => backend.listModels(), startModels: () => backend.startModels({ cwd: folder() }), memo: context.globalState, kept: startKept, log });
   const locks = createLocks({ dir: path.join(paths.root(), 'locks'), window: windowToken(context.workspaceState, WINDOW_KEY), log });
   subs.push(locks);
   /* The chat pages' part of the record of the answers sent from Agent Tower's Answer view (src/answer-log.js): a page
@@ -1684,6 +1684,10 @@ function start(context, log, gate, channel, core) {
       modelPicked: (id) => pagePicked(conv, { model: id }),
       effortPicked: (value) => pagePicked(conv, { effort: value }),
       setNewDefault: startChoice.SETTINGS[conv.engine] ? () => setNewDefault(conv, chat) : undefined,
+      /* What the settings of the agent's new conversations fix, which the model menu says over that row, and opening them
+         from it. */
+      newFixed: startChoice.SETTINGS[conv.engine] ? () => newSettings.fixedOf(vscode, conv.engine) : undefined,
+      openNewFixed: startChoice.SETTINGS[conv.engine] ? () => newSettings.openFixed(vscode, conv.engine) : undefined,
       sessionExport: ocExport || undefined,
       detached: codex ? codex.detached : detaching.supported() ? () => detachedOf(entry.id) : undefined,
       recheck: false,
@@ -1726,7 +1730,8 @@ function start(context, log, gate, channel, core) {
     /* A tab VS Code brings back gets its page after the tab came forward: the context keys of the tab in front now know
        its page. */
     noteRename();
-    /* Why the settings' model or effort was passed over as it started (newConversationId), on its first page. */
+    /* Why the settings' model or effort, or the model used last, was passed over as it started (newConversationId), on
+       its first page. */
     const startSaid = startNotes.get(entry.id);
     if (startSaid) { startNotes.delete(entry.id); for (const t of startSaid) chat.noteLine(t); }
     /* A Codex page says so while a message to its conversation, the window's or one sent from its own box, waits for the
@@ -1867,6 +1872,10 @@ function start(context, log, gate, channel, core) {
   const towerTip = require('./src/host/tower-tip').create({ vscode, memo: context.globalState, version: extensionVersion });
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (towerTip.affects(e)) for (const c of chats) if (!c.disposed) c.settingsChanged();
+  }));
+  /* What the settings of new conversations fix goes to the pages' model menus (new-settings.js fixedOf). */
+  subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
+    if (newSettings.affects(e)) for (const c of chats) if (!c.disposed) c.newSettingsChanged();
   }));
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     if (['useCtrlEnterToSend', 'ctrlJInsertsNewline', 'escapeStops', 'contextUsageThreshold', 'attachOpenFile', 'attachSelection', 'hideOnboarding', 'replyStreaming', 'codex.followUpQueueMode'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.settingsChanged();
@@ -3099,8 +3108,8 @@ function start(context, log, gate, channel, core) {
     usedEngine(engine);
     if (!s || !s.id) { fail('A new conversation could not be started', 'OpenCode returned no session'); return ''; }
     noteVersion();
-    /* Why the model or effort set for new conversations was passed over (src/engines/start-choice.js notes): said on
-       its page once it opens, as a grey line. */
+    /* Why the model or effort set for new conversations, or the model used last, was passed over
+       (src/engines/start-choice.js notes): said on its page once it opens, as a grey line. */
     if (Array.isArray(s.startNotes) && s.startNotes.length) startNotes.set(s.id, s.startNotes.slice());
     if (!standby && !waiting) titleRecords.noteCreated(s.id);
     made.set(s.id, s);
@@ -4197,6 +4206,12 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.restartBackgroundHost`, () => background.restartBackground({
       confirm: background.confirmer(vscode, background.RESTART, (text) => { told.push(String(text)); if (told.length > 50) told.shift(); }),
       tell, log, askHost: (method, params) => require('../src/agent-host/remote').askHost(method, { log, params }),
+      /* With none running, as after Stop Background Conversations, a host is started as opening a conversation starts
+         one: an engine's view of the host connects, which lets the user's stop go (src/agent-host/remote.js connect). */
+      start: backend && backend.usesHost ? () => {
+        const e = backend.engines().map((x) => backend.engine(x.id)).find((x) => x && typeof x.connect === 'function');
+        return e ? e.connect() : false;
+      } : null,
     })),
     /* Go to Next and Previous Prompt (Ctrl+Alt+Down and Up, Cmd+Alt on macOS), as the Claude Code panel's: the page goes
        to your next or previous message, as its rail's arrows do. */

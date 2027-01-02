@@ -70,9 +70,9 @@
    * The words on the background pill of a Claude Code conversation, from its agent map `map`, written over Claude
    * Code's own label. Claude Code's label comes first: the subagents that work ("2 agents"); while none works, the
    * background tasks that run ("1 task"); while neither, every subagent the map holds, finished ones too. The map's own
-   * kinds follow in this order, "1 detached · 1 timer · 2 tasks · 1 worker · 1 bg (1 waiting)", the tasks only when the
-   * label did not count them, and the ended claude --bg sessions ("1 bg done") only when no subagent works and nothing
-   * else but subagents is named. A subagent that handed back its report while a command of its own still runs
+   * kinds follow in this order, "1 detached · 1 scheduled · 2 tasks · 1 claude -p · 1 claude --bg (1 waiting)", the
+   * tasks only when the label did not count them, and the ended claude --bg sessions ("1 claude --bg done") only when
+   * no subagent works and nothing else but subagents is named. A subagent that handed back its report while a command of its own still runs
    * (`parked`) does not work, as Claude Code counts it. Subagents that failed since the user's last message
    * (`failures`) are all the pill says, as Claude Code's says them. With only subagents that ended, it says "Agents",
    * as Claude Code's own pill does. `inTurn`, the commands the running turn runs now, count with the tasks.
@@ -87,9 +87,9 @@
     const sessions = listOf(map.sessions);
     const live = sessions.filter(runsNow);
     const waiting = live.filter((x) => x.state === 'blocked' || x.needs).length;
-    /* The timers are the conversation's scheduled prompts and Agent Tower's scheduled tasks that send to it; the
+    /* What is scheduled: the conversation's scheduled prompts and Agent Tower's scheduled tasks that send to it; the
        claude -p workers and claude --bg sessions are named by their commands, as the map's sections name them. */
-    const parts = [part(n('detached'), 'detached', 'detached'), part(n('scheduled') + n('schedules'), 'timer', 'timers'), working ? part(tasks, 'task', 'tasks') : '',
+    const parts = [part(n('detached'), 'detached', 'detached'), part(n('scheduled') + n('schedules'), 'scheduled', 'scheduled'), working ? part(tasks, 'task', 'tasks') : '',
       part(n('workers'), 'claude -p', 'claude -p'), live.length ? `${live.length} claude --bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
     if (!live.length && sessions.length && !working && !tasks && !parts.length) parts.push(part(sessions.length, 'claude --bg done', 'claude --bg done'));
     const lead = working ? part(working, 'agent', 'agents') : tasks ? part(tasks, 'task', 'tasks')

@@ -144,7 +144,7 @@ const OPENCODE_ONLY = Object.freeze(['bedrockStatus', 'detect', 'mcpList', 'save
 const LEFT_OUT = Object.freeze({ antigravity: OPENCODE_ONLY });
 
 const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCheck', 'rewindCommit', 'rewindClear', 'userMessages',
-  'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'modelErrors', 'bedrockStatus', 'detect', 'mcpList', 'savedData', 'dataPaths', 'credentials', 'sessionStore'];
+  'keepSupervisorChoice', 'listModels', 'defaultModel', 'startModels', 'refreshModels', 'modelErrors', 'bedrockStatus', 'detect', 'mcpList', 'savedData', 'dataPaths', 'credentials', 'sessionStore'];
 /* What the user does that starts a host again after the user stopped one: opening or starting a conversation,
    renaming, deleting, forking or rewinding one, a supervisor's choice, reloading the model list, restarting OpenCode
    (`call` ones by the call's name), and anything done on a conversation's page (live()). What the window asks by

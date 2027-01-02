@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -8,6 +8,7 @@
    suggesting the rule BASH.rule and access to the folder BASH.folder, both kept for this project (just you), as Claude
    Code suggests them for a command that reaches outside the project. After each answer the model says how it was
    answered, with the places an allow for more than once kept its grant in; the turn ends after the last. */
+const { DECLINED } = require('../claude-stand-in');
 const BASH = Object.freeze({
   commands: ['npm test -- --runInBand', 'npm test -- --coverage'],
   description: 'Run the tests',
@@ -26,7 +27,7 @@ async function play(ctx) {
       permission_suggestions: [{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: BASH.rule }], behavior: 'allow', destination: 'localSettings' },
         { type: 'addDirectories', directories: [BASH.folder], destination: 'localSettings' }] });
     const allowed = !!answer && answer.behavior === 'allow';
-    ctx.result(toolId, allowed ? BASH.output : 'The user refused this call.', allowed ? { stdout: BASH.output, stderr: '', interrupted: false, isImage: false } : undefined);
+    ctx.result(toolId, allowed ? BASH.output : DECLINED, allowed ? { stdout: BASH.output, stderr: '', interrupted: false, isImage: false } : undefined);
     const kept = allowed && Array.isArray(answer.updatedPermissions) ? [...new Set(answer.updatedPermissions.map((p) => p && p.destination).filter(Boolean))] : [];
     const words = !allowed ? 'Refused.' : kept.length ? `Allowed and kept in ${kept.join(', ')}.` : 'Allowed once.';
     said.push(words);

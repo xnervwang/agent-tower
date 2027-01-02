@@ -90,7 +90,27 @@ Point at a row or move focus to it to see the buttons that apply: **Run now**, *
 - For a repeating task, **Run now** adds one run and leaves the next scheduled time unchanged.
 - For a one-time task, including one you've paused, **Run now** uses up its only run. Its scheduled time does not start a second run, even if the first is still waiting or under way. When the run ends, the task shows **Ran once; finished**, or **Missed: too late to catch up** if the prompt was not sent. The wait before automatic deletion starts then.
 
-**Pause** stops new runs of a task until you choose **Resume**. On a task that runs a command, point at **Pause** to see `Pause: a command already running goes on until it ends; Stop ends it`. To pause every active task, choose **Pause All** at the top of the view. Agent Tower pauses the tasks without asking for confirmation, then shows you how many it paused. The message and the hover text for **Pause All** tell you to resume each task on its own row. Point at the row or move focus to it, then choose **Resume** to let the task run again.
+**Pause** stops new runs of a task until you choose **Resume**. On a task that runs a command, point at **Pause** to see `Pause: a command already running goes on until it ends; Stop ends it`.
+
+To pause every active task, choose **Pause All** at the top of the view. Agent Tower pauses the tasks without asking for confirmation, then shows you how many it paused. Point at **Pause All** to see `Pause every active task. Resume All runs them again.`
+
+**Resume All** is the button just after **Pause All** at the top of the **Scheduled tasks** view. It resumes only the tasks still paused by the last **Pause All** and does not ask for confirmation. It leaves these tasks paused:
+
+- Tasks you paused with **Pause** on their own rows.
+- Tasks the scheduler paused (see [When a task pauses itself](scheduled-tasks-runs.md#when-a-task-pauses-itself)).
+- Tasks the last **Pause All** found still paused from an earlier **Pause All**.
+
+You can also resume a single task that **Pause All** paused. Point at the row or move focus to it, then choose **Resume** to let the task run again. If you then choose **Pause** on that row, **Resume All** leaves the task paused.
+
+When **Pause All** pauses a task, Agent Tower records that in the task's saved state. You can still resume the same tasks with **Resume All** after you reload the window or after the background process restarts with a new version of Agent Tower.
+
+Point at **Resume All** to see how many tasks it can resume. If none are left to resume, the button is greyed out and its hover text is `No task the last Pause All paused is still paused`. When you choose **Resume All**, a message shows how many tasks it resumed.
+
+| Action | 1 task to pause or resume | 3 tasks to pause or resume |
+| --- | --- | --- |
+| Choose **Pause All** | `Paused 1 scheduled task. Resume All at the top of the Scheduled tasks view runs it again.` | `Paused 3 scheduled tasks. Resume All at the top of the Scheduled tasks view runs them again.` |
+| Point at **Resume All** | Starts with `Resume the task the last Pause All paused.` | `Resume the 3 tasks the last Pause All paused. Tasks paused on their own rows, or by the scheduler, stay paused.` |
+| Choose **Resume All** | `Resumed 1 scheduled task.` | `Resumed 3 scheduled tasks.` |
 
 Choose **Edit** to open the form with the task's current values, then choose **Save** when you finish. If the task changed elsewhere while the form was open, the form tells you that nothing was saved. **Open It Again** reopens the task with its latest values. What you typed is not kept.
 
@@ -163,13 +183,13 @@ The sidebar draws the clock as an icon. The chat tab and the **Conversations** v
 
 ### In the Agent map
 
-On any agent's chat page, the [Agent map](chat.md#agent-map) shows a card under **Started here** in the drawing for each scheduled task that sends prompts to the conversation. Each task also has a row in the **Timers** table, where you can choose **Pause** or **Resume**. Click a task's card or its row. A list opens beside the drawing and shows everything the conversation started. In a Claude Code conversation, type `/tasks` or `/workflows` to open the same list in a dialog over the page. In the list's **Scheduled tasks** section, each task has a card. You see this section when `agentTower.chat.scheduledTasks` is on. When the setting is off, you still see the section if the conversation has at least one task. Open the **Scheduled tasks** view to find tasks that ended after a single run, expired, missed their run or were rejected.
+On any agent's chat page, the [Agent map](chat.md#agent-map) shows a card under **Started here** in the drawing for each scheduled task that sends prompts to the conversation. Each task also has a row in the **Scheduled** table, where you can choose **Pause** or **Resume**. Click a task's card or its row. A list opens beside the drawing and shows everything the conversation started. In a Claude Code conversation, type `/tasks` or `/workflows` to open the same list in a dialog over the page. In the list's **Scheduled tasks** section, each task has a card. You see this section when `agentTower.chat.scheduledTasks` is on. When the setting is off, you still see the section if the conversation has at least one task. Open the **Scheduled tasks** view to find tasks that ended after a single run, expired, missed their run or were rejected.
 
 Each task card shows the task's number, name, state, next run time and last run result. Under the name, you see the same schedule line as in the **Scheduled tasks** view. Point at the card to see the whole schedule and the time zone. If your time zone differs from the task's, the card also shows the next run in your zone under `your time`. The card's dot is orange when the task will run, red if the scheduler paused it and grey otherwise.
 
 Each card in the list and each task row in the **Scheduled tasks** view offer the same buttons: **Run now**, **Pause** or **Resume**, **Edit** and **Delete**. See [Run, pause, edit and delete](#run-pause-edit-and-delete). Point at a greyed-out button to see why it's unavailable. [**Show All Runs**](#see-all-of-a-tasks-runs) appears only in the **Scheduled tasks** view. To add a task, choose **Schedule a task for this conversation** under the cards. The form opens with the conversation already selected.
 
-The Agent map's pill counts these tasks along with the conversation's other timers, and its dot turns orange when any of them will run.
+The Agent map's pill counts these tasks with the conversation's other scheduled prompts and wake-ups, as in `2 scheduled`, and its dot turns orange when any of them will run.
 
 ### Over the message box
 

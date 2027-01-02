@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -9,6 +9,7 @@
    does each subagent ask to Edit its file of FILES, held as BEFORE, to AFTER, as Claude Code's subagents run in the
    background ask after the turn that started them has ended; the turn does not wait for the answers, so the stand-in
    plays the next message's turn meanwhile. An allow writes the file and the subagent says so. */
+const { DECLINED } = require('../claude-stand-in');
 const fs = require('fs');
 const path = require('path');
 
@@ -34,7 +35,7 @@ async function play(ctx) {
       permission_suggestions: [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }] }).then((answer) => {
       const allowed = !!answer && answer.behavior === 'allow';
       if (allowed) fs.writeFileSync(a.file, AFTER);
-      ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: a.edit, content: allowed ? 'Updated.' : 'The user refused this call.', is_error: !allowed }] },
+      ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: a.edit, content: allowed ? 'Updated.' : DECLINED, is_error: !allowed }] },
         parent_tool_use_id: a.agent, ...ctx.base() });
       ctx.answer([{ type: 'text', text: allowed ? `${a.name} is at version 2.` : `${a.name} was left as it was.` }], 'end_turn', a.agent);
     });

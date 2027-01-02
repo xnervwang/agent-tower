@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -17,7 +17,8 @@
  * conversation whose engine cannot be taken on is working, waiting or running something in the background, it asks
  * first, since that stops; a host from before restarting was possible is stopped instead, after asking the same way.
  * One whose engine is taken on but drops the messages held behind its turn (the host's `resends`, OpenCode's) goes on
- * there, and the next host sends those messages again: it asks first too, and says so.
+ * there, and the next host sends those messages again: it asks first too, and says so. With no host running, as after
+ * Stop Background Conversations, it starts one as opening a conversation does, where the window can (its `start`).
  *
  * unreachedNotice(e): what the user is told of a request no background process took (src/agent-host/client.js
  * unreached()), as these commands say it and the other notices of a request that failed so (chat/index.js fail(), a
@@ -101,10 +102,18 @@ function restartConfirmation(stops, resent = []) {
   return { message: `Restart the background process while ${n} conversation${n === 1 ? ' is' : 's are'} busy?`, detail: parts.join('\n\n') };
 }
 
-/* deps as stopBackground's, with askHost(method, params) and confirm's button RESTART. */
-async function restartBackground({ confirm, tell, askHost, log = () => {} }) {
+/* deps as stopBackground's, with askHost(method, params) and confirm's button RESTART; start() (optional) starts a host
+   as opening a conversation does, the user's stop let go, resolving whether one answered: chat/index.js gives it while
+   conversations run in the background. */
+async function restartBackground({ confirm, tell, askHost, start = null, log = () => {} }) {
   let list;
   try { list = await askHost('conversations'); } catch (e) { log(`listing the background conversations: ${(e && e.message) || e}`); tell(unreachedNotice(e) || `The background process could not be reached: ${(e && e.message) || e}`); return false; }
+  if (!Array.isArray(list) && typeof start === 'function') {
+    const up = await Promise.resolve().then(() => start()).then((v) => v === true, (e) => { log(`starting the background process: ${(e && e.message) || e}`); return false; });
+    tell(up ? 'Started the background process.' : 'The background process did not start. Open a conversation to start it.');
+    if (up) log('started the conversation host, none running');
+    return up;
+  }
   if (!Array.isArray(list)) { tell('No background process runs. One starts when a conversation needs it.'); return false; }
   const busy = list.filter((c) => STATES[c.state]);
   /* A host from before `keeps` stops everything it runs. */

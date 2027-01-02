@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -9,6 +9,7 @@
    project's local settings, as Claude Code does for a command it cannot cut to a prefix. It waits for the answer, which
    prints the two words when allowed, and then ends the turn. CUT.shown is the name the panel's new look shows for that
    rule: its first 28 and last 22 characters with " … " between them. */
+const { DECLINED } = require('../claude-stand-in');
 const WORDS = 'alpha-beta-gamma-delta-epsilon-zeta-eta-theta-iota-kappa-lambda-mu-nu-xi-omicron-pi-rho-sigma-tau-upsilon';
 const COMMAND = `python3 -c "print('${WORDS}', '${'W'.repeat(40)}')"`;
 const CUT = Object.freeze({
@@ -29,7 +30,7 @@ async function play(ctx) {
     const out = `${WORDS} ${'W'.repeat(40)}`;
     ctx.result(toolId, out, { stdout: out, stderr: '', interrupted: false, isImage: false });
   } else {
-    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
+    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINED, is_error: true }] },
       parent_tool_use_id: null, ...ctx.base() });
   }
   ctx.answer([{ type: 'text', text: CUT.done }], 'end_turn');

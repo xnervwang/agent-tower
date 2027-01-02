@@ -24,15 +24,15 @@ Your choice stays in place when you switch tabs. Choose **The conversation in fr
 
 ![The Supervisor panel with the conversations a supervisor manages ticked, grouped by window and agent](../images/shots/supervisor.png)
 
-The heading reads `Managed by <title>`, with the title of the conversation whose list you're viewing, or `this new conversation` if it doesn't have a title yet. A long title ends with `…` just before the count when there's no room for it on the line; hovering over it shows the full title.
+The heading reads `<title> manages N conversations`, with the title of the conversation whose list you're viewing, or `This new conversation` if it doesn't have a title yet. If the heading won't fit on one line, the text after the title starts on the next. If the title itself won't fit on one line, hover over the shortened title ending in `…` to read it in full.
 
 When the supervisor manages at least one other conversation, you see the crown icon after the title in the heading. You'll also see it when **All, including new ones** or **New conversations** is on, even if the list is empty (see [Choose which conversations to manage](#choose-which-conversations-to-manage)). As in the supervisor's [chat tab icon](chat.md#a-chat-tabs-icon), the agent's square has a gold crown in place of its letter, but the heading icon has no status dot. The square is filled while the supervisor's agent is running and becomes an outline when it stops.
 
-In the heading `Managed by <title>`, `: <N>` counts all conversations on the list. Other counts can follow it:
+The heading shows the list size as `manages <N> conversations` or, for an empty list, `manages no conversations`. Other counts can follow it:
 
 - `, <A> active` appears while some conversations on the list aren't active and counts the [active conversations](#conversation-limits). Hover over `<A> active` to see `<A> of the <N> conversations on this list are active: open, at work, waiting for you, asking you a question in its plan, running background work it started, put on the list in the last hour, or active in the last hour. Once the list has 100 active conversations, no conversation can join it; one already on it stays when it becomes active again, so this count can exceed 100 for a while. The others don't count toward the limit.`
 - `, <M> not open` appears if some conversations aren't [open](#groups-of-rows). Hover over it to see `<M> of the <N> conversations on this list are not open and not listed below. One that isn't open counts toward the list's limit of 100 active conversations only while it is active otherwise.`
-- `, K observed` counts conversations on the list that this supervisor doesn't lead (see [See who leads a conversation](#see-who-leads-a-conversation)).
+- `: leads <L>, observes <K>` follows the other counts when this supervisor leads at least one conversation on its list and observes another. `<L>` and `<K>` count the conversations marked **Lead** and **Observer** respectively (see [See who leads a conversation](#see-who-leads-a-conversation)). The heading omits `leads` when the supervisor only observes.
 
 You may also see `<N> ticked conversations are not open, so they are not listed below.` Choose **Untick them** to remove those conversations from the list.
 
@@ -40,7 +40,7 @@ You may also see `<N> ticked conversations are not open, so they are not listed 
 
 Only open conversations appear as rows. A conversation is open while a VS Code window shows it, or while its agent runs a turn, waits for you or runs background work in Agent Tower's background process without a page open. Once you close a conversation's tab and it goes idle, it no longer appears, even though the background process keeps it for a while; if it's on the list, it counts toward `M not open`. With no other conversation open, you'll see `No other conversation is open in a VS Code window or running in the background.`
 
-Claude Code conversations in VS Code windows on this machine are grouped by window, starting with the window that shows the panel's conversation. After the window groups, **Claude Code** lists Claude Code conversations that no window shows; **Codex** and **OpenCode** follow, each with all open conversations for that agent across windows.
+Claude Code conversations in VS Code windows on this machine are grouped by window, starting with the window that shows the panel's conversation. Each of these groups shows the window's name followed by `VS Code window, Claude Code only` in grey. After the window groups, **Claude Code** lists Claude Code conversations that no window shows; **Codex**, **OpenCode** and **Antigravity** follow, each with all open conversations for that agent across windows.
 
 Within each group, ticked rows come before the fainter unticked ones, and each set starts with the most recently active conversation.
 
@@ -60,7 +60,7 @@ The group box shows a dash when only some rows are ticked. When every row is a s
 
 A dot before each title shows what the conversation is doing. Hover over the dot to see its status: a filled green dot means `working`, a green ring means `turn ended; background work still running`, and a red dot means `waiting for you`.
 
-Click a title to open the conversation. A title stays on one line and, if it doesn't fit, ends with `…`; hover over it to see the full title. A supervisor's title isn't shortened, so its crown icon stays after the last word. A bell after the title means you have an unread reply or you've marked the conversation with **Mark as Unread**, the same conversations that have a bell in the **Conversations** sidebar.
+Click a title to open the conversation. A title that doesn't fit on one line ends with `…`; hover over it to see the full title. A supervisor's title isn't shortened, so its crown icon stays after the last word. A bell after the title means you have an unread reply or you've marked the conversation with **Mark as Unread**, the same conversations that have a bell in the **Conversations** sidebar.
 
 When more than one process has a Claude Code or Codex conversation open, `N processes` appears in red after its title, and its hover lists each process's ID, when it started and where it runs.
 
@@ -78,7 +78,7 @@ When the panel is 420 pixels wide or narrower, a ticked row's plan titles, state
 
 ## Make a conversation a supervisor
 
-The heading names the conversation; tick the rows you want it to manage. The first tick makes it a supervisor. Hover over a row's box to see `Managed by this conversation`.
+The heading names the conversation; tick the rows you want it to manage. The first tick makes it a supervisor. With the list empty and **All, including new ones** and **New conversations** both off, a prompt appears under the heading if there's a conversation you can tick: `Tick a conversation below to make "<title>" its supervisor.` Hover over a row's box to see `Managed by this conversation`.
 
 A supervisor's own row reads `a supervisor` after its title. Its box is greyed out; hovering over it shows `This conversation is a supervisor, and a supervisor is not managed by another`.
 
@@ -111,6 +111,8 @@ You can untick a row while **New conversations** is on, and it stays unticked. T
 Use **Select all** to tick the listed conversations that aren't supervisors. It ticks as many as fit under the limit of 100 [active conversations](#conversation-limits) and shows `<N> not ticked: <reason>.` for the rest.
 
 Use **Clear** to untick every conversation on the list. With both switches off, clearing the list or unticking its last row makes the conversation in the heading stop being a supervisor.
+
+**Select all** is greyed out when every listed row is ticked already or is a supervisor, and **Clear** when the list is empty. Hover over either to see why.
 
 ### Archive closed rows
 
@@ -215,6 +217,8 @@ A new conversation uses your supervisor's agent unless you ask for another: Clau
 If another conversation is already changing files in the repository, ask the supervisor to give the new conversation its own worktree. Each conversation has its own folder and branch to keep edits and commits separate. Skip this if you want the conversation to use your current checkout or branch. The supervisor names the worktree when it proposes the conversation. Agent Tower creates `.claude/worktrees/<name>` in the main work tree on a new branch named `<name>`, then starts the conversation there. If nothing in the repository ignores `.claude/worktrees/` yet, Agent Tower adds the line `**/.claude/worktrees/` to the repository's `.git/info/exclude`. Claude Code uses the same rule for its own worktrees. In the main work tree, `git status` leaves these worktrees out. Agent Tower registers the worktree as the conversation's own. When you delete the conversation, the deletion list offers to remove the worktree. See [Resources](resources.md#worktrees-agent-tower-registers).
 
 A message the supervisor passes on arrives as a message from you. It starts with `Sent by the supervisor "<title>" (<key>) for the user:`.
+
+The supervisor puts a label at the end of each sentence it adds. It uses `(the supervisor's arrangement)` (`（主管的安排）` in Chinese) for a task or condition and `(what the supervisor found)` (`（主管查到的）`) for a fact it looked up. The conversation page gives these sentences a purple background and shows `Added by the supervisor itself, not your words` or `Found by the supervisor itself, not your words` when you hover over one.
 
 Only the lead can send a conversation messages, rename it, close or resume it, change its model, or suggest an answer for it. Agent Tower refuses these requests from an observer and tells it to ask you whether it should take over. To take over from another lead, the supervisor asks you in its own conversation and takes over only after you answer there within 30 minutes of the question.
 

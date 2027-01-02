@@ -38,7 +38,7 @@ const byKey = (ts) => Object.fromEntries(ts.map((t) => [t.key, t]));
 test('one table a section, in the picture\'s order, Started here as three, none for a section with nothing in it', () => {
   const ts = T.tables(built());
   assert.deepStrictEqual(ts.map((t) => t.key), ['supervisedBy', 'waitingOnThis', 'messages', 'rows', 'subagents', 'work', 'timers', 'manages', 'waitsOn']);
-  assert.deepStrictEqual(ts.map((t) => t.title), ['Supervised by', 'Waiting on this', 'Messages', 'Under way', 'Subagents', 'Background tasks', 'Timers', 'Manages', 'Waits on']);
+  assert.deepStrictEqual(ts.map((t) => t.title), ['Supervised by', 'Waiting on this', 'Messages', 'Under way', 'Subagents', 'Background tasks', 'Scheduled', 'Manages', 'Waits on']);
   const bare = T.tables(G.build({ links: { rows: [{ number: '1', title: 'Only this', state: 'doing' }] }, me: {} }));
   assert.deepStrictEqual(bare.map((t) => t.key), ['rows'], 'only the sections the picture draws');
   assert.deepStrictEqual(T.tables(G.build({ me: { title: 'Alone' } })), [], 'this conversation\'s own card has no table');
@@ -61,6 +61,24 @@ test('the rows say what the cards, chips and lines say', () => {
     ['Check the build', 'scheduled prompt · will not be delivered', ''], ['Read the log', 'scheduled prompt · paused until a turn starts', '']]],
     'a timer has a column for its buttons (a wake-up\'s Remove, a scheduled task\'s Pause or Resume), which the view fills; a scheduled prompt that will not be delivered says so');
   for (const k of Object.keys(t)) for (const r of t[k].rows) assert.ok(r.info && r.info.kind, `${k}: each row carries what a click on it picks`);
+});
+
+test('a timer\'s row says when it comes next, or that it waits for a turn: a wake-up and a scheduled prompt', () => {
+  const at = (h, m) => { const d = new Date(NOW); d.setHours(h, m, 0, 0); return d.getTime(); };
+  const m = {
+    scheduled: [{ key: 'scheduled:0:c1', prompt: 'Look at CI again', cron: '*/20 * * * *', recurring: true, armed: true, nextMs: at(14, 40) }],
+    wakeups: [{ key: 'wakeup:0:w1', kind: 'wakeup', prompt: 'Look at the build.', everyMinutes: 1, nextMs: at(14, 5), expiresMs: at(18, 0), paused: false },
+      { key: 'wakeup:0:w2', kind: 'wakeup', prompt: 'Read the log.', everyMinutes: 30, nextMs: 0, expiresMs: at(18, 0), paused: true }],
+  };
+  const details = (lang) => T.tables(G.build({ map: m, links: { rows: [] }, me: {}, now: NOW, lang }), { lang })
+    .find((t) => t.key === 'timers').rows.map((r) => r.cells.details);
+  assert.deepStrictEqual(details('en'), ['scheduled prompt · next 14:40', 'wake-up · every 1m · next 14:05', 'wake-up · every 30m · paused until a turn starts']);
+  assert.deepStrictEqual(details('zh'), ['定时提示 · 下次 14:40', '唤醒 · 每 1 分钟 · 下次 14:05', '唤醒 · 每 30 分钟 · 暂停，等下一轮开始']);
+  /* The picture's card draws the first of its ways that fits it whole, so a narrow card still says when. */
+  const b = G.build({ map: m, links: { rows: [] }, me: {}, now: NOW });
+  const metaOf = (title) => b.cards.find((c) => c.title === title).meta;
+  assert.deepStrictEqual(metaOf('Look at the build.'), ['wake-up · every 1m · next 14:05', 'every 1m · next 14:05', 'next 14:05']);
+  assert.deepStrictEqual(metaOf('Look at CI again'), ['scheduled prompt · next 14:40', 'next 14:40']);
 });
 
 test('a subagent\'s and background work\'s time and tokens come from numbers(); what ended is in its table only with Show ended', () => {
@@ -96,5 +114,5 @@ test('the words of the tables in both languages', () => {
     for (const k of ['name', 'details', 'pid', 'started', 'state', 'count', 'waits', 'rows', 'ran', 'tokens']) assert.ok(W.cols[k], `${lang}: column ${k}`);
   }
   const zh = byKey(T.tables(built({ lang: 'zh' }), { lang: 'zh' }));
-  assert.deepStrictEqual([zh.subagents.title, zh.work.title, zh.timers.title, zh.supervisedBy.title], ['子 agent', '后台任务', '定时器', '主管']);
+  assert.deepStrictEqual([zh.subagents.title, zh.work.title, zh.timers.title, zh.supervisedBy.title], ['子 agent', '后台任务', '定时', '主管']);
 });

@@ -74,8 +74,10 @@
       exec: 'codex exec', scheduled: 'scheduled prompt', wakeup: 'wake-up', goal: 'goal', task: 'scheduled task', waits: 'waits', failed: 'failed',
       endedWord: 'ended', every: (m) => `every ${m}m`, build: 'CI or a build', someone: 'someone else', other: 'something else', messagesCount: (n) => `${n} messages`,
       /* A scheduled prompt that will not be delivered now: a durable one, and one of its session only, which the
-         conversation's next process takes up (composer.js scheduledMeta says the same on the /tasks dialog's card). */
-      notArmed: 'will not be delivered', notArmedTurn: 'paused until a turn starts',
+         conversation's next process takes up (composer.js scheduledMeta says the same on the /tasks dialog's card); a
+         paused wake-up waits for a turn the same way (composer.js wakeupMeta). When a timer comes next, as the map's list
+         says it. */
+      notArmed: 'will not be delivered', notArmedTurn: 'paused until a turn starts', next: (t) => `next ${t}`,
       /* The overlap badge's hover, templates whose {n} and {y} graph-cards.js overlapLines() fills: the Supervisor
          panel's words (src/supervisors/overlap-text.js). */
       overlap: Object.freeze({ overlapHead: 'Its changes overlap with {n} other conversations', overlapHeadOne: 'Its changes overlap with 1 other conversation',
@@ -83,7 +85,7 @@
         overlapWorktree: 'Another worktree, {n}: these files meet when the two are merged', overlapBoth: 'Both changed:', overlapTheirs: 'No file in common; it changed:',
         overlapMore: 'and {n} more', overlapMoreConvs: 'and {n} more conversations', overlapUntitled: 'a conversation with no title' }),
       legend: { manage: 'supervises', observe: 'observes', start: 'started here', relay: 'relayed or messaged', wait: 'waits on',
-        mutual: 'wait on each other', you: 'waits on you', row: 'waits on a row', timer: 'timer', here: 'this window',
+        mutual: 'wait on each other', you: 'waits on you', row: 'waits on a row', timer: 'scheduled', here: 'this window',
         window: 'another window', background: 'Agent Tower background', none: 'not open' },
       /* The hovers: one fact a line. */
       tips: Object.freeze({
@@ -122,7 +124,7 @@
       sub: '子 agent', bgTask: '后台任务', detached: '遗留进程', worker: 'claude -p', bgSession: 'claude --bg', run: 'opencode run',
       exec: 'codex exec', scheduled: '定时提示', wakeup: '唤醒', goal: '目标', task: '定时任务', waits: '在等', failed: '失败',
       endedWord: '已结束', every: (m) => `每 ${m} 分钟`, build: 'CI 或构建', someone: '别人', other: '别的事', messagesCount: (n) => `${n} 条消息`,
-      notArmed: '不会送达', notArmedTurn: '暂停，等下一轮开始',
+      notArmed: '不会送达', notArmedTurn: '暂停，等下一轮开始', next: (t) => `下次 ${t}`,
       overlap: Object.freeze({ overlapHead: '改动和另外 {n} 个对话重叠', overlapHeadOne: '改动和另外 1 个对话重叠',
         overlapTree: '同一个工作区 {n}：在那里的编辑和提交可能带上对方的改动', overlapBranch: '分支 {n}，在 {y}：两个分支合并时这些文件会碰上',
         overlapWorktree: '另一个工作树 {n}：合并时这些文件会碰上', overlapBoth: '两边都改了：', overlapTheirs: '没有共同的文件；它改了：',
@@ -772,10 +774,20 @@
         Number(e.tokensUsed) > 0 ? X.goalTokens(kilo(Number(e.tokensUsed)), Number(e.tokenBudget) > 0 ? kilo(Number(e.tokenBudget)) : '') : '',
         Number(e.timeUsedSeconds) > 0 ? X.goalTime(lasting(Number(e.timeUsedSeconds) * 1000)) : '');
     };
+    /* A scheduled prompt's and a wake-up's second line ends with when it comes next, or why it does not come now. It is
+       several ways of saying that, longest first, of which the card draws the first that fits it whole
+       (graph-cards.js), so that a narrow card still says when rather than cutting it off: the whole line, then without
+       what the timer is, then its last part alone. The tables show the whole line (agent-map-tables.js). */
+    const nextOf = (ms) => (Number(ms) > 0 ? W.next(clockOf(Number(ms), now)) : '');
+    const ways = (parts) => {
+      const p = parts.filter(Boolean);
+      return [p.join(' · '), p.slice(1).join(' · '), p.length > 1 ? p[p.length - 1] : ''].filter((x, i, all) => x && all.indexOf(x) === i);
+    };
     const timers = [
       ...list(m.scheduled).map((e) => ({ kind: 'scheduled', e, title: str(e.prompt) || W.scheduled,
-        meta: [W.scheduled, e.armed === false ? (e.durable ? W.notArmed : W.notArmedTurn) : ''].filter(Boolean).join(' · ') })),
-      ...list(m.wakeups).map((e) => ({ kind: 'wakeup', e, title: str(e.prompt) || W.wakeup, meta: [W.wakeup, Number(e.everyMinutes) > 0 ? W.every(Number(e.everyMinutes)) : ''].filter(Boolean).join(' · ') })),
+        meta: ways([W.scheduled, e.armed === false ? (e.durable ? W.notArmed : W.notArmedTurn) : nextOf(e.nextMs)]) })),
+      ...list(m.wakeups).map((e) => ({ kind: 'wakeup', e, title: str(e.prompt) || W.wakeup,
+        meta: ways([W.wakeup, Number(e.everyMinutes) > 0 ? W.every(Number(e.everyMinutes)) : '', e.paused ? W.notArmedTurn : nextOf(e.nextMs)]) })),
       ...list(m.schedules).map((e) => ({ kind: 'schedule', e, title: `${Number.isSafeInteger(e.number) && e.number > 0 ? `#${e.number} ` : ''}${str(e.name) || W.task}`, meta: [W.task, e.status && e.status.text ? str(e.status.text) : ''].filter(Boolean).join(' · ') })),
       ...(m.goal && typeof m.goal === 'object' ? [{ kind: 'goal', e: m.goal, title: str(m.goal.objective) || W.goal, meta: [W.goal, str(m.goal.status)].filter(Boolean).join(' · ') }] : []),
     ];

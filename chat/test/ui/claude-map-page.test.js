@@ -29,7 +29,7 @@ test("how a Claude Code conversation's pill counts its work", () => {
   const A = 'Claude Code';
   assert.equal(C.mapSummary(map({ background: [{}, {}, {}] }), A), '3 tasks', 'a background command is a task');
   assert.equal(C.mapSummary(map({ subagents: [{}], detached: [{}, {}], background: [{}] }), A), '1 agent · 2 detached · 1 task');
-  assert.equal(C.mapSummary(map({ background: [{}], detached: [{}], scheduled: [{}] }), A), '1 detached · 1 timer · 1 task');
+  assert.equal(C.mapSummary(map({ background: [{}], detached: [{}], scheduled: [{}] }), A), '1 detached · 1 scheduled · 1 task');
   assert.equal(C.mapSummary(map({ workers: [{}], sessions: [session(), session({ state: 'blocked' }), session({ ended: true, state: 'done' })] }), A),
     '1 claude -p · 2 claude --bg (1 waiting)', 'named as the agent map\'s sections name them (claude -p, claude --bg), the sessions that run, one waiting for an answer; an ended one is not counted while others are');
   assert.equal(C.mapSummary(map({ sessions: [session({ needs: 'approve Write: x' })] }), A), '1 claude --bg (1 waiting)', 'one that waits on a permission prompt waits too');

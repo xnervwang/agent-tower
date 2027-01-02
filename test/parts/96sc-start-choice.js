@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -90,6 +90,19 @@ module.exports = async ({ eq, tmp, root }) => {
   eq(pick('antigravity', { fixed: { model: 'gemini-3-pro', effort: 'high' }, kept: { model: 'gemini-3-flash', efforts: {} }, models: agList }),
     { model: 'antigravity/gemini-3-pro', effort: 'high', effortFor: null, notes: [], fixedEffort: 'high' }, 'Antigravity: the fixed model and effort, the effort checked once the conversation is made (its list names no levels)');
 
+  eq(pick('antigravity', { fixed: {}, kept: { model: 'gemini-2-old', efforts: {} }, models: agList }),
+    { model: '', effort: '', effortFor: null, notes: [{ part: 'kept', value: 'gemini-2-old' }] },
+    'Antigravity: a model used last that agy no longer lists is passed over and said, the conversation starting on agy\'s own default');
+  eq(pick('antigravity', { fixed: {}, kept: { model: 'gemini-2-old', efforts: {} }, models: [] }).notes, [], 'nothing is said before agy has listed its models');
+  eq(pick('antigravity', { fixed: { model: 'gone' }, kept: { model: 'gemini-2-old', efforts: {} }, models: agList }).notes,
+    [{ part: 'model', value: 'gone', then: 'default' }], 'a fixed model passed over while the one used last is not listed either: one note, saying the conversation starts on agy\'s default');
+  eq(pick('antigravity', { fixed: { model: 'gone' }, kept: none, models: agList }).notes, [{ part: 'model', value: 'gone', then: 'default' }], 'and so with none used last');
+  eq(pick('opencode', { fixed: {}, kept: { model: 'gone/x', efforts: {} }, models: ocList }).notes, [], 'OpenCode says nothing of it: its first message asks for a model');
+  eq(sc.noteText('antigravity', { part: 'kept', value: 'gemini-2-old' }),
+    "Antigravity doesn't list the model you used last, gemini-2-old, on this machine: this conversation starts on Antigravity's default model.", 'the note of a model used last that is passed over');
+  eq(sc.noteText('antigravity', { part: 'model', value: 'gone', then: 'default' }),
+    "Antigravity doesn't list the model set for new conversations, gone (agentTower.chat.antigravityNewConversationModel), on this machine: this conversation starts on Antigravity's default model.",
+    'and of a fixed one passed over with it');
   eq(/doesn't list the model set for new conversations, gone \(agentTower\.chat\.claudeNewConversationModel\)/.test(sc.noteText('claude', { part: 'model', value: 'gone' })), true, 'a passed-over model\'s note names the setting');
   eq(/doesn't take the effort set for new Codex conversations, max \(agentTower\.chat\.codexNewConversationEffort\)/.test(sc.noteText('codex', { part: 'effort', value: 'max', model: 'gpt-5.5' })), true, 'and an effort\'s');
   eq(sc.checkAfter('codex', { fixedEffort: 'high', effortFor: { fixed: 'high' } }, { options: () => [{ id: 'effort', value: 'medium' }], getModel: () => 'codex/gpt-5.4-mini' }),
@@ -188,4 +201,41 @@ module.exports = async ({ eq, tmp, root }) => {
   settings.antigravity = { newModel: 'gemini-3-pro', newEffort: 'high' };
   await router.createSession('/w', { engine: 'antigravity' });
   eq(last(), ['antigravity', { model: 'gemini-3-pro', effort: 'high' }], 'Antigravity: the fixed model and effort');
+  settings.antigravity = {};
+  rkept.keep('antigravity', { model: 'gemini-2-old' });
+  const agyNoted = await router.createSession('/w', { engine: 'antigravity' });
+  eq([last(), agyNoted.startNotes], [['antigravity', {}], ["Antigravity doesn't list the model you used last, gemini-2-old, on this machine: this conversation starts on Antigravity's default model."]],
+    'Antigravity: a model used last that agy no longer lists, said on the conversation\'s page');
+
+  /* ---- the model each agent's new conversations start with (startModels), for Choose Model for New Conversations ---- */
+  const asks = [];
+  const ownOf = (id) => ({
+    createEngine: () => ({
+      id,
+      listSessions: async () => [],
+      listModels: async () => listed[id].map((m) => ({ ...m })),
+      createSession: async () => ({ id: `${id}-s` }),
+      ...(id === 'claude' ? { startModel: async (o) => { asks.push([id, o]); return 'claude/haiku'; } } : {}),
+      ...(id === 'codex' ? { newConversationModel: async (o) => { asks.push([id, o]); return { model: 'codex/gpt-5.4-mini', effort: 'low', models: [], def: null }; } } : {}),
+    }),
+  });
+  const skept = sc.createKept({ file: path.join(tmp('starts'), 'new-conversations.json') });
+  const starts = createBackend({ engines: ctx, loadEngine: ownOf, kept: skept });
+  for (const k of Object.keys(settings)) settings[k] = {};
+  skept.keep('antigravity', { model: 'gemini-3-flash' });
+  eq(await starts.startModels({ cwd: '/w' }), { claude: 'claude/haiku', codex: 'codex/gpt-5.4-mini', antigravity: 'antigravity/gemini-3-flash' },
+    'nothing fixed: Claude Code\'s and Codex\'s as their own files name them, Antigravity\'s used last; OpenCode, with none kept, asks with the first message');
+  eq(asks.slice().sort(), [['claude', { cwd: '/w' }], ['codex', { cwd: '/w' }]], 'the engines are asked, with the folder, for the agents whose own files decide');
+  settings.claude = { newModel: 'opus' };
+  settings.codex = { newModel: 'gpt-5.5' };
+  settings.opencode = { newModel: 'amazon-bedrock/a' };
+  asks.length = 0;
+  eq(await starts.startModels({ cwd: '/w' }), { claude: 'claude/opus', codex: 'codex/gpt-5.5', antigravity: 'antigravity/gemini-3-flash', opencode: 'amazon-bedrock/a' },
+    'a fixed model the agent lists is the one new conversations start with');
+  eq(asks, [], 'and no engine is asked for it');
+  settings.claude = { newModel: 'gone' };
+  eq((await starts.startModels({ cwd: '/w' })).claude, 'claude/haiku', 'a fixed model no longer listed is passed over, as for a new conversation');
+  skept.keep('antigravity', { model: 'gemini-2-old' });
+  eq((await starts.startModels({ cwd: '/w' })).antigravity, undefined, 'a model used last that agy no longer lists: none, as the conversation starts on agy\'s default');
+  eq(await plainRouter.startModels({ cwd: '/w' }), {}, 'a router given nothing kept names none');
 };

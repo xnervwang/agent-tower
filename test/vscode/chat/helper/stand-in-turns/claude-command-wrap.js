@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -8,6 +8,7 @@
    two lines, the first a chain of commands with options that have hyphens in them, a pipe, a ; and a run of digits
    longer than two lines of a narrow card's command box, the second a long line of plain words. It waits for the
    answer, which gives no output when allowed, and then ends the turn. */
+const { DECLINED } = require('../claude-stand-in');
 const WRAP = Object.freeze({
   first: 'cd notes && grep --line-number --ignore-case alpha-beta-gamma file-one.txt file-two.txt | sort --reverse --numeric-sort | head -n 20 ; echo '
     + '0123456789'.repeat(9) + ' one two three four five six seven eight nine ten eleven twelve > wrap-one.txt',
@@ -29,7 +30,7 @@ async function play(ctx) {
   const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'Bash', input, tool_use_id: toolId, display_name: 'Bash', description: WRAP.description });
   if (answer && answer.behavior === 'allow') ctx.result(toolId, '', { stdout: '', stderr: '', interrupted: false, isImage: false });
   else {
-    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
+    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINED, is_error: true }] },
       parent_tool_use_id: null, ...ctx.base() });
   }
   ctx.answer([{ type: 'text', text: WRAP.done }], 'end_turn');

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -171,4 +171,17 @@ test('the Changes mark is the panel\'s drawing, shown in place of the figures on
   assert.match(narrow, /\.cl-review > \.cl-review-stats \{\n\s*display: none;\n\s*\}\n\s*#pageHead\.cc-head \.cl-review > \.cl-review-mark \{\n\s*display: block;/);
   const tiny = SHEET.slice(SHEET.indexOf('@media (max-width: 249px) {'));
   assert.match(tiny, /^@media \(max-width: 249px\) \{\n\s*body\[data-agent\] #pageHead\.cc-head \.page-acts > \.cl-review:not\(:focus\) \{\n\s*position: absolute;\n\s*clip-path: inset\(50%\);/);
+});
+
+test('the handbook says what the button shows with no lines counted and on a narrow page, as the page draws it', () => {
+  const b = X.changesButton({ count: 2, added: 0, removed: 0 });
+  assert.equal(b.files, '2 files', 'changed files with no lines added or removed show their number');
+  assert.match(SHEET, /@media \(max-width: 360px\) \{[\s\S]*?\.cl-review-stats \{\s*display: none;[\s\S]*?\.cl-review-mark \{\s*display: block;/, 'at 360px or less, the mark in place of the figures');
+  assert.match(SHEET, /@media \(max-width: 249px\) \{[\s\S]*?\.cl-review:not\(:focus\) \{\s*position: absolute;\s*clip-path: inset\(50%\);/, 'at 249px or less, out of sight until it has the focus');
+  const doc = fs.readFileSync(path.join(ROOT, '..', 'docs', 'claude.md'), 'utf8');
+  const at = doc.indexOf('### Changed files');
+  const part = doc.slice(at, doc.indexOf('\n### ', at + 1));
+  assert.match(part, /`\d+ files`/, 'docs/claude.md names the files form');
+  assert.match(part, /\b360 pixels\b/);
+  assert.match(part, /\b249 pixels\b/);
 });

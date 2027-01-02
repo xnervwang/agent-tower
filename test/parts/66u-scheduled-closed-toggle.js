@@ -9,9 +9,11 @@
  * While Closed" or "关闭时也运行", drawn pressed (aria-pressed) while the user allows it. Its hover text says how the
  * system starts the background process on each system, and that on macOS and Windows tasks then run only once the
  * user has logged in. Pressed, a click is Only While Open (onlyOpen); not pressed, it allows it (allowClosed). A line of
- * its own under the row says only why the system's entry failed, with Try Again; there is no line otherwise. In a view
- * too narrow for the row, the button shows an icon in place of its words. The window keeps the user's answer and makes
- * the entry as it says, over autostart.js's table in memory (fake()); the editor is test/fake-vscode.js.
+ * its own under the row says only why the system's entry failed, with Try Again; there is no line otherwise. Pressed,
+ * a check mark comes before its words. In a view too narrow for the row, the button shows an icon in place of its words,
+ * the codicon server-process, which is not a clock as Show All Runs' icon is. Both come from the codicon font, which the
+ * page loads from the package. The window keeps the user's answer and makes the entry as it says, over autostart.js's
+ * table in memory (fake()); the editor is test/fake-vscode.js.
  */
 const path = require('path');
 
@@ -50,12 +52,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const top = (html) => (/<div class="top">([\s\S]*?)<\/div>/.exec(html) || [])[1] || '';
   const pressed = top(V.body(V.model(list, ctx({ consent: true, entry: { state: 'installed', needed: true, consent: true } }))));
   const buttons = [...pressed.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)].map((m) => ({ attrs: m[1], inner: m[2] }));
-  eq(buttons.map((b) => (/data-act="([^"]+)"/.exec(b.attrs) || [])[1]), ['new', 'pauseAll', 'onlyOpen'], 'the button is in the top row, after New Task and Pause All');
-  const t = buttons[2] || { attrs: '', inner: '' };
+  eq(buttons.map((b) => (/data-act="([^"]+)"/.exec(b.attrs) || [])[1]), ['new', 'pauseAll', 'resumeAll', 'onlyOpen'], 'the button is in the top row, after New Task, Pause All and Resume All');
+  const t = buttons[3] || { attrs: '', inner: '' };
   eq([/aria-pressed="true"/.test(t.attrs), /class="toggle"/.test(t.attrs), /aria-label="Run While Closed"/.test(t.attrs), /title="Runs scheduled tasks even while VS Code is closed/.test(t.attrs)],
     [true, true, true, true], 'pressed, with its words as its accessible name and its hover text');
-  eq([/<svg[^>]*class="ico"/.test(t.inner), /<span class="label">Run While Closed<\/span>/.test(t.inner)], [true, true], 'it holds an icon and its words, one of them shown at a time');
+  eq([/<i class="codicon codicon-server-process ico" aria-hidden="true"><\/i>/.test(t.inner), /<span class="label">Run While Closed<\/span>/.test(t.inner), /<svg/.test(t.inner)], [true, true, false],
+    'it holds its words and, one of them shown at a time, the codicon server-process: no clock of its own, which Show All Runs\' clock would look like');
+  eq(/^<i class="codicon codicon-check mark" aria-hidden="true"><\/i>/.test(t.inner), true, 'pressed, a codicon check mark comes before its words and its icon');
   eq(/aria-pressed="false"/.test(top(V.body(V.model(list, ctx({ consent: false }))))), true, 'not pressed while refused');
+  eq([/codicon-check/.test(top(V.body(V.model(list, ctx({ consent: false }))))), /codicon-check/.test(top(V.body(V.model(list, ctx({ consent: null })))))], [false, false],
+    'not pressed, it has no check mark');
   eq(/data-act="allowClosed"[^>]*disabled|disabled[^>]*data-act="allowClosed"/.test(top(V.body(V.model(list, ctx({ consent: false, trusted: false }))))), true,
     'greyed out in a workspace that is not trusted');
   const banners = (html) => html.match(/<div class="banner[^"]*">/g) || [];
@@ -90,6 +96,26 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'below a width the row no longer fits in, the button shows its icon in place of its words');
   eq(/\.toggle \.ico\{display:none/.test(css) && /\.toggle\[aria-pressed="true"\]\{[^}]*--vscode-inputOption-activeBackground/.test(css), true,
     'wide, it shows its words; pressed, it takes VS Code\'s colours of a toggle that is on');
+
+  /* ── The codicon font ── */
+  const page = V.shell('', 'n', 'vscode-resource:', 'vscode-resource:/ext/node_modules/@vscode/codicons/dist/codicon.css');
+  eq([/<link rel="stylesheet" href="vscode-resource:\/ext\/node_modules\/@vscode\/codicons\/dist\/codicon\.css">/.test(page), /font-src vscode-resource:;/.test(page), /style-src vscode-resource: 'unsafe-inline'/.test(page)],
+    [true, true, true], 'the page loads the codicons\' style sheet, and the policy lets it load their font');
+  eq([V.CODICONS, require('fs').readFileSync(path.join(root, 'build', 'pack.sh'), 'utf8').includes('node_modules/@vscode/codicons/dist/codicon.css node_modules/@vscode/codicons/dist/codicon.ttf')],
+    [path.join(root, 'node_modules', '@vscode', 'codicons', 'dist'), true], 'from the folder the package ships them in');
+  {
+    const fv = require(path.join(root, 'test', 'fake-vscode.js'));
+    fv.fresh(root);
+    const made = fv.create();
+    const html = [];
+    const webview = { options: {}, cspSource: 'vscode-resource:', asWebviewUri: (u) => ({ toString: () => `vscode-resource:${u.path}` }), postMessage: (m) => { html.push(m.html); return true; }, onDidReceiveMessage: () => ({ dispose() {} }) };
+    Object.defineProperty(webview, 'html', { set: (v) => html.push(v), get: () => html[0] || '' });
+    const v = V.create({ vscode: made.vscode, model: () => V.model(list, ctx({ consent: true })), onMessage: () => {} });
+    made.control.state.webviews[V.VIEW].resolveWebviewView({ visible: true, webview, onDidChangeVisibility: () => ({ dispose() {} }), onDidDispose: () => ({ dispose() {} }) });
+    eq([(webview.options.localResourceRoots || []).map((u) => u.path), html[0].includes(`<link rel="stylesheet" href="vscode-resource:${V.CODICONS.split(path.sep).join('/')}/codicon.css">`)],
+      [[V.CODICONS.split(path.sep).join('/')], true], 'the view lets its page read that folder alone, and links the style sheet in it');
+    v.dispose();
+  }
 
   /* ── The window: a click is the user's answer ── */
   const fake = require(path.join(root, 'test', 'fake-vscode.js'));

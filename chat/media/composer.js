@@ -1304,14 +1304,14 @@
 
   /*
    * The words on the background pill for an agent map. In this order, the running work before
-   * the timers and the goal: "2 subagents · 1 detached · 1 command · 1 opencode run · 1 codex exec · 1 timer · goal".
-   * The timers are the wake-ups, or a Claude Code conversation's scheduled prompts, with Agent Tower's scheduled tasks
-   * that send to the conversation (`schedules`).
+   * what is scheduled and the goal: "2 subagents · 1 detached · 1 command · 1 opencode run · 1 codex exec · 1 scheduled ·
+   * goal". What is scheduled is counted under that one word: the wake-ups, or a Claude Code conversation's scheduled
+   * prompts, with Agent Tower's scheduled tasks that send to the conversation (`schedules`).
    * `agent` is the page's agent. On every page the subagents counted are those still running (runsNow), as the agent
    * map folds the others into its card of ended work: a Codex sub-agent whose dot is stopped has finished, and counts
    * no more than an OpenCode subagent that ended. A Claude Code conversation's work is counted with the
-   * subagents that run first: "1 agent · 2 detached · 1 timer · 3 tasks · 1 worker · 1 bg (1 waiting)". Its ended
-   * claude --bg sessions are named only when nothing else is: "2 bg done". With nothing running and only subagents that
+   * subagents that run first: "1 agent · 2 detached · 1 scheduled · 3 tasks · 1 claude -p · 1 claude --bg (1 waiting)". Its
+   * ended claude --bg sessions are named only when nothing else is: "2 claude --bg done". With nothing running and only subagents that
    * ended, finished or stopped, the pill says "Agents", as Claude Code's own does, and on the other pages their own word
    * for them without a count: "Agents" on a Codex page, "Subagents" on the others. `inTurn` is how many commands the
    * running turn runs now (inTurnOf): they count with the map's background commands, the terminals of a Codex
@@ -1329,7 +1329,7 @@
       const live = sessions.filter(runsNow), waiting = live.filter((x) => x.state === 'blocked' || x.needs).length;
       /* The claude -p workers and claude --bg sessions are named by their commands, as the agent map's sections and a
          Codex conversation's pill name them. */
-      const parts = [part(subs.filter(runsNow).length, 'agent', 'agents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled') + n('schedules'), 'timer', 'timers'),
+      const parts = [part(subs.filter(runsNow).length, 'agent', 'agents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled') + n('schedules'), 'scheduled', 'scheduled'),
         part(commands, 'task', 'tasks'), part(n('workers'), 'claude -p', 'claude -p'), live.length ? `${live.length} claude --bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
       if (parts.length) return parts.join(' · ');
       return sessions.length ? part(sessions.length, 'claude --bg done', 'claude --bg done') : subs.length ? 'Agents' : '';
@@ -1339,7 +1339,7 @@
     const words = [agent === 'Codex' ? part(running, 'agent', 'agents') : part(running, 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
       agent === 'Codex' ? part(commands, 'terminal', 'terminals') : part(commands, 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
       part(n('claudeWorkers'), 'claude -p', 'claude -p'), part(n('claudeBg'), 'claude --bg', 'claude --bg'),
-      part(n('wakeups') + n('schedules'), 'timer', 'timers'), goal].filter(Boolean).join(' · ');
+      part(n('wakeups') + n('schedules'), 'scheduled', 'scheduled'), goal].filter(Boolean).join(' · ');
     return words || (subs.length ? (agent === 'Codex' ? 'Agents' : 'Subagents') : '');
   }
 
@@ -1863,6 +1863,34 @@
     return d ? d.id : '';
   }
 
+  /*
+   * The model menu's row over Set as default for new conversations while the settings of the page's agent fix the model
+   * or the effort its new conversations start with (chat.js renderNewDefault): { name, desc, title }, or null while
+   * neither is fixed. `fixed` is the host's { model, modelId, effort, keys } (chat/src/host/new-settings.js fixedOf),
+   * `list` the page's models, where the model is named as its row is, else as the setting holds it, and `efforts` the
+   * levels of the conversation's effort, which name the effort, else it is the setting's with a capital. `agent` is
+   * the page's agent, for the tooltip.
+   */
+  function newFixedRow(fixed, { list = [], efforts = [], agent = '' } = {}) {
+    if (!fixed || typeof fixed !== 'object') return null;
+    const model = typeof fixed.model === 'string' ? fixed.model : '';
+    const effort = typeof fixed.effort === 'string' ? fixed.effort : '';
+    const keys = Array.isArray(fixed.keys) ? fixed.keys.filter((k) => typeof k === 'string' && k) : [];
+    if ((!model && !effort) || !keys.length) return null;
+    const id = typeof fixed.modelId === 'string' && fixed.modelId ? fixed.modelId : model;
+    const row = model ? (Array.isArray(list) ? list : []).find((m) => m && (m.id === id || m.id === model || (m.invokeId && m.invokeId === model))) : null;
+    const modelName = !model ? '' : row && row.name ? (row.description ? modelWords(row.name, row.description).name : row.name) : model;
+    const level = effort ? (Array.isArray(efforts) ? efforts : []).find((v) => v && v.value === effort) : null;
+    const effortName = !effort ? '' : (level && level.name) || effort.charAt(0).toUpperCase() + effort.slice(1);
+    const parts = model && effort ? 'model and effort' : model ? 'model' : 'effort';
+    const picked = model && effort ? 'A model or effort' : model ? 'A model' : 'An effort';
+    return {
+      name: `New conversations: ${[modelName, effortName ? `effort ${effortName}` : ''].filter(Boolean).join(', ')}`,
+      desc: 'Set in Settings',
+      title: `${keys.join(' and ')} ${keys.length > 1 ? 'set' : 'sets'} the ${parts} new ${agent ? `${agent} ` : ''}conversations start with. ${picked} you pick here is for this conversation alone. Click to open ${keys.length > 1 ? 'these settings' : 'the setting'}.`,
+    };
+  }
+
   function filterModelFamilies(groups, query) {
     const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return groups;
@@ -1877,5 +1905,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, MAX_IMAGE_BYTES, IMAGE_READ_MAX, IMAGE_FITS, imageFit, FIT_LEAST_SIDE, fitImage, imageTools, IMAGE_WORDS, shiftHint, shiftHintWords, SHIFT_HINT_MS, SHIFT_HINT_EVERY_MS, attachedWords, attachRefusal, overMessageNote, tooLargeNote, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, unsetEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, MAX_IMAGE_BYTES, IMAGE_READ_MAX, IMAGE_FITS, imageFit, FIT_LEAST_SIDE, fitImage, imageTools, IMAGE_WORDS, shiftHint, shiftHintWords, SHIFT_HINT_MS, SHIFT_HINT_EVERY_MS, attachedWords, attachRefusal, overMessageNote, tooLargeNote, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, unsetEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, newFixedRow, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
 }));

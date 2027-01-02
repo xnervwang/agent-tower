@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -14,7 +14,8 @@
  *   the copy   still says "Session renamed to: Side name", what the /rename after the reply printed (fork.js goes on to
  *              a command's output); its reply, copied from the original, has no context share and no cost under it,
  *              though the original's has both (reply-figures.js, history.js); and its first message shows the time
- *              the original's shows, to the second
+ *              the original's shows, to the second; its header goes by the name the /rename gave, the stand-in having
+ *              written the custom-title record Claude Code writes for a rename
  * In Dark Modern and Light Modern. The engine for new conversations, the theme and the channel setting are put back as
  * they were, and the side bar's conversation is closed.
  * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
@@ -114,12 +115,15 @@ async function run(t) {
     check(!!theirs && !theirs.figs.includes('contextShare') && !theirs.figs.includes('cost'),
       'the copy\'s reply, copied from the original, shows no context share and no cost: the copy made no such call', theirs || c.replies);
     check(!!done.firstTime && c.firstTime === done.firstTime, 'the copy\'s first message shows the time the original\'s shows', { original: done.firstTime, copy: c.firstTime });
+    const headTitle = () => cf.evaluate(() => { const t = document.querySelector('#pageHead .title-inner, #pageHead .page-title'); return t ? t.textContent.trim() : ''; });
+    const named = await until(async () => { const x = await headTitle(); return x.startsWith(SIDE_FORK.name) ? x : null; }, 15000, 300) || await headTitle();
+    check(named.startsWith(SIDE_FORK.name), `the copy's header goes by "${SIDE_FORK.name}", the name the /rename gave the conversation`, named);
 
     for (const [name, id, kind] of THEMES) {
       await theme(id);
       await until(async () => (await cf.evaluate((x) => document.body.classList.contains(x), kind)) || null, 15000, 200);
       const look = { features: ['claude-side-fork'], part: SIDE,
-        expect: `The secondary side bar in ${name === 'dark' ? 'Dark Modern' : 'Light Modern'} showing the copy that /fork made of the conversation: the message "${WORDS}" with its time, the reply "${SIDE_FORK.reply}" with its time and duration and no "ctx" or "cost" figure after them, the /rename message, and the grey line "${SIDE_FORK.printed}". The message box is empty. No editor tab for the copy, no red error card.` };
+        expect: `The secondary side bar in ${name === 'dark' ? 'Dark Modern' : 'Light Modern'} showing the copy that /fork made of the conversation, its header's title starting with "${SIDE_FORK.name}": the message "${WORDS}" with its time, the reply "${SIDE_FORK.reply}" with its time and duration and no "ctx" or "cost" figure after them, the /rename message, and the grey line "${SIDE_FORK.printed}". The message box is empty. No editor tab for the copy, no red error card.` };
       if (name === 'dark') await shot('claude-side-fork-01-copy-dark', look);
       else await shot('claude-side-fork-02-copy-light', look);
     }
