@@ -37,6 +37,11 @@
 .map-sched-status.tone-bad, .map-sched-out.tone-bad {
   color: var(--vscode-errorForeground);
 }
+/* A task's buttons are 6px under its card (chat.css .map-item); the next task's card is 8px farther than the section's
+   gap, so that a row of buttons reads as the card's over it, not the one under it. */
+.map-sched > .map-item + .map-item {
+  margin-top: 8px;
+}
 .task-ask-wrap {
   container: task-ask / inline-size;
   margin-bottom: 8px;
