@@ -757,6 +757,12 @@
         "icon": "$(check-all)"
       },
       {
+        "command": "agentTower.chat.diffAllowAllEdits",
+        "title": "Allow All Edits",
+        "category": "Agent Tower",
+        "icon": "$(check-all)"
+      },
+      {
         "command": "agentTower.chat.diffDeny",
         "title": "Deny",
         "category": "Agent Tower",
@@ -1359,6 +1365,10 @@
           "when": "false"
         },
         {
+          "command": "agentTower.chat.diffAllowAllEdits",
+          "when": "false"
+        },
+        {
           "command": "agentTower.chat.diffDeny",
           "when": "false"
         },
@@ -1700,6 +1710,11 @@
         {
           "command": "agentTower.chat.diffAllowInProject",
           "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.grantDiffs",
+          "group": "navigation@-19"
+        },
+        {
+          "command": "agentTower.chat.diffAllowAllEdits",
+          "when": "resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.codexGrantDiffs",
           "group": "navigation@-19"
         },
         {

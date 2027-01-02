@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -78,20 +78,22 @@ test('the title bar buttons are in package.json for those diffs only, and Fork s
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
   const title = pkg.contributes.menus['editor/title'];
   const buttons = title.filter((m) => /^agentTower.chat\.diff/.test(m.command));
-  assert.deepEqual(buttons.map((b) => b.command), ['agentTower.chat.diffAllowOnce', 'agentTower.chat.diffAllowInProject', 'agentTower.chat.diffDeny']);
+  assert.deepEqual(buttons.map((b) => b.command), ['agentTower.chat.diffAllowOnce', 'agentTower.chat.diffAllowInProject', 'agentTower.chat.diffAllowAllEdits', 'agentTower.chat.diffDeny']);
+  const lists = { 'agentTower.chat.diffAllowInProject': 'grantDiffs', 'agentTower.chat.diffAllowAllEdits': 'codexGrantDiffs' };
   for (const b of buttons) {
-    /* Allow in This Project only where the diff is not a Claude Code conversation's, whose diff has Accept and Reject. */
+    /* Allow in This Project only where the diff is not a Claude Code conversation's, whose diff has Accept and Reject,
+       nor a Codex one's, whose card words that answer Allow all edits. */
     /* Allow Once and Deny not on a Claude Code request's diff either, which has Accept and Reject Proposed Changes. */
-    /* An OpenCode request's diff has the same three buttons as a Codex request's, worded as on its card. */
-    assert.equal(b.when, `resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.${b.command === 'agentTower.chat.diffAllowInProject' ? 'grantDiffs' : 'openDiffs && resourcePath not in agentTower.chat.proposedDiffs'}`);
+    /* An OpenCode or Antigravity request's diff has its card's three answers, a Codex request's its card's. */
+    assert.equal(b.when, `resourceScheme =~ /^agenttowerchat-diff$/i && resourcePath in agentTower.chat.${lists[b.command] || 'openDiffs && resourcePath not in agentTower.chat.proposedDiffs'}`);
     assert.match(DIFF_SCHEME, /^agenttowerchat-diff$/i, "the condition names the scheme the diffs are opened under");
     assert.match(b.group, /^navigation@/);
   }
   const palette = pkg.contributes.menus.commandPalette.filter((m) => /^agentTower\.chat\.diff(AllowOnce|Deny)$/.test(m.command));
   assert.deepEqual(palette.map((m) => m.when), Array(2).fill('false'), 'and left out of the Command Palette, as Accept and Reject Proposed Changes are: the diff\'s title bar runs them');
-  assert.match(fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8'), /const granting = \[\.\.\.openDiffs\]\.filter\(\(\[, v\]\) => !\(v && v\.panel && v\.panel\.state && v\.panel\.state\.engine === 'claude'\)\)/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8'), /const granting = \[\.\.\.openDiffs\]\.filter\(\(\[, v\]\) => engineOf\(v\) !== 'claude'\)/);
   const titles = Object.fromEntries(pkg.contributes.commands.map((c) => [c.command, c.title]));
-  assert.deepEqual(buttons.map((b) => titles[b.command]), ['Allow Once', 'Allow in This Project', 'Deny']);
+  assert.deepEqual(buttons.map((b) => titles[b.command]), ['Allow Once', 'Allow in This Project', 'Allow All Edits', 'Deny']);
   const fork = Object.entries(pkg.contributes.menus).flatMap(([where, list]) => list.filter((m) => m.command === 'agentTower.chat.forkConversation').map((m) => [where, m.when]));
   assert.deepEqual(fork.map((f) => f[0]).sort(), ['commandPalette', 'editor/title', 'editor/title/context', 'webview/context', 'webview/context'],
     'and in Agent Tower\'s list as the source\'s own action; the page\'s menu has one entry for a Codex page and another for the other pages');

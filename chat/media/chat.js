@@ -15050,9 +15050,10 @@
     : { waiting: 'This conversation is waiting for you · Click to open the agent map',
       working: 'Background work is running · Click to open the agent map',
       timer: 'A scheduled prompt is waiting for its time · Click to open the agent map', idle: 'Click to open the agent map' };
-  /* A Codex conversation's subagents section has words of its own; a Claude Code or OpenCode conversation's
-     as the Claude Code panel's, whose subagent cards open to their details. */
-  const SUBS_LABEL = LOOK === 'codex' ? 'Sub-agents' : 'Subagents';
+  /* A Codex conversation's subagents section has a note of its own; a Claude Code or OpenCode conversation's
+     as the Claude Code panel's, whose subagent cards open to their details. Both are titled Subagents, as Codex's own
+     panel titles its section too. */
+  const SUBS_LABEL = 'Subagents';
   const SUBS_NOTE = LOOK === 'codex' ? 'The sub-agents this conversation started. Click one to open it in a tab.'
     : 'The subagents this conversation runs. Click one for its details.';
   const UNSEEN_NOTE = 'Has a reply you have not read.';
