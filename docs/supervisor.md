@@ -160,7 +160,7 @@ The new lead gets a notice saying which conversation it now leads and why, and a
 
 ## Move conversations to another supervisor
 
-To move conversations, type your request in the supervisor's own conversation and name a conversation of any agent to receive them. A supervisor of any agent can make the move, and only for a request you typed there in the last 30 minutes. One request moves up to 100 conversations: the ones the supervisor leads, plus any on its list without a lead.
+To move conversations, type your request in the supervisor's own conversation and name a Claude Code, Codex, OpenCode or Antigravity conversation to receive them. A supervisor of any agent can make the move, and only for a request you typed there in the last 30 minutes. One request moves up to 100 conversations: the ones the supervisor leads, plus any on its list without a lead.
 
 The receiving conversation becomes a supervisor if it isn't one already, then leaves every list it was on. The receiving supervisor leads the conversations moved to its list. Agent Tower sends it one notice listing those conversations. If the receiving list holds 1000 conversations, Agent Tower makes room by unticking the [inactive conversations](#conversation-limits) that have been idle longest and tells the receiving supervisor which conversations it removed from the list.
 

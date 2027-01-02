@@ -46,7 +46,7 @@ Each row has a line that shows how often the task runs.
 | Once | `Once · Dec 22, 14:17` |
 | On any other cron schedule | Only the cron line, for example `0 9 1-7 * 1` |
 
-Point at the line to see the whole schedule and its time zone, for example `Cron: 0 9 * * * · Time zone: America/Los_Angeles`. With VS Code's display language set to Simplified or Traditional Chinese, the schedule words are Chinese, for example `每天 09:00 · 0 9 * * *`. The time left before a one-time task is deleted automatically is also in Chinese. The **关闭时也运行** or **關閉時也執行** (**Run While Closed**) button has a Chinese label, and you see Chinese text when you point at it. The rest of the view stays in English.
+Point at the line to see the whole schedule and its time zone, for example `Cron: 0 9 * * * · Time zone: America/Los_Angeles`. When VS Code's display language is Simplified or Traditional Chinese, the line and its hover describe the schedule in Chinese. A daily schedule at 09:00 appears on the line as `每天 09:00 · 0 9 * * *`. The time left before a one-time task is deleted automatically is also in Chinese. The **Run While Closed** button reads **关闭时也运行** or **關閉時也執行** and shows a Chinese tooltip when you point at it. The rest of the view stays in English.
 
 The schedule and next run time use the task's time zone. The row shows when it will run again, as in `next Mon, Dec 21, 09:03 PST`. Point at the time to see the full time zone name.
 

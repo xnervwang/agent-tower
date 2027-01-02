@@ -123,7 +123,7 @@ Use `agentTower.chat.supervisorBadgeLanguage` to set the language of the supervi
 
 `Work plan`, `All rows done` and the headings of the plan, state and question lists stay in English, including `N rows not done`, `N doing` and `N questions for you`. In all lists except `Conversations this supervisor manages`, you'll see `and N more` and `and N more open` in English.
 
-The setting doesn't change the **Work plan** view. Its waiting text follows VS Code's display language and comes in Simplified Chinese, Traditional Chinese or English. See [Work plan limits](work-plan.md#limits).
+The setting doesn't change the **Work plan** view. If VS Code's display language is Simplified Chinese or Traditional Chinese, its waiting text appears in that language. Otherwise, it appears in English. See [Work plan limits](work-plan.md#limits).
 
 ## See also
 

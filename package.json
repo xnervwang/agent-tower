@@ -2708,7 +2708,7 @@
         "agentTower.chat.contextShare": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "The share of the context window in a turn's figures (`agentTower.chat.turnFigures`), such as `ctx 5%`, or the tokens it used, such as `ctx 12.3k`, when the agent doesn't report the window's size. Changes take effect at once."
+          "markdownDescription": "In a turn's figures (`agentTower.chat.turnFigures`), the percentage of the context window the turn used (`ctx 5%`) or, if Agent Tower doesn't know the window size, the turn's token count (`ctx 12.3k`). Changes take effect at once."
         },
         "agentTower.chat.cost": {
           "type": "boolean",

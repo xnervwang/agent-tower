@@ -389,13 +389,13 @@
       zh: ['排队的消息可以 Edit、Send now，最后一条还有 Send all now。'],
       'zh-tw': ['佇列中的訊息可以 Edit、Send now，最後一則還有 Send all now。'] }),
     tip('codex-queue-order', 'codex.md#the-message-box', [], {
-      en: ['Drag a queued Codex message, or use Move up, to reorder it.'],
-      zh: ['拖动 Codex 排队的消息，或用 Move up、Move down 调整顺序。'],
+      en: ['Drag to reorder a Codex queue, or use Move up or Move down.'],
+      zh: ['拖动 Codex 队列中的消息，或用 Move up、Move down 排序。'],
       'zh-tw': ['拖曳 Codex 佇列中的訊息，或用 Move up、Move down 調整順序。'] }),
     tip('supervisor-move', 'supervisor.md#move-conversations-to-another-supervisor', ['workPlan'], {
       en: ['A supervisor can hand its conversations to any agent.'],
-      zh: ['主管可以把它领的对话移交给任何一种 agent 的对话。'],
-      'zh-tw': ['主管可以把它領的對話移交給任何一種 agent 的對話。'] }),
+      zh: ['主管能移交它带的对话，接收方用哪种 agent 都行。'],
+      'zh-tw': ['主管能移交它帶領的對話，接收方用哪種 agent 都行。'] }),
   ]);
   const IDS = new Set(TIPS.map((t) => t.id));
 

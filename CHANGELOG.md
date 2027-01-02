@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- You can now ask your Claude Code, Codex, OpenCode or Antigravity supervisor to move the conversations it manages to another conversation with any of those agents. If you ask for a new supervisor, your current one starts a conversation with the agent you name. See [**Move conversations to another supervisor**](docs/supervisor.md#move-conversations-to-another-supervisor).
+
+### Fixes
+
+- When you bring an OpenCode conversation that isn't a supervisor to the front in the **Interface features** token mode, the **Supervisor** panel now shows a message in place of the list of conversations to tick: `"<title>" is an OpenCode conversation, which cannot be a supervisor. To have it managed, bring a conversation that can be a supervisor to the front and tick it there.` Previously, ticking a box made the OpenCode conversation a supervisor even though its plugin provided no tools for that role in this mode. See [**Make a conversation a supervisor**](docs/supervisor.md#make-a-conversation-a-supervisor).
+- The **Mode** box in **New Scheduled Task** and **Edit** now suggests names from the agent's mode menu and accepts them in any letter case when each run starts a new conversation or wakes one with a command result; the task saves the matching value, which you can still enter directly. For Claude Code, Codex and Antigravity, the form blocks saving an unknown mode and lists the accepted names; for OpenCode, the box takes an agent name and still accepts any word because you can define your own agents in each folder. Previously, the form saved **Mode** as typed without checking it, so a menu name caused every run of the task to fail with `the new conversation does not offer the effort or mode the task names` in the run list. See [**Make one**](docs/scheduled-tasks-new-conversations.md#make-one).
+- You can now turn scheduled tasks on or off immediately with `agentTower.chat.scheduledNewConversations` for tasks that start a new conversation each time or `agentTower.chat.scheduledCommands` for tasks that run a command. The **Scheduled tasks** view, task cards on chat pages and **Run now** follow those changes. Previously, newly enabled tasks stayed read-only until the background process next checked the settings (up to 30 seconds later), so **Run now** was greyed out along with **Pause** and **Edit**. See [**Settings**](docs/scheduled-tasks.md#settings).
+- **When** now shows the time zone once when you review a model's request for a one-time scheduled task: `Once, Mon, Dec 21, 09:00 UTC`. Previously, the **Approve…** dialog and the approval card above the message box both showed `Once, Mon, Dec 21, 09:00 UTC (UTC)`. See [**Approve or reject a model's task**](docs/scheduled-tasks-models.md#approve-or-reject-a-models-task).
+- If Traditional Chinese is your VS Code display language, Agent Tower now uses it for all text that has a Simplified Chinese translation; the rest stays in English. You'll see the change in the **Work plan** view and the bottom panel (**Conversations**, **Answer**, **Scheduled tasks**, and the **Resources** label), as well as in the status bar and the **Agent Tower: Install an Agent…** dialogs. Previously, that text was in English, and parts of chat pages used Simplified Chinese, as did the **Global Conversations** and **Conversation dependencies** tabs and the **Agent map**. See [**Languages**](docs/known-limits.md#languages).
+
 ## 2.33.0 - 2027-01-02
 
 ### New
