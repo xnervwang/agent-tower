@@ -248,11 +248,12 @@ const actionsOf = (agent, fork, first = 'tab', deleteWhy = '') => Object.freeze(
   temporary: deleteWhy ? NOWHERE : temporaryPlaces(agent), rename: agent.rename !== false, delete: agent.remove !== false,
   ...(deleteWhy && agent.remove !== false ? { deleteWhy } : {}), close: true, stop: true,
   own: Object.freeze([...(fork ? [FORK_OWN] : []), ...(agent.engine === 'codex' ? GOAL_OWN : [])]) });
-/* The goal's badge, by its status; a goal that is done has none. */
-const GOAL_WORD = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal blocked', usageLimited: 'goal: usage limit',
+/* The goal's badge, by its status; a goal that is done has none. A goal Codex marks blocked is stalled, as Codex's own
+   panel names it. */
+const GOAL_WORD = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal stalled', usageLimited: 'goal: usage limit',
   budgetLimited: 'goal: budget spent' });
 /* The status in a sentence, for an action refused because the goal is not in a state it changes. */
-const GOAL_STATE = Object.freeze({ active: 'in progress', paused: 'paused', blocked: 'blocked', usageLimited: 'stopped at the usage limit',
+const GOAL_STATE = Object.freeze({ active: 'in progress', paused: 'paused', blocked: 'stalled', usageLimited: 'stopped at the usage limit',
   budgetLimited: 'out of budget', complete: 'done' });
 /* Each goal action: the engine's method, the word its refusals start with, and the statuses it changes. */
 const GOAL_ACTIONS = Object.freeze({

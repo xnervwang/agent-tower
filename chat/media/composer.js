@@ -1297,9 +1297,10 @@
   }
 
   /* A Codex goal's status in words: on the background pill, and on the second line of its card. */
-  const GOAL_SHORT = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal blocked', usageLimited: 'goal: usage limit',
+  /* A goal Codex marks blocked is stalled, as the goal bar and Codex's own panel name it (goal-bar.js LABELS). */
+  const GOAL_SHORT = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal stalled', usageLimited: 'goal: usage limit',
     budgetLimited: 'goal: budget spent', complete: 'goal done' });
-  const GOAL_STATE = Object.freeze({ active: 'in progress', paused: 'paused', blocked: 'blocked', usageLimited: 'stopped at the usage limit',
+  const GOAL_STATE = Object.freeze({ active: 'in progress', paused: 'paused', blocked: 'stalled', usageLimited: 'stopped at the usage limit',
     budgetLimited: 'budget spent', complete: 'done' });
 
   /* An entry of the map that still runs: an ended subagent or claude --bg session does not, nor a Codex subagent whose

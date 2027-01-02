@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -130,7 +130,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const s = require(path.join(root, 'chat', 'src', 'host', 'engine-source.js')).toSession(normInfo({ id: ACTIVE, goal: goal(status) }), null);
     return [s.badges[0].text, s.badges[0].dim, s.actions];
   });
-  eq(words, [['goal blocked', true, ['goal.resume', 'goal.clear']], ['goal: usage limit', true, ['goal.resume', 'goal.clear']], ['goal: budget spent', true, ['goal.resume', 'goal.clear']]],
+  eq(words, [['goal stalled', true, ['goal.resume', 'goal.clear']], ['goal: usage limit', true, ['goal.resume', 'goal.clear']], ['goal: budget spent', true, ['goal.resume', 'goal.clear']]],
     'Codex stopping a goal shows why in the badge, dimmed, and the row offers Resume Goal');
   eq([codex.sessionActions.own, claude.sessionActions.own], [[{ id: 'goal.pause', title: 'Pause Goal' }, { id: 'goal.resume', title: 'Resume Goal' }, { id: 'goal.clear', title: 'Clear Goal' }], []],
     'the Codex source has Pause, Resume and Clear Goal as its own row actions, the Claude Code source none');
