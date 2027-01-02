@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -1246,11 +1246,20 @@
     return was.status !== 'idle' && now.status === 'idle' && !quietStart && now.quietEnd !== true ? 'done' : null;
   }
 
-  /* The effort after the current one of `e` ({ values, value } of the 'effort' option), round to the lowest; the
-     program's own level ('') counts as the level its name gives in brackets, such as Default (Medium). '' when there is
-     no other level. */
+  /* OpenCode's effort while none is set, the model's own, which OpenCode lists among the values of its effort option
+     (after the levels in OpenCode 2). */
+  const OPENCODE_DEFAULT = 'default';
+  /* The value among `values` of the effort option of a conversation of `agent` that is the effort while none is set and
+     no level of it, other than '': OpenCode's 'default'; '' for none. */
+  const unsetEffort = (agent, values) => (agent === OPENCODE && Array.isArray(values) && values.some((v) => v && v.value === OPENCODE_DEFAULT) ? OPENCODE_DEFAULT : '');
+
+  /* The effort after the current one of `e` ({ values, value, unset } of the 'effort' option), round to the lowest; the
+     program's own level ('') counts as the level its name gives in brackets, such as Default (Medium). Where `e` names
+     a value `unset` that is no level (unsetEffort), that value comes after the last level and the first after it, as
+     OpenCode's own variant cycle goes. '' when there is no other level. */
   function nextEffort(e) {
-    const levels = (e && Array.isArray(e.values) ? e.values : []).filter((v) => v && v.value);
+    const unset = e && typeof e.unset === 'string' ? e.unset : '';
+    const levels = (e && Array.isArray(e.values) ? e.values : []).filter((v) => v && v.value && v.value !== unset);
     if (!levels.length) return '';
     let at = levels.findIndex((v) => v.value === e.value);
     if (at < 0) {
@@ -1258,6 +1267,7 @@
       const m = /\(([^)]+)\)/.exec(own);
       at = m ? levels.findIndex((v) => v.value === m[1].toLowerCase()) : -1;
     }
+    if (unset && at === levels.length - 1) return unset;
     const next = levels[(at + 1) % levels.length].value;
     return next === e.value ? '' : next;
   }
@@ -1849,5 +1859,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, MAX_IMAGE_BYTES, IMAGE_READ_MAX, IMAGE_FITS, imageFit, FIT_LEAST_SIDE, fitImage, imageTools, IMAGE_WORDS, shiftHint, shiftHintWords, SHIFT_HINT_MS, SHIFT_HINT_EVERY_MS, attachedWords, attachRefusal, overMessageNote, tooLargeNote, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, MAX_IMAGE_BYTES, IMAGE_READ_MAX, IMAGE_FITS, imageFit, FIT_LEAST_SIDE, fitImage, imageTools, IMAGE_WORDS, shiftHint, shiftHintWords, SHIFT_HINT_MS, SHIFT_HINT_EVERY_MS, attachedWords, attachRefusal, overMessageNote, tooLargeNote, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, unsetEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
 }));
