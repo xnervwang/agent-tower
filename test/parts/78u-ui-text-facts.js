@@ -99,7 +99,7 @@ module.exports = async ({ eq, root }) => {
   const registry = require(path.join(root, 'src', 'engines', 'registry.js'));
   const acpAgents = registry.PAGE_ENGINES.filter((id) => registry.byId(id).acp).map((id) => registry.labelOf(id));
   const panelAgents = registry.PAGE_ENGINES.filter((id) => registry.byId(id).look === 'panel').map((id) => registry.labelOf(id));
-  const chat = read('chat/media/chat.js');
+  const chat = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).script();
   const from = chat.indexOf("if (CAPS.has('acpCommands')) {\n      if (!modelSel.hidden");
   const to = chat.indexOf('if (REW && caps.rewind)', from);
   const acpOwn = from >= 0 && to > from ? [...chat.slice(from, to).matchAll(/own\(\{ name: '([\w-]+)'/g)].map((m) => m[1]) : [];
