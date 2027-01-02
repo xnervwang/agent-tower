@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -9,8 +9,8 @@
  * <chat home>/plans/<session>.wakeup: set two minutes ago, due every minute, with a prompt that makes the fake backend
  * reply WOKE. A turn of the conversation ends, and once it has settled Agent Tower sends the prompt in a turn of its
  * own: a message marked Scheduled wake-up, which the conversation answers once, and <session>.woke records when it was
- * sent. The conversation's Agent map lists the wake-up in its Timers table, which its pill and Table switch show, with
- * Remove in its row; Remove deletes the file and takes it off the map, and nothing more is sent. The messages and replies are counted from what the fake backend recorded of
+ * sent. The conversation's Agent map lists the wake-up in its Timers table, which its pill and Table switch show, its
+ * row saying when it comes next, with Remove in the row; Remove deletes the file and takes it off the map, and nothing more is sent. The messages and replies are counted from what the fake backend recorded of
  * the session (<chat home>/fake-backend.json), because the page also shows the prompt's own words, and the reply's word
  * is among them.
  */
@@ -78,8 +78,9 @@ async function run(t) {
     await MAP_DIALOG.table(c.f);
     const listed = await when((r) => /Look at the build/.test(r.timers) && r.remove);
     check(!!listed, "the conversation's Agent map lists its wake-up in the Timers table, with Remove in its row", listed || await now());
+    check(!!listed && /wake-up · every 1m · next \d{1,2}:\d{2}/.test(listed.timers), 'and its row says how often it comes and when it comes next', listed || await now());
     await shot('opencode-wakeup-01-map', { features: ['opencode-wakeups'], part: oc.EDITOR,
-      expect: "An OpenCode chat tab with the agent map's tables in the conversation's place: a Timers table with the wake-up's row, Look at the build., its second line saying it is a wake-up, and a framed Remove button at the row's right end. No error is shown." });
+      expect: "An OpenCode chat tab with the agent map's tables in the conversation's place: a Timers table with the wake-up's row, Look at the build., its details saying wake-up · every 1m · next and a time, and a framed Remove button at the row's right end. No error is shown." });
     if (listed) await c.f.click(`#mapView .mv-tables .map-act[data-act="remove"][data-key="${listed.removeKey}"]`);
     const removed = await until(() => (!fs.existsSync(file) ? true : null), 15000, 200);
     const gone = await when((r) => !/Look at the build/.test(r.timers), 15000);
