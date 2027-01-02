@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -160,7 +160,7 @@ async function run(t) {
           expect: `The whole window just after the tick in the Supervisor panel. The chat tab "${leadTitle}" in front has the supervisor's icon, a blue square with a bright gold crown on it in place of the letter, no frame round it, and no crown after its title, and in Agent Tower's session list in the side bar the "${leadTitle}" row has the same icon at its start; the "${docsTitle}" tab and row have the plain blue icon with a white O. The Supervisor panel at the bottom lists "${docsTitle}" ticked. Tabs and rows an earlier step left open may be there too. No error.` };
         if (host) await shot('rs2b-tick-icon-hosted', marked); else await shot('rs1b-tick-icon', marked);
         const look = { part: '#workbench\\.parts\\.panel', features: ['restored tab in the Supervisor panel'],
-          expect: `The Supervisor panel at the bottom of the window, about the conversation "${host ? 'Hosted lead' : 'Restored lead'}" in front: the line "Managed by ${host ? 'Hosted lead' : 'Restored lead'}" with a small icon, a blue square with a bright gold crown on it, after it, then the switches "All, including new ones" and "New conversations", both unticked. Under them the OpenCode group lists the open conversations, among them "${host ? 'Hosted behind' : 'Restored behind'}", ticked, with "Lead" before its title. Conversations an earlier step left open may be listed too. No error.` };
+          expect: `The Supervisor panel at the bottom of the window, about the conversation "${host ? 'Hosted lead' : 'Restored lead'}" in front: the line "${host ? 'Hosted lead' : 'Restored lead'}" with a small icon, a blue square with a bright gold crown on it, after it, and the words "manages 1 conversation", then the switches "All, including new ones" and "New conversations", both unticked. Under them the OpenCode group lists the open conversations, among them "${host ? 'Hosted behind' : 'Restored behind'}", ticked, with "Lead" before its title. Conversations an earlier step left open may be listed too. No error.` };
         if (host) await shot('rs2-restored-tab-ticked-hosted', look); else await shot('rs1-restored-tab-ticked', look);
       }
       clearTable();

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -158,6 +158,7 @@ function page({ mac = false } = {}) {
   const doc = {
     body: null, activeElement: null,
     createElement: (t) => new El(t),
+    createTextNode: (t) => new Text(t),
     createRange: () => new Range(),
     hasFocus: () => true,
     getElementById(id) { const walk = (n) => { if (n.id === id) return n; for (const c of n.children || []) { const f = walk(c); if (f) return f; } return null; }; return walk(doc.body); },
@@ -386,6 +387,23 @@ test('Ctrl+F opens Find in session before VS Code hears of the key, and the coun
   assert.equal(find.count.textContent, 'No results');
   assert.equal(p.lights.has('claude-found'), false);
   assert.equal(find.note.hidden, true, 'no older messages left out');
+});
+
+test('as words are typed in the field, the count and the note change their text alone, none of their nodes', () => {
+  /* The browser ends a run of letters typed in the field as one step of Undo's history when the page's nodes change,
+     and not when only their text does. */
+  const { p, c, bar, find } = mount();
+  key(p, c.input, { key: 'f', code: 'KeyF', ctrlKey: true });
+  typeIn(p, find, 'a');
+  const seen = [];
+  const watch = new p.win.MutationObserver((list) => seen.push(...list));
+  watch.observe(bar.bar);
+  const said = ['ap', 'app', 'appl', 'apple', 'applex', 'apple'].map((w) => { typeIn(p, find, w); return find.count.textContent; });
+  assert.deepEqual(said, ['1 of 4', '1 of 4', '1 of 4', '1 of 4', 'No results', '1 of 4'], 'the count follows the words');
+  p.flush();
+  const nodes = [...seen, ...watch.takeRecords()].filter((r) => r.type === 'childList' && (r.target === find.count || r.target === find.note));
+  assert.ok(seen.some((r) => r.type === 'characterData'), 'the count\'s text changed where the page was watched');
+  assert.equal(nodes.length, 0, 'no node of the count or the note was put in or taken out');
 });
 
 test('Esc closes the bar and gives the keyboard back; Esc elsewhere closes it first unless something took it; what is typed in the field stays there', () => {

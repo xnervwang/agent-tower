@@ -119,7 +119,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createWork, durableJobs, sessionJobsIn } = require('./background');
+const { createWork, durableJobs, sessionJobsIn, nextRunOf } = require('./background');
 const { imageAttachmentsOf, documentAttachmentsOf, addedFilesOf, pastesRestored } = require('./attachments');
 const { patchOf, uncountedWrite } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
@@ -2039,6 +2039,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const search = web ? web.search : searchCountOf(toolNames.get(id), ev.content, meta, ev.isError);
       if (search) ev.display = { ...ev.display, search };
       if (web && web.query) ev.display = { ...ev.display, query: web.query };
+      /* When the job a CronCreate scheduled runs next, for the line under its row (background.js nextRunOf()). */
+      const next = nextRunOf(toolNames.get(id), meta, ev.isError);
+      if (next) ev.display = { ...ev.display, ...next };
       if (subagents.has(id) && !msg.parent_tool_use_id) {
         out.push(ev);
         const async = !!meta && (meta.isAsync === true || meta.status === 'async_launched');

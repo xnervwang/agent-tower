@@ -169,9 +169,10 @@
  *                              conversation host makes for its own parts, for which an engine starts no program and
  *                              keeps none running (Codex its app-server, OpenCode its server); Codex gives the rows
  *                              of its last listing when it has none running
- *   onDidChangeSessions(fn)    { dispose }; fn({ sessionId }) when one changes, fn({}) when the list does. Codex calls
- *                              fn({ sessionId, released: true }) once nothing else holds a conversation that session()
- *                              refused as open elsewhere (src/engines/codex/elsewhere.js), for a tab showing it to open
+ *   onDidChangeSessions(fn)    { dispose }; fn({ sessionId }) when one changes, fn({}) when the list does. Codex and
+ *                              Claude Code call fn({ sessionId, released: true }) once nothing else holds a conversation
+ *                              that session() refused as open elsewhere (src/engines/codex/elsewhere.js; Claude Code's
+ *                              once the processes that have conversations open change), for a tab showing it to open
  *                              it then. Codex's fn({ sessionId }) comes at once (changes within 150 ms go as one) when
  *                              Codex makes or removes the conversation's lock file, and when what one not open here left
  *                              running changes; its fn({}) when Codex's records, its goals or session_index.jsonl
@@ -392,6 +393,7 @@
  *                              (src/engines/registry.js isDefault) when it has them, and to no other
  *   Codex's engine and conversations have more calls of their own (wake-ups, the work plan plugin, commands left
  *   running, readHistory), each described in its part of the engine; src/engines/codex/features.js lists the parts.
+ *   Claude Code's engine has readHistory(id) too: the replay of the conversation's transcript, read without opening it.
  *   Among the work plan plugin's (src/engines/codex/plugin.js):
  *     pluginStatus({ python, channel? })  `installed.record`, on Linux and macOS with `python`: this machine's Python
  *                              file in the plugin's data directory, which machines sharing a home folder each keep
@@ -1057,6 +1059,9 @@
  *                    removed, more?, written? }: the lines changed (`k` ' ', '-' or '+'), numbered in the old file (`o`)
  *                    and the new (`n`), { k: '@', t: '' } between two runs; a Write's also has `written`, the text its
  *                    result says it wrote, left out over 20000 characters; a declined edit and an older transcript give none.
+ *                    Claude Code's CronCreate gives `display.nextRun`, the time its job runs next, where the program's
+ *                    account of the call gives it (nextFireAt), for the line under the call's row
+ *                    (src/engines/claude/background.js nextRunOf()).
  *                    A Write that ended done without `display.patch` and without an account that says it made the file
  *                    has `uncounted: true`: its result tells no lines it added or removed, and a page counts the text
  *                    of its input by its lines alone, as the Claude Code panel does.

@@ -1,11 +1,12 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
- * The Supervisor panel (src/supervisors/view.js): the heading "Managed by
- * <title>: N, M not open, K observed" with the switches and their hovers; only the open conversations listed, grouped by
+ * The Supervisor panel (src/supervisors/view.js): the heading "<title> manages N
+ * conversations, M not open: leads L, observes K" with the switches and their hovers, Select all and Clear greyed out
+ * while they would change nothing, and the line saying that a tick makes the conversation a supervisor; only the open conversations listed, grouped by
  * the VS Code window that shows them, the window of the conversation in front first, then by agent, each group with a
  * box that ticks it whole and its count; a ticked row with its plan's doing row and questions for the user, Lead or
  * Observer with their hovers, and Lead it from here, greyed out while a hand-over is under way; a supervisor's row
@@ -55,6 +56,11 @@ module.exports = async ({ eq, tmp, root }) => {
         ['OpenCode', ['OpenCode in budget']]],
       'Claude Code conversations go by the window that shows them, the front one\'s first and named without [SSH: …], one with no folder so named; after them '
         + 'a group per agent, Codex and OpenCode ones in theirs although a window shows them; ticked first, then the last active');
+    const hg = view.body(mg);
+    eq([hg.includes('<span class="gname">budget</span><span class="gkind">VS Code window, Claude Code only</span><span class="count">'),
+      hg.includes('title="Every Claude Code conversation that the VS Code window budget shows, except supervisors"'),
+      hg.includes('<span class="gname">Codex</span><span class="count">'), (hg.match(/class="gkind"/g) || []).length],
+    [true, true, true, 2], 'a window\'s group says after its name that it is a VS Code window and holds only Claude Code; an agent\'s group says nothing more');
   }
   eq([m0.count, m0.closed], [1, 1], 'a ticked one that is not open is counted, not listed');
   const h0 = view.body(m0);
@@ -62,16 +68,16 @@ module.exports = async ({ eq, tmp, root }) => {
   const logo = require(path.join(root, 'chat', 'src', 'host', 'logo.js'));
   const gold = (engine) => { const d = logo.tabDrawings(path.join(root, 'chat'), engine); return d ? d.stewardStopped.dark : ''; };
   const STEWARD = (engine) => `<span class="steward" role="img" aria-label="supervisor">${gold(engine)}</span>`;
-  eq([h0.includes(`Managed by </span><b><span class="t">Lead desk</span>${STEWARD('codex')}</b><span>: 1, <span class="not-open" data-why="1 of the 1 conversations on this list is not open and not listed below. One that isn&#39;t open counts toward the list&#39;s limit of 100 active conversations only while it is active otherwise.">1 not open</span></span>`),
+  eq([h0.includes(`<b><span class="t">Lead desk</span>${STEWARD('codex')}</b> <span class="said">manages 1 conversation, <span class="not-open" data-why="1 of the 1 conversations on this list is not open and not listed below. One that isn&#39;t open counts toward the list&#39;s limit of 100 active conversations only while it is active otherwise.">1 not open</span></span>`),
     /1 ticked conversation is not open, so it is not listed below\. <button data-act="untickClosed">Untick it<\/button>/.test(h0)], [true, true],
   'the heading names the supervisor with its gold crown icon and counts the list, how many are not open with when those count toward the limit; a line unticks them');
   /* With the service's count of the active ones (service.js activeOf), the heading gives it after the count. */
   const ma = view.model(svc({ 'codex:S1': sup(['codex:C1', 'codex:A1', 'codex:A2']) }, {}, { activeOf: () => ['codex:A1', 'codex:A2'] }), front, { windows });
-  eq([ma.active, view.body(ma).includes('<span>: 3, <span class="active" data-why="2 of the 3 conversations on this list are active: open, at work, waiting for you, asking you a question in its plan, '
+  eq([ma.active, view.body(ma).includes('<span class="said">manages 3 conversations, <span class="active" data-why="2 of the 3 conversations on this list are active: open, at work, waiting for you, asking you a question in its plan, '
     + 'running background work it started, put on the list in the last hour, or active in the last hour. Once the list has 100 active conversations, no conversation can join it; one already on it stays when it becomes active again, so this count can exceed 100 for a while. The others don&#39;t count toward the limit.">2 active</span>, ')],
   [2, true], 'the heading counts the active ones after the whole list, its hover saying what is active and that the limit of 100 counts only those');
   const allActive = view.model(svc({ 'codex:S1': sup(['codex:A1', 'codex:A2']) }, {}, { activeOf: () => ['codex:A1', 'codex:A2'] }), front, { windows });
-  eq([allActive.active, view.body(allActive).includes('class="active"'), /<span>: 2(<\/span>|, \d+ observed)/.test(view.body(allActive))], [2, false, true],
+  eq([allActive.active, view.body(allActive).includes('class="active"'), /<span class="said">manages 2 conversations(<\/span>|: )/.test(view.body(allActive))], [2, false, true],
     'with every conversation on the list active, the heading gives the count alone, as before');
   eq([gold('codex') === logo.tabDrawings(path.join(root, 'chat'), 'codex').stewardStopped.light, new RegExp(`<path d="${logo.TAB_STEWARD.crown}" fill="#FFD84A"`).test(gold('codex')), /<circle/.test(gold('codex'))], [true, true, false],
     "the icon is the one of a started conversation with no dot, the same in both themes, in gold");
@@ -148,7 +154,8 @@ module.exports = async ({ eq, tmp, root }) => {
     /<span class="doing">Port the lexer<\/span><span class="questions">1 question for you<\/span>/.test(h2),
     /<span class="role observer" data-why="Led by &quot;Other supervisor&quot;; this supervisor only observes it and does not act on it">Observer<\/span>/.test(h2),
     /<span class="take" data-why="Makes this supervisor its lead once you confirm; &quot;Other supervisor&quot; then observes it"><button data-lead="codex:A2">Lead it from here<\/button><\/span>/.test(h2),
-    /: 2, 1 observed<\/span>/.test(h2)], [true, true, true, true, true], 'a ticked row shows its doing row, its questions, Lead or Observer and Lead it from here, each with its hover');
+    /manages 2 conversations: leads 1, observes 1<\/span>/.test(h2)], [true, true, true, true, true],
+  'a ticked row shows its doing row, its questions, Lead or Observer and Lead it from here, each with its hover; the heading says how many it leads and observes');
   eq(/<span class="eyes"[^>]*>.*<span class="pophead">Also managed by 1 other supervisor<\/span><span class="poplead"><a href="#" data-open="codex:O2">Other supervisor<\/a><span class="tag">lead<\/span><\/span>/.test(h2), true,
     'the eye lists the other supervisors, the lead first and marked, each a link');
   const pending = view.model(svc({ 'codex:S1': sup(['codex:A2']), 'codex:O2': sup(['codex:A2']) }, { 'codex:A2': { lead: 'codex:O2', term: 1, pending: { to: 'codex:S1', at: NOW } } }), front, { windows });
@@ -197,8 +204,8 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([view.body(view.model({ ...svc({}), sessions: () => [] }, null)), view.body(view.model(alone, front)).includes('<p class="empty">No other conversation is open in a VS Code window or running in the background.</p>')],
     ['<p class="empty">Open a conversation. The conversations ticked here are the ones it manages.</p>', true],
     'with nothing in front, and with no other open conversation, which counts the ones that run in the background with no window');
-  eq(/<span class="t">this new conversation<\/span>/.test(view.body(view.model({ ...svc({}), sessions: () => [{ ...list[0], title: '' }], titleOf: () => '' }, front))), true,
-    'a conversation in front with no title yet is "this new conversation"');
+  eq(/<span class="t">This new conversation<\/span>/.test(view.body(view.model({ ...svc({}), sessions: () => [{ ...list[0], title: '' }], titleOf: () => '' }, front))), true,
+    'a conversation in front with no title yet is "This new conversation" at the start of the heading');
 
   /* ── Supervisor at the top: whose list the panel shows ── */
   {
@@ -209,17 +216,34 @@ module.exports = async ({ eq, tmp, root }) => {
       'Supervisor offers the supervisors first, then the open conversations that can supervise, the last active first; not one another supervisor manages, nor one that is not open');
     const hs = view.body(ms);
     eq([hs.startsWith('<div class="pick"><label>Supervisor <select data-subject title="The conversation whose list this is"><option value="" selected>The conversation in front</option>'),
-      hs.includes('<option value="codex:O2">Other supervisor (Codex)</option>'), /<span class="who"><span>Managed by /.test(hs)], [true, true, true],
+      hs.includes('<option value="codex:O2">Other supervisor (Codex)</option>'), /<span class="who"><b><span class="t">/.test(hs)], [true, true, true],
     'it comes first, with "The conversation in front" chosen and each other one as "<title> (<agent>)", the hover on the box rather than on the heading');
     const chosen = view.model(svc(tblS), front, { windows, subject: 'codex:O2' });
     const hc = view.body(chosen);
     eq([chosen.front.key, chosen.choose.subject, chosen.count, chosen.groups.flatMap((g) => g.rows.map((r) => [r.key, r.ticked])).filter((x) => x[0] === 'codex:S1' || x[1]),
-      hc.includes('<option value="codex:O2" selected>Other supervisor (Codex)</option>'), /Managed by <\/span><b><span class="t">Other supervisor<\/span>/.test(hc)],
+      hc.includes('<option value="codex:O2" selected>Other supervisor (Codex)</option>'), /<b><span class="t">Other supervisor<\/span>[^]*?<\/b> <span class="said">manages 1 conversation: observes 1<\/span>/.test(hc)],
     ['codex:O2', 'codex:O2', 1, [['codex:A2', true], ['codex:S1', false]], true, true],
     'once one is chosen the panel is about it: its heading and its ticks, with the conversation in front a row to tick');
     const gone = view.model(svc(tblS), front, { windows, subject: 'codex:nowhere' });
     eq([gone.front.key, gone.choose && gone.choose.subject], ['codex:S1', ''], 'a chosen one that can no longer supervise leaves the panel about the conversation in front');
     const none = view.model(alone, front);
+    /* The conversation in front with nobody on its list: Clear greyed out, as it would untick nothing, and a line that
+       says what a tick does; Select all greyed out once nothing it would tick is listed. */
+    const fresh = view.model(svc({}), front, { windows });
+    const hf = view.body(fresh);
+    eq([/<b><span class="t">Lead desk<\/span><\/b> <span class="said">manages no conversations<\/span>/.test(hf),
+      hf.includes('<span class="box" data-why="No conversation is on this list, so there is nothing to untick"><button data-act="clear" disabled>Clear</button></span>'),
+      hf.includes('<button data-act="selectAll">Select all</button>'),
+      hf.includes('<p class="hint">Tick a conversation below to make "Lead desk" its supervisor.</p>')],
+    [true, true, true, true], 'with an empty list the heading says it manages no conversations, Clear is greyed out with why, and a line says a tick makes it a supervisor');
+    const every = ['codex:A1', 'codex:A2', 'codex:W1', 'codex:O2'];
+    const full = view.body(view.model(svc({ 'codex:S1': sup(every) }), front, { windows }));
+    eq([full.includes('<span class="box" data-why="Every conversation listed below is ticked already or is a supervisor"><button data-act="selectAll" disabled>Select all</button></span>'),
+      full.includes('<button data-act="clear">Clear</button>'), full.includes('class="hint"')], [true, true, false],
+    'with every listed row ticked, Select all is greyed out with why, Clear is not, and the line about the first tick is gone');
+    const untitled = view.body(view.model({ ...svc({}), titleOf: () => '', sessions: () => list.map((c) => (c.key === 'codex:S1' ? { ...c, title: 'New conversation' } : c)) }, front, { windows }));
+    eq([/<span class="t">This new conversation<\/span>/.test(untitled), untitled.includes('<p class="hint">Tick a conversation below to make this new conversation its supervisor.</p>')], [true, true],
+      'an untitled one is "This new conversation" at the start of the heading and "this new conversation" in the line');
     eq([none.choose, /data-subject/.test(view.body(none))], [null, false], 'with no other conversation to choose, there is no Supervisor box');
     const empty = view.body(view.model(svc(tblS), null, { windows }));
     eq(/^<div class="pick">.*<\/div><p class="empty">Open a conversation\./s.test(empty), true, 'with nothing in front it is offered above the line that says so');

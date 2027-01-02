@@ -177,10 +177,14 @@ test("a message from another conversation and a notice in Codex's queue each fit
   }
   assert.deepEqual(actsOf(notice), ['remove', 'steer', 'steerAll', 'more'], 'and the last of them Send all now');
   page.paintAgentQueue({ paused: false, items: [
-    { id: 'q4', text: 'Sent by the supervisor "Night desk" (codex:sup-1) for the user:\nRun the tests again.', mine: true, supervisor: { sourceId: 'codex', sessionId: 'sup-1', title: 'Night desk' } },
+    { id: 'q4', text: 'Run the tests again.', mine: true, supervisor: { sourceId: 'codex', sessionId: 'sup-1', title: 'Night desk' } },
     { id: 'q5', text: 'then the docs', mine: true }] });
   const [passed, own] = page.queuedEl.children;
   assert.deepEqual(actsOf(passed), ['remove', 'steer', 'more'], 'a supervisor\'s message for the user has no Edit message either');
+  assert.deepEqual(parts(passed), ['cx-queued-lead', 'cx-queued-from cx-queued-relay', 'cx-queued-text', 'queued-actions'], "it names who passed it on before its words");
+  assert.deepEqual([passed.querySelector('.cx-queued-from').textContent, passed.querySelector('.cx-queued-from').classList.contains('cx-queued-relay'),
+    passed.querySelector('.cx-queued-text').textContent, !!child(child(passed, 'cx-queued-lead'), 'cx-queued-mark')],
+  ['Sent by Night desk', true, 'Run the tests again.', true], 'as under such a message once it comes: Sent by and the supervisor, then the words alone, with the queue\'s mark');
   assert.deepEqual(actsOf(own), ['remove', 'edit', 'steer', 'steerAll', 'more'], 'words the user typed keep it');
 });
 

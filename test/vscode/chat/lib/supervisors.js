@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -288,12 +288,24 @@ async function run(t) {
     check(!!got && got.body === PASSED && !got.line && got.full === 'Sent by OpenCode lead'
       && /^opencode(-plus)?$/.test(got.source) && got.session === X && got.bar === got.purple && got.bar !== got.ownBar && got.fill === got.ownFill,
     "Docs pass draws the message in the user's own box with the supervisor's purple bar, without the first line, and the words under it name OpenCode lead and link to it by its key", got);
+    /* Docs pass keeps no plan, and its plan bar is still there, as the lead's label alone. */
+    const docsLabel = () => df.evaluate(() => {
+      const bar = document.querySelector('[data-agent-tower-plan-bar]');
+      const words = bar && bar.querySelector('.apb-sup .apb-text');
+      if (!bar || !words || bar.style.display === 'none') return null;
+      const b = bar.getBoundingClientRect(), s = words.parentNode.getBoundingClientRect();
+      return { text: words.textContent, plan: bar.getAttribute('data-plan'), front: !!bar.querySelector('.apb-plan'), role: bar.getAttribute('role'),
+        inside: s.left >= b.left - 0.5 && s.right <= b.right + 0.5, cut: words.scrollWidth > words.clientWidth + 1 };
+    }).catch(() => null);
+    const bare = await until(async () => { const l = await docsLabel(); return l && l.text === 'Supervisor: OpenCode lead' ? l : null; }, 30000);
+    check(!!bare && bare.plan === 'none' && !bare.front && bare.role === 'group' && bare.inside && !bare.cut,
+      'Docs pass has no plan, and its plan bar is the label "Supervisor: OpenCode lead" alone, whole and inside the bar, with no list icon or Plan', bare || await docsLabel());
     const after = await listed(Y);
     check(!!after && !!before && after.lastUserAt > before.lastUserAt && after.lastTurnByUser !== false,
       "in Docs pass the supervisor's message counts as the user's: lastUserAt moves on and lastTurnByUser is not false", { before, after });
     await df.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
     await picture('sv2-relayed-by-opencode-supervisor', { features: ['supervisor of any agent', 'supervisor message'],
-      expect: 'The Docs pass chat tab. Only the OpenCode lead tab has the supervisor icon, a blue square with a bright gold crown on it; no tab title has a crown. The page shows the user\'s "Reply with only the word ready." in a box with a blue bar and its reply "ready". Below them a second box with the same background but a purple bar down its left edge holds the two lines "Run the docs build." and "Reply with only the word built."; right under it, in small grey words, "Sent by OpenCode lead", the name in the link colour. After it comes the reply "built". No badge, and no line starting "Sent by the supervisor".' });
+      expect: 'The Docs pass chat tab. Only the OpenCode lead tab has the supervisor icon, a blue square with a bright gold crown on it; no tab title has a crown. The page shows the user\'s "Reply with only the word ready." in a box with a blue bar and its reply "ready". Below them a second box with the same background but a purple bar down its left edge holds the two lines "Run the docs build." and "Reply with only the word built."; right under it, in small grey words, "Sent by OpenCode lead", the name in the link colour. After it comes the reply "built". No badge, and no line starting "Sent by the supervisor". Right above the message box, a bar as wide as the box holds only, at its right end, a small compass and "Supervisor: OpenCode lead" in a blue-tinted capsule; no list icon, no "Plan" and no arrow.' });
     await df.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.user.supervisor a.relay-name')].pop(); if (b) b.click(); });
     check(!!(await until(async () => ((await inFront()) === X ? true : null), 15000)), "the supervisor's name opens OpenCode lead, found by its key's agent and session id", { front: await inFront(), X });
 
@@ -623,7 +635,7 @@ async function run(t) {
         const docsRow = (nightRows || []).find((r) => r.title === docsTitle);
         check(!!docsRow && docsRow.ticked && docsRow.role === 'Lead', 'the Supervisor panel, with Night lead chosen in its Supervisor box, has Docs pass ticked as Night lead\'s, its Lead', nightRows);
         await shot('sv11b-moved-supervisor-panel', { part: '#workbench\\.parts\\.panel', features: ['supervisor transfer', 'supervisor panel'],
-          expect: `The bottom panel shows the Supervisor tab. Its first line reads Supervisor followed by a drop-down box that shows Night lead (Claude Code). The next line reads Managed by Night lead, then a small icon, an orange square with a bright gold crown on it,, then : 1 (where narrow, the title cut short and the count kept). Among the rows, ${docsTitle} is ticked, with an orange bold Lead before its title and, after it, its plan row "Write the docs page"; other rows, such as OpenCode lead, are unticked. No error.` });
+          expect: `The bottom panel shows the Supervisor tab. Its first line reads Supervisor followed by a drop-down box that shows Night lead (Claude Code). The next line reads Night lead, then a small icon, an orange square with a bright gold crown on it, then manages 1 conversation (where narrow, those words on the line under the title). Among the rows, ${docsTitle} is ticked, with an orange bold Lead before its title and, after it, its plan row "Write the docs page"; other rows, such as OpenCode lead, are unticked. No error.` });
         if (panel) await panel.selectOption('select[data-subject]', '').catch(() => {});
         await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
       }

@@ -696,6 +696,10 @@ body[data-look="codex"] #queued .cx-queued-from {
   white-space: nowrap;
   color: var(--vscode-foreground);
 }
+/* "Sent by" and the supervisor before the user's words it passed on, in the grey of those words under its message. */
+body[data-look="codex"] #queued .cx-queued-from.cx-queued-relay {
+  color: var(--vscode-descriptionForeground);
+}
 body[data-look="codex"] #queued .cx-queued-text {
   flex: 1 1 auto;
   min-width: 0;

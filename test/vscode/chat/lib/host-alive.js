@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -235,7 +235,7 @@ async function run(t) {
     check(!!boxed, "with Alive lead in front, the Supervisor panel has Alive new ticked and New conversations on");
     await page.mouse.move(2, 300);
     await shot('ha2-new-conversation-ticked', { part: '#workbench\\.parts\\.panel', features: ['host-alive', 'New conversations'],
-      expect: 'The Supervisor panel at the bottom of the window, about the conversation "Alive lead": the line "Managed by Alive lead" with a small icon, a blue square with a bright gold crown on it, after it, then the switches "All, including new ones" unticked and "New conversations" ticked. Under them the OpenCode group lists the open conversations, among them "Alive docs" and "Alive new", both ticked. No error.' });
+      expect: 'The Supervisor panel at the bottom of the window, about the conversation "Alive lead": the line "Alive lead" with a small icon, a blue square with a bright gold crown on it, after it, and the words "manages 1 conversation", then the switches "All, including new ones" unticked and "New conversations" ticked. Under them the OpenCode group lists the open conversations, among them "Alive docs" and "Alive new", both ticked. No error.' });
     await closeTab(N).catch(() => null);
   }
   writeTable({ version: 5, stewards: {}, leads: {}, tickets: {} });

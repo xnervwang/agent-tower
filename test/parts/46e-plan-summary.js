@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -213,7 +213,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await wait(30);
   const view = b.control.state.views['agentTower.workPlan'];
   eq([b.control.state.commands.some((c) => c[0] === 'agentTower.workPlan.focus'), view.description, view.provider.focus, view.provider.source],
-    [true, 'Codex', X, 'codex'], 'agentTower.showWorkPlanOf moves the work plan view to that conversation and brings the view up');
+    [true, 'Codex \u00b7 Login redirect', X, 'codex'], 'agentTower.showWorkPlanOf moves the work plan view to that conversation and brings the view up, its agent and title beside the view\'s title');
   {
     const LOOK = require(path.join(root, 'src', 'workplan-view.js')).LOOK;
     const item = view.provider.getTreeItem(view.provider.getChildren()[0]);
