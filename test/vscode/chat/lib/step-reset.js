@@ -13,10 +13,11 @@
  *                found them: through VS Code's configuration API, and by editing the file for a key the API refuses
  *                (an extension's setting with no extension to declare it, a language's block)
  *   storage      the localStorage of each webview of the window, Agent Tower's pages and those of the extensions
- *                beside it (with `storage`): storageJournal() runs in each webview frame before its page's scripts,
- *                and as each step starts in the frames open then, and keeps in JOURNAL of that origin what each key
- *                held before the step first changed it; when the step ends those keys get their old values back, in
- *                the frames open then or in the first frame of that origin to load after it, before its page reads them
+ *                beside it (with `storage`): storageJournal() keeps in JOURNAL of each webview origin what its storage
+ *                held when a step first saw it, and once a later step has begun puts the storage back to that. It runs
+ *                as each step starts, in the frames open then, and in each webview's outer frame before that frame's
+ *                scripts (the page's script the window is given), so before the page inside it, which VS Code writes
+ *                into an inner frame of the same origin, reads the storage
  *   left open    a quick pick or input (VS Code's simple file dialog is one), a context menu or a modal dialog a step
  *                left open, which would take the keys and the clicks of the next step (closeLeftOpen())
  *   remembered   with `memo`, what the chat pages remember across conversations in the extension's global state and
@@ -38,7 +39,7 @@
 const fs = require('fs');
 const path = require('path');
 
-/* The key, in each webview origin's localStorage, under which storageJournal() keeps what the keys held. */
+/* The key, in each webview origin's localStorage, under which storageJournal() keeps what the storage held. */
 const JOURNAL = 'agent-tower-test-step-storage';
 /* How long a setting put back may take to show in VS Code's configuration. */
 const SETTLE_MS = 15000;
@@ -128,15 +129,15 @@ async function putSettings({ call, until, file, scope, changes }) {
 }
 
 /*
- * In a frame, before its page's scripts, and again as each step starts in the frames open then (both with `plan`
- * { epoch, kept }: the number of the step under way, 0 before the first, and the numbers of those whose changes stay):
- * the journal of the frame's localStorage, in the frames of VS Code's webviews only. It wraps the storage's setItem,
- * removeItem and clear so that the first change to each key under a step keeps what the key held in JOURNAL, and
- * settles: a journal of an earlier step, not kept, is undone, and a journal for this one begun. Each frame runs it once
- * and after that only settles; a plan older than one it had is not taken. Returns { at, put, via } (the step the
- * journal is now of, the keys given their old values, and the `via` of the plan that wrapped the frame's storage:
- * 'init' before its page's scripts, 'step' as a step started), { error } when the storage could not be read, or null
- * where it does nothing. Self-contained: it runs in the page.
+ * In a webview frame (vscode-webview:), as a step starts in the frames open then, and in each webview's outer frame before
+ * its scripts, both with `plan` { epoch, kept, via }: the number of the step under way (0 before the first), the numbers
+ * of the steps whose changes stay, and who runs it ('step' or 'init'). The journal under JOURNAL in the origin's
+ * localStorage holds the step it is of and what the storage held when that step first saw it. A journal of an earlier
+ * step that is not kept is undone, every key given what it held then and a key added since taken out, and the journal of
+ * this step begun from what the storage holds now; a journal of this step or a later one is left as it is, so a frame
+ * that loads later in the same step keeps what that step changed. Returns { at, put, via } (the step the journal is
+ * now of, the keys put back, who ran it), { error } when the storage could not be read or written, or null outside a
+ * webview. Self-contained: it runs in the page.
  */
 function storageJournal(plan) {
   const KEY = 'agent-tower-test-step-storage';
@@ -144,56 +145,28 @@ function storageJournal(plan) {
     if (typeof location === 'undefined' || location.protocol !== 'vscode-webview:') return null;
     const store = window.localStorage;
     if (!store) return null;
-    let kit = window.__agentTowerStepStorage;
-    if (!kit) {
-      const proto = Object.getPrototypeOf(store);
-      const raw = { get: proto.getItem, set: proto.setItem, remove: proto.removeItem, clear: proto.clear, key: proto.key };
-      const read = () => {
-        try {
-          const j = JSON.parse(raw.get.call(store, KEY) || 'null');
-          return j && typeof j.epoch === 'number' && j.was && typeof j.was === 'object' ? j : null;
-        } catch (_) { return null; }
-      };
-      const save = (j) => raw.set.call(store, KEY, JSON.stringify(j));
-      const settle = (p) => {
-        const j = read();
-        if (j && j.epoch >= p.epoch) return { at: j.epoch, put: [] };
-        const put = [];
-        if (j && !p.kept.includes(j.epoch)) {
-          for (const k of Object.keys(j.was)) {
-            if (j.was[k] === null) raw.remove.call(store, k);
-            else raw.set.call(store, k, j.was[k]);
-            put.push(k);
-          }
-        }
-        save({ epoch: p.epoch, was: {} });
-        return { at: p.epoch, put };
-      };
-      const note = (k) => {
-        if (k === KEY) return;
-        settle(kit.plan);
-        const j = read() || { epoch: kit.plan.epoch, was: {} };
-        if (Object.prototype.hasOwnProperty.call(j.was, k)) return;
-        j.was[k] = raw.get.call(store, k);
-        save(j);
-      };
-      kit = { plan, settle, via: plan.via || '' };
-      window.__agentTowerStepStorage = kit;
-      proto.setItem = function setItem(k, v) { if (this === store) note(String(k)); return raw.set.call(this, k, v); };
-      proto.removeItem = function removeItem(k) { if (this === store) note(String(k)); return raw.remove.call(this, k); };
-      proto.clear = function clear() {
-        if (this !== store) return raw.clear.call(this);
-        const keys = [];
-        for (let i = 0; i < store.length; i++) keys.push(raw.key.call(store, i));
-        for (const k of keys) note(k);
-        const j = raw.get.call(store, KEY);
-        raw.clear.call(store);
-        if (j !== null) raw.set.call(store, KEY, j);
-        return undefined;
-      };
+    const all = () => {
+      const o = {};
+      for (let i = 0; i < store.length; i++) {
+        const k = store.key(i);
+        if (k !== null && k !== KEY) o[k] = store.getItem(k);
+      }
+      return o;
+    };
+    let j = null;
+    try {
+      j = JSON.parse(store.getItem(KEY) || 'null');
+      if (!(j && typeof j.epoch === 'number' && j.held && typeof j.held === 'object')) j = null;
+    } catch (_) { j = null; }
+    if (j && j.epoch >= plan.epoch) return { at: j.epoch, put: [], via: plan.via || '' };
+    const put = [];
+    if (j && !plan.kept.includes(j.epoch)) {
+      const now = all();
+      for (const k of Object.keys(now)) if (!Object.prototype.hasOwnProperty.call(j.held, k)) { store.removeItem(k); put.push(k); }
+      for (const k of Object.keys(j.held)) if (now[k] !== j.held[k]) { store.setItem(k, j.held[k]); put.push(k); }
     }
-    if (!kit.plan || plan.epoch >= kit.plan.epoch) kit.plan = plan;
-    return { ...kit.settle(kit.plan), via: kit.via };
+    store.setItem(KEY, JSON.stringify({ epoch: plan.epoch, held: all() }));
+    return { at: plan.epoch, put, via: plan.via || '' };
   } catch (e) { return { error: String((e && e.message) || e) }; }
 }
 

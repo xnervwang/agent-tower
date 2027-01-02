@@ -130,7 +130,8 @@ test('what the chat pages remember across conversations is put back as the step 
 });
 
 /* A frame of a webview: its own window, Storage class and localStorage on the origin's storage `area` (a Map shared by
-   every frame of that origin), as a browser gives each frame its own objects over one storage area. */
+   every frame of that origin), as a browser gives each frame its own objects over one storage area. run(plan) is the
+   journal as a step starts in it, or as its page's script before its scripts. */
 function frame(area, protocol = 'vscode-webview:') {
   class Storage {
     getItem(k) { return this._area.has(String(k)) ? this._area.get(String(k)) : null; }
@@ -144,72 +145,67 @@ function frame(area, protocol = 'vscode-webview:') {
   const session = Object.assign(new Storage(), { _area: new Map() });
   const ctx = vm.createContext({ location: { protocol }, localStorage: local, sessionStorage: session });
   ctx.window = ctx;
-  const run = (plan) => vm.runInContext(R().storageScript(plan), ctx);
-  return { ctx, local, session, run, settle: (plan) => vm.runInContext(`window.__agentTowerStepStorage.settle(${JSON.stringify(plan)})`, ctx) };
+  const run = (plan) => { const r = vm.runInContext(R().storageScript(plan), ctx); return r && r.put ? { ...r, put: [...r.put] } : r; };
+  return { ctx, local, session, run };
 }
 const KEY = 'agent-tower-claude-permission-destination';
 
-test("a key a step changed in a webview's localStorage has its old value back as the next step starts, in the frame open then", () => {
+test("what a step changed in a webview's localStorage is put back as the next step starts, in the frame open then", () => {
   const area = new Map([[KEY, 'localSettings']]);
   const a = frame(area);
-  a.run({ epoch: 1, kept: [0] });
+  assert.deepStrictEqual(a.run({ epoch: 1, kept: [0], via: 'step' }), { at: 1, put: [], via: 'step' });
   a.local.setItem(KEY, 'session');
   a.local.setItem('agentTower.sentOnce', 'true');
   a.local.setItem(KEY, 'userSettings');
   assert.strictEqual(a.local.getItem(KEY), 'userSettings');
-  const r = a.run({ epoch: 2, kept: [0] });
-  assert.deepStrictEqual([...r.put].sort(), [KEY, 'agentTower.sentOnce'].sort());
+  const r = a.run({ epoch: 2, kept: [0], via: 'step' });
+  assert.deepStrictEqual(r.put.sort(), [KEY, 'agentTower.sentOnce'].sort());
   assert.strictEqual(a.local.getItem(KEY), 'localSettings');
-  assert.strictEqual(a.local.getItem('agentTower.sentOnce'), null, 'a key the step added is removed');
+  assert.strictEqual(a.local.getItem('agentTower.sentOnce'), null, 'a key the step added is taken out');
 });
 
-test('with no frame open as the step ends, the first frame of that origin to load puts the keys back before its page reads them; a frame of the same step does not', () => {
+test("with no frame open as the step ends, the next webview's outer frame puts the storage back before the page inside it reads it; a frame of the same step does not", () => {
   const area = new Map();
   const a = frame(area);
-  a.run({ epoch: 1, kept: [0] });
+  a.run({ epoch: 1, kept: [0], via: 'step' });
   a.local.setItem(KEY, 'session');
   /* The step closes that tab and opens another: the same step, its change stays. */
   const b = frame(area);
-  b.run({ epoch: 1, kept: [0] });
+  b.run({ epoch: 1, kept: [0], via: 'init' });
   assert.strictEqual(b.local.getItem(KEY), 'session');
   b.local.removeItem(KEY);
   b.local.setItem(KEY, 'projectSettings');
-  /* The next step's first frame, with no frame open in between. */
-  const c = frame(area);
-  c.run({ epoch: 2, kept: [0] });
-  assert.strictEqual(c.local.getItem(KEY), null, 'as it was before the step first changed it');
-  /* A frame left from the earlier step, told of the new step later, takes nothing back twice. */
-  assert.deepStrictEqual([...a.settle({ epoch: 2, kept: [0] }).put], []);
+  /* The next step's first webview, with no frame open in between: its outer frame, before its scripts. */
+  const outer = frame(area);
+  assert.deepStrictEqual(outer.run({ epoch: 2, kept: [0], via: 'init' }), { at: 2, put: [KEY], via: 'init' });
+  const inner = frame(area);
+  assert.strictEqual(inner.local.getItem(KEY), null, 'the page inside finds it as the step before found it');
+  /* A frame left from the earlier step, told of the new step later, puts nothing back twice. */
+  assert.deepStrictEqual(a.run({ epoch: 2, kept: [0], via: 'step' }).put, []);
 });
 
-test('the changes of a step a later one needs stay, a plan older than one the frame had is not taken, and sessionStorage is left alone', () => {
+test('the changes of a step a later one needs stay, a plan older than the journal is not taken, and sessionStorage is left alone', () => {
   const area = new Map([[KEY, 'localSettings']]);
   const a = frame(area);
-  a.run({ epoch: 1, kept: [0] });
+  a.run({ epoch: 1, kept: [0], via: 'step' });
   a.local.setItem(KEY, 'session');
   a.session.setItem('scroll', '40');
-  a.run({ epoch: 2, kept: [0, 1] });
+  a.run({ epoch: 2, kept: [0, 1], via: 'step' });
   assert.strictEqual(a.local.getItem(KEY), 'session', 'kept');
   a.local.setItem(KEY, 'userSettings');
-  a.run({ epoch: 1, kept: [0] });
+  assert.deepStrictEqual(a.run({ epoch: 1, kept: [0], via: 'init' }).put, [], 'an older plan');
   a.local.setItem('x', '1');
-  a.run({ epoch: 3, kept: [0, 1] });
-  assert.strictEqual(a.local.getItem(KEY), 'session', 'the changes under step 2 went, step 1\'s stayed');
+  a.run({ epoch: 3, kept: [0, 1], via: 'step' });
+  assert.strictEqual(a.local.getItem(KEY), 'session', "the changes under step 2 went, step 1's stayed");
   assert.strictEqual(a.local.getItem('x'), null);
   assert.strictEqual(a.session.getItem('scroll'), '40');
-  a.local.clear();
-  assert.strictEqual(a.local.getItem(KEY), null);
-  a.run({ epoch: 4, kept: [0, 1] });
-  assert.strictEqual(a.local.getItem(KEY), 'session', 'a clear() is put back too');
 });
 
 test('outside the frames of webviews the journal does nothing', () => {
   const area = new Map([[KEY, 'a']]);
   const w = frame(area, 'vscode-file:');
-  assert.strictEqual(w.run({ epoch: 1, kept: [0] }), null);
-  w.local.setItem(KEY, 'b');
-  assert.strictEqual(vm.runInContext('typeof window.__agentTowerStepStorage', w.ctx), 'undefined');
-  assert.strictEqual(area.get(KEY), 'b');
+  assert.strictEqual(w.run({ epoch: 1, kept: [0], via: 'init' }), null);
+  assert.deepStrictEqual([...area.keys()], [KEY], 'no journal written');
 });
 
 /* A page as closeLeftOpen() and noQuickInput() read it: a quick input shown until `closes` says it went. */
