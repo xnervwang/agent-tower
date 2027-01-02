@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -8,6 +8,7 @@
    with DONE.new, its result right after it; then edits FAILED.file, whose FAILED.old is not in it, and the edit fails
    as Claude Code's does then, leaving the file as it was; then asks to edit WAIT.file the same way and waits for the
    answer, and ends the turn once the call's result is in. The step writes the files first. */
+const { DECLINED } = require('../claude-stand-in');
 const fs = require('fs');
 const path = require('path');
 
@@ -46,7 +47,7 @@ async function play(ctx) {
     const before = fs.readFileSync(other, 'utf8');
     fs.writeFileSync(other, before.replace(WAIT.old, WAIT.new));
     ctx.result(asked, `The file ${other} has been updated successfully.`, edited(other, before, WAIT));
-  } else ctx.result(asked, 'The user refused this call.');
+  } else ctx.result(asked, DECLINED);
   ctx.answer([{ type: 'text', text: END }], 'end_turn');
   ctx.end(END);
 }

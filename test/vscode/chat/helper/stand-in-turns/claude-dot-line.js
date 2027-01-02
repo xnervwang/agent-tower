@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -7,6 +7,7 @@
    where the dot of a call and of an answered question sits (lib/claude-dot-line.js): the model reads each file of
    DOT.reads, one call after the other, then asks DOT.question with AskUserQuestion and waits for the answer, and ends
    the turn with DOT.done once it is answered, else with DOT.refused. */
+const { DECLINED } = require('../claude-stand-in');
 const path = require('path');
 
 const DOT = Object.freeze({
@@ -38,7 +39,7 @@ async function play(ctx) {
     const content = `User has answered your questions: ${Object.entries(answers).map(([k, v]) => `"${k}"="${v}"`).join(', ')}. You can now continue with the user's answers in mind.`;
     ctx.result(askId, content, { questions: input.questions, answers });
   } else {
-    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: askId, content: 'The user refused this call.', is_error: true }] },
+    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: askId, content: DECLINED, is_error: true }] },
       parent_tool_use_id: null, ...ctx.base() });
   }
   const last = answers ? DOT.done : DOT.refused;

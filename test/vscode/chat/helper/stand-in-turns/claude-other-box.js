@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -7,6 +7,7 @@
    the question card's box for an answer of one's own (lib/claude-other-box.js): the model asks the one question of
    ASK.questions with AskUserQuestion, waits for the answer and ends the turn with ASK.done followed by the answer it was
    given, or with ASK.refused when the card is cancelled. */
+const { DECLINED } = require('../claude-stand-in');
 const ASK = Object.freeze({
   questions: [
     { question: 'Which fruit?', header: 'Fruit', multiSelect: false, options: [{ label: 'Apple', description: 'A crisp one' }, { label: 'Banana', description: 'A soft one' }] },
@@ -26,7 +27,7 @@ async function play(ctx) {
     const content = `User has answered your questions: ${Object.entries(answers).map(([k, v]) => `"${k}"="${v}"`).join(', ')}. You can now continue with the user's answers in mind.`;
     ctx.result(toolId, content, { questions: ASK.questions, answers });
   } else {
-    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
+    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINED, is_error: true }] },
       parent_tool_use_id: null, ...ctx.base() });
   }
   const last = answers ? `${ASK.done} ${Object.values(answers).join(', ')}` : ASK.refused;

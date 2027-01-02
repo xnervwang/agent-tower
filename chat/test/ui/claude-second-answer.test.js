@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -106,11 +106,23 @@ test('the page numbers the answers of every open Claude Code request, and keys 3
 
 /* ---------- the window test's stand-in program ---------- */
 
-test('the stand-in program suggests a nameless update unless a turn says it suggests nothing', () => {
-  const plain = { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'ls' }, tool_use_id: 'toolu_fake_0002' };
+test('the stand-in program suggests what the program names for the call unless a turn says it suggests nothing', () => {
+  const plain = { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'ls -la notes' }, tool_use_id: 'toolu_fake_0002' };
   const given = STAND_IN.withSuggestions(plain);
-  assert.deepEqual(given.permission_suggestions, [{ type: 'addRules', rules: [], behavior: 'allow', destination: 'session' }]);
+  assert.deepEqual(given.permission_suggestions, [{ type: 'addRules', rules: [rule('ls:*')], behavior: 'allow', destination: 'localSettings' }],
+    'a command\'s prefix, kept for this project, for this user');
   assert.equal('noAllowSession' in M.permissionOf(given), false, 'its card keeps the second answer');
+  const shown = (x) => P.allowLabel(M.permissionOf(x), 'Claude Code', '').parts.map((q) => q.t).join('');
+  assert.equal(shown(given), 'Yes, allow ls * for this project (just you)',
+    'which names the rule and where it is kept, as the program\'s requests are answered on the panel');
+  const edit = STAND_IN.withSuggestions({ subtype: 'can_use_tool', tool_name: 'Edit', input: { file_path: '/w/a.js', old_string: 'a', new_string: 'b' }, tool_use_id: 'toolu_fake_0004' });
+  assert.deepEqual(edit.permission_suggestions, [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }], 'an edit: accepting edits for the session');
+  assert.equal(P.allowLabel(M.permissionOf(edit), 'Claude Code', '').text, 'Yes, allow all edits and deletes this session');
+  const fetch = STAND_IN.withSuggestions({ subtype: 'can_use_tool', tool_name: 'WebFetch', input: { url: 'https://example.com/guide', prompt: 'x' }, tool_use_id: 'toolu_fake_0005' });
+  assert.deepEqual(fetch.permission_suggestions, [{ type: 'addRules', rules: [{ toolName: 'WebFetch', ruleContent: 'domain:example.com' }], behavior: 'allow', destination: 'localSettings' }], 'a fetch: its domain');
+  const mcp = STAND_IN.withSuggestions({ subtype: 'can_use_tool', tool_name: 'mcp__tracker__get_issue', input: { id: 'PARSE-15' }, tool_use_id: 'toolu_fake_0006' });
+  assert.deepEqual(mcp.permission_suggestions, [{ type: 'addRules', rules: [{ toolName: 'mcp__tracker__get_issue' }], behavior: 'allow', destination: 'localSettings' }], 'another tool: the whole tool');
+  for (const x of [given, edit, fetch, mcp]) assert.doesNotMatch(P.allowLabel(M.permissionOf(x), 'Claude Code', '').text, /don't ask again/, 'no default card words the update it cannot name');
   const none = STAND_IN.withSuggestions({ ...plain, permission_suggestions: null });
   assert.equal('permission_suggestions' in none, false, 'null leaves the field out, as the program does');
   assert.equal(M.permissionOf(none).noAllowSession, true);

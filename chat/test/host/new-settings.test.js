@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -142,4 +142,30 @@ test('the two settings that let a Claude Code conversation reopen with Claude Co
   const said = [];
   assert.deepEqual(await ns.takeGone({ vscode: g.vscode, log: (l) => said.push(l) }), []);
   assert.match(said[0], /could not be taken out of the user settings/, 'one that could not be taken out is tried again at the next start');
+});
+
+test('what the settings of an agent\'s new conversations fix, for the model menu\'s row: the model without its engine\'s prefix and as the router names it, the effort, and the settings set', () => {
+  const MODEL = 'agentTower.chat.openCodeNewConversationModel';
+  const EFFORT = 'agentTower.chat.openCodeNewConversationEffort';
+  const f = fake({ user: { [MODEL]: ' amazon-bedrock/fake-haiku ', 'agentTower.chat.claudeNewConversationModel': 'claude/opus',
+    'agentTower.chat.codexNewConversationEffort': 'high' }, workspace: { [EFFORT]: 'max' } });
+  assert.deepEqual(ns.fixedOf(f.vscode, 'opencode'), { model: 'amazon-bedrock/fake-haiku', modelId: 'amazon-bedrock/fake-haiku', effort: 'max', keys: [MODEL, EFFORT] },
+    'each where it is set, the workspace\'s too');
+  assert.deepEqual(ns.fixedOf(f.vscode, 'claude'), { model: 'opus', modelId: 'claude/opus', effort: '', keys: ['agentTower.chat.claudeNewConversationModel'] });
+  assert.deepEqual(ns.fixedOf(f.vscode, 'codex'), { model: '', modelId: '', effort: 'high', keys: ['agentTower.chat.codexNewConversationEffort'] });
+  assert.equal(ns.fixedOf(f.vscode, 'antigravity'), null, 'neither set: nothing fixed');
+  assert.equal(ns.fixedOf(f.vscode, 'nonsense'), null, 'an agent with no such settings');
+});
+
+test('the row opens the Settings editor at the setting that fixes it, or at both of the agent\'s when both do', async () => {
+  const f = fake({ user: { 'agentTower.chat.antigravityNewConversationModel': 'fake-pro', 'agentTower.chat.codexNewConversationModel': 'gpt-5.5',
+    'agentTower.chat.codexNewConversationEffort': 'low' } });
+  const ran = [];
+  f.vscode.commands = { executeCommand: async (...a) => { ran.push(a); } };
+  await ns.openFixed(f.vscode, 'antigravity');
+  await ns.openFixed(f.vscode, 'codex');
+  await ns.openFixed(f.vscode, 'claude');
+  assert.deepEqual(ran, [['workbench.action.openSettings', 'agentTower.chat.antigravityNewConversationModel'],
+    ['workbench.action.openSettings', 'agentTower.chat.codexNewConversation'],
+    ['workbench.action.openSettings', 'agentTower.chat.claudeNewConversation']], 'one set: that one; both or none: the two of the agent');
 });

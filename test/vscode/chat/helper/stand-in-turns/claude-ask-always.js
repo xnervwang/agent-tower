@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -9,7 +9,7 @@
    at all when the words after the tag say `none`, as the program's own questions have none; it ends the turn with a
    line that says what the program was told, toldLine(): the behaviour, the answers and the permission updates, as JSON.
    */
-const { UNNAMED } = require('../claude-stand-in');
+const { UNNAMED, DECLINED } = require('../claude-stand-in');
 
 const ASK = Object.freeze({
   questions: [
@@ -38,7 +38,7 @@ async function play(ctx, words) {
     const content = answers ? `User has answered your questions: ${Object.entries(answers).map(([k, v]) => `"${k}"="${v}"`).join(', ')}.` : 'The user did not answer the questions.';
     ctx.result(toolId, content, { questions: ASK.questions, answers: answers || {} });
   } else {
-    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
+    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINED, is_error: true }] },
       parent_tool_use_id: null, ...ctx.base() });
   }
   const last = toldLine(answer);

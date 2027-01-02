@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -10,6 +10,7 @@
    lines at the step's width, a plain name longer than 24 characters, and, where a backslash is not a separator, a name
    with a backslash in it; each joined to the conversation's folder with the system's separator. An allow writes the
    file and answers as the program does for a new file; then the turn ends. */
+const { DECLINED } = require('../claude-stand-in');
 const fs = require('fs');
 const path = require('path');
 
@@ -35,7 +36,7 @@ const namesFile = (key) => key !== 'plain';
 const lineOf = (key, sep = path.sep) => (namesFile(key) ? relOf(key, sep) : NAMES[key][0]);
 
 async function play(ctx) {
-  const refused = (id) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'The user refused this call.', is_error: true }] },
+  const refused = (id) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: DECLINED, is_error: true }] },
     parent_tool_use_id: null, ...ctx.base() });
   ctx.answer([{ type: 'text', text: 'I will create the files.' }], 'tool_use');
   for (const key of namesFor()) {

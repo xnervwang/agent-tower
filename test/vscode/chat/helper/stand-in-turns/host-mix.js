@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -7,6 +7,7 @@
    newer build that comes while an older conversation host has work going (lib/host-mix.js). `hold <file>` calls Bash
    with a command that does not end until <file> exists, then ends the turn with HOLD.done; `ask` calls Bash through a
    permission request and ends the turn with ASK.allowed or ASK.denied as the request is answered. */
+const { DECLINED } = require('../claude-stand-in');
 const fs = require('fs');
 
 const HOLD = Object.freeze({ command: 'sleep 3600 # held by the host-mix step', done: 'The held command ended.' });
@@ -37,7 +38,7 @@ async function play(ctx, words) {
   const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'Bash', input, tool_use_id: toolId });
   const allowed = !!answer && answer.behavior === 'allow';
   if (allowed) ctx.result(toolId, 'asked by the host-mix step', { stdout: 'asked by the host-mix step', stderr: '', interrupted: false });
-  else ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] }, parent_tool_use_id: null, ...ctx.base() });
+  else ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINED, is_error: true }] }, parent_tool_use_id: null, ...ctx.base() });
   const last = allowed ? ASK.allowed : ASK.denied;
   ctx.answer([{ type: 'text', text: last }], 'end_turn');
   ctx.end(last);

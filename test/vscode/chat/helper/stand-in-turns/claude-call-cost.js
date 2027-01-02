@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -9,6 +9,7 @@
    COUNT.usd, grows with each answer of the model, as Claude Code counts a call's cost once its answer is in; the profile
    stand-in-profiles/claude-call-cost.js answers get_usage with it, and the turn's result gives the count it ends at.
    The step writes the files first. */
+const { DECLINED } = require('../claude-stand-in');
 const fs = require('fs');
 const path = require('path');
 
@@ -42,7 +43,7 @@ async function play(ctx) {
     fs.writeFileSync(editInput.file_path, was.replace(EDIT.old, EDIT.new));
     ctx.result(edit, `The file ${editInput.file_path} has been updated successfully.`, { filePath: editInput.file_path, oldString: EDIT.old, newString: EDIT.new, originalFile: was,
       structuredPatch: [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, lines: [`-${EDIT.old}`, `+${EDIT.new}`] }], userModified: false, replaceAll: false });
-  } else ctx.result(edit, 'The user refused this call.');
+  } else ctx.result(edit, DECLINED);
 
   const write = ctx.id('toolu');
   const writeInput = { file_path: path.join(ctx.cwd, WRITE.file), content: WRITE.content };
@@ -53,7 +54,7 @@ async function play(ctx) {
     fs.mkdirSync(path.dirname(writeInput.file_path), { recursive: true });
     fs.writeFileSync(writeInput.file_path, WRITE.content);
     ctx.result(write, `File created successfully at: ${writeInput.file_path}`, { type: 'create', filePath: writeInput.file_path, content: WRITE.content, structuredPatch: [] });
-  } else ctx.result(write, 'The user refused this call.');
+  } else ctx.result(write, DECLINED);
 
   ctx.answer([{ type: 'text', text: END }], 'end_turn');
   add(STEPS.end);

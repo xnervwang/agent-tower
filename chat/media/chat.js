@@ -1130,8 +1130,8 @@
   const thoughtSaid = (it) => !!it && it.kind === 'reasoning' && !!String(it.text || '').trim();
   /* Whether `it` is a turn's change card, the files the turn changed (Codex's turn/diff/updated with files). */
   const changeCard = (it) => !!it && it.kind === 'other' && it.otherKind === 'turn/diff/updated' && Array.isArray(it.files) && it.files.length > 0;
-  function focusHidden(items) {
-    const also = focusKept(items);
+  function focusHidden(items, opts = {}) {
+    const also = focusKept(items, opts);
     const narration = new Map();
     const answered = new Set();
     for (const it of items || []) {
@@ -1175,15 +1175,19 @@
      agent's; the line that a hook blocked a message, without which the message would look sent and unanswered; the
      calls of the conversation's own that the panel keeps in view whatever came with them (focusCall); and the
      conversation's latest todo list that has items and did not fail (a Claude Code TodoWrite of its
-     own, not a subagent's), out of its run's line, after it. */
-  function focusKept(items) {
+     own, not a subagent's), out of its run's line, after it. With `panel`, for a page of the panel's look whose Focus
+     view is the panel's on every agent, a todowrite (OpenCode's todo list call) is that list too; a Codex page folds
+     its plan update (a todowrite as well) as Codex's panel does. */
+  const TODO_CALL = /^todo_?write$/i;
+  function focusKept(items, { panel = false } = {}) {
     const out = new Set();
     let todos = null;
+    const listCall = (it) => (panel ? TODO_CALL.test(String(it.name || '')) : it.name === 'TodoWrite');
     for (const it of items || []) {
       if (!it) continue;
       if (it.kind === 'other' && (it.otherKind === 'localCommand' || it.otherKind === 'promptBlocked')) out.add(it.id);
       if (it.kind === 'tool' && !it.subagent && focusCall(it)) out.add(it.id);
-      if (it.kind === 'tool' && it.name === 'TodoWrite' && !it.subagent && it.state !== 'error' && Array.isArray(it.todos) && it.todos.length) todos = it.id;
+      if (it.kind === 'tool' && listCall(it) && !it.subagent && it.state !== 'error' && Array.isArray(it.todos) && it.todos.length) todos = it.id;
     }
     if (todos != null) out.add(todos);
     return out;
@@ -9096,7 +9100,7 @@
     }));
   }
   /* Under a turn that failed, as on the Claude Code panel: Copy error, Try again, which sends what P.againWords gives
-     while the conversation is idle, and Show Logs. */
+     while the conversation is idle, and Show logs, in the words of the panel's banner. */
   function errorActions(item) {
     const row = el('span', 'error-acts');
     const btn = (label, fn) => {
@@ -9112,7 +9116,7 @@
     }));
     const asked = P.turnMessage(userEntries.map((u) => u.item), item.turn);
     if (asked) row.append(btn('Try again', () => { if (!head || head.status === 'idle') api.postMessage({ type: 'send', text: P.againWords(ordered.map((x) => x.item)) }); }));
-    row.append(btn('Show Logs', () => api.postMessage({ type: 'showLogs' })));
+    row.append(btn('Show logs', () => api.postMessage({ type: 'showLogs' })));
     return row;
   }
   /* The badge on a message a scheduled wake-up sent, in VS Code's display language. */
@@ -13464,7 +13468,8 @@
     const focusing = view.focus && (subView === 'all' || subView === 'main');
     if (view.focus || focusMarked) {
       const items = focusing ? entries.map((e) => e.item) : null;
-      const out = focusing ? (FF ? FF.folded(items, P.focusHidden(items)) : P.focusHidden(items)) : null;
+      const keeps = { panel: LOOK === 'panel' };
+      const out = focusing ? (FF ? FF.folded(items, P.focusHidden(items, keeps)) : P.focusHidden(items, keeps)) : null;
       /* A Codex page folds the turn's work as Codex's panel groups it (codex-timeline.js focusFold). */
       if (out && LOOK === 'codex' && window.CodexTimeline) window.CodexTimeline.focusFold(items, out);
       focusOut = out;
@@ -18085,13 +18090,25 @@
   modelMenu.appendChild(switchBox);
   /* Set as default for new conversations, last in the menu: the model in use and its effort become what new
      conversations of the page's agent start with (chat-panel.js 'setNewDefault'), when the host offers it
-     (caps.newDefault). */
+     (caps.newDefault). Over it, while the settings of the agent's new conversations fix the model or the effort
+     (caps.newFixed), a row that says what they fix, and that a pick here is for this conversation alone; picked, it
+     opens those settings (chat-panel.js 'openNewFixed'). */
   const newDefaultBox = el('div', 'model-new-default');
   newDefaultBox.hidden = true;
   modelMenu.appendChild(newDefaultBox);
+  /* The levels of the conversation's effort, which name a fixed effort in that row. */
+  const effortValues = () => { const e = effortNow(); return e && Array.isArray(e.values) ? e.values : []; };
   function renderNewDefault() {
-    newDefaultBox.hidden = !caps.newDefault;
-    newDefaultBox.replaceChildren(...(caps.newDefault ? [modelRow('model-action', 'Set as default for new conversations', '', { action: 'newDefault' }, false)] : []));
+    const fixedRow = C.newFixedRow(caps.newFixed, { list: models.list, efforts: effortValues(), agent: AGENT });
+    const rows = [];
+    if (fixedRow) {
+      const row = modelRow('model-new-fixed', fixedRow.name, fixedRow.desc, { action: 'newFixed' }, false);
+      row.title = fixedRow.title;
+      rows.push(row);
+    }
+    if (caps.newDefault) rows.push(modelRow('model-action', 'Set as default for new conversations', '', { action: 'newDefault' }, false));
+    newDefaultBox.hidden = !rows.length;
+    newDefaultBox.replaceChildren(...rows);
   }
   function switchesNow() {
     return (lastOptions || []).filter((o) => o && SWITCH_IDS.includes(o.id) && Array.isArray(o.values)
@@ -18431,7 +18448,7 @@
 
   /* On a Claude Code or OpenCode page the keys go on from the models to the Effort row and the switches, as the panel's
      go on to its Effort and Ultracode rows. */
-  const ROWS = MF ? '.model-action, .model-recent-row, .model-row, .model-more, .model-variant, .model-effort-label, .model-switch' : '.model-action, .model-recent-row, .model-row, .model-more, .model-variant';
+  const ROWS = MF ? '.model-action, .model-new-fixed, .model-recent-row, .model-row, .model-more, .model-variant, .model-effort-label, .model-switch' : '.model-action, .model-new-fixed, .model-recent-row, .model-row, .model-more, .model-variant';
   const modelRows = () => [...modelMenu.querySelectorAll(ROWS)].filter((r) => !r.closest('[hidden]'));
   /* The holder of the keys names the lit row `rows[modelIndex]` while the menu is open, whether the keys or the pointer
      lit it, as the panel's model button names its lit row (media/model-menu-focus.js mark). */
@@ -18537,6 +18554,8 @@
       api.postMessage({ type: 'connectProvider' });
     } else if (row.dataset.action === 'newDefault') {
       api.postMessage({ type: 'setNewDefault' });
+    } else if (row.dataset.action === 'newFixed') {
+      api.postMessage({ type: 'openNewFixed' });
     } else if (CH) {
       /* A row of Codex's list, picked as on Codex's page (codex-chrome.js pickRow). */
       CH.pickRow({ action: row.dataset.action || '', modelId: row.dataset.modelId || '', current: row.classList.contains('current') });
@@ -22306,7 +22325,7 @@
       const imagesWere = caps.replyImages;
       const osWas = caps.hostOs;
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, pdf: m.pdf === true, text: m.text === true, anyFile: m.anyFile === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
-        connect: m.connect === true, newDefault: m.newDefault === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
+        connect: m.connect === true, newDefault: m.newDefault === true, newFixed: m.newFixed && typeof m.newFixed === 'object' ? m.newFixed : null, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
         acpRequests: m.acpRequests === true, acpCommands: m.acpCommands === true,
         rewindModes: Array.isArray(m.rewindModes) ? m.rewindModes.filter((x) => typeof x === 'string') : [], codeRewind: m.codeRewind === 'menu' ? 'menu' : '',
         denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true, goal: m.goal === true, contextUsage: m.contextUsage === true };
