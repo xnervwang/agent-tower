@@ -1059,6 +1059,9 @@
  *                    removed, more?, written? }: the lines changed (`k` ' ', '-' or '+'), numbered in the old file (`o`)
  *                    and the new (`n`), { k: '@', t: '' } between two runs; a Write's also has `written`, the text its
  *                    result says it wrote, left out over 20000 characters; a declined edit and an older transcript give none.
+ *                    Claude Code's CronCreate gives `display.nextRun`, the time its job runs next, where the program's
+ *                    account of the call gives it (nextFireAt), for the line under the call's row
+ *                    (src/engines/claude/background.js nextRunOf()).
  *                    A Write that ended done without `display.patch` and without an account that says it made the file
  *                    has `uncounted: true`: its result tells no lines it added or removed, and a page counts the text
  *                    of its input by its lines alone, as the Claude Code panel does.

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -1450,5 +1450,14 @@ function createWork({ now = Date.now, jobs = null, held = lockHeld } = {}) {
   };
 }
 
-module.exports = { createWork, createJobs, launchesIn, launchesAround, durableJobs, sessionJobsIn, sessionJobsOf, listedJobs, lockHeld, parseCron, nextCron, prevCron, costOf, wholeName, workerIdsIn, transcriptIn, withEnding, EARLY_MS, STALE_MS,
+/* What a call's row shows of the job a CronCreate call scheduled, from the program's account of the call `meta`
+   (toolUseResult): { nextRun }, the time its scheduler runs it next, as the Claude Code panel reads it for the line under
+   the row (media/claude-call-says.js); null for another tool, an error, or an account with no such time. */
+function nextRunOf(tool, meta, isError) {
+  if (tool !== 'CronCreate' || isError || !meta || typeof meta !== 'object') return null;
+  const at = meta.nextFireAt;
+  return typeof at === 'number' && Number.isFinite(at) && at > 0 ? { nextRun: at } : null;
+}
+
+module.exports = { createWork, createJobs, launchesIn, launchesAround, durableJobs, sessionJobsIn, sessionJobsOf, listedJobs, lockHeld, parseCron, nextCron, prevCron, costOf, wholeName, workerIdsIn, transcriptIn, withEnding, nextRunOf, EARLY_MS, STALE_MS,
   DEAD_AFTER_MS, ENDED_STATES, TASK_OUTCOMES, TASK_TOOLS, MAX_LABEL };
