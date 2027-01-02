@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -12,13 +12,16 @@
  * of plain words (oneLine), and cut to 60 characters, the last of them "…". A message with no words and no paste gives
  * no name.
  *
- * Codex's page then asks a model of its own for a shorter title and keeps that one when the model gives it; when it
- * gives none, as with a model that is not one of OpenAI's, the name above is the one Codex keeps. This asks no model,
- * and asks for the name above before the message's turn starts, so that the conversation's list shows the name from
- * the moment the conversation is in it (Codex starts it here when its tab opens, not with its first message, as its
- * page does).
+ * Codex's page then asks a model for a shorter title, whatever the model provider: on an OpenAI account its own title
+ * model, elsewhere the catalog's default model at low effort, in a temporary thread. It keeps that title when the model
+ * gives one and the conversation still has the name above; when it gives none, the name above is the one Codex keeps.
+ * This engine does the same (model-title.js, conversation.js shorten()), and asks for the name above before the
+ * message's turn starts, so that the conversation's list shows the name from the moment the conversation is in it
+ * (Codex starts it here when its tab opens, not with its first message, as its page does).
  *
  *   titleOf(text, excerpts)        the name, '' for none
+ *   wordsFor(text, excerpts)       the words the name is made from, at most 2000 characters, which a model's title is
+ *                                  asked about
  *   nameFirst(request, id, name)   asks Codex to keep `name`; resolves whether it did
  */
 const { requestOf, wordsOf } = require('./mapper');
@@ -91,10 +94,14 @@ function cut(text, max) {
   return `${t.slice(0, max - 1).replace(/[\uD800-\uDFFF]$/, '').trimEnd()}…`;
 }
 
-function titleOf(text, excerpts = []) {
+function wordsFor(text, excerpts = []) {
   const all = [String(text == null ? '' : text), ...(Array.isArray(excerpts) ? excerpts : [])].join('\n\n').trim();
-  const words = wordsOf(requestOf(all)).trim();
-  return words ? cut(oneLine(words.slice(0, TEXT_CHARS)), MAX_CHARS) : '';
+  return wordsOf(requestOf(all)).trim().slice(0, TEXT_CHARS);
+}
+
+function titleOf(text, excerpts = []) {
+  const words = wordsFor(text, excerpts);
+  return words ? cut(oneLine(words), MAX_CHARS) : '';
 }
 
 async function nameFirst(request, id, name, { log = () => {}, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
@@ -114,4 +121,4 @@ async function nameFirst(request, id, name, { log = () => {}, wait = (ms) => new
   }
 }
 
-module.exports = { titleOf, oneLine, cut, nameFirst, MAX_CHARS, UNSENT_NAME };
+module.exports = { titleOf, wordsFor, oneLine, cut, nameFirst, MAX_CHARS, UNSENT_NAME };

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -23,8 +23,9 @@
  * it is added, nor for one Codex reports renamed (thread/name/updated) before the name is written; text that gives no
  * name (titleOf '') writes none.
  *
- * Codex's page also asks a model of its own for a shorter title first and writes that when it gets one (first-title.js
- * says why this engine does not); the name here is the one it writes when it gets none.
+ * Codex's page also asks a model for a shorter title first and writes that when it gets one; the name here is the one it
+ * writes when it gets none. This engine asks a model only for the first message of a conversation sent here
+ * (model-title.js), so a thread added from elsewhere keeps the name here.
  */
 const firstTitle = require('./first-title');
 

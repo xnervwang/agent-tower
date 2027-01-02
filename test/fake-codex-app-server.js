@@ -39,6 +39,8 @@
  * returns true when it answered. `fake` is { reply, fail, send, threads, thread, uuid, ask, asking, startConfigOf },
  * asking(cwd) the settings thread/start reports for a thread in folder `cwd`, startConfigOf(id) the `config` thread/start
  * of thread `id` asked for (null without one, or for a thread this app-server did not start).
+ * thread/start of an ephemeral thread, which the engine starts for a conversation's short title, is not logged, and is
+ * refused unless a module that exports `ephemeral: true` is loaded (fake-codex/title.js).
  * FAKE_CODEX_KEEP names a file where it keeps what Codex keeps in a conversation's rollout: each thread that has had a
  * turn, with its turns, each with the message that started it, the items it completed and how it ended, and the count
  * its ids go on from. An app-server started later with the same file, as after a window's reload, reads them back:
@@ -207,7 +209,11 @@ function handle(msg) {
   const { id, method, params = {} } = msg;
   const reply = (result) => send({ id, result });
   const fail = (message) => send({ id, error: { code: -32600, message } });
-  note(method, params);
+  /* A temporary thread, which the engine starts to ask a model for a conversation's title, is no conversation of the
+     checks': it goes in no log, and only a module that takes such threads answers it. */
+  const temporary = method === 'thread/start' && params.ephemeral === true;
+  if (!temporary) note(method, params);
+  if (temporary && !extras.some((x) => x.ephemeral === true)) return fail('this stand-in starts no ephemeral thread');
   if (keepFile && method === 'turn/start') said.set(params.threadId, (params.input || []).filter((c) => c && c.type === 'text').map((c) => c.text).join('\n'));
   for (const x of extras) if (x.handle(method, params, { reply, fail, send, threads, thread, uuid, ask, asking, startConfigOf })) return undefined;
   switch (method) {
