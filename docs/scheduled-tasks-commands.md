@@ -50,7 +50,7 @@ See [Wake a conversation with the result](#wake-a-conversation-with-the-result) 
 
 If the conversation's permission mode lets its agent run every tool without asking, VS Code asks you to confirm when you choose **Create** or **Save**. The dialog titled `"<task name>" wakes a conversation that runs without asking` warns you that what your command prints goes to the agent and can steer what it does with nobody watching.
 
-Choose **Save Anyway** to confirm. If you don't, the form says `Not saved: the conversation it wakes runs every tool without asking, which you did not confirm.`
+Choose **Create Anyway**, or **Save Anyway** when you change a task, to confirm. If you don't, the form says `Not saved: the conversation it wakes runs every tool without asking, which you did not confirm.`
 
 ### Choose the run options and create the task
 
@@ -335,7 +335,7 @@ With Antigravity, the note under **Wake** says `Antigravity cannot start a conve
 
 If the new conversations' mode lets the agent run every tool without asking, choosing **Create** or **Save** opens a VS Code dialog titled `"<task name>" wakes new conversations that run without asking`. It says `Its new conversations run every tool without asking: with nobody watching, the agent runs commands, edits files and reaches the network as it sees fit, and what the command prints goes to it and can steer what it does. Make the task only if that is what you want.`
 
-Choose **Save Anyway** to save the task. If you don't, the form says `Not saved: the new conversations would run every tool without asking, which you did not confirm.`
+Choose **Create Anyway**, or **Save Anyway** when you change a task, to save it. If you don't, the form says `Not saved: the new conversations would run every tool without asking, which you did not confirm.`
 
 ### Runs and waiting results
 

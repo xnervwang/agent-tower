@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -13,7 +13,7 @@
  *   first chosen, the new conversation's fields show under Wake, its folder named Conversation folder, with a line
  *   saying that each wake starts a conversation, and Wake when and Message before the result after them. OpenCode's
  *   new conversations run every tool without asking, so Create has VS Code ask to confirm that the command's output
- *   would reach such agents; Save Anyway makes a task that wakes a new OpenCode conversation in the chosen folder when
+ *   would reach such agents; Create Anyway makes a task that wakes a new OpenCode conversation in the chosen folder when
  *   its command fails, the task's own folder its command's, needing a build that wakes new conversations, the
  *   confirmation kept.
  * - Its row: "→ New conversation in <folder> — OpenCode, when it fails", not a link.
@@ -111,7 +111,7 @@ async function run(t) {
     check(!!task && task.kind === 'command' && task.target && task.target.kind === 'new' && task.target.engine === 'opencode' && task.target.cwd === folder && task.target.temporary !== true
       && task.command.cwd === folder && task.wake && task.wake.when === 'failure' && task.prompt === NOTE && JSON.stringify(task.needs) === '["wake-new"]'
       && task.permission && task.permission.unasked === true,
-    `${NAME}: Save Anyway makes a task that wakes a new OpenCode conversation in the folder when its command fails, after the message, the confirmation kept`, task || await k.readForm(form));
+    `${NAME}: Create Anyway makes a task that wakes a new OpenCode conversation in the folder when its command fails, after the message, the confirmation kept`, task || await k.readForm(form));
     if (!task) return;
 
     // W2. Its row.
