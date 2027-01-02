@@ -1022,7 +1022,7 @@
         },
         {
           "command": "agentTower.chat.showHistory",
-          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarHistory != open && isWorkspaceTrusted && !agentTower.chat.sidebarSignIn",
+          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarHistory != open && isWorkspaceTrusted",
           "group": "navigation@0"
         },
         {
@@ -1032,7 +1032,7 @@
         },
         {
           "command": "agentTower.chat.sidebarNewSession",
-          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && isWorkspaceTrusted && !agentTower.chat.sidebarSignIn",
+          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && isWorkspaceTrusted",
           "group": "navigation@1"
         }
       ],
@@ -2973,6 +2973,12 @@
         "key": "ctrl+n",
         "mac": "cmd+n",
         "when": "isWorkspaceTrusted && agentTower.chat.codexComposerFocus && activeCustomEditorId == 'agentTower.chat.chat' && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "agentTower.chat.newCodexConversationInSidebar",
+        "key": "ctrl+n",
+        "mac": "cmd+n",
+        "when": "isWorkspaceTrusted && agentTower.chat.sideBarActive && agentTower.chat.sidebarAhead && agentTower.chat.sidebarCodex && !editorFocus && !panelFocus"
       },
       {
         "command": "agentTower.chat.findInConversation",

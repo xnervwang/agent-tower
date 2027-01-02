@@ -481,11 +481,11 @@ async function runSignIn(t) {
       'Sign in with ChatGPT is a card in the primary colour, the other two plain cards under it', first && { ways: first.ways, primary: first.primary });
     await shot('cxs1-codex-signin', { features: ['cx-chrome-signin'], part,
       expect: 'The chat sidebar\'s whole view is Codex\'s sign-in page: "Codex" as a wordmark at the top, the bold question "How do you want to sign in?", a card in the Codex page\'s green with "Sign in with ChatGPT" and "Use your ChatGPT plan and its rate limits" under it, and below that a framed list of two cards, "Use API Key" (Pay for API usage with an OpenAI API key) and "Use device code" (Sign in with ChatGPT by entering a code in the browser, ...). No "More options", no message box.' });
-    /* While it shows, the view's title bar has no Session History and no New Session, as Codex's own view has none
-       before a sign-in. */
+    /* While it shows, the view's title bar keeps Session History and New Session, as on the view's other pages: they
+       are the way off the sign-in page. */
     const titleButton = (label) => page.locator(`${part} .title-actions .action-label[aria-label="${label}"]`).count().catch(() => -1);
-    const bare = await until(async () => ((await titleButton('Session History')) === 0 && (await titleButton('New Session')) === 0 ? true : null), 10000);
-    check(!!bare, 'while the sidebar shows Codex\'s sign-in page its title bar has no Session History and no New Session',
+    const kept = await until(async () => ((await titleButton('Session History')) === 1 && (await titleButton('New Session')) === 1 ? true : null), 10000);
+    check(!!kept, 'while the sidebar shows Codex\'s sign-in page its title bar keeps Session History and New Session',
       { history: await titleButton('Session History'), newSession: await titleButton('New Session') });
     /* In an editor tab, a new Codex conversation shows this sign-in page too, like Codex's own page. */
     const signInTab = () => until(async () => {

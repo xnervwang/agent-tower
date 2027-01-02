@@ -191,7 +191,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **New Conversation with the Agent Shown** | no | Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view, but for Codex's, while `agentTower.chat.enableNewConversationShortcut` is on; Cmd+Shift+Esc on macOS, Ctrl+Shift+Esc on Linux, Shift+Alt+Y on Windows, anywhere, the terminal included, opening a [chat tab](chat.md) | [Chat pages](chat.md#commands) |
 | **New Claude Code Conversation** | no | The **New** bar in the Conversations sidebar with Claude Code chosen; `/new` in a Claude Code conversation | [Claude Code](claude.md#start-a-claude-code-conversation) |
 | **New Codex Conversation in a Tab** | no | The button with Codex's logo and a plus in an editor's title bar, once Codex's program has been found | [Codex](codex.md#start-a-codex-conversation) |
-| **New Chat in ChatGPT Sidebar** | no | Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab | [Codex](codex.md#start-a-codex-conversation) |
+| **New Chat in ChatGPT Sidebar** | no | Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab, or in the **Agent Tower Chat** view while it shows a Codex conversation | [Codex](codex.md#start-a-codex-conversation) |
 | **New Antigravity Conversation** | no | The **New** bar in the Conversations sidebar with Antigravity chosen; `/new` in an Antigravity conversation | [Chat pages](chat.md#commands) |
 | **New OpenCode Conversation** | no | The **New** bar in the Conversations sidebar with OpenCode chosen; `/new` in an OpenCode conversation | [Chat pages](chat.md#commands) |
 | **Open Codex** | no |  | [Codex](codex.md#start-a-codex-conversation) |

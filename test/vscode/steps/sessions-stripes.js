@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 /* The stripes and the row in front, measured in each kind of theme. */
@@ -116,7 +116,7 @@ module.exports = {
     await look('sessions-stripes-dark', { expect: 'A close view of the UNGROUPED band and the rows under it, in a dark theme. The band is grey. The first row under it, Fix the sessions page filter, is the conversation in front: its background has a dark blue tint that stands out from the grey band, and it has a solid deep blue stripe at its start. Right under it, OpenCode in a terminal and then Open in another window have a hollow stripe outlined in that same deep blue and dimmed titles; the title of OpenCode in a terminal is purple and easy to read, a little fainter than full strength, and the grey title of Open in another window is plainly fainter than the titles of the rows below it, yet easy to read, and its time as faint as theirs or a little fainter. Further down, the logo of Waits for a permission has a red dot, not a blue one. No other row has a stripe.' },
       await box());
     await slRowLoc(SLT.ocTerm).click();
-    const told = await toastWith('Close it there first', 12000);
+    const told = await toastWith('first, so that two programs do not write the same conversation', 12000);
     check(!!told && !(await calls('opencode')).some((c) => c[0] === 'open' && c[1][0] === 'oc-term'), 'clicking a row open in a terminal opens nothing here and says where to close it first', told);
     await clearToasts();
     await slTheme(THEMES.light);

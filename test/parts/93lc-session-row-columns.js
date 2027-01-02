@@ -34,9 +34,14 @@ module.exports = async ({ eq, root }) => {
   [true, true, true, true, true, true, 'function'], 'both lists fit their rows\' kept room once they draw or filter them and when their width changes');
   const rowCss = read('src', 'page', 'session-row.css');
   eq([/\.sl-away-pinned \.sl-row:not\(\[data-away=""\]\):not\(\.sl-crowded\) \.sl-pinned\.sl-hidden:not\(\.sl-out\) \{/.test(rowCss),
-    /\.sl-away-unread \.sl-row:not\(\[data-away=""\]\):not\(\.sl-crowded\) \.sl-mail,/.test(rowCss), /\.sl-pinned-unread \.sl-row\[data-pinned="1"\]:not\(\.sl-crowded\) \.sl-mail \{ display: inline-flex; \}/.test(rowCss),
+    /\.sl-away-unread \.sl-row:not\(\[data-away=""\]\):not\(\.sl-crowded\)(:not\(:hover\):not\(\.sl-hl\))? \.sl-mail,/.test(rowCss), /\.sl-pinned-unread \.sl-row\[data-pinned="1"\]:not\(\.sl-crowded\)(:not\(:hover\):not\(\.sl-hl\))? \.sl-mail \{ display: inline-flex; \}/.test(rowCss),
     /sl-end-needs/.test(rowCss), /visibility: hidden/.test(rowCss.slice(rowCss.indexOf('.sl-end {'), rowCss.indexOf('.sl-end {') + 400))],
   [true, true, true, false, false], 'a crowded row keeps no room for the pin or the bell, and no row keeps the room of Needs input');
+  /* The rules that keep the bell's room outweigh the one that hides the bell under the pointer: they are kept off a row
+     the pointer or the arrow keys are on, whose buttons take the bell's place (docs/conversations.md, Read a row). */
+  eq([/\.sl-away-unread \.sl-row:not\(\[data-away=""\]\):not\(\.sl-crowded\):not\(:hover\):not\(\.sl-hl\) \.sl-mail,/.test(rowCss),
+    /\.sl-pinned-unread \.sl-row\[data-pinned="1"\]:not\(\.sl-crowded\):not\(:hover\):not\(\.sl-hl\) \.sl-mail \{ display: inline-flex; \}/.test(rowCss)], [true, true],
+  'a row the pointer or the arrow keys are on shows its buttons in place of its bell, also where other rows keep the bell\'s room');
   eq([/\n\.sl-meta > \.sl-out \{ display: none !important; \}/.test(rowCss), /\.sl-meta::before/.test(rowCss), /\n\.sl-meta > \.sl-end \{ order: 1; height: 100%; \}/.test(rowCss)],
     [true, false, true], 'what a row\'s end wrapped out of view is left out, and its time or Needs input comes first, as tall as the row, so it never wraps');
   const rowJs = read('src', 'page', 'session-row.js');

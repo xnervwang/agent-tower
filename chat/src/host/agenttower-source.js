@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -48,6 +48,7 @@ const path = require('path');
 const vscode = require('vscode');
 const brand = require('../brand');
 const { withoutMarks } = require('../../../src/title-marks');
+const { forkEnd } = require('../../../src/page/session-row');
 const ownId = require('./source-id');
 const { reasonOf } = require('../../../src/wait-reason');
 const { outcomeOf } = require('../../../src/delivery-receipt');
@@ -110,12 +111,18 @@ function sessionOfUri(uri) {
  * which is the title as the tab shows it (tabTitle). Slashes in a title would start a new part, so they are replaced.
  */
 const NO_TITLE = 'New conversation';
-/* A tab's title as Claude Code's panel shortens its own: over 25 characters, the first 24 and an ellipsis. The marks
+/* A tab's title as Claude Code's panel shortens its own: over 25 characters, the first 24 and an ellipsis. A fork's
+   title keeps the " (fork)" or " (fork #n)" its agent ends it with, after the ellipsis, as the session list's row keeps
+   it in view (forkEnd), so that the tab of a fork does not read like the conversation it came from. The marks
    (../src/title-marks.js) go around what is left. */
 const TAB_TITLE_MAX = 25;
 const tabTitle = (title) => {
   const t = String(title == null ? '' : title);
-  return t.length > TAB_TITLE_MAX ? `${t.substring(0, TAB_TITLE_MAX - 1)}\u2026` : t;
+  if (t.length <= TAB_TITLE_MAX) return t;
+  const fork = t.slice(forkEnd(t));
+  const room = TAB_TITLE_MAX - 1 - fork.length;
+  if (!fork || room < 1) return `${t.substring(0, TAB_TITLE_MAX - 1)}\u2026`;
+  return `${t.substring(0, room).trimEnd()}\u2026${fork}`;
 };
 const tabName = (title) => tabTitle(String(title || '').replace(/[\\/]/g, '\u2215').replace(/[\u0000-\u001f]/g, ' ').trim());
 const uriOf = (sessionId, title) => vscode.Uri.from({ scheme: SCHEME, path: `/${sessionId}/${tabName(title) || NO_TITLE}` });

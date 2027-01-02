@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -467,7 +467,7 @@
         const sec = el('section', 'mv-table-sec');
         sec.dataset.table = t.key;
         const head = el('h3', 'mv-table-head', t.title);
-        head.append(el('span', 'mv-table-count', String(t.rows.length)));
+        head.append(el('span', 'mv-table-count', String(t.count)));
         const table = el('table', `mv-table${most > 1 ? ' mv-acts-wide' : ''}`);
         /* At least as wide as its columns need to show their words (COL_ROOM): narrower than that, the table scrolls
            sideways in the view rather than squeeze a column to nothing. */

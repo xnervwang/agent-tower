@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 module.exports = {
@@ -67,7 +67,38 @@ module.exports = {
     const figures = await until(async () => { const x = await figuresRow(); return x && x.shown && x.inView && x.words ? x : null; }, 5000, 300) || await figuresRow();
     check(!!figures && figures.shown && figures.inView && !!figures.words,
       'the turn, which ends with its plan, has its figures in a row of their own under the plan, in view at the end of the sidebar\'s log', figures);
-    await look('cx-sidebar-first-message', { expect: 'The whole window. The chat sidebar at the right shows the Codex conversation scrolled to its end: the end of Codex\'s turn, a short plan and the turn\'s figures (0s · ctx 0% · codex/gpt-test medium), which in a sidebar this narrow wrap between their parts onto two or three lines, each line whole words with no number cut from its unit and no · at its start or end, under the plan and clear of the message box (a wrap like that is not a fault: Codex\'s own panel has no such row, and the words are whole), with the message box below (its placeholder Ask for follow-up changes, which may end in an ellipsis in a sidebar this narrow); the message Reply from the sidebar above them, cut by the top of the log or scrolled up out of it. The log is too short to keep the message pinned over the plan, so no copy of it covers the plan; where the log is tall enough for one, a copy pinned at the top has its time on its first line and its words whole, no word cut after a letter or two. The Conversations side bar at the left has a row Reply from the sidebar with ' + CX_LETTER + ', and Coloured in the earlier list in red; there is no (untitled) row.' });
+    await look('cx-sidebar-first-message', { expect: 'The whole window. The chat sidebar at the right shows the Codex conversation scrolled to its end: the end of Codex\'s turn, a short plan and the turn\'s figures (0s · ctx 0% · codex/gpt-test medium), which in a sidebar this narrow wrap between their parts onto two or three lines, each line whole words with no number cut from its unit and no · at its start or end, under the plan and clear of the message box (a wrap like that is not a fault: Codex\'s own panel has no such row, and the words are whole), with the message box below (its placeholder Ask for follow-up changes, which may end in an ellipsis in a sidebar this narrow); the message Reply from the sidebar above them, cut by the top of the log or scrolled up out of it. The log is too short to keep the message pinned over the plan, so no copy of it covers the plan; where the log is tall enough for one, a copy pinned at the top has its time on its first line and its words whole, no word cut after a letter or two. Codex\'s header over the log has the title and two buttons after it, Chat actions (…) and Settings (a gear), and no clock or pencil button; the view\'s title bar has the history (a clock) and + buttons. The Conversations side bar at the left has a row Reply from the sidebar with ' + CX_LETTER + ', and Coloured in the earlier list in red; there is no (untitled) row.' });
+    /* Codex's header on the sidebar's page has Chat actions and Settings, as in a tab: Recent chats and New chat are
+       the view's title bar's Session History and New Session, as for the other agents, and Ctrl+N (Cmd+N) there starts
+       a new Codex conversation, as Codex's own key does in its view. */
+    const headOf = (p) => p.evaluate(() => {
+      const acts = document.querySelector('.cx-head-acts');
+      return { acts: acts ? [...acts.children].map((b) => b.getAttribute('aria-label')) : null, strays: document.querySelectorAll('.cx-recent, .cx-new').length };
+    }).catch(() => null);
+    const sidePage = await cxPage('side', '', 5000);
+    const head = sidePage && await headOf(sidePage);
+    check(!!head && JSON.stringify(head.acts) === JSON.stringify(['Chat actions', 'Settings']) && head.strays === 0,
+      'the sidebar\'s Codex page has Chat actions and Settings in its header, and no Recent chats or New chat button', head);
+    const viewId = (side && side.viewId) || '';
+    const bar = viewId === 'agentTower.chat.sidebar' ? '#workbench\\.parts\\.sidebar' : '#workbench\\.parts\\.auxiliarybar';
+    const titleButton = (label) => page.locator(`${bar} .title-actions .action-label[aria-label="${label}"]`).count().catch(() => -1);
+    const titled = { history: await titleButton('Session History'), newSession: await titleButton('New Session') };
+    check(titled.history === 1 && titled.newSession === 1, 'and the view\'s title bar has Session History and New Session', { viewId, ...titled });
+    if (sidePage && id) {
+      await sidePage.click('#input');
+      const ahead = await until(async () => { const s = await chatTest('return t.sidebar();'); return s && s.ahead ? s : null; }, 5000, 100);
+      check(!!ahead, 'a click in its message box makes the sidebar the chat page the keys go to', ahead);
+      await page.keyboard.press(process.platform === 'darwin' ? 'Meta+n' : 'Control+n');
+      const next = await until(async () => { const s = await chatTest('return t.sidebar();'); return s && s.current && s.current !== id ? s : null; }, 15000, 200);
+      const readOf = (p) => p.evaluate(() => ({ agent: document.body.dataset.agent || '', conversation: document.body.dataset.conversation || '',
+        messages: document.querySelectorAll('#log .msg.user').length, text: (document.body.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 300) })).catch(() => null);
+      const nextPage = next && await until(async () => {
+        const p = await cxPage('side', '', 3000);
+        const x = p ? await readOf(p) : null;
+        return newPage(x) && x.conversation !== id ? x : null;
+      }, 15000, 300);
+      check(!!next && !!nextPage, 'Ctrl+N (Cmd+N on macOS) there opens a new Codex conversation\'s page in the sidebar, with no message', { next, nextPage });
+    }
     await exec('workbench.action.closeAuxiliaryBar').catch(() => {});
   })(); },
 };

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -57,7 +57,7 @@ test('the home page has Codex\'s buttons, hidden until the host says the home pa
   for (const id of ['homeSettings', 'homeAdd', 'homeMode', 'homeChips', 'homePop']) assert.ok(html.includes(`id="${id}"`), id);
   assert.match(html, /<button id="homeSettings" class="home-icon" type="button" hidden /);
   assert.match(html, /<div id="homeTools" hidden>/);
-  assert.match(html, /vscode\.postMessage\(\{ type: 'start', text: box\.value, \.\.\.\(CX \? CX\.picks\(box\.value\) : \{\}\), \.\.\.\(carried\.images\.length \? \{ images: carried\.images \} : \{\}\),\n\s*\.\.\.\(carried\.documents\.length \? \{ documents: carried\.documents \} : \{\}\), \.\.\.\(carried\.files\.length \? \{ refs: carried\.files \} : \{\}\) \}\)/, 'the message box sends what was picked, its pictures and files and the @ references its words name, with its text');
+  assert.match(html, /vscode\.postMessage\(\{ type: 'start', text: box\.value, \.\.\.\(CX \? CX\.picks\(box\.value\) : \{\}\), \.\.\.\(HS \? HS\.picks\(\) : \{\}\), \.\.\.\(carried\.images\.length \? \{ images: carried\.images \} : \{\}\),\n\s*\.\.\.\(carried\.documents\.length \? \{ documents: carried\.documents \} : \{\}\), \.\.\.\(carried\.files\.length \? \{ refs: carried\.files \} : \{\}\) \}\)/, 'the message box sends what was picked, Codex\'s or the mode and model of another agent\'s home page, its pictures and files and the @ references its words name, with its text');
   assert.match(html, /if \(m\.type === 'homeCodex'\) \{/, 'the page embeds its Codex part (media/codex-home.js)');
   for (const f of ['codex-composer.js', 'codex-chrome.js', 'codex-home.js']) {
     const code = fs.readFileSync(path.join(__dirname, '..', '..', 'media', f), 'utf8');

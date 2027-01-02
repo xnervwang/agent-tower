@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -20,11 +20,11 @@
  *                                           Tower: Open Codex Sidebar (tabBarSidebar), a name of the kind Claude
  *                                           Code gives its title bar buttons: Codex's extension has a button named Open
  *                                           Codex Sidebar on that bar
- *   Ctrl+N                                  in a Codex chat tab whose message box has the focus, a new Codex conversation
- *                                           in the sidebar, the tab staying as it is; elsewhere on a Codex tab, and in
- *                                           the sidebar while it shows a Codex conversation, the key is VS Code's. The
- *                                           context keys TAB_IN_FRONT, COMPOSER_FOCUS and SIDEBAR_CODEX say so to the
- *                                           key bindings
+ *   Ctrl+N                                  in a Codex chat tab whose message box has the focus, and in the sidebar while
+ *                                           it shows a Codex conversation, a new Codex conversation in the sidebar, the
+ *                                           tab staying as it is, as Codex's own key does in its view; elsewhere on a
+ *                                           Codex tab the key is VS Code's. The context keys TAB_IN_FRONT, COMPOSER_FOCUS
+ *                                           and SIDEBAR_CODEX say so to the key bindings
  *   Add File to Codex Chat                  a file tab's context menu: the whole file, as @-reference, in the chat in front
  *   Implement with Codex                    a CodeLens over each TODO comment of a file of any length, for the agent
  *                                           agentTower.chat.commentCodeLens picks (LENS_AGENTS; Codex unless it is set,
@@ -340,7 +340,8 @@ function createCodexCmds(deps) {
   /*
    * A new conversation in the sidebar, of `engine` ('' for the agent New Conversation starts), in `folder` when given,
    * sent `text` once it is open. From the home page also: `mode`, the approval mode, and `plan`, plan mode, set before the
-   * message; `files`, absolute paths that go with it, `images`, the pictures the page attached ({ mediaType, data,
+   * message, on another agent's home page the mode its box picked (deps.startMode), and `model`, the model picked there,
+   * which newConversationId takes for a model of the conversation's agent; `files`, absolute paths that go with it, `images`, the pictures the page attached ({ mediaType, data,
    * name }, at most MAX_IMAGES with the images of `files`), and `documents`, the PDF, text and other files it attached
    * ({ kind, name, mediaType, data }), any of which sends it with no text. Where the conversation takes no images (its
    * attachments()), the pictures do not go with the message: they go to its page as images picked with Attach file
@@ -356,7 +357,7 @@ function createCodexCmds(deps) {
    */
   async function startInSidebar({ engine = '', text = '', folder = '', mode = '', plan = false, files = [], images = [], documents = [], model = '', effort = '', goal = false, ide = null, mentions = [], source = '',
     channel = '', extra: given = null, name = '', replaces = '', where = 'sidebar', viewColumn = 0 } = {}) {
-    const asked = typeof model === 'string' && /^codex\/\S+$/.test(model) ? { model, ...(typeof effort === 'string' && effort ? { effort } : {}) } : {};
+    const asked = typeof model === 'string' && /^\S+$/.test(model) ? { model, ...(typeof effort === 'string' && effort ? { effort } : {}) } : {};
     const calledAs = typeof name === 'string' ? name.trim() : '';
     const place = where === 'tab' ? { where: 'tab', ...(Number.isInteger(viewColumn) && viewColumn > 0 ? { viewColumn } : {}) } : { where: 'sidebar' };
     const id = await deps.newConversationId({ engine, ...place, ...(folder ? { folder } : {}), ...asked, ...(source ? { threadSource: source } : {}),
@@ -372,7 +373,10 @@ function createCodexCmds(deps) {
     const settings = { mode: typeof mode === 'string' ? mode : '', plan: plan === true };
     if (!words.trim() && !paths.length && !made && !pics.length && !docs.length && !settings.mode && !settings.plan) return id;
     if (!(await whenOpen(id))) return id;
-    if (settings.mode || settings.plan) await setUp(id, settings);
+    /* Another agent's mode, which its page sets its own way (Edit automatically is the window's choice), goes through
+       the window; Codex's is its approval mode here. */
+    if (settings.mode && engineOf(id) !== 'codex' && typeof deps.startMode === 'function') await Promise.resolve(deps.startMode(id, settings.mode)).catch((e) => log(`codex commands: the mode of ${id}: ${(e && e.message) || e}`));
+    else if (settings.mode || settings.plan) await setUp(id, settings);
     /* With Goal the words are the conversation's goal, which Codex then works toward: as Codex's page starts a
        conversation with a goal, its first message is "/goal <the goal>", and the goal is set after it. */
     const asGoal = goal === true && !!words.trim();

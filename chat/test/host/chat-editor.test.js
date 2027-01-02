@@ -128,6 +128,14 @@ test('a tab shows a long title as Claude Code\'s panel shortens its own, its fir
   assert.strictEqual(tabTitle('x'.repeat(25)), 'x'.repeat(25), 'up to 25 characters whole');
   assert.strictEqual(tabTitle('Python containers Markdown and CPython list memory'), 'Python containers Markdo…');
   assert.strictEqual(tabTitle(undefined), '');
+  /* A fork's title keeps the " (fork)" or " (fork #n)" its agent ends it with, as the session list's row keeps it in
+     view (src/page/session-row.js forkEnd): the rest is cut to fit 25 characters with it. */
+  assert.strictEqual(tabTitle('Renamed by the window test (fork)'), 'Renamed by the wi… (fork)');
+  assert.strictEqual(tabTitle('Look at the parser for a while (fork #12)'), 'Look at the p… (fork #12)', 'and OpenCode\'s numbered fork');
+  assert.strictEqual(tabTitle('Sixteen chars ok then the rest (fork)'), 'Sixteen chars ok… (fork)', 'no space before the ellipsis where the cut ends on one');
+  assert.strictEqual(tabTitle('Short one (fork)'), 'Short one (fork)', 'a fork that fits is whole');
+  assert.strictEqual(tabTitle('A title that ends in fork but not its mark (forked)'), 'A title that ends in for…', 'other titles are cut as before');
+  for (const t of ['Renamed by the window test (fork)', 'Look at the parser for a while (fork #12)']) assert.ok(tabTitle(t).length <= 25, t);
   const s = setup();
   s.provider.deps.label = (t) => `${t.title} \u{1F4E9}`;
   const panel = control.panel();
