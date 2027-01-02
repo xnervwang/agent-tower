@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -15,8 +15,8 @@
  *   AD2  agy 1.5.32: the New bar's hourglass, with Antigravity on the bar, starts a temporary Antigravity conversation in
  *        a tab; closed once its turn ended, its notification's Delete Now deletes it as agy keeps it
  *   AD3  agy 1.5.18: the hourglass is off and says why; Delete... on a conversation answered and closed asks nothing,
- *        deletes nothing and says why, in a light theme and in a dark one; archived, its hover says it is not deleted
- *        automatically and why, with no countdown
+ *        deletes nothing and says why, with How to Update, in a light theme and in a dark one; archived, its hover says
+ *        it is not deleted automatically and why, with no countdown
  *   AD4  back on agy 1.5.32: Delete... deletes that one too
  *   AD5  agy 1.6.7, which lists a conversation its own agy acp has open as idle and one another agy process has open as
  *        active, and leaves the latter: Delete... right after closing one deletes it at once and says no error; one
@@ -70,6 +70,11 @@ async function run(t) {
     }
     return false;
   }, [TOAST, text, button]).catch(() => false);
+  /* The buttons of the notification shown that has `text`, by their words; null while there is none. */
+  const toastButtons = (text) => page.evaluate(([sel, text]) => {
+    const n = [...document.querySelectorAll(sel)].find((x) => x.offsetParent && x.textContent.includes(text));
+    return n ? [...n.querySelectorAll('.monaco-button')].map((b) => b.textContent.trim()).filter(Boolean) : null;
+  }, [TOAST, text]).catch(() => null);
   const setTheme = async (which) => {
     await call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', THEMES[which]);
     await until(() => page.evaluate((c) => { const wb = document.querySelector('.monaco-workbench'); return !!wb && wb.classList.contains(c); }, WORKBENCH[which]), 10000);
@@ -185,6 +190,8 @@ async function run(t) {
         const said = await until(async () => { const x = await told(); return x.length ? x : null; }, 10000, 300) || [];
         check(!!d.items && d.items.includes('Delete...') && d.asked === null && said.length === 1 && kept().includes(b) && fs.existsSync(fileOf(b)),
           `agy ${OLD}, ${which} theme: Delete... stays in its menu, asks nothing, deletes nothing, and says why`, { d, said, toasts: await toasts(), kept: kept() });
+        const buttons = said.length ? await toastButtons('Couldn’t delete “one an old agy keeps”') : null;
+        check(JSON.stringify(buttons) === JSON.stringify(['How to Update']), `agy ${OLD}, ${which} theme: the notification has How to Update, as the warning about an old agy does`, buttons);
         if (said.length) {
           /* VS Code shows a long notification on one line until it is expanded: the picture is of it expanded, all its
              words there. */
@@ -198,7 +205,7 @@ async function run(t) {
           }, TOAST).catch(() => false);
           if (opened) await until(() => page.evaluate((sel) => [...document.querySelectorAll(sel)].some((n) => n.offsetParent && n.querySelector('.notification-list-item.expanded')), TOAST).catch(() => false), 3000, 100);
           await page.mouse.move(2, 450);
-          const expect = `An error notification at the bottom right, in a ${which} theme: "Couldn’t delete “one an old agy keeps”: ${WHY}". Its words readable ${which === 'light' ? 'dark on light' : 'light on dark'}, none cut off. Not: a dialog, a Delete button, or two such notifications.`;
+          const expect = `An error notification at the bottom right, in a ${which} theme: "Couldn’t delete “one an old agy keeps”: ${WHY}", and under it one button, How to Update. Its words readable ${which === 'light' ? 'dark on light' : 'light on dark'}, none cut off. Not: a dialog, a Delete button, or two such notifications.`;
           if (which === 'light') await shot('antigravity-delete-01-old-light', { on: page, part: '.notifications-toasts', features: ['antigravity-delete'], expect });
           else await shot('antigravity-delete-02-old-dark', { on: page, part: '.notifications-toasts', features: ['antigravity-delete'], expect });
         }

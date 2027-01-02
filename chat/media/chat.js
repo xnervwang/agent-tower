@@ -3691,7 +3691,9 @@
      (its notice's `cause`, view-model endTurn): 'model' for Switch model, when the model asked for is not one the
      provider serves, or a limit of the account's stopped the turn where the agent's own interface points to another
      model then (view-model.js SWITCH_AT_LIMIT); 'again' for Try again, when the provider failed in a way that may pass
-     (its server busy or not answering). None for an error the user has to change something else for. A Codex turn's
+     (its server busy or not answering); 'logs' for Show logs, when the agent's program did not start or is not
+     installed, as the panel's banner for a session whose program did not start always offers Show logs. None for an
+     error the user has to change something else for. A Codex turn's
      error has no `cause`: the Codex page offers Codex's own Retry under a busy server's error (codex-timeline.js
      paintRetry), and no second button for the same thing here. Bedrock's base model ID of a model it serves only
      through an inference profile ("… with on-demand throughput isn’t supported") is a model it does not serve so. */
@@ -3701,6 +3703,7 @@
     const words = String(it.text || '');
     if (it.cause === 'modelNotEnabled' || it.cause === 'usageLimit' || ((it.cause === 'badRequest' || it.cause === 'unavailable') && MODEL_GONE.test(words))) return ['model'];
     if (it.cause === 'unavailable') return ['again'];
+    if (it.cause === 'notStarted' || it.cause === 'notInstalled') return ['logs'];
     return [];
   }
   /* The words of the box over the log once the agent's program quit while a turn ran (the head's `exited`), as the
@@ -8918,8 +8921,8 @@
      reply: a red dot, the time and the delay after the turn's message, the error's first words in red (P.errorHead) and
      the rest in the text's colour; under it Copy, on a Claude Code or OpenCode page Bookmark, which marks the row as a
      reply's Bookmark marks its reply (toggleMark, the click on the log's reply-act buttons), and Switch model, which
-     opens the model list, or Try again, which sends what P.againWords gives while the conversation is idle, where the
-     error calls for one (P.errorWays); under an earlier failed row than the latest, as on the panel, Copy and Bookmark
+     opens the model list, Try again, which sends what P.againWords gives while the conversation is idle, or Show logs,
+     which opens the extension's log, where the error calls for one (P.errorWays); under an earlier failed row than the latest, as on the panel, Copy and Bookmark
      only while the pointer or the focus is on it or the row is bookmarked, and no way on (.last-fail, markLines). */
   function fillTurnError(entry, item) {
     if (entry.sys) { entry.sys = null; entry.el.replaceChildren(); }
@@ -8943,15 +8946,16 @@
         const asked = P.againWords(ordered.map((x) => x.item));
         if (asked && (!head || head.status === 'idle')) api.postMessage({ type: 'send', text: asked });
       });
+      const logs = way('error-logs', 'Show logs', () => api.postMessage({ type: 'showLogs' }));
       const ways = el('div', 'error-ways');
       ways.append(copy);
       if (LOOK === 'panel') {
         entry.markBtn = actButton('error-bookmark', 'bookmark', 'Bookmark response');
         ways.append(entry.markBtn);
       }
-      ways.append(model, again);
+      ways.append(model, again, logs);
       entry.el.replaceChildren(meta, words, ways);
-      entry.fail = { time, lead, rest, model, again };
+      entry.fail = { time, lead, rest, model, again, logs };
     }
     if (entry.markBtn) paintMark(entry, item);
     /* A turn stopped at a limit of the account's (the notice's `limit`) has a dot in the warning colour and its first
@@ -8968,6 +8972,7 @@
     const ways = P.errorWays(item);
     entry.fail.model.hidden = !ways.includes('model') || modelSel.hidden;
     entry.fail.again.hidden = !ways.includes('again') || !P.turnMessage(userEntries.map((u) => u.item), item.turn);
+    entry.fail.logs.hidden = !ways.includes('logs');
     /* This row's entry is in the log's order before its item is set (upsert), so its own item is given. */
     const asked = P.againWords(ordered.map((x) => (x === entry ? item : x.item)));
     entry.fail.again.title = asked === P.AGAIN_WORDS ? '' : `Sends \u201c${asked}\u201d`;

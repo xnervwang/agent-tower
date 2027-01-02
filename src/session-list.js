@@ -84,6 +84,9 @@ function age(ms, now) {
 }
 
 const PAGE = 500;
+/* The button of a notice that a deletion was refused for want of a newer program (notDeleted), in the words of the
+   window's warning about an agy too old (chat/src/host/agy-prune-notice.js). */
+const UPDATE_BUTTON = 'How to Update';
 const MAX_SESSIONS = 20000;
 const PAGE_MS = 10000;
 const ACTION_MS = 60000;
@@ -2118,13 +2121,23 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /*
    * Tells the user of the conversations not deleted, [[row, reason]]. One is told as the Claude Code panel tells each,
    * "Couldn't delete <title>: <reason>"; several in one error that counts them, with each and its reason in the Agent
-   * Tower output channel, so that the notification stays short.
+   * Tower output channel, so that the notification stays short. When an update of the agent's program takes away the
+   * reason of each, as of an agy too old to delete, the notification has How to Update, which opens the manual's section
+   * on updating that program, as the window's warning about such a program does (engineRegistry.updateDocOf).
    */
   function notDeleted(failed) {
     const each = failed.map(([r, why]) => `${quoted(r)}: ${why}`);
     for (const line of each) say(`session list: couldn’t delete ${line}`);
     const text = each.length === 1 ? `Couldn’t delete ${each[0]}` : `Couldn’t delete ${each.length} conversations. The Agent Tower output channel lists them with the reasons.`;
-    try { noticeTime.error(vscode, text); } catch (_) { /* nothing to show it in */ }
+    const docs = [...new Set(failed.map(([r, why]) => engineRegistry.updateDocOf(engineRegistry.engineOfSource(r && r.sourceId), why)))];
+    const doc = docs.length === 1 ? docs[0] : '';
+    let shown;
+    try { shown = doc ? noticeTime.error(vscode, text, UPDATE_BUTTON) : noticeTime.error(vscode, text); } catch (_) { return; }
+    if (!doc) return;
+    Promise.resolve(shown).then((pick) => {
+      if (pick !== UPDATE_BUTTON || !vscode.env || typeof vscode.env.openExternal !== 'function') return undefined;
+      return vscode.env.openExternal(vscode.Uri.parse(doc));
+    }).catch((e) => say(`session list: opening ${doc}: ${(e && e.message) || e}`));
   }
 
   /* Make Temporary on open, ordinary conversations, archived or not: once the user confirms, they leave the list. */

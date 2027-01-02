@@ -12,7 +12,8 @@
  * leave out, how the 100 active conversations of a supervisor's list limit it, what the background pill says when a
  * Claude Code conversation's subagent failed, and how a Claude Code command left running in the background looks once
  * it ends; what the background pill says with only subagents that ended, that settings.md names no button for Open
- * Codex, and what the New bar's halves are named while the hourglass for a temporary conversation is on.
+ * Codex, what the New bar's halves are named while the hourglass for a temporary conversation is on, and that a Claude
+ * Code conversation asks to sign in with its sign-in page, not a card.
  */
 const fs = require('fs');
 const path = require('path');
@@ -145,4 +146,12 @@ module.exports = async ({ eq, root }) => {
   const startTemp = section(doc('temporary-conversations.md'), 'Start a temporary conversation');
   eq([tempNames.filter((n) => !listPage.includes(`'${n}'`)), tempNames.filter((n) => !startTemp.includes(`\`${n}\``))], [[], []],
     "the New bar's halves say they start a temporary conversation while the hourglass is on, as temporary-conversations.md quotes them");
+
+  /* A Claude Code conversation with no sign-in, or one whose turn was refused for want of one, shows the sign-in page
+     over the whole conversation, as Claude Code's panel does (chat/media/claude-signin.js cover); no card over the
+     message box asks to sign in. */
+  eq(/function cover\(on\)/.test(read('chat/media/claude-signin.js')), true, "the Claude Code sign-in page covers the conversation's page");
+  const signInCard = [...docs.map((f) => [f, doc(f)]), ['README.md', read('README.md')]]
+    .flatMap(([f, text]) => text.split('\n').filter((l) => /Sign in to Claude Code/.test(l) && /\bcard\b|message box/.test(l)).map(() => f));
+  eq(signInCard, [], 'no page tells of a Sign in to Claude Code card over the message box');
 };
