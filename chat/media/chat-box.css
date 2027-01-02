@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* The rules of chat.css for the message box and the editor (Fork from here, the context pill, detached commands), and
@@ -54,8 +54,49 @@ body.outline-open .user-actions {
 }
 .edit-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
+}
+/* What sending the edit removes, and its info button, at the start of the row of Cancel and Send; a box too narrow
+   for all three puts it on a line of its own over them. */
+.edit-warn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-right: auto;
+  font-size: var(--small);
+  color: var(--vscode-descriptionForeground);
+}
+.edit-info {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.edit-info:hover,
+.edit-info[aria-expanded="true"] {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+.edit-info .codicon {
+  font-size: 14px;
+}
+.edit-more {
+  font-size: var(--small);
+  color: var(--vscode-descriptionForeground);
+}
+.edit-more[hidden] {
+  display: none;
 }
 /* The line a forked conversation starts with links the conversation it came from. */
 /* A Codex conversation's working folder that is gone (chat.js createCwd). */

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -55,6 +55,16 @@ test('a call declined where the program did not say why: Not applied for a chang
     'a call the program says was declined says Declined, as the panel\'s does');
   assert.equal(CEW.declinedWord({ name: 'Edit', unrecorded: true }, 'Stopped'), 'Stopped', 'only Declined is worded so');
   assert.equal(CEW.declinedWord({ name: 'Edit', unrecorded: true }, 'Interrupted'), 'Interrupted');
+});
+
+test('the manual says what Declined and Not applied at a row\'s end mean, and that a declined change was not written', () => {
+  const docs = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'docs', 'claude.md'), 'utf8');
+  const row = docs.split('\n').find((l) => l.startsWith(`| **Declined** or **${CEW.NOT_APPLIED}** on a call's row |`));
+  assert.ok(row, 'the table of what a Claude Code page shows has a row for the two words');
+  assert.match(row, /\*\*Declined\*\*: you said no to the call/, 'Declined: the user said no');
+  assert.match(row, /\*\*Not applied\*\*: Claude Code didn't record why a change didn't run/, 'Not applied: the program kept no reason');
+  assert.match(row, /without red and green/, 'how such a change is drawn');
+  assert.match(row, /a declined change wasn't written to the file/, 'and what that says about the file');
 });
 
 test('Not applied is a declined call\'s pill with the caret after it, one button named "Not applied, diff"', () => {

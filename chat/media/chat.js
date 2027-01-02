@@ -11993,7 +11993,16 @@
       entry.editBtn.hidden = !(caps.editMessage && idle && all[all.length - 1] === entry && !entry.editing);
     }
   }
-  /* The box in which Edit message changes the message: its words, Cancel and Send; a refusal says why under it. */
+  /* What Codex's own inline editor says beside its Send: what sending the edit removes, and, behind an info button,
+     that the agent goes on in the same folder, the files and what commands did left as they are. */
+  const EDIT_WORDS = Object.freeze({
+    removes: 'Sending this edit will replace the reply and remove later messages from this chat.',
+    workspace: (a) => `${a} will continue from here in the same workspace. Editing the chat won\u2019t undo file changes or the effects of commands that already ran.`,
+    about: 'About workspace changes',
+  });
+  /* The box in which Edit message changes the message: its words, then what sending it removes with an info button
+     before Cancel and Send (EDIT_WORDS), the info button's words under them once it is clicked; a refusal says why
+     under the words. */
   function openEdit(entry) {
     if (entry.editing || !entry.item) return;
     const box = el('div', 'edit-box');
@@ -12007,9 +12016,20 @@
     cancel.type = 'button';
     const send = el('button', 'primary edit-send', 'Send');
     send.type = 'button';
+    const more = el('div', 'edit-more', EDIT_WORDS.workspace(AGENT));
+    more.hidden = true;
+    const info = el('button', 'edit-info');
+    info.type = 'button';
+    info.append(icon('info'));
+    info.title = EDIT_WORDS.workspace(AGENT);
+    info.setAttribute('aria-label', EDIT_WORDS.about);
+    info.setAttribute('aria-expanded', 'false');
+    info.addEventListener('click', (e) => { e.stopPropagation(); more.hidden = !more.hidden; info.setAttribute('aria-expanded', String(!more.hidden)); });
+    const warn = el('div', 'edit-warn');
+    warn.append(el('span', 'edit-warn-text', EDIT_WORDS.removes), info);
     const row = el('div', 'edit-actions');
-    row.append(cancel, send);
-    box.append(area, note, row);
+    row.append(warn, cancel, send);
+    box.append(area, note, row, more);
     entry.editing = { box, area, note, send };
     entry.box.hidden = true;
     entry.box.after(box);
@@ -12139,7 +12159,9 @@
       if (caps.forkFrom) rewinds.push({ act: 'fork-code', label: 'Fork session and rewind code' });
     }
     const first = userEntries[0] === entry && !(head && head.earlier === true);
-    if (caps.rewind && idle && modes.includes('conversation') && !first && !(NEW_LOOK && C.holdsWork(agentMap, head))) rewinds.push({ act: 'rewind-session', label: 'Rewind session to here' });
+    if (caps.rewind && idle && modes.includes('conversation') && !first && !(NEW_LOOK && C.holdsWork(agentMap, head))) {
+      rewinds.push({ act: 'rewind-session', label: 'Rewind session to here', title: 'Takes the conversation back to before this message without asking: your message goes back into the message box, and the files stay as they are.' });
+    }
     /* An agent whose rewind takes back the files and the conversation at once and has no Rewind code to here
        (OpenCode's) has that one first, as OpenCode lists its Revert before Revert (keep files); so does one with no
        other rewind. */
