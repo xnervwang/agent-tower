@@ -119,8 +119,8 @@ function codexQueue(look) {
     const foldWatch = { observe() {}, unobserve() {} };
     function paintFolds() {}
     function foldButton(entry, cls, text) { const b = el('button', cls, text); b.hidden = true; return b; }
-    ${constLine('queuedShown')}${cut('queuedRowKey')}${cut('showQueue')}${cut('queuedFold')}
-    ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('markSender')}${cut('codexQueuedThumbs')}${cut('queueGlyph')}${cut('cxQueuedRow')}${cut('paintAgentQueue')}
+    ${constLine('queuedShown')}${cut('queuedRowKey')}${constLine('saidBelow')}${cut('showQueue')}${cut('queuedFold')}
+    ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('markSender')}${cut('codexQueuedThumbs')}${cut('queueGlyph')}${cut('queueDrag')}${cut('cxQueuedRow')}${cut('nameQueueHandles')}${cut('paintAgentQueue')}
     const hook = (name) => (name === 'codexQueuedThumbs' ? codexQueuedThumbs : null);
     return { paintAgentQueue, queuedEl };`;
   const page = new Function('document', 'P', 'api', 'QUEUE_WORDS', 'asked', 'CXP', 'towerMark', body)(doc, P, { postMessage: (m) => posted.push(m) }, QUEUE_WORDS, asked,

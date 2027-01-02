@@ -1625,7 +1625,7 @@
  *                    and keeps the messages queued behind it, which run once it has stopped.
  *   interrupt        optional (OpenCode, among its conversation's remoteCalls): stops the running turn as abort() does
  *                    and holds the messages queued behind it, as OpenCode's own interrupt does: they go, first and in
- *                    order, once another message is sent or one of them is sent at once (sendNow()). The page's Stop
+ *                    order, once another message is sent or sendNow() sends them all at once. The page's Stop
  *                    and Esc use it where the conversation has it, abort() elsewhere.
  *   stopAllLeftRunning optional (Codex): stops everything the conversation left running at once, the commands that
  *                    left the agent too (Codex's: stopAllBackground(), then each of detached()'s detached commands,

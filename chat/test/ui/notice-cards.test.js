@@ -119,13 +119,13 @@ function page({ agent = 'Claude Code', lang = 'en' } = {}) {
     const O = { asideLine: (it) => it.label };
     const T = { QUEUE_WORDS: QW };
     ${constLine('LANG_TAGS')}${constLine('senderTitle')}
-    ${constLine('noticesKept')}${constLine('HELD_BUSY')}${constLine('heldBusy')}${constLine('queuedDrawing')}${constLine('queuedCardsKept')}
+    ${constLine('noticesKept')}${constLine('HELD_BUSY')}${constLine('heldBusy')}${constLine('heldSendable')}${constLine('queuedDrawing')}${constLine('queuedCardsKept')}
     ${cut('el')}${cut('icon')}${cut('put')}${cut('metaRow')}${cut('keepSentPictures', false)}${cut('attachmentEl', false)}${cut('queuedCardEl', false)}
     ${cut('codexQueuedThumbs', false)}${cut('createAside')}${cut('fillAside')}${cut('asideWords')}${cut('paintTowerNotice')}
     ${cut('towerCard', false)}${cut('noticeBody', false)}${cut('noticeRowEl', false)}${cut('queuedNotice', false)}
     const SVG_NS = 'http://www.w3.org/2000/svg';
     const hook = () => null;
-    ${constLine('CX_QUEUED_PICTURES')}${cut('queueGlyph')}${cut('cxQueuedRow')}
+    ${constLine('CX_QUEUED_PICTURES')}${cut('queueGlyph')}${cut('queueDrag')}${cut('cxQueuedRow')}
     /* The queue's folds (queuedFold, showQueue), with stand-ins for what measures them and for their buttons. */
     const queuedOpen = new Set();
     const queuedFolds = { next: [], shown: [] };
@@ -133,8 +133,8 @@ function page({ agent = 'Claude Code', lang = 'en' } = {}) {
     const foldWatch = { observe() {}, unobserve() {} };
     function paintFolds() {}
     function foldButton(entry, cls, text) { const b = el('button', cls, text); b.hidden = true; return b; }
-    ${constLine('queuedShown')}${cut('queuedRowKey')}${cut('showQueue')}${cut('queuedFold')}
-    ${cut('heldRows')}${cut('heldButtons')}${cut('queuedBox')}${cut('paintQueued')}${cut('paintAgentQueue')}
+    ${constLine('queuedShown')}${cut('queuedRowKey')}${constLine('saidBelow')}${cut('showQueue')}${cut('queuedFold')}
+    ${cut('heldRows')}${cut('heldButtons')}${cut('queuedBox')}${cut('paintQueued')}${cut('nameQueueHandles')}${cut('paintAgentQueue')}
     function aside(item) { const entry = { item }; createAside(entry); fillAside(entry, item); return entry; }
     return { paintQueued, paintAgentQueue, aside, queuedEl, log, supKeys, titleBy };`;
   const QW = require('../../media/codex-turn.js').QUEUE_WORDS;

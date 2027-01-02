@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -255,6 +255,7 @@ function withModelChoice(inner, deps) {
     'removeMarketplace',
     'removePermissionRule',
     'removeWakeup',
+    'reorderQueued',
     'requestAdminLimitIncrease',
     'respondDialog',
     'restartProgram',

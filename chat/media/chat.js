@@ -14422,6 +14422,7 @@
       return row;
     } });
     showQueue(rows);
+    nameQueueHandles();
   }
   /* How many of a message's pictures its line in a Codex page's queue shows; the others are counted after them. */
   const CX_QUEUED_PICTURES = 3;
@@ -14434,8 +14435,13 @@
     const row = el('div', 'queued-msg cx-queued');
     row.dataset.queue = it.id;
     row.dataset.canChange = '';
-    const lead = el('span', 'cx-queued-lead');
-    lead.setAttribute('aria-hidden', 'true');
+    /* The mark is the handle that moves the message up or down the queue, as on Codex's own page (queueDrag). */
+    const lead = el('button', 'cx-queued-lead');
+    lead.type = 'button';
+    const grip = icon('gripper');
+    grip.classList.add('cx-queued-grip');
+    lead.append(grip);
+    queueDrag(row, lead, it.id);
     let from = null;
     let words = it.text || CXP.codexQueueWords(it.attachments);
     if (it.notice) {
@@ -14469,6 +14475,49 @@
     row.append(text, acts);
     return row;
   }
+  /* Dragging `lead`, the mark of the line `row` of message `id` in a Codex page's queue, moves the message, as on
+     Codex's own page: the line follows the pointer up and down, faded, and once let go where another message's line
+     is, the message goes to that place in the queue (queueAction 'move'), the others keeping their order. */
+  function queueDrag(row, lead, id) {
+    lead.addEventListener('pointerdown', (e) => {
+      const lines = [...queuedEl.children].filter((r) => r.classList.contains('cx-queued'));
+      const from = lines.indexOf(row);
+      if (e.button !== 0 || from < 0 || lines.length < 2) return;
+      e.preventDefault();
+      if (lead.setPointerCapture) lead.setPointerCapture(e.pointerId);
+      const top = e.clientY;
+      const mids = lines.map((r) => { const b = r.getBoundingClientRect(); return b.top + b.height / 2; });
+      let to = from;
+      row.dataset.dragging = '';
+      const move = (ev) => {
+        const dy = ev.clientY - top;
+        row.style.transform = `translateY(${dy}px)`;
+        to = mids.filter((m, i) => i !== from && m < mids[from] + dy).length;
+      };
+      const end = () => {
+        for (const [type, fn] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) lead.removeEventListener(type, fn);
+        row.style.transform = '';
+        delete row.dataset.dragging;
+        if (to !== from) api.postMessage({ type: 'queueAction', action: 'move', id, to });
+      };
+      for (const [type, fn] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) lead.addEventListener(type, fn);
+    });
+  }
+  /* The handles of the lines of a Codex page's queue (queueDrag) as Codex's own page names them, by each message's place
+     and its words; with one message there is nothing to move it past. */
+  function nameQueueHandles() {
+    const lines = queuedShown.map((r) => r.el).filter((e) => e && e.classList.contains('cx-queued'));
+    const W = T.QUEUE_WORDS;
+    lines.forEach((line, i) => {
+      const lead = line.querySelector('.cx-queued-lead');
+      if (!lead) return;
+      const text = line.querySelector('.cx-queued-text');
+      const words = text ? String(text.getAttribute('title') || text.textContent || '') : '';
+      const preview = words.length > 80 ? `${words.slice(0, 79)}…` : words;
+      if (typeof W.reorder === 'function') lead.setAttribute('aria-label', W.reorder(i + 1, preview));
+      lead.disabled = lines.length < 2;
+    });
+  }
   /* The mark at the left of a message in a Codex page's queue: a line down that turns into an arrow under two lines of
      words, the shape of the mark Codex's own page gives a message that waits for its turn. */
   function queueGlyph() {
@@ -14481,23 +14530,42 @@
     svg.append(stroke);
     return svg;
   }
-  /* The … of a queued message: Turn off queueing, so that later messages join the turn in progress, or Turn on queueing
-     while they do. Edit message is a button of the message's own. */
+  /* The … of a queued message, as on Codex's own page: Move up and Move down where the message has a place to go, then
+     Turn off queueing, so that later messages join the turn in progress, or Turn on queueing while they do. Edit
+     message is a button of the message's own. */
   let queueMenu = null;
   function openQueueMenu(btn, id) {
     if (!queueMenu) {
       queueMenu = el('div', 'copy-menu queue-menu');
       queueMenu.setAttribute('role', 'menu');
+      /* Move up, Move down: the message `queueMenu.dataset.id` one place earlier or later. */
+      const mover = (cls, name, words, by) => {
+        const b = el('button', `menu-item ${cls}`, '');
+        b.type = 'button';
+        b.setAttribute('role', 'menuitem');
+        b.append(icon(name), el('span', 'menu-name', words));
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          queueMenu.hidden = true;
+          const at = agentQueueNow ? agentQueueNow.items.findIndex((q) => q.id === queueMenu.dataset.id) : -1;
+          if (at >= 0) api.postMessage({ type: 'queueAction', action: 'move', id: queueMenu.dataset.id, to: at + by });
+        });
+        return b;
+      };
       const off = el('button', 'menu-item queue-menu-mode', '');
       off.type = 'button';
       off.setAttribute('role', 'menuitem');
       off.append(icon('debug-step-over'), el('span', 'menu-name', T.QUEUE_WORDS.turnOff));
       off.addEventListener('click', (e) => { e.stopPropagation(); queueMenu.hidden = true; api.postMessage({ type: 'queueAction', action: composerSet.followUp === 'steer' ? 'turnOn' : 'turnOff' }); });
-      queueMenu.append(off);
+      queueMenu.append(mover('queue-menu-up', 'arrow-up', T.QUEUE_WORDS.moveUp, -1), mover('queue-menu-down', 'arrow-down', T.QUEUE_WORDS.moveDown, 1), off);
       document.body.append(queueMenu);
       document.addEventListener('mousedown', (e) => { if (!queueMenu.hidden && !queueMenu.contains(e.target)) queueMenu.hidden = true; }, true);
       window.addEventListener('keydown', (e) => { if (!queueMenu.hidden && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); queueMenu.hidden = true; } }, true);
     }
+    const place = agentQueueNow ? agentQueueNow.items.findIndex((q) => q.id === id) : -1;
+    queueMenu.dataset.id = id;
+    queueMenu.querySelector('.queue-menu-up').hidden = place <= 0;
+    queueMenu.querySelector('.queue-menu-down').hidden = place < 0 || place >= agentQueueNow.items.length - 1;
     const steering = composerSet.followUp === 'steer';
     const mode = queueMenu.querySelector('.queue-menu-mode');
     mode.querySelector('.menu-name').textContent = steering ? T.QUEUE_WORDS.turnOn || 'Turn on queueing' : T.QUEUE_WORDS.turnOff;
@@ -14511,16 +14579,19 @@
   /* The messages the agent holds for a turn to take up (head.held), as Claude Code's own page draws them at the end of
      its transcript: each the box queuedBox draws, with Queued at its top right. On one the agent can now take back
      (head.heldActions) hover gives Queued's place to Remove from queue, Edit (for words you typed) and, on the last of
-     them, Send now (Send all now for more than one). A button pressed says what it does until the agent has
-     answered. */
+     them, Send now (Send all now for more than one), which sends them all. A button pressed says what it does until
+     the agent has answered: Send all now on every message it sends, as the Claude Code panel marks them. */
   const HELD_BUSY = Object.freeze({ remove: 'Removing…', edit: 'Moving…', send: 'Sending…' });
   const heldBusy = new Map();
+  /* The ids of the held messages Send now sends, as heldRows last drew them. */
+  let heldSendable = [];
   function heldRows(h) {
     const held = Array.isArray(h.held) ? h.held : [];
     for (const id of [...heldBusy.keys()]) if (!held.some((it) => it.messageId === id)) heldBusy.delete(id);
     const ids = h.heldActions && Array.isArray(h.heldActions.ids) ? h.heldActions.ids : [];
     /* One that waits to be written at all (`waiting`) can be removed, but not sent now: no program has it. */
     const changeable = held.filter((it) => ids.includes(it.messageId) && !it.waiting);
+    heldSendable = changeable.map((it) => it.messageId);
     const answering = h.status === 'waiting';
     return held.map((it) => {
       const acts = ids.includes(it.messageId);
@@ -14557,6 +14628,7 @@
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         if (disabled || heldBusy.has(it.messageId)) return;
+        for (const id of action === 'send' ? heldSendable.filter((x) => !heldBusy.has(x)) : [it.messageId]) heldBusy.set(id, action);
         heldBusy.set(it.messageId, action);
         api.postMessage({ type: 'heldAction', action, id: it.messageId });
         paintQueued(paintQueued.head);
@@ -14652,6 +14724,10 @@
   }
   /* The rows the queue shows (showQueue): each its key, its element, the folds and the cards drawn in it. */
   let queuedShown = [];
+  /* Whether a queued row whose button says `busy` ('' for none) leaves its word to the row under it, whose button says
+     `below` (null under the last): Queued, and Sending… after Send all now, are said once, under the last of the rows
+     that say it, as the Claude Code panel says them; any other word is said on its own row. */
+  const saidBelow = (busy, below) => below !== null && below === busy && (busy === '' || busy === 'send');
   /* Shows `rows` ({ key, draw, said, part, redo }) as the queue at the end of the log (keepQueuedLast). A row shown
      before under the same key stays where it is, the same element with its buttons, whether it is open and the watch on
      its size, so that a head that changes nothing in the queue, which comes about every 16 ms while the agent streams,
@@ -14689,7 +14765,7 @@
     while (at) { const n = at.nextElementSibling; at.remove(); at = n; }
     queuedShown = next;
     const said = next.filter((r) => r.said).map((r) => r.el);
-    said.forEach((row, i) => { if (i < said.length - 1 && !said[i + 1].dataset.busy) row.dataset.saidBelow = ''; else delete row.dataset.saidBelow; });
+    said.forEach((row, i) => { if (saidBelow(row.dataset.busy || '', i < said.length - 1 ? said[i + 1].dataset.busy || '' : null)) row.dataset.saidBelow = ''; else delete row.dataset.saidBelow; });
     keepQueuedLast();
     queuedFolds.shown = next.flatMap((r) => r.folds);
     const ids = new Set(queuedFolds.shown.map((e) => e.key));
@@ -21964,8 +22040,13 @@
     } else if (m.type === 'sendWaitSettled') {
       sendWaitAnswered();
     } else if (m.type === 'heldSettled') {
-      /* The agent has answered a held message's button: the message shows as it is now. */
-      if (heldBusy.delete(String(m.id || '')) && head) paintQueued(head);
+      /* The agent has answered a held message's button: the message shows as it is now, and after Send all now each
+         message it marked (heldButtons). */
+      const id = String(m.id || '');
+      const all = heldBusy.get(id) === 'send';
+      let was = heldBusy.delete(id);
+      if (all) for (const [other, busy] of [...heldBusy]) if (busy === 'send') was = heldBusy.delete(other) || was;
+      if (was && head) paintQueued(head);
     } else if (m.type === 'readOnly') {
       applyReadOnly(m);
       opened('held');

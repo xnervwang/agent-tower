@@ -359,7 +359,10 @@ test('the page draws each held message as your message\'s box with Queued, and i
     "api.postMessage({ type: 'heldAction', action, id: it.messageId })", "if (it.typed && AGENT !== 'Claude Code') acts.append(act('edit', 'edit', 'Edit', 'Edit'));",
     'const last = acts && !!h.heldActions.sendNow && it === changeable[changeable.length - 1];', "m.type === 'heldSettled'",
     'const rows = [...heldRows({ ...h, held }), ...queued.map((q) => ({ key: queuedRowKey(\'queued\', q, q.at ? stamp(q.at) : \'\'), said: true, draw: () => queuedBox(q) }))];',
-    "said.forEach((row, i) => { if (i < said.length - 1 && !said[i + 1].dataset.busy) row.dataset.saidBelow = ''; else delete row.dataset.saidBelow; });",
+    "said.forEach((row, i) => { if (saidBelow(row.dataset.busy || '', i < said.length - 1 ? said[i + 1].dataset.busy || '' : null)) row.dataset.saidBelow = ''; else delete row.dataset.saidBelow; });",
+    "for (const id of action === 'send' ? heldSendable.filter((x) => !heldBusy.has(x)) : [it.messageId]) heldBusy.set(id, action);",
+    'heldSendable = changeable.map((it) => it.messageId);',
+    "if (all) for (const [other, busy] of [...heldBusy]) if (busy === 'send') was = heldBusy.delete(other) || was;",
     "showNote(many ? `Your ${what} weren’t sent. They’re back in the message box.` : `Your ${what} wasn’t sent. It’s back in the message box.`);",
     "showNote(many ? `These ${what} weren’t sent. Press Up in the empty message box to bring them back.` : `This ${what} wasn’t sent. Press Up in the empty message box to bring it back.`);",
     ".map((u) => String(u.item.text || '')).concat(unsentTexts).filter((t) => t.trim()).slice(-200);"]) {
@@ -371,6 +374,21 @@ test('the page draws each held message as your message\'s box with Queued, and i
   assert.match(CSS, /#queued \.msg\.user\.queued-msg \.user-box \{[^}]*border-top: 1px dashed var\(--muted\);[^}]*border-bottom: 1px dashed var\(--muted\);/);
   assert.match(CSS, /\.queued-act\[data-action="remove"\]:hover[^{]*\{\n\s*color: var\(--vscode-errorForeground\);/);
   assert.match(CSS, /\.queued-act \{[^}]*width: 24px;[^}]*height: 24px;/);
+});
+
+test('Queued, and Sending… after Send all now, are said once, under the last of the rows that say it; Removing… and Moving… on their own row', () => {
+  const m = /\n {2}const saidBelow = (\(busy, below\) => [^\n]+);\n/.exec(PAGE);
+  assert.ok(m, 'chat.js has saidBelow');
+  const saidBelow = require('vm').runInNewContext(m[1]);
+  /* The words of rows whose buttons say `busy`, top to bottom, as showQueue leaves them: each row's word, or '' where
+     it leaves it to the row under it. */
+  const words = (busy) => busy.map((b, i) => (saidBelow(b, i < busy.length - 1 ? busy[i + 1] : null) ? '' : b || 'Queued'));
+  assert.deepEqual(words(['', '', '']), ['', '', 'Queued']);
+  assert.deepEqual(words(['send', 'send', 'send']), ['', '', 'send'], 'Send all now pressed: Sending… once, under the last');
+  assert.deepEqual(words(['', 'remove', '']), ['Queued', 'remove', 'Queued']);
+  assert.deepEqual(words(['remove', '', '']), ['remove', '', 'Queued'], 'a row being removed says so, with rows that wait under it');
+  assert.deepEqual(words(['edit', 'edit']), ['edit', 'edit']);
+  assert.deepEqual(words(['send']), ['send']);
 });
 
 test('on a page in the Claude Code panel\'s look the queue is the log\'s last row, each message in it your message\'s box with Queued', () => {

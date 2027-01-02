@@ -605,7 +605,44 @@ body[data-look="codex"] #queued .cx-queued-lead {
   justify-content: center;
   width: 16px;
   height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
   color: var(--vscode-descriptionForeground);
+  font: inherit;
+  cursor: grab;
+  touch-action: none;
+}
+body[data-look="codex"] #queued .cx-queued-lead:disabled {
+  cursor: default;
+}
+body[data-look="codex"] #queued .cx-queued-lead:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+/* The handle's grip, in the line's left padding, shows on hover and while the handle has the keyboard, as on Codex's
+   own page; not on a line with nothing to move past. */
+body[data-look="codex"] #queued .cx-queued-lead > .cx-queued-grip {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 10px;
+  font-size: 10px;
+  line-height: 10px;
+  transform: translateY(-50%);
+  opacity: 0;
+  pointer-events: none;
+}
+body[data-look="codex"] #queued .cx-queued:hover .cx-queued-lead:not(:disabled) > .cx-queued-grip,
+body[data-look="codex"] #queued .cx-queued-lead:focus-visible > .cx-queued-grip,
+body[data-look="codex"] #queued .cx-queued[data-dragging] .cx-queued-grip {
+  opacity: 1;
+}
+body[data-look="codex"] #queued > .cx-queued[data-dragging] {
+  z-index: 1;
+  opacity: 0.6;
+  cursor: grabbing;
 }
 body[data-look="codex"] #queued .cx-queued-lead > svg {
   width: 14px;

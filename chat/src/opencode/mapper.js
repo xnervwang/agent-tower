@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -579,10 +579,16 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
   /* `attachments`: what went with the text, [{ kind: 'image' | 'file' | 'selection', name, path? }]. */
   function begin(turnId, text, at, modelId, effort, attachments, mode) {
     const t = at || now();
-    const msg = { type: 'userMessage', text: String(text || ''), at: t };
+    return [turnStart(turnId, t, modelId, effort, mode), userMessage(text, t, attachments)];
+  }
+
+  /* The user's message `text` as a turn shows it at `at`: one begin() gives, and each further message a turn takes up
+     with it. */
+  function userMessage(text, at, attachments) {
+    const msg = { type: 'userMessage', text: String(text || ''), at: at || now() };
     if (isTowerNotice(msg.text)) msg.synthetic = true;
     if (Array.isArray(attachments) && attachments.length) msg.attachments = attachments;
-    return [turnStart(turnId, t, modelId, effort, mode), msg];
+    return msg;
   }
 
   /* A turn OpenCode began without a prompt, as when a subagent or a background shell it waited for finishes. It has no
@@ -838,6 +844,7 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
 
   return {
     begin,
+    userMessage,
     beginOwn,
     update,
     permission,

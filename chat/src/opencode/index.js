@@ -1626,14 +1626,19 @@ function createOpenCode(opts = {}) {
       const turnId = `t${now().toString(36)}-${++turnSeq}`;
       const sentAt = now();
       Object.assign(item, { turnId, sentAt, model: h.model || undefined, effort: effortNow() || undefined, mode: modeNow() || undefined });
+      /* The messages the turn takes up: the item's own, or those Send all now sent together (togetherOf()). */
+      const parts = item.parts || [item];
       /* A wake-up's message and a notice of Agent Tower's are not the user's either (tower-turns.js). */
-      if (!notTyped(item.text) && !isTowerTurn(item.text)) h.lastUserAt = sentAt;
+      if (parts.some((q) => !notTyped(q.text) && !isTowerTurn(q.text))) h.lastUserAt = sentAt;
       setStatus('working');
-      const began = m.begin(turnId, item.text, sentAt, item.model, item.effort, item.attachments, item.mode);
+      const began = m.begin(turnId, parts[0].text, sentAt, item.model, item.effort, parts[0].attachments, item.mode);
+      for (const q of parts.slice(1)) began.push(m.userMessage(q.text, sentAt, q.attachments));
       /* A message held behind the turn before this one is taken up: it takes its held row's place. Either way the
          message has an id of the engine's own, which withdraws it if no OpenCode takes it (finish). */
       item.shownId = item.heldId || `sent:${id}:${turnId}`;
-      for (const e of began) if (e.type === 'userMessage') Object.assign(e, { messageId: item.shownId, ownId: true });
+      for (const q of parts) q.shownId = q.heldId || item.shownId;
+      let shownNo = 0;
+      for (const e of began) if (e.type === 'userMessage') Object.assign(e, { messageId: parts[shownNo++].shownId, ownId: true });
       if (item.heldId) began.push(queueEvent());
       emit(began);
       let p = null;
@@ -1710,11 +1715,13 @@ function createOpenCode(opts = {}) {
       finish(item, p, result, error);
     }
 
-    /* OpenCode took the message of `item`, the turn's own: its userMessageTaken, once (see takenSignal above). */
+    /* OpenCode took the message of `item`, the turn's own, or the messages it sent together: the userMessageTaken of
+       each, once (see takenSignal above). */
     function taken(item) {
       if (item.began) return;
       item.began = true;
-      if (item.shownId) emit([{ type: 'userMessageTaken', messageId: item.shownId }]);
+      const ids = (item.parts || [item]).map((q) => q.shownId).filter(Boolean);
+      if (ids.length) emit(ids.map((messageId) => ({ type: 'userMessageTaken', messageId })));
     }
 
     /* The end of the turn of `item`, once its prompt has its answer (`result`) or failed (`error`). */
@@ -1747,13 +1754,44 @@ function createOpenCode(opts = {}) {
         api.restart({}).catch((e) => log(`starting OpenCode again after it lost the events of its server failed: ${(e && e.message) || e}`));
       }
       item.done(endEv || null);
-      if (unsent) setImmediate(() => { if (!h.disposed) emit([{ type: 'userMessageWithdrawn', messageId: item.shownId, reason: 'unsent' }]); });
+      if (unsent) setImmediate(() => { if (!h.disposed) emit((item.parts || [item]).map((q) => ({ type: 'userMessageWithdrawn', messageId: q.shownId, reason: 'unsent' }))); });
       if (p && !error) refreshTitle(p);
     }
 
     /* The next queued message, while no turn runs, unless the queue is held (interrupt()). */
     async function drain() {
-      while (queue.length && !h.running && !h.disposed && !h.heldQueue) await runOne(queue.shift());
+      while (queue.length && !h.running && !h.disposed && !h.heldQueue) await runOne(nextItem());
+    }
+    /* What the next turn takes from the queue: its first message, or, when Send all now marked it (sendNow()), it and
+       the marked ones after it, as many as one prompt holds, as one item (togetherOf()). */
+    function nextItem() {
+      const first = queue.shift();
+      if (!first.together) return first;
+      const parts = [first];
+      while (queue.length && queue[0].together && messageBytes(promptOf([...parts, queue[0]])) <= MAX_MESSAGE_BYTES) parts.push(queue.shift());
+      return parts.length > 1 ? togetherOf(parts) : first;
+    }
+    /* The prompt of the messages `parts` sent together: their blocks in the order sent, the words of each after a blank
+       line. */
+    function promptOf(parts) {
+      const prompt = [];
+      for (const q of parts) {
+        const blocks = q.prompt.slice();
+        const at = blocks.findIndex((b) => b && b.type === 'text');
+        if (at >= 0 && prompt.some((b) => b && b.type === 'text')) blocks[at] = { ...blocks[at], text: `\n\n${blocks[at].text}` };
+        prompt.push(...blocks);
+      }
+      return prompt;
+    }
+    /* The messages `parts`, in the order sent, as the one item of a turn, with one prompt (promptOf()), as Claude Code's
+       program takes up the messages that waited as one message to the model. Each message keeps its own row (runOne)
+       and its send() resolves with the turn's end. */
+    function togetherOf(parts) {
+      let giveUp;
+      const givenUp = new Promise((_, reject) => { giveUp = reject; });
+      givenUp.catch(() => {});
+      return { parts, text: parts.map((q) => q.text).filter(Boolean).join('\n\n'), extra: {}, prompt: promptOf(parts), attachments: parts.flatMap((q) => q.attachments),
+        done: (end) => { for (const q of parts) q.done(end); }, aborted: false, sent: false, givenUp, giveUp, outside: null, heldId: parts[0].heldId };
     }
 
     /* The messages held behind the running turn (each with its `heldId`), as a `queue` event names them. */
@@ -1874,9 +1912,12 @@ function createOpenCode(opts = {}) {
         emit([{ type: 'userMessageWithdrawn', messageId, reason: 'takenBack' }, queueEvent()]);
         return true;
       },
-      /* Stops the running turn so that the held messages go next, `messageId` among them. */
+      /* The page's Send now, Send all now for more than one, which it offers on the newest held message as Claude Code's
+         panel does: stops the running turn so that every message held now, `messageId` among them, goes next, all in
+         one prompt, in the order sent (nextItem()). One sent later waits for that turn. */
       async sendNow(messageId) {
         if (!queue.some((q) => q.heldId && q.heldId === messageId)) return false;
+        for (const q of queue) if (q.heldId) q.together = true;
         h.heldQueue = false;
         if (h.running || h.own) stopRunning();
         else drain();
@@ -1888,10 +1929,11 @@ function createOpenCode(opts = {}) {
       queued() {
         return queue.filter((q) => q.heldId).map((q) => ({ messageId: q.heldId, text: q.text, attachments: q.attachments }));
       },
-      /* The messages OpenCode has not been given yet, in order: first the running turn's own message, marked
-         running: true, while its prompt has not gone to OpenCode, then those queued behind it. */
+      /* The messages OpenCode has not been given yet, in order: first the running turn's own message, or each it sends
+         together, marked running: true, while its prompt has not gone to OpenCode, then those queued behind it. */
       unsent() {
-        const first = h.running && !h.running.sent && !h.running.aborted ? [{ text: h.running.text, extra: h.running.extra, running: true }] : [];
+        const r = h.running;
+        const first = r && !r.sent && !r.aborted ? (r.parts || [r]).map((q) => ({ text: q.text, extra: q.extra, running: true })) : [];
         return [...first, ...queue.map((item) => ({ text: item.text, extra: item.extra }))];
       },
       /* Stops every command the conversation's shell started that still runs, one started with background true or
@@ -1916,7 +1958,7 @@ function createOpenCode(opts = {}) {
       },
       /* Stops the running turn as OpenCode's own interrupt does (its session.interrupt with resume, which leaves the
          prompts queued for the next turn where they are): the messages queued behind it stay queued and are not sent
-         until another message is sent, when they go first and in order, or one of them is sent at once (sendNow()).
+         until another message is sent, when they go first and in order, or Send now sends them all at once (sendNow()).
          The page's Stop and Esc. */
       interrupt() {
         if (queue.length) h.heldQueue = true;

@@ -1,11 +1,11 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
  * A Codex conversation's own features, against the stand-in app-server with test/fake-codex/conv.js: follow-up
- * messages queued in Codex's queue or steered into the running turn, a fork's model and the row that says where it goes
+ * messages queued in Codex's queue, put in another order or steered into the running turn, a fork's model and the row that says where it goes
  * on from its source, a conversation started with no folder open (made, its messages refused), editing a sent message, the rows for a changed or
  * rerouted model, /review and /init, and a goal changed from the conversation.
  */
@@ -82,6 +82,29 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       /* Codex lists the queue again as it takes the message out, which may be read after the turn. */
       await until(() => (lastQueue(evs) || []).length === 0);
       eq(lastQueue(evs), [], 'and the queue is empty again');
+      conv.dispose();
+    } finally { await engine.dispose(); }
+  });
+
+  await section('queued messages put in another order', async () => {
+    const engine = engineWith();
+    try {
+      const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
+      const evs = watch(conv);
+      const holding = conv.send('hold');
+      await until(() => conv.status === 'working');
+      const later = ['one', 'two', 'three'].map((w) => conv.send(w));
+      await until(() => (lastQueue(evs) || []).length === 3);
+      const [one, two, three] = conv.queued().items.map((q) => q.id);
+      eq(conv.remoteCalls.includes('reorderQueued'), true, 'a window reaches it through the conversation host');
+      eq(await conv.reorderQueued([three, one, two]), true, 'Move up, Move down or a drag puts the queue in another order');
+      eq(sent('thread/queue/reorder').pop(), { threadId: conv.id, queuedSubmissionIds: [three, one, two] }, 'Codex is given the whole new order');
+      await until(() => (lastQueue(evs) || []).map((q) => q.text).join() === 'three,one,two');
+      eq(conv.queued().items.map((q) => q.text), ['three', 'one', 'two'], 'and the queue lists them so');
+      await release(conv);
+      await holding;
+      await Promise.all(later);
+      eq(users(evs), ['hold', 'three', 'one', 'two'], 'each goes in its turn in the new order');
       conv.dispose();
     } finally { await engine.dispose(); }
   });

@@ -4138,7 +4138,7 @@ ${files.scripts}
       /* A button of a message in Codex's queue: Steer, Delete (its words come back to the message box), Edit message,
          Resume after a stop, and Turn off queueing, which sets agentTower.chat.codex.followUpQueueMode to steer. */
       case 'queueAction':
-        this.queueAction(String(msg.action || ''), String(msg.id || '').slice(0, 200)).catch((err) => this.showError(err));
+        this.queueAction(String(msg.action || ''), String(msg.id || '').slice(0, 200), Number(msg.to)).catch((err) => this.showError(err));
         break;
       case 'setIdeContext':
         if (this.ideContext && typeof this.ideContext.set === 'function') Promise.resolve().then(() => this.ideContext.set(msg.on === true)).catch(() => {});
@@ -4961,13 +4961,22 @@ ${files.scripts}
       .then((pick) => (pick === PAUSED_ASK.clear ? 'clear' : pick === PAUSED_ASK.send ? 'send' : ''), () => '');
   }
 
-  async queueAction(action, id) {
+  /* A button of Codex's queue on message `id`; `to`, for `move`, is the place in the queue it goes to, 0 the first. */
+  async queueAction(action, id, to) {
     const c = this.conversation;
     if (!this.takesQueue()) return;
     if (action === 'steer' && typeof c.steerQueued === 'function') {
       const first = this.state.agentQueue && this.state.agentQueue.items[0];
       const target = id || (first ? first.id : '');
       if (target) await c.steerQueued(target);
+    } else if (action === 'move' && typeof c.reorderQueued === 'function') {
+      /* Move up, Move down and dragging a message, as on Codex's own page: the others keep their order around it. */
+      const ids = this.state.agentQueue ? this.state.agentQueue.items.map((q) => q.id) : [];
+      const from = ids.indexOf(id);
+      const at = Number.isInteger(to) ? Math.max(0, Math.min(ids.length - 1, to)) : -1;
+      if (from < 0 || at < 0 || at === from) return;
+      ids.splice(at, 0, ...ids.splice(from, 1));
+      await c.reorderQueued(ids);
     } else if (action === 'delete') {
       /* Delete, as on Codex's own page: removes the message and leaves the message box as it is. */
       await c.unqueue(id);
