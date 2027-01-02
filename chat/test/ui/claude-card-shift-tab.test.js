@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -94,14 +94,19 @@ function page() {
     states.paint(card);
     return card;
   }
+  /* Sends key `k` to the listeners; whether it was prevented, and in `stopped` whether a listener kept it from the
+     box's own keydown handler. */
+  let stopped = false;
   function key(target, k, more = {}) {
     let prevented = false;
+    stopped = false;
     const e = { key: k, target, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, isComposing: false, keyCode: 0, defaultPrevented: false,
-      getModifierState: () => false, preventDefault() { prevented = true; this.defaultPrevented = true; }, stopImmediatePropagation() {}, ...more };
+      getModifierState: () => false, preventDefault() { prevented = true; this.defaultPrevented = true; },
+      stopImmediatePropagation() { stopped = true; }, stopPropagation() { stopped = true; }, ...more };
     for (const fn of listeners) fn(e);
     return prevented;
   }
-  return { doc, box, states, ask, key, type: (t) => { box.value = t; states.edited(); } };
+  return { doc, box, states, ask, key, stopped: () => stopped, type: (t) => { box.value = t; states.edited(); } };
 }
 
 test('over the box, Shift+Tab goes to the request\'s answer lit, not to the card itself', () => {
@@ -110,8 +115,28 @@ test('over the box, Shift+Tab goes to the request\'s answer lit, not to the card
   assert.equal(a.el.getAttribute(S.STATE), S.OVER);
   p.box.focus();
   assert.equal(p.key(p.box, 'Tab', { shiftKey: true }), true, 'the box\'s own Shift+Tab is held');
+  /* The box's own Shift+Tab moves the permission mode on (chat.js stepMode); the key that goes to the request must
+     not also reach it. */
+  assert.equal(p.stopped(), true, 'the key goes no further, so the permission mode stays as it was');
   assert.equal(p.doc.activeElement, a.decide[0], 'Yes, the answer lit');
   assert.notEqual(p.doc.activeElement, a.el);
+});
+
+test('a folded card\'s Shift+Tab, and a question\'s, go no further either', () => {
+  const p = page();
+  p.type('a draft');
+  const a = p.ask('req-b8');
+  assert.equal(a.el.getAttribute(S.STATE), S.FOLDED);
+  for (const x of [...a.decide, a.denyBox]) x.getClientRects = () => [];
+  p.box.focus();
+  p.key(p.box, 'Tab', { shiftKey: true });
+  assert.equal(p.doc.activeElement, a.fold);
+  assert.equal(p.stopped(), true, 'folded');
+  const q = page();
+  q.ask('ask-b9', { kind: 'question' });
+  q.box.focus();
+  q.key(q.box, 'Tab', { shiftKey: true });
+  assert.equal(q.stopped(), true, 'a question');
 });
 
 test('the answer lit is the one the card shows lit: another answer once the focus lit it, the box for other words while it is lit', () => {

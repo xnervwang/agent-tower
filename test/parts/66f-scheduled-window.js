@@ -58,7 +58,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   /* The stand-in scheduler on a window's link. */
   const scheduler = (tasks) => {
     const asked = [], notes = new Set(), connects = new Set();
-    const s = { tasks, asked, gone: false, disposed: 0, made: 0,
+    const s = { tasks, asked, gone: false, disposed: 0, made: 0, resumed: 2,
       link: () => {
         s.made++;
         return {
@@ -69,6 +69,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
             const op = name.replace(/^schedules\./, '');
             if (op === 'list') return { tasks: JSON.parse(JSON.stringify(s.tasks)) };
             if (op === 'pauseAll') return { paused: 2 };
+            if (op === 'resumeAll') return { resumed: s.resumed };
             if (op === 'runNow') return { refused: 'approval-needed' };
             if (op === 'markSeen') { for (const t of s.tasks) for (const r of t.lastRuns) if (args.runIds.includes(r.runId)) r.seen = true; for (const t of s.tasks) t.unseen = t.lastRuns.filter((r) => !r.seen).length; return {}; }
             return { ok: op };
@@ -174,8 +175,16 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await view.got({ type: 'act', act: 'new' });
   eq(panels.map((p) => p.title), ['Edit "Triage"', 'New Scheduled Task'], 'Edit and New Task open the form');
   const r = await w.pauseAll();
-  eq([r, control.state.said.some((x) => x.message === 'Paused 2 scheduled tasks. Resume each on its row to run it again.')], [{ paused: 2 }, true],
-    'Pause All Scheduled Tasks pauses them, says how many and how each runs again');
+  eq([r, control.state.said.some((x) => x.message === 'Paused 2 scheduled tasks. Resume All at the top of the Scheduled tasks view runs them again.')], [{ paused: 2 }, true],
+    'Pause All Scheduled Tasks pauses them, says how many and that Resume All runs them again');
+  const rr = await w.resumeAll();
+  eq([rr, control.state.said.some((x) => x.message === 'Resumed 2 scheduled tasks.')], [{ resumed: 2 }, true], 'Resume All resumes the tasks Pause All paused and says how many');
+  await view.got({ type: 'act', act: 'resumeAll' });
+  await settle();
+  eq(sch.ops().filter((o) => o === 'resumeAll').length, 2, 'the view\'s Resume All asks the host the same');
+  sch.resumed = 0;
+  await w.resumeAll();
+  eq(control.state.said.some((x) => x.message === 'No task the last Pause All paused is still paused.'), true, 'with none left to resume, it says so');
 
   /* ── Read again ── */
   let lists = sch.ops().filter((o) => o === 'list').length;

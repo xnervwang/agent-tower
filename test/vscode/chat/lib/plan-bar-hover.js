@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -7,10 +7,10 @@
  * Which parts of Agent Tower's plan bar open a hover list on a chat page. lib/narrow-menus.js runs this on a Claude
  * Code, an OpenCode and a Codex page once each has its chat as wide as the editor. With lib/menu-over-bar.js's summary
  * on the page (four bubbles, "1 to decide" and a lead's label), the list of every open row opens from the list icon and
- * from the word Plan, and from no other place on the bar: not the space between the parts, not the arrow and not the
+ * from Work plan, and from no other place on the bar: not the space between the parts, not the arrow and not the
  * bar's edge above a bubble. When the pointer moves from that list onto the space between the parts, the list goes;
  * when it moves on onto a bubble, that bubble's list shows. A bar narrowed below 400 pixels keeps only the list icon in
- * its Plan part, and the list opens from it. The bar stays the only part that takes the keyboard focus. The bar is
+ * its Work plan part, and the list opens from it. The bar stays the only part that takes the keyboard focus. The bar is
  * removed at the end.
  */
 const OB = require('./menu-over-bar');
@@ -22,7 +22,7 @@ const QUIET_MS = 800;
 /* The header text of the list of every open row, for lib/menu-over-bar.js's summary. */
 const ALL_ROWS = '5 rows not done';
 
-/* One picture for each page, of the list opened from the word Plan. */
+/* One picture for each page, of the list opened from Work plan. */
 const PICTURES = {
   claude: (shot, o) => shot('pbh-claude-plan-list', o),
   opencode: (shot, o) => shot('pbh-opencode-plan-list', o),
@@ -87,27 +87,27 @@ async function run(t, p) {
     await gone();
     const wide = await shape();
     check(!!wide && wide.compact === '0' && wide.first && JSON.stringify(wide.front) === JSON.stringify(['apb-icon', 'apb-name']) && wide.key === '',
-      `on the ${p.name} page the list icon and Plan are one part at the bar's start`, wide);
+      `on the ${p.name} page the list icon and Work plan are one part at the bar's start`, wide);
     check(!!wide && wide.role === 'button' && wide.tab === 0 && wide.frontTab === null, `the ${p.name} page's bar is still the only part that takes the keyboard focus`, wide);
     const off = { gap: await quietAt('room'), arrow: await quietAt('.apb-chev'), edge: await quietAt('.apb-b[data-state="doing"]', true) };
     check(off.gap === '' && off.arrow === '' && off.edge === '',
       `on the ${p.name} page no list opens over the space between the bar's parts, its arrow or its edge above a bubble`, off);
     const onWord = await opens('.apb-plan .apb-name', ALL_ROWS);
-    check(onWord === ALL_ROWS, `on the ${p.name} page the word Plan opens the list of every open row`, onWord);
+    check(onWord === ALL_ROWS, `on the ${p.name} page Work plan opens the list of every open row`, onWord);
     await PICTURES[p.key](shot, { features: ['plan-bar-hover-parts'], part,
-      expect: `A ${p.name} conversation with Agent Tower's plan bar over its message box, the pointer on the word Plan at the bar's left end. A small framed list stands just above the bar at its left edge: "1 List the files", then "5 rows not done", then five rows each with its state's icon: 1 List the files (blue triangle), 2 Wait for the build (grey clock), 3 Which month to default to (amber speech bubble), 4 Colours (amber question mark), 5 Docs (purple ring). The bar's outline is in the focus colour while the pointer is on it.` });
+      expect: `A ${p.name} conversation with Agent Tower's plan bar over its message box, the pointer on Work plan at the bar's left end. A small framed list stands just above the bar at its left edge: "1 List the files", then "5 rows not done", then five rows each with its state's icon: 1 List the files (blue triangle), 2 Wait for the build (grey clock), 3 Which month to default to (amber speech bubble), 4 Colours (amber question mark), 5 Docs (purple ring). The bar's outline is in the focus colour while the pointer is on it.` });
     const left = (await toRoom()) && await gone();
     const bubble = await opens('.apb-b[data-state="doing"]', '1 doing');
     const onIcon = await opens('.apb-plan .apb-icon', ALL_ROWS);
     check(!!left && bubble === '1 doing' && onIcon === ALL_ROWS,
-      `on the ${p.name} page that list closes once the pointer moves off Plan onto the space between the parts, a bubble then shows its own list, and the list icon opens the list of every open row again`,
+      `on the ${p.name} page that list closes once the pointer moves off Work plan onto the space between the parts, a bubble then shows its own list, and the list icon opens the list of every open row again`,
       { left, bubble, onIcon });
     await f.hover('#input').catch(() => {});
     await gone();
 
     await f.evaluate((sel) => { document.querySelector(sel).style.maxWidth = '340px'; }, BAR);
     const small = await until(async () => { const s = await shape(); return s && s.compact === '1' ? s : null; }, 10000);
-    check(!!small && JSON.stringify(small.front) === JSON.stringify(['apb-icon']), `narrowed below 400 pixels, the ${p.name} page's bar keeps only the list icon in its Plan part`, small);
+    check(!!small && JSON.stringify(small.front) === JSON.stringify(['apb-icon']), `narrowed below 400 pixels, the ${p.name} page's bar keeps only the list icon in its Work plan part`, small);
     const edge = await quietAt('.apb-b[data-state="waiting"]', true);
     const onSmall = await opens('.apb-plan', ALL_ROWS);
     check(edge === '' && onSmall === ALL_ROWS, `on the ${p.name} page the list icon alone opens the list of every open row, while the bar's edge above a bubble opens none`, { edge, onSmall });

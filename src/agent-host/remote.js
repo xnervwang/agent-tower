@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -143,7 +143,7 @@ const OPENCODE_ONLY = Object.freeze(['bedrockStatus', 'detect', 'mcpList', 'save
 const LEFT_OUT = Object.freeze({ antigravity: OPENCODE_ONLY });
 
 const CALLS = ['renameSession', 'deleteSession', 'forkSession', 'forkBefore', 'rewindModes', 'rewindStage', 'rewindCheck', 'rewindCommit', 'rewindClear', 'userMessages',
-  'keepSupervisorChoice', 'listModels', 'defaultModel', 'refreshModels', 'modelErrors', 'bedrockStatus', 'detect', 'mcpList', 'savedData', 'dataPaths', 'credentials', 'sessionStore'];
+  'keepSupervisorChoice', 'listModels', 'defaultModel', 'startModels', 'refreshModels', 'modelErrors', 'bedrockStatus', 'detect', 'mcpList', 'savedData', 'dataPaths', 'credentials', 'sessionStore'];
 /* What the user does that starts a host again after the user stopped one: opening or starting a conversation,
    renaming, deleting, forking or rewinding one, a supervisor's choice, reloading the model list, restarting OpenCode
    (`call` ones by the call's name), and anything done on a conversation's page (live()). What the window asks by
@@ -1047,7 +1047,8 @@ function connectHost(options = {}) {
         },
         queueActions() {
           const a = p.snap.queueActions && typeof p.snap.queueActions === 'object' ? p.snap.queueActions : {};
-          return { takeBack: a.takeBack === true, sendNow: a.sendNow === true };
+          /* sendOne only where the engine says so (OpenCode's): the page offers Send now on each queued message then. */
+          return { takeBack: a.takeBack === true, sendNow: a.sendNow === true, ...(a.sendOne === true ? { sendOne: true } : {}) };
         },
         async takeBack(messageId) {
           await p.live();
@@ -1056,6 +1057,10 @@ function connectHost(options = {}) {
         async sendNow(messageId) {
           await p.live();
           return (await p.ask('sendNow', { messageId: String(messageId || '') }).catch(() => false)) === true;
+        },
+        async sendOne(messageId) {
+          await p.live();
+          return (await p.ask('sendOne', { messageId: String(messageId || '') }).catch(() => false)) === true;
         },
       } : {}),
       respondQuestion(requestId, given) {

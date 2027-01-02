@@ -16,8 +16,8 @@
  * its title from before the message shows and the name Codex is asked to keep with it (nameFromFirst). A queued
  * message's userMessage comes when its turn starts, as Codex reports the message with the
  * clientUserMessageId it was queued under; until then the queue event lists it, and it can be taken back (unqueue),
- * changed (editQueued) or steered into the running turn instead (steerQueued). Codex keeps the queue with the
- * conversation, so one opened again lists what was left in it. A turn the user stops leaves the rest of the queue
+ * changed (editQueued), steered into the running turn instead (steerQueued) or put in another order (reorderQueued).
+ * Codex keeps the queue with the conversation, so one opened again lists what was left in it. A turn the user stops leaves the rest of the queue
  * paused, as Codex's panel says ("Queue paused because you interrupted"), until resumeQueue() starts it again, a queued
  * message is steered, or a message starts a turn, after which Codex goes on with the queue. A conversation opened again
  * starts its queue (restartQueue) when Codex still holds one with no turn running, as after a window reload cut its
@@ -1819,6 +1819,20 @@ function createConversation(opts) {
     return true;
   }
 
+  /* Puts Codex's queue in the order `ids`, the ids of its queued messages (queued()), as Codex's panel's Move up, Move
+     down and dragging a message do: Promise of whether Codex took the new order. */
+  async function reorderQueued(ids) {
+    const order = (Array.isArray(ids) ? ids : []).map(String).filter(Boolean);
+    if (!order.length) return false;
+    try { await (await live()).request('thread/queue/reorder', { threadId: id, queuedSubmissionIds: order }); } catch (e) {
+      log(`codex thread/queue/reorder of ${id}: ${e.message}`);
+      await refreshQueue();
+      return false;
+    }
+    await refreshQueue();
+    return true;
+  }
+
   /* Starts Codex's queue again after a stopped turn, as Codex's panel's Resume does: Codex runs the next queued message
      as a turn and goes on with the rest. Promise of whether it started one. */
   async function resumeQueue() {
@@ -3228,6 +3242,7 @@ function createConversation(opts) {
     unqueue,
     editQueued,
     steerQueued,
+    reorderQueued,
     resumeQueue,
     clearQueue,
     editMessage,

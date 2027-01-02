@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 /* Rows with several marks at once, at the side bar's narrowest, a middle and a wide width, in a dark and a light theme
@@ -9,10 +9,11 @@
    whose title is long. The alarm clock comes from the background process's scheduled tasks, which this window's
    stand-in sources have none of, so the step uncovers the clock those two rows have. At each width and in each theme
    (test/vscode/lib/row-layout.js): no two parts of a row overlap and none reaches past the row's edge; a row that waits
-   for you shows Needs input, or at the narrowest its short form; at a middle and a wide width every badge, count of
-   waits, count of processes and icon a row has shows whole, and at the narrowest one is left out or cut only when the
-   blank before the row's end, the room kept for other rows' columns and what the title can still give are too little
-   for it; every row that does not wait shows its time whole; a title is not cut short beside blank; each kind of icon at the rows' end stands in one column
+   for you shows Needs input, or at the narrowest its short form; at a wide width every badge, count of waits, count of
+   processes and icon a row has shows whole; at a middle width and the narrowest a title keeps about six letters while
+   a badge after it or an icon at the row's end still shows, those giving way first, and one is left out or cut only
+   when the blank before the row's end, the room kept for other rows' columns and what the title can give beyond its six
+   letters are too little for it; every row that does not wait shows its time whole; a title is not cut short beside blank; each kind of icon at the rows' end stands in one column
    down the rows whose end shows the same thing; and at the narrowest the long title is cut short. The rows, the plans,
    the pin and the width are as they were at the end. */
 module.exports = {
@@ -94,7 +95,7 @@ module.exports = {
         'medium-light': (spec, at) => look('sessions-row-layout-medium-light', spec, at),
         'wide-light': (spec, at) => look('sessions-row-layout-wide-light', spec, at),
       };
-      const said = 'Its rows include Held, alarm and a question (an alarm clock before the title, a yellow 1, a terminal icon and its time), Another window, unread, waiting (dimmed, a hollow stripe, a window icon, a bell and Needs input), Worktree, two processes, held (a feature-x badge, "· 2 processes" in red, a terminal icon) and the pinned row with the long title (an alarm clock, the title, badges, a terminal icon, the purple pin, a bell and its time).';
+      const said = 'Its rows include Held, alarm and a question (an alarm clock before the title, a yellow 1, a solid icon of a window with two gears and its time), Another window, unread, waiting (dimmed, a hollow stripe, a window icon, a bell and Needs input), Worktree, two processes, held (a feature-x badge, "· 2 processes" in red, the gears icon) and the pinned row with the long title (an alarm clock, the title, badges, the gears icon, the purple pin, a bell and its time); where a row is short of room, its badges go before its title drops under its first few words.';
       for (const [theme, themeName] of [[THEMES.dark, 'dark'], [THEMES.light, 'light']]) {
         await slTheme(theme);
         for (const [name, want] of WIDTHS) {
@@ -105,11 +106,12 @@ module.exports = {
           console.log(`  rows ${themeName} ${name}: ${order}`);
           const rows = await sl.evaluate(RL.rowsIn, '.sl-section[data-key="ungrouped"] .sl-row');
           const narrow = name === 'narrow';
-          const bad = RL.faultsOf(rows, { narrow, longTitle: L.all });
+          const wide = name === 'wide';
+          const bad = RL.faultsOf(rows, { narrow, strict: wide, longTitle: L.all });
           console.log(`  layout ${themeName} ${name} ${await widthNow()}px: ${RL.summary(rows.filter((x) => all.includes(x.title) || x.ends.away != null))}`);
-          check(!bad.length, `${themeName}, ${name} side bar: no part of a row overlaps another or reaches past the row; each row shows its time whole, or Needs input${narrow ? ' or its short form' : ''}; ${narrow ? 'a badge, a count, a label or an icon is left out only when there is no room for it' : 'every badge, count, label and icon a row has shows whole'}, and a title is cut short only with no blank beside it; each kind of icon at the rows' end stands in one column down the rows whose end shows the same thing${narrow ? '; and the long title is cut short' : ''}`,
+          check(!bad.length, `${themeName}, ${name} side bar: no part of a row overlaps another or reaches past the row; each row shows its time whole, or Needs input${narrow ? ' or its short form' : ''}; ${wide ? 'every badge, count, label and icon a row has shows whole' : 'a title keeps about six letters while a badge or an icon at the end still shows, and a badge, a count, a label or an icon is left out only when there is no room for it beside that'}, and a title is cut short only with no blank beside it; each kind of icon at the rows' end stands in one column down the rows whose end shows the same thing${narrow ? '; and the long title is cut short' : ''}`,
             bad);
-          await SHOTS[`${name}-${themeName}`]({ expect: `The UNGROUPED band and its rows in a ${themeName} theme, the side bar ${name === 'narrow' ? 'at its narrowest' : name === 'medium' ? 'of a middle width' : 'wide'}. ${said} At the rows' end the window and terminal icons stand in one column, the pins in one, the bells in one and the times in one, those of the row that shows Needs input farther left by its width; nothing overlaps, no icon or badge is cut in half${narrow ? ', the waiting row shows a short pill with a question mark where its time goes, and the long title ends in an ellipsis' : ', and every badge, count and icon each row has is there'}.` },
+          await SHOTS[`${name}-${themeName}`]({ expect: `The UNGROUPED band and its rows in a ${themeName} theme, the side bar ${name === 'narrow' ? 'at its narrowest' : name === 'medium' ? 'of a middle width' : 'wide'}. ${said} At the rows' end the icons for where else a row is open stand in one column, the pins in one, the bells in one and the times in one, those of the row that shows Needs input farther left by its width; nothing overlaps, no icon or badge is cut in half${narrow ? ', the waiting row shows a short pill with a question mark where its time goes, every title shows at least its first few words, and a row short of room has left out its badges and then its icons rather than cutting its title to a letter or two' : wide ? ', and every badge, count and icon each row has is there' : ', and every title shows at least its first few words; a row short of room has left out its badges first'}.` },
           await section());
         }
       }

@@ -14,8 +14,10 @@
  *   the list is as it was last read; the task it listed last stays, its buttons greyed out, giving the banner's reason
  *   in their hover: the task cannot be changed now, and on Show All Runs, which changes nothing, the runs cannot be read
  *   now. With the pointer on the greyed-out Edit, which
- *   takes no pointer events, the page shows that hover text.
- * - A new conversation starts the host again (the user's stop is undone by using it), and the view is as before.
+ *   takes no pointer events, the page shows that hover text. The banner has Restart Background Process, as the banner of
+ *   a host of an earlier build has.
+ * - Restart Background Process on the banner starts the host again (the user's stop is let go, as by opening a
+ *   conversation) and says so, and the view is as before.
  */
 const path = require('path');
 const { windowFor, storeOf, kit, PANEL, ROOT } = require('./scheduled-kit');
@@ -64,7 +66,7 @@ async function run(t) {
     const rough = await k.look(f);
     check(rough.length === 0, `${NAME}: nothing of the box or the list is cut off, overlaps or reaches past its edge`, rough);
     await shot('scheduled-host-00-background-off', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
-      expect: 'The bottom panel on its Scheduled tasks tab, the view across it: New Task and Pause All, then a yellow-edged box "Scheduled tasks do not run. Background running is off '
+      expect: 'The bottom panel on its Scheduled tasks tab, the view across it: New Task, Pause All and Resume All, then a yellow-edged box "Scheduled tasks do not run. Background running is off '
         + '(agentTower.chat.runInBackground), and only the background process runs them." with an Open the Setting button, the setting\'s name in the editor\'s font, then '
         + 'the task "Host check" under "ws". The box\'s words wrap inside it; nothing is cut off or overlaps.' });
     await f.locator('.banner button[data-act="openBackground"]').first().click({ timeout: 5000 }).catch(() => {});
@@ -85,6 +87,9 @@ async function run(t) {
     const kept = said ? k.row(said, task.id) : null;
     check(!!kept && kept.acts.every((b) => b.disabled && b.title.endsWith(lockedWhy(b.act))) && said.top.find((b) => b.act === 'pauseAll').disabled,
       `${NAME}: the view says the background conversations are stopped, and keeps the task, its buttons greyed out with why in their hover`, said || await k.read(f));
+    const banner = said ? said.banners.find((b) => b.text.startsWith(STOPPED_WORDS)) : null;
+    check(!!banner && banner.buttons.map((b) => `${b.act}:${b.text}:${b.disabled}`).join() === 'restartHost:Restart Background Process:false',
+      `${NAME}: and the banner has Restart Background Process, as the banner of a host of an earlier build has`, banner);
     await k.toastsAway();
     const greyTip = await k.tip(f, task.id, 'edit');
     check(!!greyTip && greyTip.text === `Edit: ${LOCKED}` && greyTip.inside && greyTip.off,
@@ -96,16 +101,19 @@ async function run(t) {
     await k.toastsAway();
     await shot('scheduled-host-01-stopped', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
       expect: 'The bottom panel on its Scheduled tasks tab, the view across it: a yellow-edged box "The background conversations are stopped (Stop Background Conversations), so no task runs, '
-        + 'and the list below is as it was last read. The background process starts again when you open a conversation." over the task "Host check", Pause All greyed out. Nothing is cut '
-        + 'off or overlaps.' });
+        + 'and the list below is as it was last read. The background process starts again when you open a conversation." and a Restart Background Process button in it, over the task '
+        + '"Host check", Pause All greyed out. Nothing is cut off or overlaps.' });
 
-    // H3. A conversation starts the host again.
-    const again = await k.conversation('Back.');
-    check(!!again && await hostUp(), `${NAME}: a new conversation starts the host again`);
+    // H3. Restart Background Process on the banner starts the host again.
+    await k.exec('notifications.clearAll');
+    await f.locator('.banner button[data-act="restartHost"]').first().click({ timeout: 5000 })
+      .catch(() => f.evaluate(() => { const x = document.querySelector('.banner button[data-act="restartHost"]'); if (x) x.click(); }).catch(() => {}));
+    const up = await until(async () => ((await hostUp()) ? true : null), 60000);
+    const told = await k.notice('Started the background process.', 30000);
+    check(!!up && !!told, `${NAME}: Restart Background Process on the banner starts the background process again and says so`, { up, notices: await k.notices() });
     f = (await k.view()) || f;
     const live = await k.until(f, (r) => !r.banners.length && (() => { const x = k.row(r, task.id); return !!x && x.acts.every((b) => !b.disabled); })(), 60000);
     check(!!live, `${NAME}: and the view is as before, the task's buttons live`, live || await k.read(f));
-    if (again) await again.close();
     await c.close();
   } finally {
     if (w) await w.close().catch(() => {});

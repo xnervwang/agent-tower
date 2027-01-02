@@ -25,7 +25,9 @@
  * - Pause pauses it (Paused, Resume in Pause's place) and Resume makes it active again.
  * - Edit opens the form with the task's fields; Save with a new name and prompt keeps them, the prompt as a new
  *   revision.
- * - Pause All Scheduled Tasks pauses every active task and says how many.
+ * - Pause All Scheduled Tasks pauses every active task and says how many, and that Resume All runs them again. Resume
+ *   All, then, says in its hover text that it resumes the task the last Pause All paused; clicked, it resumes it, says
+ *   so, and is greyed out, there being none left.
  * - Delete asks first, in a modal dialog, and then takes the task out of the list and the host's files. The task made
  *   first is number 1: the form's tab is Edit #1 "<name>" and the dialog names it so too.
  * - Numbers: with the list empty again, three tasks made through the form are numbered 1, 2 and 3, each row showing its
@@ -212,10 +214,27 @@ async function run(t) {
     // R5. Pause All.
     await k.exec('notifications.clearAll');
     await k.exec('agentTower.pauseAllScheduledTasks');
-    const said = await k.notice('Paused 1 scheduled task. Resume it on its row to run it again.', 15000);
-    const all = await k.until(f, (r) => { const x = k.row(r, task.id); return !!x && x.status === 'Paused'; }, 30000);
-    check(!!said && !!all && all.top.find((b) => b.act === 'pauseAll').disabled, `${NAME}: Pause All Scheduled Tasks pauses the active task, says so and how it runs again, and greys Pause All out`,
+    const said = await k.notice('Paused 1 scheduled task. Resume All at the top of the Scheduled tasks view runs it again.', 15000);
+    const all = await k.until(f, (r) => { const x = k.row(r, task.id); const b = r.top.find((y) => y.act === 'resumeAll'); return !!x && x.status === 'Paused' && !!b && !b.disabled ? r : null; }, 30000);
+    check(!!said && !!all && all.top.find((b) => b.act === 'pauseAll').disabled, `${NAME}: Pause All Scheduled Tasks pauses the active task, says so and that Resume All runs it again, and greys Pause All out`,
       { said, notices: await k.notices(), row: all ? k.row(all, task.id) : null });
+    const rb = all ? all.top.find((b) => b.act === 'resumeAll') : null;
+    check(!!rb && rb.title === 'Resume the task the last Pause All paused. Tasks paused on their own rows, or by the scheduler, stay paused.',
+      `${NAME}: Resume All is there to be used, its hover text saying which task it resumes and which stay paused`, all && all.top);
+    await k.exec('notifications.clearAll');
+    await k.toastsAway();
+    await k.away();
+    await shot('scheduled-run-05-paused-all', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
+      expect: `The bottom panel on its Scheduled tasks tab, the view across it: the top row with New Task (filled), Pause All greyed out, Resume All drawn as an ordinary button (not greyed out) `
+        + `and Run While Closed at the right end of the row; then the task "${EDITED}" under "ws", its state Paused. Nothing is cut off or overlaps.` });
+
+    // R5b. Resume All.
+    await f.locator('#body > .top button[data-act="resumeAll"]').first().click({ timeout: 5000 }).catch(() => f.evaluate(() => { const x = document.querySelector('#body > .top button[data-act="resumeAll"]'); if (x) x.click(); }).catch(() => {}));
+    const back = await k.notice('Resumed 1 scheduled task.', 15000);
+    const again = await k.until(f, (r) => { const x = k.row(r, task.id); const b = r.top.find((y) => y.act === 'resumeAll'); return !!x && !x.status && !!x.next && !!b && b.disabled ? r : null; }, 30000);
+    check(!!back && !!again && (store.state(task.id) || {}).status === 'active' && again.top.find((b) => b.act === 'resumeAll').title === 'No task the last Pause All paused is still paused',
+      `${NAME}: Resume All resumes it and says so; the task is active again with its next run, and Resume All is greyed out, saying none is left`,
+      { back, notices: await k.notices(), top: again ? again.top : null, state: store.state(task.id) });
     await k.exec('notifications.clearAll');
 
     // R6. Delete, after a question.

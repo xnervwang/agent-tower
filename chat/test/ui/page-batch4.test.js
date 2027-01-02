@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -201,7 +201,7 @@ test('the page gets the conversations it may link to when it loads and when they
   const { panel, chat } = setup({ links });
   /* The rail and the list of the user's messages sit over the log's right edge, hidden until there are messages. */
   assert.match(panel.webview.html, /<div id="middle">\n<main id="log"[^>]*><\/main>\n<div id="welcome"[^>]*>[\s\S]*?<\/div>\n<div id="rail" hidden>[\s\S]*?<\/div>\n<nav id="outline"[^>]*hidden>/);
-  assert.match(panel.webview.html, /<button id="subBtn" class="pill"[^>]*hidden>Agents<\/button>/);
+  assert.match(panel.webview.html, /<button id="subBtn" class="pill"[^>]*hidden>Show: All<\/button>/);
   assert.match(panel.webview.html, /<button id="navBtn" class="rail-btn toggle"[^>]*hidden>/);
   for (const id of ['railTop', 'railPrev', 'railNext', 'railBottom']) assert.match(panel.webview.html, new RegExp(`<button id="${id}" class="rail-btn" type="button" title="[^"]+">`));
   links.fire();

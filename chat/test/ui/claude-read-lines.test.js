@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -143,11 +143,38 @@ test('a conversation opened again reads the same lines from its transcript', asy
   }
 });
 
-test('the page writes the range after the file\'s name and the lines at the row\'s right, on a Claude Code page only', () => {
+test('an OpenCode read of part of a file says at its row\'s right the lines its result gave, numbered as OpenCode numbers them; a whole read or a failed one says nothing there', () => {
+  const file = '/w/notes/sample.txt';
+  const reads = [
+    { input: { filePath: file, limit: 5 }, content: `<file>\n${[1, 2, 3, 4, 5].map((n) => `${String(n).padStart(5, '0')}| line ${n}`).join('\n')}\n\n(File has more lines. Use 'offset' parameter to read beyond line 5)\n</file>`, end: 'lines 1-5' },
+    { input: { filePath: file }, content: `<file>\n00001| only\n00002| two\n</file>`, end: '' },
+    { input: { filePath: file, offset: 10, limit: 4 }, content: `<path>${file}</path>\n<type>file</type>\n<content>\n11: a\n12: b\n13: c\n14: d\n</content>`, end: 'lines 11-14' },
+    { input: { filePath: file, offset: 6, limit: 1 }, content: '<file>\n00007| one line\n</file>', end: 'line 7' },
+    { input: { filePath: file, limit: 3 }, content: 'No numbered lines here', end: '' },
+    { input: { filePath: '/w/notes/missing.txt', limit: 3 }, content: 'File not found: /w/notes/missing.txt', isError: true, end: '' },
+  ];
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'opencode' });
+  s = vm.reduce(s, { type: 'turnStart', turnId: 't1' }, T);
+  reads.forEach((r, i) => {
+    s = vm.reduce(s, { type: 'toolCall', id: `r${i}`, name: 'read', input: r.input }, T + 1);
+    s = vm.reduce(s, { type: 'toolResult', id: `r${i}`, content: r.content, isError: r.isError === true }, T + 2);
+  });
+  const rows = s.items.filter((i) => i.kind === 'tool' && i.name === 'read');
+  assert.deepEqual(rows.map(RL.endWords), reads.map((r) => r.end));
+  assert.deepEqual(rows.map(RL.headWords), reads.map(() => ''), 'no range after the file\'s name: what its offset counts from is OpenCode\'s, the numbers of its result are not');
+  let c = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
+  c = vm.reduce(c, { type: 'turnStart', turnId: 't1' }, T);
+  c = vm.reduce(c, { type: 'toolCall', id: 'x', name: 'read', input: reads[0].input }, T + 1);
+  c = vm.reduce(c, { type: 'toolResult', id: 'x', content: reads[0].content }, T + 2);
+  assert.equal(c.items.find((i) => i.toolId === 'x').display, null, 'a Claude Code conversation\'s calls are counted by its engine alone');
+});
+
+test('the page writes the range after the file\'s name on a Claude Code page only, and the lines at the row\'s right on the other pages of the panel look too', () => {
   assert.match(PAGE, /const RL = AGENT === 'Claude Code' && window\.ClaudeReadLines \? window\.ClaudeReadLines : null;/, 'only a Claude Code page, whose Read input and result the engine reads');
   assert.match(PAGE, /if \(RL\) \{ entry\.range = el\('span', 'tool-range'\); entry\.range\.hidden = true; entry\.summary\.after\(entry\.range\); \}/, 'the range\'s box right after the file\'s name');
   assert.match(PAGE, /if \(entry\.range\) \{ const range = RL\.headWords\(item\); put\(entry\.range, range\); entry\.range\.hidden = !range; \}/);
-  assert.match(PAGE, /entry\.readLines = RL \? RL\.endWords\(item\) : '';\n\s*entry\.state\.classList\.toggle\('read-lines', !!entry\.readLines\);/);
+  assert.match(PAGE, /entry\.readLines = RL \? RL\.endWords\(item\) : OCRL \? OCRL\.endWords\(item\) : '';\n\s*entry\.state\.classList\.toggle\('read-lines', !!entry\.readLines\);/);
+  assert.match(PAGE, /const OCRL = LOOK === 'panel' && AGENT !== 'Claude Code' && window\.ClaudeReadLines \? window\.ClaudeReadLines : null;/, 'another page of the panel look writes the lines at the row\'s right alone, by its look');
   assert.match(PAGE, /else if \(item\.state === 'running'\) entry\.state\.textContent = '';\n\s*else if \(entry\.readLines\) entry\.state\.textContent = entry\.readLines;/,
     'the lines are the row\'s state words, where a done call\'s words go');
 });

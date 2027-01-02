@@ -1,10 +1,10 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
- * Archive closed rows in the Supervisor panel's heading (src/supervisors/view.js): it hands the core's
+ * Archive closed plan rows in the Supervisor panel's heading (src/supervisors/view.js): it hands the core's
  * agentTower.archiveClosedRows every conversation on the supervisor's list, the ones not open too and, with All on,
  * the ones ticked by it; it is greyed out while the list has none, and not while the list cannot be saved, since it
  * changes nothing of the list.
@@ -21,7 +21,7 @@ module.exports = async ({ eq, root }) => {
     state: () => ({ table: tbl, leads: {} }), now: () => NOW, panel: {}, ...more });
   const sup = (manages, extra = {}) => ({ manages, names: {}, all: false, since: {}, ...extra });
   const front = { sourceId: 'codex', sessionId: 'S1' };
-  const button = (html) => (/<span class="acts"[^>]*><button data-act="archivePlans"[^>]*>Archive closed rows<\/button><\/span>/.exec(html) || [''])[0];
+  const button = (html) => (/<span class="acts"[^>]*><button data-act="archivePlans"[^>]*>Archive closed plan rows<\/button><\/span>/.exec(html) || [''])[0];
 
   /* ── The button ── */
   {
@@ -30,7 +30,7 @@ module.exports = async ({ eq, root }) => {
     const all = button(view.body(view.model(svc({ 'codex:S1': sup([], { all: true }) }), front)));
     eq([!!on, /disabled/.test(on), /title="Moves the closed rows of the plans of the conversations on this list/.test(on), /disabled/.test(none),
       /data-why="No conversation is on this list/.test(none), !!all && !/disabled/.test(all)], [true, false, true, true, true, true],
-    'the heading has Archive closed rows, with what it does on its hover; greyed out with why while the list has no conversation, '
+    'the heading has Archive closed plan rows, with what it does on its hover; greyed out with why while the list has no conversation, '
       + 'and not with All on and nothing named');
   }
 

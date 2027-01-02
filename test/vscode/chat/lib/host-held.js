@@ -79,10 +79,20 @@ async function run(t) {
   const held = async (id) => ((await askHost('conversations', { d }).catch(() => null)) || []).filter((c) => c.id === id).map((c) => ({ state: c.state, attached: c.attached }));
   const say = async (f, text) => { await f.fill('#input', text); await f.press('#input', 'Enter'); };
   const answered = (f, word, ms = 30000) => until(() => f.evaluate((w) => (document.body.dataset.status === 'idle' && [...document.querySelectorAll('#log .msg.reply')].some((m) => m.innerText.includes(w))) || null, word).catch(() => null), ms);
+  /* The tab as it shows: the banner's words, the codicon at its left (`icon`, its name; `iconNeat`: drawn, whole in the
+     banner and before its words), and `bgIcon`, the name of the drawing a session list row held by the background
+     process ends in (src/page/session-row.js AWAY_ICONS), which the page's history list loads. */
   const look = (f) => f.evaluate(() => {
     const b = document.querySelector('#heldBar .held-text');
+    const mark = document.querySelector('#heldBar > .codicon');
+    const bar = document.getElementById('heldBar');
+    const mb = mark ? mark.getBoundingClientRect() : null, bb = bar ? bar.getBoundingClientRect() : null, tb = b ? b.getBoundingClientRect() : null;
+    const Row = window.agentTowerSessionRow;
     return { banner: b && b.offsetParent ? b.textContent : '', inert: document.getElementById('composer').inert === true, log: document.getElementById('log').textContent,
-      status: document.body.dataset.status || '', text: document.body.innerText };
+      status: document.body.dataset.status || '', text: document.body.innerText,
+      icon: mark ? ([...mark.classList].find((c) => c.startsWith('codicon-')) || '').slice('codicon-'.length) : '',
+      iconNeat: !!mb && mb.width > 0 && mb.left >= bb.left - 0.5 && mb.right <= bb.right + 0.5 && mb.top >= bb.top - 0.5 && mb.bottom <= bb.bottom + 0.5 && mb.right <= tb.left + 0.5,
+      bgIcon: Row && Row.AWAY_ICONS ? Row.AWAY_ICONS.background : '' };
   }).catch((e) => ({ error: e.message }));
   /* How many events the fake backend's record of `id` holds (chat/test/vscode/fake-backend.js): for a failure, whether
      the conversation's turns are in the record its engine here reads. */
@@ -203,13 +213,16 @@ async function run(t) {
       "Held busy's restored tab shows its history under a banner saying it runs in the Agent Tower background process, its message box in use while the turn runs there, and the host goes on with its turn",
       { page: waiting || (f && await look(f)), host: hostNow });
     check(!!waiting && !OTHER_WINDOW.test(waiting.text) && !/could not be opened/.test(waiting.text), 'the tab does not say it is open in another VS Code window, nor that it could not be opened', waiting && waiting.text.slice(0, 600));
+    check(!!waiting && waiting.icon === 'server-process' && waiting.icon === waiting.bgIcon && waiting.iconNeat,
+      'while its box is in use, the banner\'s icon is the background process\'s, the one a session list row held by that process ends in, not the lock, drawn whole before the words',
+      waiting && { icon: waiting.icon, list: waiting.bgIcon, neat: waiting.iconNeat });
     const busyDot = waiting ? await until(async () => { const d = await dotsOf([busy]); return d[0].host === 'working' && agree(d) ? d : null; }, 15000) : null;
     check(!!busyDot, "while its turn runs in the host, Held busy's session list row and tab icon have the green dot of a turn, as before the reload", busyDot || await dotsOf([busy]));
     await page.mouse.move(2, 450);
     await shot('hh5-held-dots', { features: ['background conversations', 'runs in the background process', 'session list', 'tab icons'],
       expect: `The Conversations list in the side bar beside the chat tab "Held busy" in front, after the window reloaded with agentTower.chat.runInBackground off. In the list, the rows "Held idle", "Held busy", "Held notice" and "Held long" each have the blue stripe of a conversation open here. The logo at the start of "Held busy" has a solid green dot at its top right, as does the icon on its tab; "Held long"'s row logo has a green ring (a hollow green circle) there, and "Held notice"'s has one while its 40-second command still runs. "Held idle" has no dot.` });
     await shot('hh1-held-running', { part: EDITOR, features: ['background conversations', 'runs in the background process'],
-      expect: `The chat tab "Held busy" in front. Above its log a banner with a lock icon: "${RUNS_THERE}" and a Try again button at its right. Under it the conversation so far: "Reply with only the word heldfirst.", the reply "heldfirst", then "${BUSY_TEXT}" and under it a "Working…" row. The message box below says "Queue another message…", is in use (not dimmed) and has the square Stop button at its right. Nothing says "another VS Code window" or "could not be opened".` });
+      expect: `The chat tab "Held busy" in front. Above its log a banner with, at its left, the icon of a window with two gears (not a lock): "${RUNS_THERE}" and a Try again button at its right. Under it the conversation so far: "Reply with only the word heldfirst.", the reply "heldfirst", then "${BUSY_TEXT}" and under it a "Working…" row. The message box below says "Queue another message…", is in use (not dimmed) and has the square Stop button at its right. Nothing says "another VS Code window" or "could not be opened".` });
 
     // HH4b. Held notice's and Held long's tabs, opened right after the reload: their history under a banner that says
     // they run work in the background there, the host going on with that work.
@@ -220,6 +233,7 @@ async function run(t) {
       check(!!s && s.banner.startsWith(RUNS_WORK) && s.inert && h.length === 1 && h[0].state === 'background',
         `${c === notice ? 'Held notice' : 'Held long'}'s restored tab shows its history under a banner saying it runs work in the background in the Agent Tower background process, and the host goes on with it`,
         { page: s || (g && await look(g)), host: h });
+      check(!!s && s.icon === 'lock', `${c === notice ? 'Held notice' : 'Held long'}'s banner, whose message box sends nothing, keeps the lock`, s && { icon: s.icon });
     }
     const longDot = await until(async () => { const d = await dotsOf([long]); return d[0].host === 'background' && agree(d) ? d : null; }, 15000);
     check(!!longDot, "while its command runs in the host, Held long's session list row and tab icon have the green ring of background work, as before the reload", longDot || await dotsOf([long]));

@@ -11,7 +11,7 @@
  * made, which waits for the user's approval (nothing in this version makes one: a model's tools come later). It turns
  * the setting off and on, which has the window read the list again. Then:
  *
- * - the pill under the message box counts the tasks with the timers; the Agent map's Timers table, which the pill and
+ * - the pill under the message box counts the tasks with what else is scheduled; the Agent map's Scheduled table, which the pill and
  *   the view's Table switch show, has a row for each with its Pause (greyed out for the model's task), and a click on
  *   one shows the map's list beside the tables, whose Scheduled tasks section lists both, each with its number before its
  *   name (the host numbers the two, which carry none as a build before numbers writes them, 1 and 2 in the order they were
@@ -57,7 +57,7 @@ function read() {
     dot: (it.querySelector('.map-dot') || { className: '' }).className,
     buttons: [...it.querySelectorAll('button.map-act[data-act]')].map((b) => ({ act: b.dataset.act, text: text(b), off: b.classList.contains('off'), title: b.title })),
   })) : [];
-  /* The Timers table's rows: their buttons, by the task's key. */
+  /* The Scheduled table's rows: their buttons, by the task's key. */
   const table = [...document.querySelectorAll('#mapView .mv-tables section[data-table="timers"] tr.mv-row')].map((tr) => ({ name: text(tr.querySelector('td.mv-col-name')),
     buttons: [...tr.querySelectorAll('button.map-act[data-act]')].map((b) => ({ key: b.dataset.key || '', act: b.dataset.act, text: text(b), off: b.classList.contains('off'), title: b.title })) }));
   const card = document.querySelector('#dock > .task-ask-wrap');
@@ -144,8 +144,8 @@ async function run(t) {
       'scheduled-map: the host numbers the two tasks in the order they were made, 1 and 2, and the page has the numbers', { files: [numberOf(MINE), numberOf(MODEL)], page: seen && seen.tasks.map((x) => [x.id, x.number]) });
 
     // S2. The pill, the map's section and the card.
-    const pill = await when((r) => /2 timers/.test(r.pill));
-    check(!!pill, 'scheduled-map: the pill counts the two tasks as timers', pill || await now());
+    const pill = await when((r) => /2 scheduled/.test(r.pill));
+    check(!!pill, 'scheduled-map: the pill counts the two tasks as scheduled', pill || await now());
     await MAP_DIALOG.table(c.f);
     const tabled = await when((r) => r.table.length === 2);
     /* A row of the table, named by its task's number and name. */
@@ -153,11 +153,11 @@ async function run(t) {
     const mineRow = tableRow(tabled, 'Weekday check'), modelRow = tableRow(tabled, 'Model check');
     check(!!mineRow && mineRow.buttons.map((b) => [b.act, b.text, b.off]).join() === 'pause,Pause,false' && mineRow.buttons[0].key === `schedule:${MINE}`
       && !!modelRow && modelRow.buttons.length === 1 && modelRow.buttons[0].act === 'pause' && modelRow.buttons[0].off && !!modelRow.buttons[0].title,
-      "scheduled-map: the map's Timers table has a row for each task with its Pause, greyed out with the reason for the model's task", tabled || await now());
+      "scheduled-map: the map's Scheduled table has a row for each task with its Pause, greyed out with the reason for the model's task", tabled || await now());
     check(!!mineRow && mineRow.name === '#1 Weekday check' && !!modelRow && modelRow.name === '#2 Model check', "scheduled-map: each row of the table names its task by its number and its name",
       tabled && tabled.table.map((x) => x.name));
     const side = await MAP_DIALOG.pick(c.f, /Weekday check/);
-    check(side === 'list', "scheduled-map: a click on the user's task's row in the map's Timers table shows the map's list beside the tables", side);
+    check(side === 'list', "scheduled-map: a click on the user's task's row in the map's Scheduled table shows the map's list beside the tables", side);
     const listed = await when((r) => r.open && r.rows.length === 2 && r.entry);
     const mine = listed && listed.rows.find((x) => x.key === `schedule:${MINE}`);
     const model = listed && listed.rows.find((x) => x.key === `schedule:${MODEL}`);
@@ -171,7 +171,7 @@ async function run(t) {
     check(!!model && model.lines.some((l) => /Waiting for your approval/.test(l)) && model.buttons.filter((b) => b.off).map((b) => b.act).join() === 'run,pause',
       "scheduled-map: the model's task waits for approval and cannot run or pause yet", model || null);
     await shot('scheduled-map-00-map', { features: ['scheduled-map'], part: oc.EDITOR,
-      expect: 'An OpenCode chat tab with the agent map\'s tables in the conversation\'s place, a Timers table with a row for each task, "#1 Weekday check" and "#2 Model check", and a framed Pause at each row\'s right end, the "Model check" one greyed out, and beside the tables at the right the map\'s list: after the conversation\'s own row, a SCHEDULED TASKS section with the count 2 and two cards, each with its number in grey between its dot and its name, "#2 Model check" (grey dot, '
+      expect: 'An OpenCode chat tab with the agent map\'s tables in the conversation\'s place, a Scheduled table with a row for each task, "#1 Weekday check" and "#2 Model check", and a framed Pause at each row\'s right end, the "Model check" one greyed out, and beside the tables at the right the map\'s list: after the conversation\'s own row, a SCHEDULED TASKS section with the count 2 and two cards, each with its number in grey between its dot and its name, "#2 Model check" (grey dot, '
         + '"Weekdays at 09:03 · 3 9 * * 1-5", "Waiting for your approval", Run now and Pause greyed out) and "#1 Weekday check" (orange dot, "Weekdays at 09:03 · 3 9 * * 1-5", '
         + '"next Mon ... GMT+9 · your time ...", "not run yet"), each with Run now, Pause, Edit '
         + 'and Delete under it, then a "Schedule a task for this conversation" button. Nothing is cut off, overlaps or wraps inside a word.' });

@@ -8,7 +8,7 @@ By default, Agent Tower runs Claude Code, Codex, Antigravity and OpenCode conver
 
 If you close a tab during a turn, you can still see the conversation marked as working in the **Conversations** sidebar. It appears as unread when the turn ends.
 
-When the turn finishes, you may see a terminal icon at the end of the row in the **Conversations** sidebar. It means only Agent Tower's background process has the conversation open, and nothing is running or waiting for your answer. When you hover over the row, you'll see that the background process lets the conversation go after 30 minutes in this state, or after 5 minutes for Claude Code. A [message from another conversation](messages.md) or a [scheduled task](scheduled-tasks.md) starts the conversation again. See [Read a row](conversations.md#read-a-row).
+When the turn finishes, you may see a window icon with two gears at the end of the row in the **Conversations** sidebar. It means only Agent Tower's background process has the conversation open, and nothing is running or waiting for your answer. When you hover over the row, you'll see that the background process lets the conversation go after 30 minutes in this state, or after 5 minutes for Claude Code. A [message from another conversation](messages.md) or a [scheduled task](scheduled-tasks.md) starts the conversation again. See [Read a row](conversations.md#read-a-row).
 
 Reloading the window, quitting VS Code or losing the Remote-SSH connection leaves the turn running. Its permission requests and questions wait for you. When you reopen the conversation or VS Code restores its tab, you can see what happened and answer them.
 
@@ -19,6 +19,8 @@ If you close a new conversation's tab before you send the first message, the bac
 Run **Agent Tower: Stop Background Conversations** to see which conversations are busy. Confirm to stop all background conversations and the process. A message you queued behind a turn that this stops goes back to its chat tab's message box. On Windows, run the command before you update VS Code.
 
 A Claude Code conversation's session-only scheduled prompts stay on its [Agent map](chat.md#agent-map) with a grey dot. The prompts are sent only while a `claude` process runs the conversation. The conversation's next `claude` process takes the prompts up again. A `/loop` wake-up ends with the process.
+
+While the background conversations are stopped, the yellow box at the top of the **Scheduled tasks** view has a **Restart Background Process** button. If `agentTower.chat.runInBackground` is on, opening a conversation also starts the background process again.
 
 ## After you update Agent Tower
 
@@ -35,6 +37,8 @@ Once the conversation reopens, the new background process sends any message you 
 If a conversation takes more than 3 seconds to open, you can see what the tab is waiting for below **Opening…**. The **Agent Tower Chat** log gives the same reason and names the conversation. If the conversation still hasn't opened after 10 seconds, you can select **Try again**. If your tab couldn't open the conversation while the background process was being replaced, it retries once on its own as soon as the new process answers. See [While a conversation opens](chat.md#while-a-conversation-opens).
 
 To restart the background process at once, run **Agent Tower: Restart Background Process**. The command asks you to confirm first if the restart would stop work in progress, or if you queued a message behind an OpenCode turn, which the new process sends again. Open chat tabs reconnect within seconds, and Claude Code, Codex, Antigravity and OpenCode turns keep running.
+
+If `agentTower.chat.runInBackground` is on and no background process is running, the command starts one just as opening a conversation does. It then shows either `Started the background process.` or `The background process did not start. Open a conversation to start it.`
 
 ## Resume stopped turns
 
@@ -86,7 +90,7 @@ With the setting off, closing a chat tab stops its turn, whichever agent runs it
 
 If the turn left a command or subagent running in the background, `claude` waits for that command or subagent to finish, replies to it, and then exits. If the turn is waiting for your approval or for an answer to a question, it stops instead and the tool call it was waiting on does not run; a pending MCP server form is cancelled and the turn stops. If no Claude Code turn is running but a background command or subagent is, `claude` stops within two seconds, and so does that work.
 
-A chat tab can come back after you turn `agentTower.chat.runInBackground` off and reload the window. A conversation that started in Agent Tower's background process while the setting was on may still be open there. If it's idle, the background process closes it at once and the tab opens it as usual. The background process keeps the conversation open while a turn, background command or subagent runs, or while a turn waits for your answer to a permission request or question. Meanwhile, the tab shows the conversation history from the background process. Above the history, a banner with a lock icon tells you what the conversation is doing in that process. Select **Try again** in the banner to open the conversation right away. On a Codex page, the button reads **Retry**. The same banner comes back if the background process still has it open.
+A chat tab can come back after you turn `agentTower.chat.runInBackground` off and reload the window. A conversation that started in Agent Tower's background process while the setting was on may still be open there. If it's idle, the background process closes it at once and the tab opens it as usual. The background process keeps the conversation open while a turn, background command or subagent runs, or while a turn waits for your answer to a permission request or question. Meanwhile, the tab shows the conversation history from the background process. A banner above the history says what the conversation is doing. A window with two gears at the left of the banner means you can use the tab's message box while a turn runs or waits for your answer. If only a background command or subagent is running, the banner shows a lock and you can't send messages from the tab. Select **Try again** in the banner to open the conversation right away. On a Codex page, the button reads **Retry**. The same banner comes back if the background process still has it open.
 
 While a turn runs or waits for your answer, you can stop it with **Stop** in the tab's message box. The background process queues any message you send until the current turn ends. You can answer permission requests and questions from the tab. To move a running command to the background, select **Run in background**. If only a background command or subagent is running, you can't send a message from the tab's message box. When the background process releases the conversation, the tab opens it automatically and the banner disappears.
 

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -27,7 +27,9 @@
   const BRANCH_TITLE = 'Branch in new chat: a new conversation with everything up to this reply, in a new tab';
   /* Codex's own page's words for its queue: its rows' buttons as a screen reader names them, and its menu's items. */
   const QUEUE_WORDS = Object.freeze({ label: 'Queued', steer: 'Submit without interrupting the model', remove: 'Delete queued message',
-    more: 'Queued message actions', edit: 'Edit message', turnOff: 'Turn off queueing', turnOn: 'Turn on queueing', paused: 'Queue paused because you interrupted', resume: 'Resume' });
+    more: 'Queued message actions', edit: 'Edit message', turnOff: 'Turn off queueing', turnOn: 'Turn on queueing', paused: 'Queue paused because you interrupted', resume: 'Resume',
+    moveUp: 'Move up', moveDown: 'Move down', reorder: (position, preview) => `Reorder queued message ${position}: ${preview}`,
+    sendAll: 'Send all now', sendAllTitle: 'Send all now, in the order queued, without interrupting the model' });
 
   /* Codex's own page's words for its goal mode, which the next message sets as the conversation's goal. */
   const GOAL_PLACEHOLDER = 'Describe your goal, define measurable outcomes for best results';

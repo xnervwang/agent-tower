@@ -15,8 +15,11 @@
  *   CQ1 the queue is in the bar, no row of it in the log, and ends over the message box's panel (the plan bar, Work
  *       locally or the box), its panel whole on the page under its header;
  *   CQ2 at the log's end, 40px and 200px short of it and in its middle, each row of the queue stands where it stood;
- *   CQ3 an approval waiting stands over the queue, clear of each row of it, and whole on the page under its header (in
- *       the short tab, which has no room for both, where its top stands is noted);
+ *   CQ3 an approval waiting stands over the queue, clear of each row of it, and whole on the page under its header,
+ *       also in the short tab;
+ *   CQ7 with an approval waiting, Work locally stays under its card in the tall tab, as Codex's own page keeps its run
+ *       location under a request; in the short tab, which has no room for the card whole with it, it gives way, and
+ *       comes back under the queue once the approval is no longer waiting;
  *   CQ4 each row is one line: no taller than LINE, its words on one line (cut with an ellipsis where they do not fit),
  *       its mark on the row's middle, its words clear of its buttons, its buttons within it and, where the row shows
  *       whole, each under the pointer at its middle, Edit message among them only on words the user typed; the rows of
@@ -64,9 +67,10 @@ const QUEUE = Object.freeze([
   { id: 'cq-3', text: 'Then run the slow tests as well.', mine: true, attachments: [{ kind: 'image', name: 'image', url: `data:image/png;base64,${PNG}` }] },
 ]);
 /* The rows of QUEUE that are not words the user typed, a hand-off and a notice, which have Delete, Steer and the …
-   but no Edit message (chat.js paintAgentQueue); the others have all four. */
+   but no Edit message (chat.js paintAgentQueue); the others have all four. The last of two or more rows has Send all
+   now too, after its Steer (chat.js placeSendAll). */
 const NOT_TYPED = new Set(['cq-1', 'cq-2']);
-const ACTIONS = (id) => (NOT_TYPED.has(id) ? ['remove', 'steer', 'more'] : ['remove', 'edit', 'steer', 'more']);
+const ACTIONS = (id, last) => [...(NOT_TYPED.has(id) ? ['remove', 'steer'] : ['remove', 'edit', 'steer']), ...(last ? ['steerAll'] : []), 'more'];
 const PLAN_BAR = Object.freeze({
   total: 3, done: 1, questions: 0, counts: { doing: 1, todo: 1, done: 1 }, current: { number: '2', title: 'Split the parser' },
   open: [{ number: '2', title: 'Split the parser', state: 'doing', depth: 1 }, { number: '3', title: 'Update the docs', state: 'todo', depth: 1 }],
@@ -178,7 +182,8 @@ function roughRows(r) {
     }
     if (!x.acts || Number(x.shown) < 1) say('its buttons do not show');
     else if (x.acts.l < x.l - NEAR || x.acts.r > x.r + NEAR || x.acts.t < x.t - NEAR || x.acts.b > x.b + NEAR) say('its buttons out of the row');
-    if ((x.actions || []).join() !== ACTIONS(x.id).join()) say(`buttons ${(x.actions || []).join(', ')}, not ${ACTIONS(x.id).join(', ')}`);
+    const want = ACTIONS(x.id, i === r.rows.length - 1 && r.rows.length > 1);
+    if ((x.actions || []).join() !== want.join()) say(`buttons ${(x.actions || []).join(', ')}, not ${want.join(', ')}`);
     if (x.hit.some((h) => !h)) say('a button covered at its middle');
     if (x.lead && Math.abs((x.lead.t + x.lead.b) / 2 - (x.t + x.b) / 2) > 1) say('its mark off the row\'s middle');
     if (x.l < r.queue.l - NEAR || x.r > r.queue.r + NEAR) say('out of the queue\'s panel');
@@ -316,10 +321,19 @@ async function run(t) {
             // CQ3.
             if (ask !== 'none') {
               const top = end.head ? Math.max(end.head.b, end.log.t) : end.log.t;
-              check(!!end.card && end.card.b <= end.queue.t + NEAR && end.rows.every((x) => !meets(x, end.card)) && (tall < 1 || end.card.t >= top - NEAR),
-                `cx queue dock, ${at}, CQ3: the approval stands over the queue, clear of each row of it${tall < 1 ? '' : ', whole on the page under its header'}`,
-              { card: end.card, queue: end.queue, rows: end.rows.map(span), head: end.head, log: end.log });
-              if (tall < 1) console.log(`  note  cx queue dock, ${at}: the approval's top ${end.card.t}, the header's foot ${top}`);
+              check(!!end.card && end.card.b <= end.queue.t + NEAR && end.rows.every((x) => !meets(x, end.card)) && end.card.t >= top - NEAR,
+                `cx queue dock, ${at}, CQ3: the approval stands over the queue, clear of each row of it, whole on the page under its header`,
+              { card: end.card, queue: end.queue, rows: end.rows.map(span), head: end.head, log: end.log, where: end.where });
+              if (tall < 1) console.log(`  note  cx queue dock, ${at}: the approval's top ${end.card && end.card.t}, the header's foot ${top}, Work locally ${end.where ? span(end.where) : 'not shown'}`);
+              // CQ7.
+              if (tall === 1) {
+                check(!!end.where && !!end.card && end.card.b <= end.where.t + NEAR,
+                  `cx queue dock, ${at}, CQ7: Work locally stays under the approval's card, as Codex's page keeps its run location under a request`,
+                  { card: end.card, where: end.where });
+              } else {
+                check(!end.where, `cx queue dock, ${at}, CQ7: in the short tab, which has no room for the card whole with it, Work locally gives way to the card`,
+                  { card: end.card, where: end.where, head: end.head });
+              }
             }
             // CQ4.
             const rough = roughRows(end);
@@ -335,8 +349,18 @@ async function run(t) {
               { queue: end.queue, h: end.h, scrolled, panelFloor });
             if (tall < 1) check(over, `cx queue dock, ${at}: in the short tab four messages are more than the queue's panel holds`, { queue: end.queue, h: end.h });
             await read('end');
+            const yields = tall < 1 && ask !== 'none';
             if (queued === 1 || tall < 1) await picture(`${want}-${queued}-${ask}`, { features: ['cx-queue-dock'], part: EDITOR, settle: 300,
-              expect: `A Codex chat tab about ${want} pixels wide${tall < 1 ? ' and short' : ''}, at the end of a long run of "Look at part N of the parser" messages and their replies, the last turn running${ask === 'none' ? '' : ', the card asking to allow "npm test" right over the bar'}. In the bar, over the plan bar, Work locally and the message box, a panel listing ${queued === 1 ? 'one queued message' : 'four queued messages'}, each on one line: a mark at its left (an arrow under two lines, a round D for "Docs writer", Agent Tower's mark, a small picture), its words cut with an ellipsis where they do not fit, and its buttons at its right: a bin, a pencil, an up arrow and "…", with no pencil on the Docs writer and Agent Tower lines${tall < 1 ? '; the panel has a scrollbar, its last row out of sight under it, the message box whole under it' : ''}. Not: a queued message in the log or under the card, words over the buttons, a row of two lines, rows over each other, the box pushed out of the page.` });
+              expect: `A Codex chat tab about ${want} pixels wide${tall < 1 ? ' and short' : ''}, at the end of a long run of "Look at part N of the parser" messages and their replies, the last turn running${ask === 'none' ? '' : ', the card asking to allow "npm test" right over the bar, its title "Allow this command?" whole under the page\'s header'}. In the bar, over ${yields ? 'the plan bar, with no Work locally row under it while the card waits' : 'the plan bar, Work locally and the message box'}, a panel listing ${queued === 1 ? 'one queued message' : 'four queued messages'}, each on one line: a mark at its left (an arrow under two lines, a round D for "Docs writer", Agent Tower's mark, a small picture), its words cut with an ellipsis where they do not fit, and its buttons at its right: a bin, a pencil, an up arrow and "…", with no pencil on the Docs writer and Agent Tower lines${tall < 1 ? `; the panel has a scrollbar, its last row out of sight under it${ask === 'none' ? ', the message box whole under it' : ''}` : ''}. Not: a queued message in the log or under the card, words over the buttons, a row of two lines, rows over each other, the box pushed out of the page${ask === 'none' ? '' : ', the card\'s title cut by the header'}.` });
+            // CQ7, once the approval is no longer waiting.
+            if (yields) {
+              const gone = `${at}, the approval no longer waiting`;
+              if (check(await post('reset', 'none', queued, gone), `cx queue dock, ${gone}: the page draws the view`, await read(null))) {
+                const back = await read('end');
+                check(!!back && !back.card && !!back.where && !!back.box && back.where.t < back.box.t && back.queue.b <= floorOf(back) + NEAR,
+                  `cx queue dock, ${gone}, CQ7: Work locally is back over the message box, under the queue`, back && { where: back.where, box: back.box, queue: back.queue, plan: back.plan });
+              }
+            }
             // CQ6.
             if (queued === 1) {
               const more = `${at}, one more queued`;

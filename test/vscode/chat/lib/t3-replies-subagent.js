@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -37,8 +37,7 @@ async function run(t) {
   const c = await common.open(t, 'subagent');
   if (!c) return;
   const filter = () => c.f.evaluate(readFilter, NOTE);
-  /* Picks the row named `name` in the subagent filter's menu, and waits for the pill to name it (All with the count of
-     subagents after it). */
+  /* Picks the row named `name` in the subagent filter's menu, and waits for the pill to name it after "Show: ". */
   const pick = async (name) => {
     await c.f.click('#subBtn');
     await until(() => c.f.evaluate(() => !document.getElementById('subMenu').hidden || null), 5000);
@@ -46,7 +45,7 @@ async function run(t) {
       const row = [...document.querySelectorAll('#subMenu .menu-item.sub-view')].find((r) => (r.querySelector('.menu-name') || r).textContent.trim() === n);
       if (row) row.click();
     }, name);
-    return until(async () => { const x = await filter(); return x.pill === name || (name === 'All' && /^Agents\b/.test(x.pill || '')) ? x : null; }, 5000);
+    return until(async () => { const x = await filter(); return x.pill === `Show: ${name}` ? x : null; }, 5000);
   };
   try {
     // S1. The turn, and its subagent picked while the conversation runs.

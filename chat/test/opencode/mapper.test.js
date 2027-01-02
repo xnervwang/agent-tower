@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -104,6 +104,21 @@ test('a permission before the tool call was announced still shows the call first
   assert.equal(toolNameOf({ name: 'shell', title: 'ls -la', kind: 'execute' }), 'shell');
   assert.equal(toolNameOf({ title: '/p/a.txt', kind: 'edit' }), 'edit');
   assert.deepEqual(m.settled('p1', 'deny'), [{ type: 'permissionSettled', requestId: 'p1', decision: 'deny' }]);
+});
+
+test('a call named only by its kind edit whose diff makes a file is a write, as its request card calls it; a call the agent names keeps its name', () => {
+  const made = [{ type: 'diff', path: '/p/new.txt', oldText: null, newText: 'new words\n' }];
+  assert.equal(toolNameOf({ title: 'Create new.txt', kind: 'edit', content: made }), 'write');
+  assert.equal(toolNameOf({ title: 'Edit a.js', kind: 'edit', content: [{ type: 'diff', path: '/p/a.js', oldText: 'a = 1\n', newText: 'a = 2\n' }] }), 'edit');
+  assert.equal(toolNameOf({ title: 'edit', kind: 'edit', content: made }), 'edit', 'the name the agent gives is kept');
+  /* agy names the call before its diff comes: the call's row, which starts once it runs, still says write. */
+  const m = createMapper({ now: clock(), dialect: 'antigravity' });
+  m.update({ sessionUpdate: 'tool_call', toolCallId: 'w1', title: 'Create new.txt', kind: 'edit', status: 'pending' });
+  const live = m.update({ sessionUpdate: 'tool_call_update', toolCallId: 'w1', kind: 'edit', status: 'in_progress', content: made });
+  assert.deepEqual(live.filter((e) => e.type === 'toolCall').map((e) => e.name), ['write']);
+  /* First seen in its permission request: the row and the card say the same. */
+  const asked = createMapper({ now: clock(), dialect: 'antigravity' }).permission('p1', { toolCallId: 'w2', title: 'Create new.txt', kind: 'edit', content: made });
+  assert.deepEqual([asked.events[0].type, asked.events[0].name, asked.request.kind], ['toolCall', 'write', 'write']);
 });
 
 test('a replayed history splits into turns at each user message', () => {

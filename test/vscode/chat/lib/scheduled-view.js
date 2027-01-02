@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -119,13 +119,13 @@ async function run(t) {
     const b = gone && gone.banners.find((x) => x.text.includes(GONE_WORDS));
     check(!!b && b.tone === 'warn' && b.buttons.map((x) => x.text).join() === 'Try Again' && !gone.groups.length,
       `${NAME}: with no host running, and none stopped by the user, the view says the host is not running, with Try Again`, gone || await k.read(f));
-    check(!!gone && gone.top.find((x) => x.act === 'pauseAll').disabled, `${NAME}: and Pause All is greyed out`, gone && gone.top);
+    check(!!gone && gone.top.find((x) => x.act === 'pauseAll').disabled && gone.top.find((x) => x.act === 'resumeAll').disabled, `${NAME}: and Pause All and Resume All are greyed out`, gone && gone.top);
     await k.toastsAway();
     await k.away();
     check((await k.look(f)).length === 0, `${NAME}: nothing of the view's page is cut off, overlaps or reaches past its edge while no host answers`, await k.look(f));
     await shot('scheduled-view-00-no-host', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
       expect: 'The bottom panel on its Scheduled tasks tab, after Conversations among its tabs, the view across it: New Task '
-        + '(filled), a greyed Pause All and Run While Closed at the right end of the row, then a yellow-edged box "The background process is not running, so no task runs and the list cannot be read. It starts when a '
+        + '(filled), a greyed Pause All, a greyed Resume All and Run While Closed at the right end of the row, then a yellow-edged box "The background process is not running, so no task runs and the list cannot be read. It starts when a '
         + 'conversation opens." with a Try Again button. Nothing is cut off or overlaps.' });
     check(blocked.release(), `${NAME}: the file goes, so that the next request that needs a host starts one`, blocked.at);
 
@@ -142,8 +142,9 @@ async function run(t) {
     }, 60000, 1000);
     check(!!tried, `${NAME}: once a conversation runs in the host, Try Again reads the list, and the view says there is no task yet`, tried || await k.read(g));
     const top = tried ? tried.top : [];
-    check(top.map((x) => x.text).join() === 'New Task,Pause All,Run While Closed' && !top[0].disabled && top[1].disabled && top[1].title === 'No task is active',
-      `${NAME}: with New Task to make one, Pause All greyed out with no task active, and Run While Closed`, top);
+    check(top.map((x) => x.text).join() === 'New Task,Pause All,Resume All,Run While Closed' && !top[0].disabled && top[1].disabled && top[1].title === 'No task is active'
+      && top[2].disabled && top[2].title === 'No task the last Pause All paused is still paused',
+    `${NAME}: with New Task to make one, Pause All greyed out with no task active, Resume All greyed out with none that Pause All paused, and Run While Closed`, top);
     const tg = tried ? tried.toggle : null;
     check(!!tg && tg.pressed === 'false' && tg.act === 'allowClosed' && !tg.disabled && tg.sameLine && tg.words && !tg.icon
       && /^Runs scheduled tasks even while VS Code is closed.*Off now: tasks run only while VS Code is open\.$/.test(tg.title),
@@ -154,7 +155,7 @@ async function run(t) {
     check(rough.length === 0, `${NAME}: nothing of the empty view is cut off, overlaps or reaches past its edge`, rough);
     await shot('scheduled-view-01-empty', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: PANEL,
       expect: 'The bottom panel on its Scheduled tasks tab, after Conversations among its tabs, the view across it: New Task '
-        + '(filled), a greyed Pause All and, at the right end of the same row, a button "Run While Closed" drawn as an ordinary button (not pressed), then "No scheduled tasks yet. A task sends a prompt to one of your conversations at the times you choose, also while no VS Code '
+        + '(filled), a greyed Pause All, a greyed Resume All and, at the right end of the same row, a button "Run While Closed" drawn as an ordinary button (not pressed, no check mark), then "No scheduled tasks yet. A task sends a prompt to one of your conversations at the times you choose, also while no VS Code '
         + 'window is open." in grey. No box above the list. Nothing is cut off or overlaps.' });
 
     // V4b. The tab's own icon, which VS Code draws when the panel's tabs show no words.

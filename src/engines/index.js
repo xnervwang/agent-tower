@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -19,7 +19,8 @@
  *   onListError(engineId, error)   called when an engine fails to list its conversations or models
  *   loadEngine     test seam: (id) => module, in place of require
  *   kept           optional: the models and efforts used last (start-choice.js createKept()); with it, a new
- *                  conversation's model and effort follow the settings of new conversations (createSession)
+ *                  conversation's model and effort follow the settings of new conversations (createSession), and
+ *                  startModels({ cwd }) says the model each agent's new conversations start with
  */
 const { ENGINE_IDS, REWIND_MODES, EngineError } = require('./contract');
 const registry = require('./registry');
@@ -287,6 +288,27 @@ function createBackend({ engines: contexts = {}, log: logTo, onListError, loadEn
     defaultModel: () => {
       const e = loaded.get(fallback);
       return e && typeof e.defaultModel === 'function' ? e.defaultModel() : null;
+    },
+    /* The model each agent's new conversations in folder `cwd` start with now, { [engine id]: model id }, for Choose
+       Model for New Conversations to mark: what startOf() gives a conversation no caller names a model for, else, for
+       an agent whose program decides the model (Claude Code's settings.json, Codex's config.toml), the engine's answer
+       (its startModel(), or Codex's newConversationModel()). An agent that starts on none this router can name (agy's
+       own default, OpenCode asking with the first message) is left out, as is one whose engine could not answer; the
+       others in the registry's order. None without the models used last (`kept`), where the router applies no
+       settings either. */
+    startModels: async ({ cwd = '' } = {}) => {
+      if (!keptChoices) return {};
+      const answers = await Promise.all([...loaded].filter(([eid]) => startChoice.SETTINGS[eid]).map(async ([eid, e]) => {
+        try {
+          const chosen = await startOf(eid, {});
+          if (chosen && chosen.model) return [eid, chosen.model];
+          if (typeof e.startModel === 'function') return [eid, String((await e.startModel({ cwd })) || '')];
+          if (typeof e.newConversationModel === 'function') { const n = await e.newConversationModel({ cwd }); return [eid, n && typeof n.model === 'string' ? n.model : '']; }
+        } catch (err) { log(`what new ${labelOf(eid)} conversations start with could not be read: ${(err && err.message) || err}`); }
+        return [eid, ''];
+      }));
+      const order = registry.ids();
+      return Object.fromEntries(answers.filter(([, m]) => m).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])));
     },
     /* The calls that name no conversation, each the default engine's when it has it (contract.js): its program's
        Amazon Bedrock status, the program (detect, restart, info), its MCP servers, what it keeps for a folder, its

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -32,8 +32,11 @@
  *
  * A fixed model the agent no longer lists here, or a fixed effort the conversation's model does not take, is passed
  * over: the conversation starts as with "the last one used", and pick() says why in `notes`, which the window that
- * started it shows on its page (noteText()). A model is judged listed only once the agent has listed its models: a
- * Claude Code list that is the engine's own fallback (no entry `known`) or an empty list judges nothing.
+ * started it shows on its page (noteText()). So is a model kept here as the last one used that Antigravity no longer
+ * lists: the conversation starts on agy's own default model, and a note says so (OpenCode asks for a model with the
+ * conversation's first message then, which says it: ASKS_FIRST). A model is judged listed only once the agent has
+ * listed its models: a Claude Code list that is the engine's own fallback (no entry `known`) or an empty list judges
+ * nothing.
  *
  *   SETTINGS[engine]                { model, effort }: the names of the two settings under agentTower.chat
  *   modelIdOf(engine, value)        a setting's model as the router takes it (claude/<model> for Claude Code)
@@ -72,6 +75,9 @@ const KEPT_FILE = 'new-conversations.json';
 const FORMAT = 1;
 const EFFORTS_KEPT = 100;
 const MAX = 200;
+/* The agents whose new conversation with no model to start on asks for one with its first message (chat/src/host/
+   models.js startListed) rather than starting on a default of the program's own. */
+const ASKS_FIRST = new Set(['opencode']);
 
 const str = (v, max = MAX) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const prefixOf = (engine) => { try { return registry.byId(engine).modelPrefix || ''; } catch (_) { return ''; } };
@@ -172,6 +178,15 @@ function pick({ engine, asked = {}, fixed = {}, kept = {}, models = null } = {})
     else notes.push({ part: 'model', value: fixedModel });
   }
   if (!model && own.model && kept.model && entryOf(kept.model)) model = kept.model;
+  /* No model to start on once the agent has listed its models: the program's default takes the place of the model kept
+     as the last one used, which it no longer lists, and that is said; where a fixed model was passed over, its note
+     says so in place of the last one used. */
+  const keptModel = valueOf(engine, kept.model);
+  if (!model && own.model && settled && !askedModel && !ASKS_FIRST.has(engine)) {
+    const fixedNote = notes.find((n) => n.part === 'model');
+    if (fixedNote) fixedNote.then = 'default';
+    else if (keptModel) notes.push({ part: 'kept', value: keptModel });
+  }
   const byModel = kept.efforts && typeof kept.efforts === 'object' ? kept.efforts : {};
   let effort = str(asked.effort, 40);
   let effortFor = null;
@@ -218,7 +233,13 @@ function openNoteText(engine, { part, value = '' } = {}) {
 function noteText(engine, note) {
   const label = registry.labelOf(engine) || engine;
   const setting = `agentTower.chat.${(SETTINGS[engine] || {})[note.part] || ''}`;
+  if (note.part === 'kept') {
+    return `${label} doesn't list the model you used last, ${note.value}, on this machine: this conversation starts on ${label}'s default model.`;
+  }
   if (note.part === 'model') {
+    if (note.then === 'default') {
+      return `${label} doesn't list the model set for new conversations, ${note.value} (${setting}), on this machine: this conversation starts on ${label}'s default model.`;
+    }
     return `${label} doesn't list the model set for new conversations, ${note.value} (${setting}), on this machine: this conversation starts on the model you used last.`;
   }
   return `${note.model || 'This model'} doesn't take the effort set for new ${label} conversations, ${note.value} (${setting}): this conversation starts at the effort you used last with it.`;

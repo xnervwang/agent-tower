@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -190,7 +190,8 @@ function descriptionOf(text) {
  * The skills that skill.list gives for folder `cwd`: [{ id, name, description, path, scope }], scope 'builtin' (a
  * skill:// one), 'project' (in the folder's project, `projectDir`), 'global' (in OpenCode's configuration folder,
  * ~/.claude/skills or ~/.agents/skills) or 'other' (a configured source, a folder above the project, a plugin's),
- * sorted by scope and then name. `read(file)` gives a SKILL.md's text for its description.
+ * sorted by scope and then name. `read(file)` gives a SKILL.md's text for its description; a built-in one's comes from
+ * the `content` skill.list gives it, where that text has front matter.
  */
 function skillRows(list, { projectDir = '', configDir = '', home = os.homedir(), platform = process.platform, read = (f) => fs.readFileSync(f, 'utf8') } = {}) {
   const order = { project: 0, global: 1, other: 2, builtin: 3 };
@@ -203,7 +204,9 @@ function skillRows(list, { projectDir = '', configDir = '', home = os.homedir(),
     const builtin = /^skill:\/\//.test(p);
     const scope = builtin ? 'builtin' : projectDir && under(p, [projectDir]) ? 'project' : under(p, homes) ? 'global' : 'other';
     let description = '';
-    if (!builtin && p && path.isAbsolute(p)) { try { description = descriptionOf(read(p)); } catch (_) { description = ''; } }
+    /* A built-in skill has no file on disk: its description is read from the text skill.list gives with it. */
+    if (builtin) description = typeof s.content === 'string' ? descriptionOf(s.content) : '';
+    else if (p && path.isAbsolute(p)) { try { description = descriptionOf(read(p)); } catch (_) { description = ''; } }
     rows.push({ id: typeof s.id === 'string' ? s.id : s.name, name: s.name, description, path: p, scope });
   }
   return rows.sort((a, b) => order[a.scope] - order[b.scope] || a.name.localeCompare(b.name));

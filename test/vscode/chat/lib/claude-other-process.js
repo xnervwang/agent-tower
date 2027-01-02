@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -216,6 +216,7 @@ async function run(t) {
     }, boxSel), 20000) : null;
     if (!check(!!button && new RegExp(`^Stops pid ${own},`).test(button.title), 'claude-other-process: the Supervisor panel offers Stop the old process for Agent Tower\'s program of Release notes, which started first',
       { button })) return;
+    check(/; the conversation itself does not stop$/.test(button.title), 'claude-other-process: its hover says the conversation itself does not stop', { title: button.title });
     await shot('claude-other-process-02-button', { on: w.page, features: ['claude stop old inbox'],
       expect: 'Stop lead\'s tab in front, with the Supervisor panel open below it: a row for Release notes, ticked, with "2 processes" and a Stop the old process button. The session list in the side bar shows Release notes with "2 processes" too, and no hover box.' });
     await panel.evaluate((sel) => document.querySelector(sel).closest('li').querySelector('.stop-old').click(), boxSel);
@@ -254,6 +255,18 @@ async function run(t) {
     await cTab.click().catch(() => {});
     const cf = await frameWith(w.page, '#input', 30000, C);
     if (!check(!!cf, 'claude-other-process: Release notes\' tab comes to the front')) return;
+    /* The line at the top of the page while the conversation is open in two processes at once: its words, and whether
+       it sits whole over the log, under the page's top, its words not cut and nothing under it. */
+    const TWICE = 'This conversation is open in 2 processes at once, and what is sent to it can reach any of them.';
+    const twiceLine = () => cf.evaluate(() => {
+      const b = document.getElementById('twiceBar');
+      if (!b || b.hidden || b.offsetParent === null) return null;
+      const bb = b.getBoundingClientRect(), log = document.getElementById('log').getBoundingClientRect();
+      const text = b.querySelector('.twice-text');
+      return { text: text ? text.textContent : '', buttons: b.querySelectorAll('button').length, over: bb.bottom <= log.top + 1,
+        whole: !!text && text.scrollWidth <= text.clientWidth + 1 && bb.left >= 0 && bb.right <= document.documentElement.clientWidth + 0.5 };
+    }).catch(() => null);
+    check(!(await twiceLine()), 'claude-other-process: with the terminal\'s process alone having it, the page has no line about two processes', await twiceLine());
     const waitLine = () => cf.evaluate(() => {
       const x = document.querySelector('#queued .send-wait');
       return x ? { held: x.classList.contains('send-wait-held'), text: x.textContent.replace(/\s+/g, ' ').trim(), button: !!x.querySelector('.send-wait-open') } : null;
@@ -284,9 +297,15 @@ async function run(t) {
     check(!!started && !!played && alive(term.pid),
       'claude-other-process: Open here anyway starts Agent Tower\'s program though the terminal\'s claude still has the conversation open; the message is sent, its turn plays, and the notice disappears',
       { started, played: !!played, line: await waitLine(), terminal: alive(term.pid) });
+    /* Agent Tower's program and the terminal's both have it now: once the list counts the two, the page says so at
+       its top, with no button. */
+    const twice = await until(async () => { const r = await rowOf(C); const x = r && Array.isArray(r.procs) && r.procs.length === 2 ? await twiceLine() : null; return x || null; }, 30000, 250);
+    check(!!twice && twice.text === TWICE && twice.buttons === 0 && twice.over && twice.whole,
+      'claude-other-process: with two processes having Release notes open, the page says at its top that what is sent to it can reach either, whole over the log and with no button',
+      { line: twice || await twiceLine(), procs: ((await rowOf(C)) || {}).procs });
     await pointerAway(w.page, cf, until);
     await shot('claude-other-process-05-opened', { on: w.page, features: ['claude open here anyway'],
-      expect: 'Release notes\' tab in front. The first turn as before ("Show me the three calls.", its opening line, Bash, Read, Agent with the subagent\'s answer, "All three calls ran."), then the message "[turn:claude-open-here-word] Draft the summary line." as sent, not Queued, and the reply "DRAFTED". No amber notice and no "Open here anyway" button above the message box.' });
+      expect: 'Release notes\' tab in front. The first turn as before ("Show me the three calls.", its opening line, Bash, Read, Agent with the subagent\'s answer, "All three calls ran."), then the message "[turn:claude-open-here-word] Draft the summary line." as sent, not Queued, and the reply "DRAFTED". No amber notice and no "Open here anyway" button above the message box. At the top of the page, over the log, an amber line with a warning mark: "This conversation is open in 2 processes at once, and what is sent to it can reach any of them.", with no button, its words whole.' });
   } finally {
     if (w) await w.close().catch(() => {});
     for (const c of kids) if (c.exitCode === null) { try { c.kill('SIGTERM'); } catch (_) { /* gone */ } }

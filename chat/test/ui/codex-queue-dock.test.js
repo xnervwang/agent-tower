@@ -119,8 +119,8 @@ function codexQueue(look) {
     const foldWatch = { observe() {}, unobserve() {} };
     function paintFolds() {}
     function foldButton(entry, cls, text) { const b = el('button', cls, text); b.hidden = true; return b; }
-    ${constLine('queuedShown')}${cut('queuedRowKey')}${cut('showQueue')}${cut('queuedFold')}
-    ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('markSender')}${cut('codexQueuedThumbs')}${cut('queueGlyph')}${cut('cxQueuedRow')}${cut('paintAgentQueue')}
+    ${constLine('queuedShown')}${cut('queuedRowKey')}${constLine('saidBelow')}${cut('showQueue')}${cut('queuedFold')}
+    ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('markSender')}${cut('codexQueuedThumbs')}${cut('queueGlyph')}${cut('queueDrag')}${cut('cxQueuedRow')}${cut('nameQueueHandles')}${cut('placeSendAll')}${cut('sendAllGlyph')}${cut('paintAgentQueue')}
     const hook = (name) => (name === 'codexQueuedThumbs' ? codexQueuedThumbs : null);
     return { paintAgentQueue, queuedEl };`;
   const page = new Function('document', 'P', 'api', 'QUEUE_WORDS', 'asked', 'CXP', 'towerMark', body)(doc, P, { postMessage: (m) => posted.push(m) }, QUEUE_WORDS, asked,
@@ -172,9 +172,10 @@ test("a message from another conversation and a notice in Codex's queue each fit
   assert.ok(notice.classList.contains('queued-notice') && child(child(notice, 'cx-queued-lead'), 'tower-mark'), "Agent Tower's mark");
   assert.equal(notice.querySelector('.cx-queued-from').textContent, P.noticeTitle('en'));
   assert.equal(notice.querySelector('.cx-queued-text').textContent, 'Docs writer finished its turn.');
-  for (const r of [peer, sup, notice]) {
+  for (const r of [peer, sup]) {
     assert.deepEqual(actsOf(r), ['remove', 'steer', 'more'], 'with the queue\'s buttons but Edit message, which would put words the user did not type in the message box');
   }
+  assert.deepEqual(actsOf(notice), ['remove', 'steer', 'steerAll', 'more'], 'and the last of them Send all now');
   page.paintAgentQueue({ paused: false, items: [
     { id: 'q4', text: 'Run the tests again.', mine: true, supervisor: { sourceId: 'codex', sessionId: 'sup-1', title: 'Night desk' } },
     { id: 'q5', text: 'then the docs', mine: true }] });
@@ -184,7 +185,28 @@ test("a message from another conversation and a notice in Codex's queue each fit
   assert.deepEqual([passed.querySelector('.cx-queued-from').textContent, passed.querySelector('.cx-queued-from').classList.contains('cx-queued-relay'),
     passed.querySelector('.cx-queued-text').textContent, !!child(child(passed, 'cx-queued-lead'), 'cx-queued-mark')],
   ['Sent by Night desk', true, 'Run the tests again.', true], 'as under such a message once it comes: Sent by and the supervisor, then the words alone, with the queue\'s mark');
-  assert.deepEqual(actsOf(own), ['remove', 'edit', 'steer', 'more'], 'words the user typed keep it');
+  assert.deepEqual(actsOf(own), ['remove', 'edit', 'steer', 'steerAll', 'more'], 'words the user typed keep it');
+});
+
+test("Send all now is on the last of two or more messages in Codex's queue, beside its Steer, and moves to the new last as a message joins, the rows staying as they were", () => {
+  const page = codexQueue('codex');
+  const item = (id) => ({ id, text: `words of ${id}`, mine: true });
+  page.paintAgentQueue({ paused: false, items: [item('q1')] });
+  assert.deepEqual(actsOf(page.queuedEl.children[0]), ['remove', 'edit', 'steer', 'more'], 'one alone has none');
+  page.paintAgentQueue({ paused: false, items: [item('q1'), item('q2')] });
+  const [first, second] = page.queuedEl.children;
+  assert.deepEqual([actsOf(first), actsOf(second)], [['remove', 'edit', 'steer', 'more'], ['remove', 'edit', 'steer', 'steerAll', 'more']]);
+  const all = button(second, 'steerAll');
+  assert.deepEqual([all.getAttribute('aria-label'), all.title], ['Send all now', 'Send all now, in the order queued, without interrupting the model']);
+  assert.ok(all.querySelector('.send-all-mark'), 'its mark the two triangles');
+  all.click();
+  assert.deepEqual(page.posted.filter((m) => m.type === 'queueAction'), [{ type: 'queueAction', action: 'steerAll' }]);
+  page.paintAgentQueue({ paused: false, items: [item('q1'), item('q2'), item('q3')] });
+  const [a, b, c] = page.queuedEl.children;
+  assert.ok(a === first && b === second, 'the rows there before are the same elements');
+  assert.deepEqual([actsOf(b), actsOf(c)], [['remove', 'edit', 'steer', 'more'], ['remove', 'edit', 'steer', 'steerAll', 'more']], 'now on the new last');
+  page.paintAgentQueue({ paused: false, items: [item('q1')] });
+  assert.deepEqual(actsOf(page.queuedEl.children[0]), ['remove', 'edit', 'steer', 'more'], 'and gone with one left');
 });
 
 test("in the Claude Code panel's look too, a notice or another conversation's message in Codex's queue offers no Edit message", () => {

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -228,11 +228,27 @@ function skillOf(t, meta, text) {
   return { name: name.trim(), file: folder ? `${folder}${folder.includes('\\') && !folder.includes('/') ? '\\' : '/'}SKILL.md` : '' };
 }
 
+/* A title that is a tool's name, not words about the call. */
+const OWN_NAME = /^[A-Za-z_][\w.-]{0,40}$/;
+/* Whether call `tc` is named only by its kind: it has no name and its title is words about it, as agy's calls are. */
+function namedByKind(tc) {
+  const title = tc && typeof tc.title === 'string' ? tc.title : '';
+  return !(tc && typeof tc.name === 'string' && tc.name) && !OWN_NAME.test(title);
+}
+/* The name of call `tc` by its kind: an edit whose diff makes a file, with no text before it, is a write, as its
+   request's card calls it (permissionRequest). */
+function kindName(tc) {
+  const name = (tc && KIND_TOOL[tc.kind]) || '';
+  if (name !== 'edit') return name;
+  const diff = diffOf(tc.content);
+  return diff && diff.before === '' ? 'write' : name;
+}
+
 function toolNameOf(tc) {
   if (tc && typeof tc.name === 'string' && tc.name) return tc.name;
   const title = tc && typeof tc.title === 'string' ? tc.title : '';
-  if (/^[A-Za-z_][\w.-]{0,40}$/.test(title)) return title;
-  return (tc && KIND_TOOL[tc.kind]) || title || 'tool';
+  if (OWN_NAME.test(title)) return title;
+  return kindName(tc) || title || 'tool';
 }
 
 /* contracts.js PermissionRequest from session/request_permission's toolCall. `toolName` is the name the call was first
@@ -579,10 +595,16 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
   /* `attachments`: what went with the text, [{ kind: 'image' | 'file' | 'selection', name, path? }]. */
   function begin(turnId, text, at, modelId, effort, attachments, mode) {
     const t = at || now();
-    const msg = { type: 'userMessage', text: String(text || ''), at: t };
+    return [turnStart(turnId, t, modelId, effort, mode), userMessage(text, t, attachments)];
+  }
+
+  /* The user's message `text` as a turn shows it at `at`: one begin() gives, and each further message a turn takes up
+     with it. */
+  function userMessage(text, at, attachments) {
+    const msg = { type: 'userMessage', text: String(text || ''), at: at || now() };
     if (isTowerNotice(msg.text)) msg.synthetic = true;
     if (Array.isArray(attachments) && attachments.length) msg.attachments = attachments;
-    return [turnStart(turnId, t, modelId, effort, mode), msg];
+    return msg;
   }
 
   /* A turn OpenCode began without a prompt, as when a subagent or a background shell it waited for finishes. It has no
@@ -613,6 +635,14 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
     return out;
   }
 
+  /* A call named by its kind before its diff came (agy names a call first, then sends what it changes) takes the name
+     that diff gives it, until its row is drawn. */
+  function nameByDiff(t, content) {
+    if (!t.byKind || t.called || !Array.isArray(content)) return;
+    const name = kindName({ kind: t.kind, content });
+    if (name) t.name = name;
+  }
+
   function toolCallEvent(id, t, fallbackInput) {
     t.called = true;
     const input = t.input && Object.keys(t.input).length ? t.input : (fallbackInput || t.input || {});
@@ -635,11 +665,12 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
     if (typeof id !== 'string') return;
     let t = tools.get(id);
     if (!t) {
-      t = { name: toolNameOf(u), input: {}, called: false, done: false, kind: u.kind, reply: turn ? turn.reply || '' : '' };
+      t = { name: toolNameOf(u), input: {}, called: false, done: false, kind: u.kind, reply: turn ? turn.reply || '' : '', byKind: namedByKind(u) };
       keepTool(id, t);
     }
     if (u.kind) t.kind = u.kind;
     if (u.rawInput && typeof u.rawInput === 'object' && Object.keys(u.rawInput).length) t.input = t.done ? keptInput(u.rawInput) : u.rawInput;
+    nameByDiff(t, u.content);
     const status = u.status || '';
     out.push(...agentOutput());
     if (!t.called && (status === 'in_progress' || status === 'completed' || status === 'failed')) out.push(toolCallEvent(id, t));
@@ -787,9 +818,10 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
     const tc = toolCall || {};
     let t = typeof tc.toolCallId === 'string' ? tools.get(tc.toolCallId) : null;
     if (typeof tc.toolCallId === 'string' && !t) {
-      t = { name: toolNameOf(tc), input: {}, called: false, done: false, kind: tc.kind, reply: turn ? turn.reply || '' : '' };
+      t = { name: toolNameOf(tc), input: {}, called: false, done: false, kind: tc.kind, reply: turn ? turn.reply || '' : '', byKind: namedByKind(tc) };
       keepTool(tc.toolCallId, t);
     }
+    if (t) nameByDiff(t, tc.content);
     if (t && !t.called) out.push(...agentOutput(), toolCallEvent(tc.toolCallId, t, tc.rawInput));
     const request = permissionRequest(tc, t ? t.name : '');
     const ev = { type: 'permission', requestId, request };
@@ -838,6 +870,7 @@ function createMapper({ now = Date.now, dialect = 'opencode' } = {}) {
 
   return {
     begin,
+    userMessage,
     beginOwn,
     update,
     permission,

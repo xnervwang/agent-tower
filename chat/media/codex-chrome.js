@@ -593,6 +593,23 @@
   function approvalCovers(entry) {
     return !!entry && !!entry.el && !(entry.el.classList && entry.el.classList.contains('folded'));
   }
+  /* Set on the bar while Work locally gives way to the card of an approval that stands in for the message box
+     (whereGivesWay); codex-chrome.css takes Work locally out of the page while the bar has this and APPROVAL_COVERS. */
+  const WHERE_GIVES = 'data-cx-where-gives';
+  /* Whether Work locally gives way to such a card: whether all the card holds, `card` px high (what it shows and what
+     it scrolls past its foot), would not show under the page's header with Work locally under it. `room` is the height from the
+     page's header (or the log's top, where that is lower) down to the bar's top as the page is laid out now; `where` is
+     the height Work locally takes in the bar under a card; `away` whether it has given way already, when `room` has that
+     height in it. Codex's own page keeps its run location under a request at any height; this page takes it away only
+     where the card has not the room for what it holds, and brings it back once the card would have it with Work locally
+     there. What a card holds grows, if at all, with the room it is given, so the same page gives the same answer either
+     way, and the row does not come and go as the bar's height changes with it. */
+  function whereGivesWay({ card, room, where, away }) {
+    const c = Number(card);
+    const r = Number(room);
+    if (!(c > 0) || !Number.isFinite(r)) return false;
+    return c > r - (away ? Math.max(0, Number(where) || 0) : 0) + 0.5;
+  }
   /* Whether question `ask`, the one waiting over the box (chat.js dockedAsk: unanswered, and not answered from this
      page either), stands in for the message box. Codex's page removes its box under a question's card too; here that
      holds while the card shows, and a folded card leaves the box in place. */
@@ -2561,6 +2578,68 @@
         hover: localHover(whereNow.branch) }], () => {}, { right: false, above: true, cls: 'cx-where-pop' });
     });
 
+    /* While an approval's card stands in for the message box (chat.js coverBox marks the bar), Work locally gives way to
+       it on a page too short for all the card holds to show under the header with Work locally under it
+       (whereGivesWay), its menu closing with it, and comes back once the card has that room, is folded or goes. The
+       card's room (claude-command-cap.js viewFor) grows with the bar's blocks it no longer stands over, so what it shows
+       grows with it. Looked at again as the
+       mark comes or goes, and a frame after the log, the bar or the card changes size, so that the bar's new height is
+       not reported to the page's observers in the frame that laid it out. With no approval covering the box it reads no
+       layout. */
+    const logEl = $('log');
+    let whereH = 0;
+    let fitDue = false;
+    let sizedCard = null;
+    const fitSizes = bottom && logEl && typeof ResizeObserver === 'function' ? new ResizeObserver(() => fitWhereSoon()) : null;
+    /* The card of the approval waiting at the log's foot, open and shown, while the bar is marked. */
+    function coveringCard() {
+      if (!bottom || !logEl || !bottom.hasAttribute(APPROVAL_COVERS)) return null;
+      const rows = logEl.children;
+      for (let i = rows.length - 1; i >= 0; i--) {
+        const c = rows[i];
+        if (c.classList && c.classList.contains('permission') && !c.classList.contains('settled') && !c.classList.contains('folded') && !c.hidden && c.getClientRects().length) return c;
+      }
+      return null;
+    }
+    function fitWhere() {
+      fitDue = false;
+      const card = coveringCard();
+      if (fitSizes && card !== sizedCard) {
+        if (sizedCard) fitSizes.unobserve(sizedCard);
+        if (card) fitSizes.observe(card);
+        sizedCard = card;
+      }
+      if (!bottom) return;
+      const away = bottom.hasAttribute(WHERE_GIVES);
+      if (!card || where.hidden) { if (away) bottom.removeAttribute(WHERE_GIVES); return; }
+      if (!away) {
+        if (!where.getClientRects().length) return;
+        const cs = typeof getComputedStyle === 'function' ? getComputedStyle(where) : null;
+        const margins = cs ? (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0) : 0;
+        whereH = Math.ceil(where.getBoundingClientRect().height + margins);
+      }
+      const head = $('pageHead') || $('cxHead');
+      const headFoot = head && head.getClientRects().length ? head.getBoundingClientRect().bottom : -Infinity;
+      const room = bottom.getBoundingClientRect().top - Math.max(logEl.getBoundingClientRect().top, headFoot);
+      /* All the card holds: what it shows, and what scrolls in it past its height. */
+      const scrolled = Math.max(0, (Number(card.scrollHeight) || 0) - (Number(card.clientHeight) || 0));
+      const gives = whereGivesWay({ card: card.getBoundingClientRect().height + scrolled, room, where: whereH, away });
+      if (gives === away) return;
+      if (!gives) { bottom.removeAttribute(WHERE_GIVES); return; }
+      bottom.setAttribute(WHERE_GIVES, '');
+      if (pop && pop.anchor === whereBtn) closePop(false);
+    }
+    function fitWhereSoon() {
+      if (fitDue) return;
+      fitDue = true;
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fitWhere);
+      else fitWhere();
+    }
+    if (bottom && logEl) {
+      if (typeof MutationObserver === 'function') new MutationObserver(fitWhere).observe(bottom, { attributes: true, attributeFilter: [APPROVAL_COVERS] });
+      if (fitSizes) { fitSizes.observe(logEl); fitSizes.observe(bottom); }
+    }
+
     /* ---- the approval mode's menu, in place of the select ---- */
     /* Where the Claude Code panel has its mode, and drawn as that is (codex-chrome.css): before the mode's own pill,
        which a Codex page does not show, in the group the send button ends; its menu is Codex's. */
@@ -3730,7 +3809,7 @@
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, speedMenuLeft, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillName, pillWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
-    placeholderOf, askTakesFocus, approvalTakesFocus, APPROVAL_COVERS, approvalCovers, questionCovers, TYPED_FIELD, trackFootRule, trackFootRules, trackPx, TRACK_MAX, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, footerWordsFit, ROW_KEEP, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    placeholderOf, askTakesFocus, approvalTakesFocus, APPROVAL_COVERS, approvalCovers, WHERE_GIVES, whereGivesWay, questionCovers, TYPED_FIELD, trackFootRule, trackFootRules, trackPx, TRACK_MAX, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, footerWordsFit, ROW_KEEP, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     IDE_MARK, PLAN_MARK, GOAL_MARK, swapMark, SLASH_HOVER,
     MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, describedBy, STOP_ARM_MS, ESC_QUIET_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, SLASH_ICONS, slashIcon, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, whereBoot, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,

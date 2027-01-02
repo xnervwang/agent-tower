@@ -21,7 +21,7 @@
  *   relayed   one a supervisor passed on and one from another conversation fold and open the same way
  *   pressed   while heads come every 16 ms with the same queue, as the extension posts them while the agent streams
  *             (chat/src/ui/chat-panel.js FLUSH_MS), a real press of the pointer held 100 ms on Show more opens the
- *             message, and one on Send now and on Remove from queue has the page do what they say
+ *             message, and one on Send all now and on Remove from queue has the page do what they say
  *   length    with agentTower.chat.foldedMessageLines changed, the queued messages fold at the new length as the sent one
  *             does
  *
@@ -154,7 +154,7 @@ function stopWatch() {
   return { heads: window.__qfHeads || 0, busy: window.__qfBusy || [] };
 }
 
-/* Show more, Send now and Remove from queue each pressed by the pointer for HOLD_MS while heads with the same queue come
+/* Show more, Send all now and Remove from queue each pressed by the pointer for HOLD_MS while heads with the same queue come
    every FLUSH_MS, posted to the page from here as the extension posts them, so that no timer of the page's own, which
    the browser may slow, paces them. */
 async function pressedWhileStreaming({ t, chat, at, view }) {
@@ -221,10 +221,10 @@ async function pressedWhileStreaming({ t, chat, at, view }) {
     const open = more.pressed && await until(async () => ((await opened()) ? true : null), 3000, 100);
     check(spans(more) && !!open, `${at}, pressed while the agent streams: a press of the pointer held ${HOLD_MS} ms on Show more, over ${HEADS_HELD} heads or more, opens the message`, { ...more, seen: await seen() });
     const noted = await notes();
-    const send = await press(PRESSED[1].id, '.queued-act[data-action="send"]');
-    const sent = send.pressed && await until(async () => ((await busy()).includes(`${PRESSED[1].id}:send`) ? true : null), 3000, 100);
-    check(spans(send) && !!sent, `${at}, pressed while the agent streams: a press held ${HOLD_MS} ms on Send now, over ${HEADS_HELD} heads or more, sends the message`, { ...send, busy: await busy(), seen: await seen() });
-    /* The stand-ins hold none of these made-up messages, so the agent answers Send now with the row as it was
+    const send = await press(PRESSED[1].id, '.queued-act[data-action="sendAll"]');
+    const sent = send.pressed && await until(async () => ((await busy()).includes(`${PRESSED[1].id}:sendAll`) ? true : null), 3000, 100);
+    check(spans(send) && !!sent, `${at}, pressed while the agent streams: a press held ${HOLD_MS} ms on Send all now, over ${HEADS_HELD} heads or more, sends the messages`, { ...send, busy: await busy(), seen: await seen() });
+    /* The stand-ins hold none of these made-up messages, so the agent answers Send all now with the rows as they were
        (heldSettled) and a note over the message box that it could not send it (chat-panel.js heldAction). The note makes
        the bottom bar a line taller, and a log at its end keeps its end in sight (chat.js `sized`), which moves the queue
        up by that line: a press held while the answer comes ends off the button it went down on, and no click comes of
