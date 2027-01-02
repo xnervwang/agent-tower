@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -139,7 +139,7 @@ test('a command with no description has the panel\'s words for what it does afte
   assert.equal(plainHead(call('Bash', { command: 'ls src', description: 'List the sources' })), null, 'a command with a description keeps it');
   assert.equal(plainHead(call('Bash', '{"command":"ls -la sr", "description":"List the sour')), null, 'and so does a command cut short whose input already has a description');
   assert.equal(plainHeadOf(false)(call('Bash', { command: 'ls -la src' })), null, 'on another agent\'s page the row keeps its own words');
-  assert.match(PAGE, /const plain = !asking \? rowPlainHead\(item\) : null;\n(?:.*\n){0,2}\s*const said = inFolder\(\(plain \? plain\.words : named \? named\.summary : item\.summary\) \|\| ''\);/,
+  assert.match(PAGE, /const plain = !asking \? rowPlainHead\(item\) : null;\n(?:.*\n){0,2}\s*const said = inFolder\(P\.superviseWords\(item\.name, \(plain \? plain\.words : named \? named\.summary : item\.summary\) \|\| '', titleBy\)\);/,
     'the row writes those words after its name');
 });
 

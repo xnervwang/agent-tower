@@ -22,6 +22,7 @@
  */
 const { railClear } = require('./step-rail');
 const SP = require('./screen-px');
+const MAP_DIALOG = require('./map-dialog');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const SUB_FILTER = 'Whose messages to show: the main conversation, or one of the subagents it ran';
@@ -257,9 +258,22 @@ async function run(t) {
     }), 5000);
     check(!!map && !!card && !!none && none.text === 'This agent’s transcript isn’t available.' && none.role === 'status',
       'a subagent that ended with none of its steps in the log says in its agent map details that its transcript isn\'t available, as the Claude Code panel does', { map, card, none });
+    /* The details as a user reaches them on this page: the agent map in the conversation's place, its tables with Show
+       ended ticked, since the subagent has ended, and a click on its row, which shows its details beside them. */
+    await MAP_DIALOG.leave(f);
+    const tables = await MAP_DIALOG.table(f);
+    await f.evaluate(() => { const b = document.querySelector('#mapView .mv-all input'); if (b && !b.checked) b.click(); });
+    const side = tables ? await MAP_DIALOG.pick(f, /Count the notes/) : '';
+    const seen = await until(() => f.evaluate(() => {
+      const d = document.body.classList.contains('map-pane') ? document.querySelector('#background[open] .map-dialog') : null;
+      const n = d ? d.querySelector('.map-sub-none') : null;
+      return n && n.getClientRects().length ? n.textContent : null;
+    }), 5000);
+    check(tables && side === 'details' && seen === 'This agent’s transcript isn’t available.',
+      'with Show ended ticked, a click on its row in the agent map\'s tables shows its details beside them, with that line in sight', { tables, side, seen });
     await shot('tt05-transcript-unavailable', { features: ['subagent transcript unread'], part: EDITOR,
-      expect: 'The agent map dialog over the darkened page shows the details of the subagent "Count the notes": a state line starting "Finished", its kind "general", its report "notes.txt has one line." in a box, the Prompt opened to "Count the lines of notes.txt.", then the line "This agent’s transcript isn’t available." in small grey type, and a "Show in conversation" button. In the log behind it, that subagent\'s card says Finished with no list of its steps.' });
-    await f.evaluate(() => { const x = document.querySelector('#background .map-close'); if (x) x.click(); });
+      expect: 'The agent map in the conversation\'s place, its tables shown with Show ended ticked at the top right, and beside them the details of the subagent "Count the notes": a state line starting "Finished", its kind "general", its report "notes.txt has one line." in a box, the Prompt, then the line "This agent’s transcript isn’t available." in small grey type, and a "Show in conversation" button. The message box is under them.' });
+    await MAP_DIALOG.leave(f);
   });
 
   return parts;

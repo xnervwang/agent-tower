@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -258,21 +258,23 @@ async function run(t) {
        holding the focus, counted from just before `how` (heldBacks): the card then. On Windows, late in a long run,
        VS Code now and then takes the click or the command without giving the page the system's focus at all: the
        page's document.hasFocus() stays false and no focus event comes, so the page has had nothing to hand on. Then
-       another part of the window takes the focus and `how` is done once more, which a note says; where the focus
-       lands is checked all the same. */
+       another part of the window takes the focus and `how` is done once more, which a note says. Either way the card
+       is read only once the page holds the focus, its own handling of it having run: where the focus lands is what
+       the checks judge, and a page that never got the focus back has had no chance to place it. */
     const comeBack = async (how) => {
       const once = async () => {
         const before = await c.f.evaluate(() => window.__heldBacks);
         if (how === 'tab') await page.locator('.tabs-container .tab.active').first().click();
         else await exec('workbench.action.focusActiveEditorGroup');
-        return until(async () => ((await c.f.evaluate(() => window.__heldBacks)) > before ? true : null), 5000, 100);
+        return until(async () => ((await c.f.evaluate(() => window.__heldBacks)) > before ? true : null), 15000, 100);
       };
-      if (!(await once()) && !(await c.f.evaluate(() => document.hasFocus()))) {
+      let held = await once();
+      if (!held && !(await c.f.evaluate(() => document.hasFocus()))) {
         console.log(`  note  claude-deny-box-lit: ${how === 'tab' ? 'a click on the tab' : 'Focus Active Editor Group'} left the page without the system's focus; done once more`);
         await leave();
-        await once();
+        held = await once();
       }
-      return read(() => true);
+      return read((r) => r.hasFocus, held ? 5000 : 15000);
     };
     /* Whether VS Code's window has the system's focus, and the element of the workbench that has the keyboard's, for a
        failed check's details. */

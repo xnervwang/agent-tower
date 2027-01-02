@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* What a Claude Code page adds (media/claude-extras.js), drawn as Claude Code's panel draws it. */
@@ -510,6 +510,12 @@ body[data-look="panel"] .cl-cover > .cl-dialog-box.cl-switch-box::-webkit-scroll
 .cl-value {
   margin: 0;
   overflow-wrap: anywhere;
+}
+/* An entry of a value that is a list (the Sandbox dialog's paths and domains, claude-extras.js entriesValue): whole on
+   a line that has room for it, broken inside only where it is longer than the line. */
+.cl-value > .cl-entry {
+  display: inline-block;
+  max-width: 100%;
 }
 /* The Status dialog's buttons beside an MCP server. */
 .cl-mcp-actions {

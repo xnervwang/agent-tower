@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -180,6 +180,28 @@ test('on an OpenCode page the steps between two replies are one row, its thought
   const other = page('Codex', s);
   assert.equal(other.rows().length, 3, 'a Codex page keeps a row for each run of calls between two thoughts');
   assert.ok(![k1, k2, k3].some(other.out), 'and each thought with words in a row of its own');
+});
+
+test("on an OpenCode page Focus view keeps the conversation's latest todo list out of its fold, as a Claude Code page keeps its TodoWrite", () => {
+  const todos = (first) => [{ content: 'Read the client', status: first }, { content: 'Fix the retry', status: 'pending' }];
+  const s = live(PROMPT, [
+    [1000, call('call_1', 'read', 'read', { filePath: '/w/upload.js' })],
+    [1500, done('call_1', { output: 'retry(1)' })],
+    [2000, call('call_2', 'todowrite', 'other', { todos: todos('in_progress') })],
+    [2200, done('call_2', { output: '[]' })],
+    [3000, call('call_3', 'todowrite', 'other', { todos: todos('completed') })],
+    [3200, done('call_3', { output: '[]' })],
+    [4000, say('msg_a1', 'The client retries once.')],
+    [5000, 'end'],
+  ]);
+  const [read, older, latest] = idsOf(s, 'tool');
+  assert.ok(Array.isArray(s.items.find((it) => it.id === latest).todos), "OpenCode's todowrite gives its row the list");
+  const p = page('OpenCode', s);
+  assert.ok(!p.out(latest), 'the latest todo list stays in view');
+  assert.ok(p.out(older) && p.out(read), 'an earlier list and the read fold away');
+  assert.deepEqual(p.rows().map(p.words), ['Read a file'], 'the fold before it names the read; a todo list call, as on a Claude Code page, says nothing of its own');
+  const codex = page('Codex', s);
+  assert.ok(codex.out(latest), "a Codex page folds a plan update as Codex's panel does");
 });
 
 test("the fold's time line is in its row alone, once, from its first step to the end of its last", () => {

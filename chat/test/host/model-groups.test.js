@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -42,7 +42,7 @@ test('each model is listed under its provider\'s name, OpenCode\'s own under a h
   assert.equal(groupOf({ id: 'x/y', providerId: 'x' }), 'x');
 });
 
-test('the command palette\'s model list has a heading for each provider and leaves out what the setting hides', async () => {
+test('the command palette\'s model list has a heading for each provider of OpenCode\'s and leaves out what the setting hides', async () => {
   const { vscode, control } = fake.create();
   control.state.pickAnswer = (list) => list.find((i) => i.model && i.model.id === 'amazon-bedrock/us.xai.grok-4.7');
   const models = createModels({ vscode, listModels: async () => [...FREE, ...BEDROCK] });
@@ -50,12 +50,33 @@ test('the command palette\'s model list has a heading for each provider and leav
   assert.equal(chosen.id, 'amazon-bedrock/us.xai.grok-4.7');
   const list = control.state.picks[0].list;
   assert.deepEqual(list.map((i) => (i.kind === vscode.QuickPickItemKind.Separator ? `# ${i.label}` : i.description)),
-    ['# Amazon Bedrock', 'amazon-bedrock/us.xai.grok-4.7', 'amazon-bedrock/openai.gpt-5.6-luna']);
+    ['# OpenCode · Amazon Bedrock', 'amazon-bedrock/us.xai.grok-4.7', 'amazon-bedrock/openai.gpt-5.6-luna']);
   control.setConfig('agentTower.chat.openCodeModels', 'show');
   control.state.pickAnswer = () => undefined;
   await models.pick();
   assert.deepEqual(control.state.picks[1].list.filter((i) => i.kind === vscode.QuickPickItemKind.Separator).map((i) => i.label),
+    ['OpenCode · free models (opencode.ai)', 'OpenCode · Amazon Bedrock']);
+});
+
+test('Choose Model for New Conversations heads each agent\'s models with the agent, OpenCode\'s with the provider too, and says a pick selects its agent', async () => {
+  const { vscode, control } = fake.create();
+  control.setConfig('agentTower.chat.openCodeModels', 'show');
+  control.state.pickAnswer = () => undefined;
+  const claude = { id: 'claude/opus', invokeId: 'opus', providerId: 'claude', vendor: 'Anthropic', name: 'Opus' };
+  const codex = { id: 'codex/gpt-5.5', invokeId: 'gpt-5.5', providerId: 'codex', vendor: 'openai', name: 'GPT-5.5' };
+  const agy = { id: 'antigravity/gemini-pro', invokeId: 'gemini-pro', providerId: 'antigravity', vendor: 'Google', name: 'Gemini Pro' };
+  const models = createModels({ vscode, listModels: async () => [...FREE, ...BEDROCK, agy, codex, claude] });
+  await models.pick();
+  const { list, opts } = control.state.picks[0];
+  assert.deepEqual(list.filter((i) => i.kind === vscode.QuickPickItemKind.Separator).map((i) => i.label),
+    ['Claude Code', 'Codex', 'Antigravity', 'OpenCode · free models (opencode.ai)', 'OpenCode · Amazon Bedrock']);
+  assert.equal(opts.placeHolder, 'Model for new conversations; picking one also selects its agent on the New bar');
+  /* An OpenCode conversation's first message lists OpenCode's alone, under its providers. */
+  await models.pick(undefined, { agent: 'opencode', firstMessage: true });
+  const first = control.state.picks[1];
+  assert.deepEqual(first.list.filter((i) => i.kind === vscode.QuickPickItemKind.Separator).map((i) => i.label),
     ["OpenCode's free models (opencode.ai)", 'Amazon Bedrock']);
+  assert.equal(first.opts.placeHolder, 'Model for new conversations');
 });
 
 test('hide turns off OpenCode\'s own provider, and changing the setting restarts OpenCode', async () => {

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -37,6 +37,7 @@ const LINES = Object.freeze({
   wakeOther: 'Wake-up scheduled in 600 seconds.',
   cronPrompt: 'Summarise yesterday\'s notes.',
   cronWhen: 'Every day at 9:00 AM',
+  cronId: 'c7f3',
   blockedCommand: 'curl -X POST https://example.com/deploy',
   blockedReason: 'deploying is outside what the task asked for.',
   planned: 'The plan is in place.',
@@ -90,7 +91,7 @@ function play(ctx) {
   const wake2 = call('ScheduleWakeup', { delaySeconds: 600, prompt: LINES.wakePrompt, reason: LINES.wakeReason });
   result(wake2, LINES.wakeOther);
   const cron = call('CronCreate', { cron: '0 9 * * *', prompt: LINES.cronPrompt, recurring: true });
-  result(cron, `Scheduled recurring job c7f3 (${LINES.cronWhen}). Session-only (not written to disk, dies when Claude exits). Auto-expires after 7 days. Use CronDelete to cancel sooner.`);
+  result(cron, `Scheduled recurring job ${LINES.cronId} (${LINES.cronWhen}). Session-only (not written to disk, dies when Claude exits). Auto-expires after 7 days. Use CronDelete to cancel sooner.`);
   const blocked = call('Bash', { command: LINES.blockedCommand, description: 'Deploy' });
   result(blocked, BLOCKED, { error: true, account: `Error: ${BLOCKED}`, more: { toolDenialKind: 'automode-blocked' } });
   said([{ type: 'text', text: LINES.planned }]);

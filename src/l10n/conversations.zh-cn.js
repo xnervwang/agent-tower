@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -23,7 +23,7 @@ module.exports = {
   folder: (cwd) => `文件夹：${cwd}`,
   status: (n) => `${n} 个对话等你`,
   statusIdle: (n) => `对话 ${n}`,
-  statusTip: 'Agent Tower：查看本工程的对话',
+  statusTip: (n) => `Agent Tower：本工程${n ? `有 ${n} 个对话在跑` : '没有对话在跑'}。点击查看本工程的对话。`,
   statusWho: (n) => `${n} 个对话等你：`,
   statusMore: (n) => `还有 ${n} 个`,
   statusAsking: '在等你回答计划里问题的：',

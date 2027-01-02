@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -37,6 +37,7 @@ const setModelCore = require('./set-model');
 const planSummary = require('./plan-summary');
 const planArchive = require('./plan-archive');
 const supervisorLabel = require('./supervisor-label');
+const titleMarks = require('./title-marks');
 const { startSessionList } = require('./session-list-host');
 const sweepWords = require('./sweep-words');
 const sessionStore = require('./session-store');
@@ -239,9 +240,23 @@ function create(host, opts = {}) {
   let viewSays;
   /* The value last given to PREFILL_KEY; null until the first paint, so that one always sets it. */
   let canPrefill = null;
+  /* The view's description: the agent of the conversation whose plan it shows and, once the session list has that
+     conversation, its title, so that two conversations of one agent are told apart. */
+  const PLAN_VIEW_TITLE = 60;
+  const planViewSays = (s) => {
+    const label = sources.labelOf(s);
+    /* The session list's row, else the source's last list; either may not be made yet while the views start. */
+    let r = null;
+    try {
+      r = focus.sessionId && listed ? listed.row(focus.sourceId, focus.sessionId) || listed.row(focus.sourceId, String(focus.sessionId).toLowerCase()) : null;
+      if (!(r && r.title) && focus.sessionId) { const entry = registry.entry(focus.sourceId); r = entry ? listedBy(entry, focus.sessionId) : null; }
+    } catch (_) { r = null; }
+    const t = titleMarks.withoutMarks(String((r && r.title) || '')).replace(/\s+/g, ' ').trim();
+    return t ? `${label} \u00b7 ${cutTitle(t, PLAN_VIEW_TITLE)}` : label;
+  };
   const paintPlanView = () => {
     const s = focus.sourceId ? registry.get(focus.sourceId) : null;
-    const says = s ? sources.labelOf(s) : undefined;
+    const says = s ? planViewSays(s) : undefined;
     if (says !== viewSays) { viewSays = says; view.description = says; }
     workplan.setProblem(s ? sources.noticeOf(s) : null);
     const can = !!s && !!focus.sessionId && trusted() && !!sources.optional(s, 'prefill');
@@ -392,8 +407,8 @@ function create(host, opts = {}) {
        gets the same lines as plain text rather than the Markdown source VS Code would read
        out. */
     give('tooltip', count ? [mdText(t.statusWho(count)), ...groups.map(([head, ...lines]) => [`**${mdText(head)}**`, ...lines.map(mdText)].join('  \n'))].join('\n\n')
-      : mdText(t.statusTip), (v) => { statusEntry.tooltip = new vscode.MarkdownString(v); });
-    give('label', `${said}, ${count ? [t.statusWho(count), ...groups.flat()].join('\n') : t.statusTip}`,
+      : mdText(t.statusTip(live.size)), (v) => { statusEntry.tooltip = new vscode.MarkdownString(v); });
+    give('label', `${said}, ${count ? [t.statusWho(count), ...groups.flat()].join('\n') : t.statusTip(live.size)}`,
       (v) => { statusEntry.accessibilityInformation = { label: v }; });
     /* While a conversation needs the user the entry's icon and words are in Agent Tower's own colour, on the status
        bar's background; otherwise the entry keeps the bar's colours. The colour (package.json contributes.colors) is
@@ -1049,6 +1064,8 @@ function create(host, opts = {}) {
       facts: listed.rows().filter((r) => r.here && !r.temp).map((r) => ({ sourceId: r.sourceId, sessionId: r.sessionId, procs: r.procs, createdAt: r.createdAt, archived: r.archived })) });
     needs.publish(withUnshown(attentionLists));
     paintConversations();
+    /* The work plan view's description names the conversation by the title the list has. */
+    paintPlanView();
   }));
 
   const listAll = async (entry, fallback) => {
@@ -1157,6 +1174,8 @@ function create(host, opts = {}) {
       conversations: withEnded(entry.id, withQuestions(entry.id, all)), askedAt }));
     needs.publish(withUnshown(attentionLists));
     needs.refresh();
+    /* The work plan view's description names the conversation by the title its source's list has now. */
+    paintPlanView();
   };
   const attentionTick = setInterval(() => {
     try { needs.refresh(); } catch (e) { say('attention: ' + ((e && e.message) || e)); }
@@ -1456,11 +1475,14 @@ function create(host, opts = {}) {
     const withOpen = (list) => list.map((c) => Object.assign({}, c, { open: openFor(c.sourceId, c.sessionId) }));
     return m ? { leads: withOpen(m.leads), observes: withOpen(m.observes) } : null;
   };
+  /* A conversation with no plan to count still has its supervisors drawn (planSummary.unplanned): who leads it, or what
+     it leads, shows on its page whether or not it keeps a plan. */
   const summaryNow = (sourceId, sessionId) => {
     if (!registry.get(sourceId)) return null;
     const s = planSummary.summarize(planOf(sourceId, sessionId).plan, { waitedFor });
-    const sup = s && supervisorLabel.summaryPart(stewardsFor(sourceId, sessionId), managedNow(sourceId, sessionId), { sourceId, sessionId });
-    return sup ? Object.assign({}, s, { supervisors: sup }) : s;
+    const sup = supervisorLabel.summaryPart(stewardsFor(sourceId, sessionId), managedNow(sourceId, sessionId), { sourceId, sessionId });
+    if (!sup) return s;
+    return Object.assign({}, s || planSummary.unplanned(), { supervisors: sup });
   };
   const freeze = (v) => {
     if (v && typeof v === 'object') { for (const k of Object.keys(v)) freeze(v[k]); Object.freeze(v); }

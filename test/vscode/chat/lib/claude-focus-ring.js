@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -196,7 +196,7 @@ async function run(t) {
       check(!!over && over.hover && same(over.bg, want.hover), `${name}: under the pointer the request card's last answer is on the panel's hover fill`, { over, want: want.hover });
       if (tag.startsWith('high-contrast')) check(!!over && same(over.frame, want.ring), `${name}: and is framed inside it in the focus colour`, { frame: over && over.frame, want: want.ring });
       const look = { features: ['claude-focus-ring'], part: common.EDITOR,
-        expect: `A Claude Code chat tab in ${name}: the reply "See the notes before the command runs." with "notes" a link, a request card "Allow this bash command?" with "ls -la" and its answers "1 Yes", "2 Yes, and don't ask again…" and "3 No" over the message box, the pointer on "3 No", which sits on a ${tag === 'high-contrast' ? 'black (no) fill with an orange frame' : 'faint fill'}${tag === 'high-contrast-light' ? ' of the list\'s pale blue-grey' : ''}. No answer drawn twice, nothing cut at the card's edges.` };
+        expect: `A Claude Code chat tab in ${name}: the reply "See the notes before the command runs." with "notes" a link, a request card "Allow this bash command?" with "ls -la" and its answers "1 Yes", "2 Yes, allow ls * for this project (just you)" and "3 No" over the message box, the pointer on "3 No", which sits on a ${tag === 'high-contrast' ? 'black (no) fill with an orange frame' : 'faint fill'}${tag === 'high-contrast-light' ? ' of the list\'s pale blue-grey' : ''}. No answer drawn twice, nothing cut at the card's edges.` };
       if (name === 'Default Dark Modern') await shot('claude-focus-ring-02-hover-dark', look);
       else if (tag === 'high-contrast-light') await shot('claude-focus-ring-03-hover-high-contrast-light', look);
       /* A quiet button, put on the page for the pointer and taken away again. */

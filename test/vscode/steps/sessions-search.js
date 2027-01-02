@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 module.exports = {
@@ -40,12 +40,16 @@ module.exports = {
     });
     await slChoose();
     const firstEdges = await menuEdges();
-    /* The button moved as a scrollbar's coming or going moves it, then a pick: the menu drawn again follows it. */
+    /* The button moved as a scrollbar's coming or going moves it, then a pick: the menu drawn again follows it. How far
+       the padding moved the button is read before the pick, since the list the pick shortens can then take its own
+       scrollbar away and move the button back part of the way; the menu is read once the list shows what the pick
+       keeps, that is once the list has been drawn again, whenever that comes. */
     await sl.evaluate(() => { document.querySelector('.sl-tools').style.paddingRight = '20px'; });
+    const shiftedEdges = await menuEdges();
     await slChoose('needs');
+    const needsYou = await slWait((r) => sameList(shownNow(r).sort(), [SLT.askrun, SLT.ask, SLT.perm].sort()));
     const movedEdges = await menuEdges();
     await sl.evaluate(() => { document.querySelector('.sl-tools').style.paddingRight = ''; });
-    const needsYou = await slWait((r) => sameList(shownNow(r).sort(), [SLT.askrun, SLT.ask, SLT.perm].sort()));
     await slChoose('needs', 'working');
     const working = await slWait((r) => { const s = shownNow(r); return s.length && s.every((t) => [SLT.run, SLT.bg, SLT.cc, SLT.ocTerm].includes(t)); });
     check(!!working, 'Working keeps the conversations running a turn or background work, but not the one of them that waits on the user', working && shownNow(working));
@@ -54,8 +58,8 @@ module.exports = {
     check(!!either, 'with Needs input ticked as well, the list keeps the conversations of either', either && shownNow(either));
     const pickedEdges = await menuEdges();
     const keptBy = (e) => !!firstEdges && !!e && Math.abs((e.menu - e.button) - (firstEdges.menu - firstEdges.button)) <= 2;
-    check(keptBy(movedEdges) && keptBy(pickedEdges) && !!movedEdges && Math.abs(movedEdges.button - firstEdges.button) >= 15,
-      'after a pick the filter menu keeps its place against its button, also when the button has moved, as when the list\'s scrollbar goes', { first: firstEdges, moved: movedEdges, now: pickedEdges });
+    check(keptBy(movedEdges) && keptBy(pickedEdges) && !!shiftedEdges && Math.abs(shiftedEdges.button - firstEdges.button) >= 15,
+      'after a pick the filter menu keeps its place against its button, also when the button has moved, as when the list\'s scrollbar goes', { first: firstEdges, shifted: shiftedEdges, moved: movedEdges, now: pickedEdges });
     /* A ticked box against an empty one, three pixels in from its corner, clear of the tick; the filter button, with a
        choice on, against the list beside it. */
     const filterDrawn = async () => {

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -100,7 +100,8 @@
     const ofBusy = [];
     for (const it of items || []) {
       if (!it || it.hidden === true || it.quiet === true || it.quietTurn === true || it.kind === 'figures') continue;
-      if (it.kind === 'tool' && it.name === 'TodoWrite' && !hidden.has(it.id)) continue;
+      /* The todo list Focus view keeps (chat.js focusKept), a TodoWrite or a todowrite, stays after the fold it is in. */
+      if (it.kind === 'tool' && /^todo_?write$/i.test(String(it.name || '')) && !hidden.has(it.id)) continue;
       if (!hidden.has(it.id)) {
         if (line && line.turn === it.turn && Number(it.at) > 0) line.until = Number(it.at);
         if (it.kind === 'user' && ofBusy.length) yours = true;

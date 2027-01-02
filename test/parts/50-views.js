@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -90,8 +90,10 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     const afterClaude = shown();
     at(s.freshTab); await wait(10);
     const afterFresh = shown();
-    eq([afterCodex, afterFile, afterClaude, afterFresh], [[path.join(codexDir, T + '.json'), 'Codex'], [path.join(codexDir, T + '.json'), 'Codex'],
-      [path.join(claudeDir, T + '.json'), 'Claude Code'], [null, 'Codex']],
+    /* The description names the agent and, once the source has listed the conversation, its title after it; a new
+       conversation has no title yet. */
+    eq([afterCodex, afterFile, afterClaude, afterFresh], [[path.join(codexDir, T + '.json'), 'Codex \u00b7 Codex task'],
+      [path.join(codexDir, T + '.json'), 'Codex \u00b7 Codex task'], [path.join(claudeDir, T + '.json'), 'Claude Code \u00b7 Claude task'], [null, 'Codex']],
     'the work plan follows the claimed tab, keeps its place for a file, and shows nothing for a new conversation');
     s.state.focused = false;
     s.codexFocus.fire({ sessionId: T });
@@ -100,7 +102,7 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     s.state.focused = true;
     s.codexFocus.fire({ sessionId: T });
     await wait(20);
-    eq([ignored, shown()], [[null, 'Codex'], [path.join(codexDir, T + '.json'), 'Codex']],
+    eq([ignored, shown()], [[null, 'Codex'], [path.join(codexDir, T + '.json'), 'Codex \u00b7 Codex task']],
       'a focus report is taken only when the source still says that conversation is in front');
 
     await control.state.handlers['agentTower.openConversation']({ sourceId: 'codex', sessionId: T, title: 'Codex task', cwd: ws });
@@ -198,11 +200,16 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     control.setTabs([tab]);
     control.fireTabs();
     await wait(40);
-    const whileBoth = view.description;
+    /* The agent's part of the view's description; the title after it comes once the session list has the conversation. */
+    const agentOf = (d) => String(d || '').split(' \u00b7 ')[0];
+    const whileBoth = agentOf(view.description);
     rOne.registration.dispose();
     await wait(40);
-    eq([whileBoth, view.description], ['One', 'Three'],
+    eq([whileBoth, agentOf(view.description)], ['One', 'Three'],
       'the source registered first answers for a tab both know, and a source unregistering does not take the tab back');
+    for (const end = Date.now() + 5000; Date.now() < end && view.description !== 'Three \u00b7 Three task';) await wait(10);
+    eq(view.description, 'Three \u00b7 Three task',
+      'once the session list has the conversation in front, the view\'s description names it after its agent, so that two of one agent are told apart');
 
     /* A focus report is acted on a moment after it was made, and by then the reader may have switched tabs. The tab is
        the later signal and wins. */

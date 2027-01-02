@@ -260,6 +260,10 @@
       en: ['Fix what new conversations start with from the model menu.'],
       zh: ['在模型菜单里把当前模型和思考强度定为新对话的默认。'],
       'zh-tw': ['在模型選單裡把目前的模型和思考強度設為新對話的預設。'] }),
+    tip('new-conversation-fixed', 'chat.md#model-and-effort-of-new-conversations', [], {
+      en: ['The model menu shows a fixed model for new conversations.'],
+      zh: ['设置固定了新对话的模型或思考强度时，模型菜单有一行显示，点它打开设置。'],
+      'zh-tw': ['設定固定了新對話的模型或思考強度時，模型選單有一行顯示，點它開啟設定。'] }),
     tip('own-model', 'chat.md#model-and-effort-of-existing-conversations', [], {
       en: ['Each conversation reopens on its own last model and effort.'],
       zh: ['每个对话重新打开时，用的都是它自己上次的模型和思考强度。'],

@@ -205,17 +205,18 @@ async function run(t) {
         "a model picked on one conversation's model button leaves the other conversation's model as it was, and the model set for new OpenCode conversations as the user set it",
         { picked: xModel, setting: [setBefore, setAfter], other: [yModel, yAfter] });
       /* Set as default for new conversations, the menu's last row: the model in use becomes the one set. The first
-         conversation's tab comes forward again, its page the one in front. */
+         conversation's tab comes forward again, its page the one in front. The run's settings name the model of new
+         OpenCode conversations, so the row over it says so (lib/new-fixed-row.js). */
       await show(X);
       x.f = await pageOf(X);
       if (await x.f.evaluate(() => document.getElementById('modelMenu').hidden)) await x.f.click('#model');
       const rowWords = await until(() => x.f.evaluate(() => {
-        const r = document.querySelector('#modelMenu .model-new-default .menu-item');
+        const r = document.querySelector('#modelMenu .model-new-default .model-action');
         return r && !r.closest('[hidden]') && r === [...document.querySelectorAll('#modelMenu .menu-item')].filter((e) => !e.closest('[hidden]')).pop() ? r.textContent : null;
       }).catch(() => null), 10000);
       await shot('mem-03-set-as-default', { features: ['set as default'], part: EDITOR,
-        expect: 'The model menu of an OpenCode page, open: the model list with Fake Large checked, the effort row under it, and as its last row, set apart by a thin line above it, "Set as default for new conversations" in the same type as the menu\'s other rows, not cut off.' }).catch(() => {});
-      await x.f.click('#modelMenu .model-new-default .menu-item').catch(() => {});
+        expect: 'The model menu of an OpenCode page, open: the model list with Fake Large checked, the effort row under it, and at its bottom, set apart by a thin line above them, a row "New conversations:" and a model, with "Set in Settings" in grey at its right end, then as its last row "Set as default for new conversations", both in the same type as the menu\'s other rows, not cut off.' }).catch(() => {});
+      await x.f.click('#modelMenu .model-new-default .model-action').catch(() => {});
       const setNow = await until(async () => { const v = await globalOf(OC_MODEL); return v === 'fake/fake-large' ? v : null; }, 10000);
       const said = await until(() => x.f.evaluate(() => (document.getElementById('log').innerText.includes('New OpenCode conversations start on fake/fake-large') ? true : null)).catch(() => null), 10000);
       check(/Set as default for new conversations/.test(rowWords || '') && setNow === 'fake/fake-large' && !!said,

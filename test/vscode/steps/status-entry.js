@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 module.exports = {
@@ -36,7 +36,8 @@ module.exports = {
     await look('status-entry', { expect: 'The status bar at the bottom right has a speech-bubble entry Conversations 2 on the plain status bar colour, beside the token mode entry All; the Conversations view is open in the panel.' },
       page.locator('#workbench\\.parts\\.statusbar'));
     const idleTip = await hoverText(entryLoc('conversations'));
-    check(idleTip === 'Agent Tower: show the conversations of this workspace', 'hovering it then names Agent Tower, as another extension\'s entry may also read Conversations', idleTip);
+    check(idleTip === 'Agent Tower: 2 conversations running in this workspace. Click to show its conversations.',
+      'hovering it then names Agent Tower, as another extension\'s entry may also read Conversations, and says that the number counts the running conversations of this workspace', idleTip);
     await unhover();
   })(); },
 };
