@@ -94,6 +94,21 @@ test('a subagent\'s and background work\'s time and tokens come from numbers(); 
   assert.ok(!Object.values(all).some((x) => x.rows.some((r) => r.info.kind === 'ended')), 'the picture\'s Show ended chip is no row');
 });
 
+test('subagents of one title share a row, whose state says ×n and whose hover says what it counts; the table counts each subagent, as the pill does', () => {
+  const two = { ...map(), subagents: [{ key: 'subagent:0:s1', kind: 'subagent', title: 'Explore the parser', startMs: NOW - 120000 },
+    { key: 'subagent:0:s2', kind: 'subagent', title: 'Explore the parser', startMs: NOW - 60000 }, { key: 'subagent:0:s3', kind: 'subagent', title: 'Read the docs', startMs: NOW - 30000 }] };
+  for (const [lang, tip] of [['en', '×2: 2 subagents with this title, in one row'], ['zh', '×2：2 个同名的子 agent，合在一行']]) {
+    const t = byKey(T.tables(G.build({ map: two, links: links(), me: { title: 'Main', dot: 'working' }, now: NOW, lang }), { lang }));
+    assert.deepStrictEqual(t.subagents.rows.map((r) => r.cells.name), ['Explore the parser', 'Read the docs'], lang);
+    assert.match(t.subagents.rows[0].cells.state, / · ×2$/, lang);
+    assert.deepStrictEqual(t.subagents.rows[0].tips.state.split('\n').slice(1), [tip], `${lang}: the hover of the state says what ×2 counts`);
+    assert.deepStrictEqual([t.subagents.count, t.subagents.rows.length], [3, 2], `${lang}: the table's count is of subagents, not of rows`);
+    assert.deepStrictEqual([t.work.count, t.timers.count], [t.work.rows.length, t.timers.rows.length], `${lang}: other tables count their rows`);
+  }
+  const view = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'agent-map-view.js'), 'utf8');
+  assert.match(view, /head\.append\(el\('span', 'mv-table-count', String\(t\.count\)\)\);/, 'the view heads each table with that count');
+});
+
 test("background work's process id and start time come from facts(), as its card in the map's list says them; with none, those columns go", () => {
   const asked = [];
   const facts = (info) => { asked.push(info.kind); return { pid: '4242', started: '14:05' }; };

@@ -29,7 +29,7 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const BUSY_TEXT = 'Wait 40 seconds, then reply with only the word listlate.';
 /* The banner's words for a turn running there (src/host/host-let-go.js). */
 const RUNS_THERE = require(path.join(ROOT, 'chat', 'src', 'host', 'host-let-go.js')).WORDS.working;
-const REFUSED = /Close it there first|another VS Code window/;
+const REFUSED = /first, so that two programs do not write the same conversation|another VS Code window/;
 
 /* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, home, chatHome, chatUris, front, root } */
 async function run(t) {

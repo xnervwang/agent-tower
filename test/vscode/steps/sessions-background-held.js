@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 /* A Claude Code conversation that only Agent Tower's background process still has, as in a window where
@@ -62,7 +62,7 @@ module.exports = {
       const before = (await calls('claude-code')).length;
       await slRowLoc(HELD, 'ungrouped').click();
       const asked = await until(async () => (await calls('claude-code')).slice(before).find((x) => x[0] === 'open' && x[1][0] === 'cc-bg') || null, 10000, 250);
-      const told = await toastWith('Close it there first', 2000);
+      const told = await toastWith('first, so that two programs do not write the same conversation', 2000);
       check(!!asked && !!asked[2] && asked[2].where === 'tab' && !told,
         'clicking it asks Claude Code to open it here in a tab, and no notice says to close it there first', { asked, told });
     } finally {

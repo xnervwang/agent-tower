@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -127,6 +127,19 @@ async function run(t) {
     /* A row's name has the facts of its card, which say more than the name: always a tip. */
     const nameless = tb.filter((x) => x.what === 'a name' && !(x.tip && x.tip.startsWith(x.words) && x.tip.length > x.words.length)).map((x) => [x.words, x.tip]);
     check(!nameless.length, 'agent map hover, Table: a row\'s name shows the facts of its card in the page\'s tip', nameless);
+    /* Subagents of one title share a row, its state ending in ×n: the table's heading counts each of them, as the
+       background pill does, and the state's tip says what ×n counts (agent-map-tables.js). */
+    const subs = await f.evaluate(() => {
+      const sec = document.querySelector('#mapView .mv-table-sec[data-table="subagents"]');
+      if (!sec) return null;
+      const states = [...sec.querySelectorAll('td.mv-col-state')];
+      const same = states.find((td) => /×\d+$/.test(td.textContent));
+      return { count: (sec.querySelector('.mv-table-count') || {}).textContent || '', rows: sec.querySelectorAll('tr.mv-row').length,
+        state: same ? same.textContent : '', tip: same ? same.getAttribute('title') || '' : '' };
+    }).catch(() => null);
+    const n = subs && /×(\d+)$/.exec(subs.state);
+    check(!!n && Number(subs.count) === subs.rows - 1 + Number(n[1]) && new RegExp(`^${n[0]}: ${n[1]} subagents with this title, in one row$`, 'm').test(subs.tip),
+      'agent map hover, Table: a row of subagents of one title says ×n, its tip says what that counts, and the table\'s heading counts each subagent', subs);
     const timeHead = (await f.$$('#mapView .mv-table th.mv-col-ran'))[0];
     if (check(!!timeHead, 'agent map hover, Table: a table has a Time column', null)) {
       const [r] = await steady.pass(t, f, [{ what: 'the Time header', el: timeHead }]);

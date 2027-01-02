@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -125,12 +125,12 @@ module.exports = async ({ eq, tmp, root }) => {
 
   const before = calls.length;
   eq([await list.open(keyOf('held-term')), calls.length - before, told().slice(-1)],
-    ['elsewhere', 0, ['"Held there and in a terminal" is open in terminal pts/3. Close it there first, so that two programs do not write the same conversation.']],
+    ['elsewhere', 0, ['Close "Held there and in a terminal" in terminal pts/3 first, so that two programs do not write the same conversation.']],
     'one also open in a terminal is not opened, and the user is told to close it in the terminal');
   eq([await list.open(keyOf('held-window')), opened, calls.length - before], ['sent', [idOf('held-window')], 0],
     'one also shown in another VS Code window is brought forward in that window');
   eq([await list.open(keyOf('plain')), calls.length - before, told().slice(-1)],
-    ['elsewhere', 0, [`"Same words, no mark" is open in ${BG}. Close it there first, so that two programs do not write the same conversation.`]],
+    ['elsewhere', 0, [`Close "Same words, no mark" in ${BG} first, so that two programs do not write the same conversation.`]],
     'a place with the same words but no background mark is refused as any other program\'s');
   eq([await list.open(keyOf('truthy')), calls.length - before], ['elsewhere', 0], 'background counts only when it is true');
 

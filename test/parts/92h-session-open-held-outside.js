@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -13,7 +13,7 @@ const path = require('path');
 
 const ID = 'ses_d82d90000ffeFakeSession002';
 const RUN = 'opencode run in ~/proj';
-const SAID = `"Parser" is open in ${RUN}. Close it there first, so that two programs do not write the same conversation.`;
+const SAID = `Close "Parser" in ${RUN} first, so that two programs do not write the same conversation.`;
 
 module.exports = async ({ eq, tmp, root }) => {
   const L = require(path.join(root, 'src', 'session-list.js'));
