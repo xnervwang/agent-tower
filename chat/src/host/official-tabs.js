@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -334,7 +334,8 @@ async function offer({ vscode, state, log = () => {}, panelProcesses, alive, end
     + (fresh === tabs.length ? (tabs.length === 1 ? ' It has no message yet. Close it there and open a new conversation in Agent Tower\'s chat page?' : ' Close them there and open new conversations in Agent Tower\'s chat page?')
       : tabs.length === 1 ? ' Close it there and open the same conversation in Agent Tower\'s chat page?' : ' Close them there and open the same conversations in Agent Tower\'s chat page?');
   const MOVE = 'Move to Agent Tower';
-  const pick = await vscode.window.showInformationMessage('Open these conversations in Agent Tower?', { modal: true, detail }, MOVE);
+  /* The title counts the tabs as the detail does and names the move as the button does, a tab with no message yet too. */
+  const pick = await vscode.window.showInformationMessage(tabs.length === 1 ? 'Move this tab to Agent Tower?' : 'Move these tabs to Agent Tower?', { modal: true, detail }, MOVE);
   await asked();
   if (pick !== MOVE) { log(`official tabs: ${tabs.length} left where they are`); return { resumed, asked: true, moved: 0, missed: [] }; }
 

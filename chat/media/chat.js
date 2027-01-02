@@ -1044,6 +1044,9 @@
     return (end > 0 ? first.slice(0, end + 1) : first).trim();
   }
   /* The words of the line a run of `n` of Agent Tower's notices folds to (paintRunHead), in `lang` (relayLanguage). */
+  /* The words of the bar at the top of a temporary conversation's page (paintTempBar): what it is, and how long after
+     its close Agent Tower deletes it, `n` minutes. */
+  const tempBarWords = (n) => ['Temporary conversation', `Deleted ${n} minute${n === 1 ? '' : 's'} after you close it`];
   const runWords = (n, lang = 'en') => (lang === 'zh' ? `${n} 条更新` : lang === 'zh-tw' ? `${n} 則更新` : `${n} update${n === 1 ? '' : 's'}`);
   /* The asides the page draws as Agent Tower's card (fillAside, paintTowerNotice): its notice to a supervisor
      (TOWER_NOTICE) and its notice to any conversation, of the work that conversation left running. */
@@ -1066,6 +1069,9 @@
   const CARD_ROW = /^- (?:"([^"\n]*)" |a conversation )?\(([^)\s]+)\)[:,]?\s*(.*)$/;
   const CARD_KEY = /^(?:([a-z][a-z0-9-]*):)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)$/i;
   const CARD_JOB = /^[0-9a-f]{8}$/i;
+  /* A line of a notice about a detached command that ended: "- `<command>` (pid <n>, …)" (Claude Code's and OpenCode's,
+     src/engines/claude/notices.js detachedLine) or "- <command> (pid <n>, …)" (Codex's, src/engines/codex/background.js). */
+  const CARD_COMMAND = /^- (?:`([^`\n]+)`|(\S.*?)) \(pid \d+[,)]/;
   const CARD_KEYS = /\s*\((?:[a-z][a-z0-9-]*:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/gi;
   const noKeys = (t) => String(t || '').replace(CARD_KEYS, '');
   /*
@@ -1106,8 +1112,14 @@
     }
     flush();
     const shortOf = (status) => status.split(/[.,;](?:\s|$)|:\s/)[0].trim();
-    const summary = rows.length ? rows.map((r) => `${r.title ? `"${r.title}"` : r.job ? `(${r.job})` : 'a conversation'} ${shortOf(r.status)}`.trim()).join(' · ')
+    let summary = rows.length ? rows.map((r) => `${r.title ? `"${r.title}"` : r.job ? `(${r.job})` : 'a conversation'} ${shortOf(r.status)}`.trim()).join(' · ')
       : towerSummary(blocks.map((b) => b.text).join('\n'));
+    /* A notice of detached commands that ended names them after its first sentence, as the Claude Code panel's line of
+       a background command that ended names the command. */
+    const cmds = blocks.filter((b) => b.kind === 'text').flatMap((b) => b.text.split('\n'))
+      .map((l) => CARD_COMMAND.exec(l)).filter(Boolean).map((m) => (m[1] || m[2]).replace(/\s+/g, ' ').trim());
+    if (cmds.length && !rows.length) summary = `${summary.replace(/[.!?]$/, '')}: ${cmds.join(', ')}`;
+    else if (cmds.length) summary += ` · ${cmds.join(', ')} ${cmds.length === 1 ? 'is' : 'are'} no longer running`;
     return { blocks, rows, summary };
   }
   /* Whether notice `card` (noticeCard) opens to the line of each conversation alone, the rest behind Show all: one with
@@ -4013,6 +4025,7 @@
     supervisorParts,
     takeConversationLinks,
     takesSuggestion,
+    tempBarWords,
     thinkingWords,
     thoughtLabel,
     thoughtSaid,
@@ -13636,6 +13649,32 @@
   /* A Claude Code or OpenCode conversation's title is a button that renames it (claude-page-head.js), through the
      page's /rename, which the host runs with the agent's own rename. */
   const PH = pageHead && window.ClaudePageHead ? window.ClaudePageHead.create({ head: pageHead, rename: (title) => api.postMessage({ type: 'pageCommand', name: 'rename', text: title }) }) : null;
+  /* The bar's hourglass, drawn with the strokes of the Conversations list's (src/page/session-list-page.js ICONS):
+     the emoji the tab's title has shows as a box on a machine without a colour emoji font. */
+  const TEMP_SIGN = ['M4 2.5h8', 'M4 13.5h8', 'M5 2.5c0 3 3 3.5 3 5.5s-3 2.5-3 5.5', 'M11 2.5c0 3-3 3.5-3 5.5s3 2.5 3 5.5'];
+  function tempSign() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'temp-sign');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const d of TEMP_SIGN) {
+      const line = document.createElementNS(SVG_NS, 'path');
+      line.setAttribute('d', d);
+      svg.append(line);
+    }
+    return svg;
+  }
+  /* The bar at the top of a temporary conversation's page, under the worktree bar's and drawn as it is: an hourglass,
+     what the conversation is and when it is deleted; hidden for `n` 0, one that is not temporary. */
+  function paintTempBar(n) {
+    const bar = $('tempBar');
+    if (!bar) return;
+    bar.replaceChildren();
+    bar.hidden = !(n > 0);
+    if (bar.hidden) return;
+    const [what, when] = P.tempBarWords(n);
+    bar.append(tempSign(), el('span', 'worktree-words', what), el('span', 'temp-when', when));
+  }
   function paintPageHead() {
     if (PH) { PH.paint((head && head.title) || ''); return; }
     if (!headTitle) return;
@@ -15147,13 +15186,15 @@
     /* A Codex conversation's dash has RING_CAPS off it, or the caps would close the gap
        of a nearly full window; even a dash of length 0 draws a cap as a dot, hence its hidden fill while nothing is
        used. Another's is drawn as the Claude Code panel's new look draws its ring: in hundredths of the circle, flat at
-       its ends, RING_LEAST of them at least, so that a conversation with nothing used yet, as a new one, shows them too. */
+       its ends, RING_LEAST of them at least once anything is used. With nothing used or known, as in a new
+       conversation, the panel draws no ring at all; this page keeps its track, which opens the box over it, and no
+       arc, which would read as a turn still running. */
     if (LOOK === 'codex') ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(0, (pct / 100) * RING - RING_CAPS) : 0} ${RING}`);
     else {
       ringFill.setAttribute('pathLength', '100');
-      ringFill.setAttribute('stroke-dasharray', `${Math.max(pct || 0, RING_LEAST)} 100`);
+      ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(pct, RING_LEAST) : 0} 100`);
     }
-    ringFill.style.visibility = pct || LOOK === 'panel' ? '' : 'hidden';
+    ringFill.style.visibility = pct ? '' : 'hidden';
     /* The panel's new look draws a full window's ring in its error red; a Codex conversation's ring keeps
        the text's colour however full it is. */
     ring.classList.toggle('full', LOOK === 'panel' && pct != null && Math.round(pct) >= 100);
@@ -22513,6 +22554,8 @@
         }
       }
       opened('worktree');
+    } else if (m.type === 'temporary') {
+      paintTempBar(Number(m.minutes) || 0);
     } else if (m.type === 'attachPicked') {
       addPicked(m);
     } else if (m.type === 'reviewBranches') {

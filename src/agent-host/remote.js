@@ -119,9 +119,10 @@ function endedPending(ev, cwd, held) {
 }
 
 /* The status bar lines of a hand-over to this window's version. The status bar cuts a line with no ellipsis where the
-   window has no room for it, so each says what happens in a few words, short enough for a window about 800px wide. */
+   window has no room for it, so each says what happens in a few words, short enough for a window about 800px wide.
+   `done` is given whether or not the earlier host had conversations, so it names the process rather than them. */
 const HANDOVER_NOTICE = Object.freeze({
-  done: 'Agent Tower: conversations moved to this version',
+  done: 'Agent Tower: background process updated',
   restarting: 'Agent Tower: restarting background conversations',
   whenIdle: 'Agent Tower: moving conversations once idle',
   noneBusy: 'Agent Tower: moving once no conversation is busy',

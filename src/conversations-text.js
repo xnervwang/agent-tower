@@ -57,7 +57,7 @@ const TEXT = {
     prefillLost: (why, text) => `Agent Tower could not put it in the conversation's message box${why ? ': ' + why : ''}, nor on the clipboard. The text was: ${text}`,
     attentionPick: 'Conversations waiting for you or with an unread reply',
     problem: 'Could not list the running conversations',
-    answerEmpty: 'Click a question on the left to answer it here.',
+    answerEmpty: 'When a conversation\'s work plan asks you a question, click it on the left to answer it here.',
     answerRow: (row, title, ago) => `Row ${row}${title ? ': ' + title : ''}${ago ? ` · asked ${ago} ago` : ''}`,
     answerMore: 'Row details',
     answerPlaceholder: 'Your answer. Ctrl+Enter sends it to the conversation.',

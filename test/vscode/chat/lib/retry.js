@@ -121,12 +121,27 @@ async function run(t) {
     check(!!opened, 'Switch model opens the model list');
     /* The lit row's ring, as model-menu-focus.css draws it. */
     const litRing = () => chat.evaluate(() => { const r = document.querySelector('#modelMenu .menu-item.active'); return r ? getComputedStyle(r).outlineStyle : ''; });
+    /* What a ring that is not as expected is read with: the lit row, the row under the pointer, the marks the menu has
+       for the pointer and for a press (model-menu-focus.css) and where the focus is. */
+    const litState = () => chat.evaluate(() => {
+      const m = document.getElementById('modelMenu');
+      const r = m.querySelector('.menu-item.active');
+      const under = [...m.querySelectorAll('.menu-item:hover')].pop();
+      const f = document.activeElement;
+      return { ring: r ? getComputedStyle(r).outlineStyle : '', lit: r ? r.textContent : '', underPointer: under ? under.textContent : '',
+        pointerLeads: m.hasAttribute('data-pointer-leads'), pressedLast: m.hasAttribute('data-pressed-last'),
+        focus: f ? `${f.tagName.toLowerCase()}${f.id ? `#${f.id}` : ''}${f.className ? `.${String(f.className).trim().split(/\s+/).join('.')}` : ''}` : '' };
+    });
     const unringed = await until(async () => ((await litRing()) === 'none' ? true : null), 3000, 100);
-    check(!!unringed, 'its lit row has no ring round it even though the message was just sent with Enter, as when the model button opens the list', await litRing());
-    /* Up: the row in use is the last model's row; Down would light the Effort row. */
+    check(!!unringed, 'its lit row has no ring round it even though the message was just sent with Enter, as when the model button opens the list', await litState());
+    /* Up: the row in use is the last model's row; Down would light the Effort row. The pointer moves off the menu first,
+       onto the message box under it: it is still where Switch model was, which the list opened over, and the lit row
+       under the pointer has no ring, as on the Claude Code panel, whose lit model row is ringed only while the pointer
+       is not on it. A move out of the page would leave the row under the pointer as the page last saw it. */
+    await chat.hover('#input');
     await page.keyboard.press('ArrowUp');
     const ringed = await until(async () => ((await litRing()) === 'solid' ? true : null), 3000, 100);
-    check(!!ringed, 'Up moves the lit row to the model before it and rings it', await litRing());
+    check(!!ringed, 'Up moves the lit row to the model before it and rings it', await litState());
     await page.keyboard.press('Escape');
     await until(() => chat.evaluate(() => (document.getElementById('modelMenu').hidden ? true : null)), 3000, 100);
   }

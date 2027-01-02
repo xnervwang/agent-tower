@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -85,19 +85,25 @@ const page = (text) => `<!DOCTYPE html><html><head><meta charset="utf-8">
 <body><p>${esc(text)}</p></body></html>`;
 /* The page of a tab whose conversation did not open: the text, and under it Try again, a secondary button that posts
    { type: 'tryAgain' } (opening-splash.js, whose script names the page's VS Code API `api`); with `label`, the button
-   that does something about why first, in the theme's primary colours, which posts { type: 'failAction' }. */
-const failPage = (text, label = '', nonce = crypto.randomBytes(16).toString('base64')) => `<!DOCTYPE html><html><head><meta charset="utf-8">
+   that does something about why first, in the theme's primary colours, which posts { type: 'failAction' }, or a
+   secondary one like Try again with `secondary`. `waiting`, a line over the buttons that says what the tab waits for,
+   fading in and out as the opening block's logo does. */
+const failPage = (text, label = '', { secondary = false, waiting = '' } = {}, nonce = crypto.randomBytes(16).toString('base64')) => `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
 <style>
 .at-fail-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-#failAction { font: inherit; margin: 0; padding: 4px 12px; border: none; border-radius: 2px; cursor: pointer;
+#failAction:not(.at-try-again) { font: inherit; margin: 0; padding: 4px 12px; border: none; border-radius: 2px; cursor: pointer;
   background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
-#failAction:hover { background: var(--vscode-button-hoverBackground); }
-#failAction:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+#failAction:not(.at-try-again):hover { background: var(--vscode-button-hoverBackground); }
+#failAction:not(.at-try-again):focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
 ${openingSplash.tryAgainStyle()}
+.at-fail-wait { opacity: 0.8; animation: at-fail-wait 2.4s ease-in-out infinite alternate; }
+@keyframes at-fail-wait { from { opacity: 0.8; } to { opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .at-fail-wait { animation: none; } }
+body.vscode-reduce-motion .at-fail-wait { animation: none; }
 </style></head>
-<body><p>${esc(text)}</p>
-<p class="at-fail-buttons">${label ? `<button id="failAction" type="button">${esc(label)}</button>` : ''}${openingSplash.tryAgainButton()}</p>
+<body><p>${esc(text)}</p>${waiting ? `\n<p class="at-fail-wait">${esc(waiting)}</p>` : ''}
+<p class="at-fail-buttons">${label ? `<button id="failAction"${secondary ? ' class="at-try-again"' : ''} type="button">${esc(label)}</button>` : ''}${openingSplash.tryAgainButton()}</p>
 ${openingSplash.tryAgainScript(nonce)}${label ? `<script nonce="${nonce}">document.getElementById('failAction').addEventListener('click', () => api.postMessage({ type: 'failAction' }));</script>` : ''}</body></html>`;
 
 /* The saved state VS Code restored a tab's page with (acquireVsCodeApi().getState()), read by a stub page put in the
@@ -617,11 +623,22 @@ class ChatEditorProvider {
       try { next = this.deps.iconFor ? this.deps.iconFor(s.activity, s) : undefined; } catch (_) { next = undefined; }
       if (next && next !== icon) { icon = next; panel.iconPath = next; }
       if (s.title && s.title !== NO_TITLE && view && typeof view.dispatch === 'function' && view.state && view.state.title !== s.title) view.dispatch({ type: 'title', title: s.title });
+      /* A temporary conversation's page says so at its top, in a tab and in the sidebar alike, where the tab's hourglass
+         is not to be seen (deps.temporaryMinutes: the minutes after its close it is deleted, 0 for one not temporary). */
+      let minutes = 0;
+      try { minutes = this.deps.temporaryMinutes ? Number(this.deps.temporaryMinutes(id)) || 0 : 0; } catch (_) { minutes = 0; }
+      if (view && typeof view.setTemporary === 'function') view.setTemporary(minutes);
     };
     retitle();
     subs.push(manager.onDidChange((e) => { if (e && e.sessionId === id) retitle(); }));
     if (this.deps.onDidChangeLook) subs.push(this.deps.onDidChangeLook(retitle, id));
     subs.push(panel.onDidChangeViewState(front));
+    /* A reply that came while the window had no focus is seen once the window has it again with this tab in front, as
+       the Claude Code panel takes its window being looked at again; without this its bell stayed until the tab went
+       behind another and came back. */
+    if (typeof vscode.window.onDidChangeWindowState === 'function') {
+      subs.push(vscode.window.onDidChangeWindowState((st) => { if (st && st.focused && panel.visible !== false) front(); }));
+    }
     /* The page lets go of the conversation: the tab closed, or it was handed over to another (handOver()). */
     const record = { id, tab, panel };
     this.shown.set(tab.panel, record);
@@ -703,7 +720,8 @@ class ChatEditorProvider {
     if (r.code === 'leaseHeld') this.followRelease(id, tab);
     if (r.pid) tab.holding = this.watchHolder(id, r.pid, () => { tab.holding = null; this.retry(id, tab); });
     if (action) {
-      this.showFailed(tab, `This conversation could not be opened: ${action.text || r.error || 'unknown error'}`, action.label);
+      this.showFailed(tab, `This conversation could not be opened: ${action.text || r.error || 'unknown error'}`, action.label,
+        { secondary: action.secondary === true, waiting: typeof action.waiting === 'string' ? action.waiting : '' });
       tab.action = tab.panel.webview.onDidReceiveMessage((m) => {
         if (!m || m.type !== 'failAction') return;
         Promise.resolve().then(() => action.run()).catch((e) => this.log(`${action.label} for ${id} failed: ${(e && e.message) || e}`));
@@ -713,12 +731,13 @@ class ChatEditorProvider {
     this.showFailed(tab, r.pid ? BUSY_PAGE : `This conversation could not be opened: ${r.error || 'unknown error'}`);
   }
 
-  /* Puts in `tab` the page that says `text`, with Try again (failPage()), and the button `label` before it. */
-  showFailed(tab, text, label = '') {
+  /* Puts in `tab` the page that says `text`, with Try again (failPage()), and the button `label` before it, drawn as
+     `how` says ({ secondary, waiting }). */
+  showFailed(tab, text, label = '', how = {}) {
     if (tab.gone) return;
     try {
       this.scripts(tab);
-      tab.panel.webview.html = failPage(text, label);
+      tab.panel.webview.html = failPage(text, label, how);
     } catch (_) { return; }
     this.hear(tab);
   }

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -8,22 +8,29 @@
  * is wrapped, once, so that what it throws is handed to `onThrow` (which counts it as a failed check of the step under
  * way and saves a picture) and the run goes on to the steps after it. Only a window that is gone (`gone()`) lets the
  * error through, since every step after would fail the same way. The module objects are those require() keeps, so a
- * step that requires its module afterwards gets the wrapped run().
+ * step that requires its module afterwards gets the wrapped run(). A step written out in run.js hands what its code
+ * throws to caught(), from a try round that code, and goes the same way.
  */
 const fs = require('fs');
 const path = require('path');
 
 const GUARDED = Symbol('step-guard');
 
-/* `fn` wrapped: its result, or, when it throws while `gone()` is false, undefined after `onThrow(error)`. */
-function guarded(fn, { onThrow, gone }) {
+/* What a step does with `e`, the error its code threw: `onThrow(e)`, after which the run goes on, or, with the window
+   gone (`gone()`), `e` thrown on. */
+async function caught(e, { onThrow, gone }) {
+  if (gone()) throw e;
+  await onThrow(e);
+}
+
+/* `fn` wrapped: its result, or, when it throws while `gone()` is false, undefined after `onThrow(error)` (caught()). */
+function guarded(fn, opts) {
   if (fn[GUARDED]) return fn;
   const wrapped = async function (...args) {
     try {
       return await fn.apply(this, args);
     } catch (e) {
-      if (gone()) throw e;
-      await onThrow(e);
+      await caught(e, opts);
       return undefined;
     }
   };
@@ -45,4 +52,4 @@ function guardSteps(dir, opts) {
   return names;
 }
 
-module.exports = { guarded, guardSteps };
+module.exports = { caught, guarded, guardSteps };

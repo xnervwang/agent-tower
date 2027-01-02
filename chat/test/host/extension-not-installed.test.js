@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -60,7 +60,7 @@ test('no OpenCode: the first look gives the New bar its grey icon; a new convers
   assert.ok(d, 'a dialog says OpenCode is not installed');
   assert.strictEqual(d.kind, 'warning');
   assert.strictEqual(d.options && d.options.modal, true, 'a modal one');
-  assert.ok(d.options.detail.endsWith(`\n\n${process.platform === 'win32' ? STEPS.opencode.win32 : STEPS.opencode.posix}`), d.options.detail);
+  assert.ok(d.options.detail.endsWith(`\n\n${process.platform === 'win32' ? STEPS.opencode.win32 : STEPS.opencode.posix}\n\nThen choose "Installed, Check Again".`), d.options.detail);
   assert.deepStrictEqual(d.buttons, ['Download OpenCode', 'Installed, Check Again', 'Copy Install Command', 'How to Install']);
   assert.strictEqual(control.state.said.filter((s) => /^OpenCode was not found\./.test(s.message)).length, 0, 'it is the one thing said: nothing was started that failed');
   assert.deepStrictEqual(fetched, [], 'nothing downloaded');

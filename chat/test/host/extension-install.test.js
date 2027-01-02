@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -80,7 +80,7 @@ test('no OpenCode: a new conversation says it is not installed; Test OpenCode Co
   /* A new conversation asks in the dialog of an agent not installed (src/host/agent-install.js), each time. */
   const second = control.state.said.slice(from);
   assert.ok(second.length === 1 && second[0].message === 'OpenCode is not installed.' && second[0].options.modal === true, JSON.stringify(second));
-  assert.ok(second[0].options.detail.endsWith(`\n\n${STEPS.opencode.posix}`) && !/reload/i.test(second[0].options.detail),
+  assert.ok(second[0].options.detail.endsWith(`\n\n${STEPS.opencode.posix}\n\nThen choose "Installed, Check Again".`) && !/reload/i.test(second[0].options.detail),
     'the second start says how to install it, and no reload');
   const tested = await testConnection();
   assert.ok(tested.length === 1 && tested[0].kind === 'error' && tested[0].message.startsWith('OpenCode was not found.'), JSON.stringify(tested));

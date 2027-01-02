@@ -59,9 +59,10 @@
  *                              extension runs them in a terminal after the channel's program and arguments, with its
  *                              environment, and never sees the account's tokens
  *   signedIn(channelName)      optional (Antigravity, among its remoteCalls; chat/src/antigravity/index.js): Promise of
- *                              { signedIn, command, failed }, whether the program is signed in on the channel of that
- *                              name, which Sign In to an Agent asks before it runs loginArgs (chat/src/host/sign-in.js):
- *                              signed in, no terminal opens unless the user picks Sign In Again
+ *                              { signedIn, command, failed, account }, whether the program is signed in on the channel
+ *                              of that name, and as which account, which Sign In to an Agent asks before it runs
+ *                              loginArgs (chat/src/host/sign-in.js): signed in, no terminal opens unless the user picks
+ *                              Sign In Again
  *   pluginReview(name)         optional (Antigravity, among its remoteCalls; chat/src/antigravity/index.js): Promise of
  *                              { applies, version, listed, enabled, path, command, failed }, whether agy 1.6.2 or later
  *                              loads that plugin on the first channel, as `agy plugin list --json` says; the window's
