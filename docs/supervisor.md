@@ -106,6 +106,8 @@ With **All, including new ones** on, Agent Tower removes a conversation from the
 
 You can untick a row while **New conversations** is on, and it stays unticked. Turning the switch off keeps the conversations it added.
 
+When you turn on **New conversations**, Agent Tower records which conversations you already have open and doesn't tick their rows while the switch stays on. If one of those conversations has no messages yet, its row reads **New conversation**. The row stays unticked after you send the first message, so tick it yourself if you want the supervisor to manage that conversation.
+
 ### Select all and Clear
 
 Use **Select all** to tick the listed conversations that aren't supervisors. It ticks as many as fit under the limit of 100 [active conversations](#conversation-limits) and shows `<N> not ticked: <reason>.` for the rest.
@@ -219,6 +221,8 @@ If another conversation is already changing files in the repository, ask the sup
 A message the supervisor passes on arrives as a message from you. It starts with `Sent by the supervisor "<title>" (<key>) for the user:`.
 
 The supervisor puts a label at the end of each sentence it adds. It uses `(the supervisor's arrangement)` (`（主管的安排）` in Chinese) for a task or condition and `(what the supervisor found)` (`（主管查到的）`) for a fact it looked up. The conversation page gives these sentences a purple background and shows `Added by the supervisor itself, not your words` or `Found by the supervisor itself, not your words` when you hover over one.
+
+Any supervisor with your conversation on its list, whether it's the lead or an observer, can send it a message of its own just as other conversations can (see [Messages between conversations](messages.md)). The conversation page shows it as a message from another conversation, with the supervisor's title followed by `supervisor · not from you` on the line above the text. Hover over that line to see `Message from supervisor <title> · not from you`. Like `Sent by`, the words after the title use the language set by `agentTower.chat.supervisorBadgeLanguage`; in Chinese they read `主管 · 不是你的话`. A message the supervisor passes on for you appears in your message box with `Sent by <supervisor>` under it.
 
 Only the lead can send a conversation messages, rename it, close or resume it, change its model, or suggest an answer for it. Agent Tower refuses these requests from an observer and tells it to ask you whether it should take over. To take over from another lead, the supervisor asks you in its own conversation and takes over only after you answer there within 30 minutes of the question.
 
