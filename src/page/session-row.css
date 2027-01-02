@@ -91,7 +91,10 @@ body.vscode-high-contrast-light { --sl-here: #1e40af; }
 .sl-al-bell { fill: #f59e0b; }
 .sl-al-leg { fill: none; stroke: #dc2626; stroke-width: 1.6; stroke-linecap: round; }
 .sl-al-hand { fill: none; stroke: #1f2937; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
-.sl-title { flex: 1 1 var(--sl-title-keep); min-width: var(--sl-title-min); max-width: max-content; overflow: hidden; text-overflow: ellipsis; }
+/* The title's basis is the room it keeps, no wider than its box less the alarm clock before it: a basis wider than
+   what is left beside the clock, or beside the box's first, empty item, would wrap the title itself onto the line out
+   of view rather than the marks after it. */
+.sl-title { flex: 1 1 min(var(--sl-title-keep), calc(100% - var(--sl-name-lead))); min-width: var(--sl-title-min); max-width: max-content; overflow: hidden; text-overflow: ellipsis; }
 /* A fork's title is cut before the end its agent added, which stays whole after the ellipsis; at its narrowest the
    title keeps room for an end as long as " (fork #99)" and a letter or two before it. */
 .sl-name:has(> .sl-split) { min-width: 6.5em; }
