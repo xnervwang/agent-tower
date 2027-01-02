@@ -371,8 +371,10 @@ function create(host, opts = {}) {
     give('command', listedView ? 'agentTower.showConversations' : 'agentTower.showAttention', (v) => { statusEntry.command = v; });
     /* The conversations that run, each once: those the Conversations view has running, and those the session list has
        running or waiting, as the list's own dots and counts have them. A conversation the conversation host runs on after
-       its tab was closed is then still counted. */
-    const live = new Set(running.map(keyOfPair));
+       its tab was closed is then still counted. A temporary one counts toward no total, as the list leaves it out of its
+       own (docs/temporary-conversations.md). */
+    const temp = (c) => !!listed && typeof listed.isTemporary === 'function' && listed.isTemporary(c.sourceId, c.sessionId) === true;
+    const live = new Set(running.filter((c) => !temp(c)).map(keyOfPair));
     for (const [sourceId, sessionId] of listed ? listed.busy() : []) live.add(keyOfPair({ sourceId, sessionId }));
     const said = count ? t.status(count) : t.statusIdle(live.size);
     give('text', '$(comment-discussion) ' + said, (v) => { statusEntry.text = v; });

@@ -1066,6 +1066,9 @@
   const CARD_ROW = /^- (?:"([^"\n]*)" |a conversation )?\(([^)\s]+)\)[:,]?\s*(.*)$/;
   const CARD_KEY = /^(?:([a-z][a-z0-9-]*):)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)$/i;
   const CARD_JOB = /^[0-9a-f]{8}$/i;
+  /* A line of a notice about a detached command that ended: "- `<command>` (pid <n>, …)" (Claude Code's and OpenCode's,
+     src/engines/claude/notices.js detachedLine) or "- <command> (pid <n>, …)" (Codex's, src/engines/codex/background.js). */
+  const CARD_COMMAND = /^- (?:`([^`\n]+)`|(\S.*?)) \(pid \d+[,)]/;
   const CARD_KEYS = /\s*\((?:[a-z][a-z0-9-]*:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/gi;
   const noKeys = (t) => String(t || '').replace(CARD_KEYS, '');
   /*
@@ -1106,8 +1109,14 @@
     }
     flush();
     const shortOf = (status) => status.split(/[.,;](?:\s|$)|:\s/)[0].trim();
-    const summary = rows.length ? rows.map((r) => `${r.title ? `"${r.title}"` : r.job ? `(${r.job})` : 'a conversation'} ${shortOf(r.status)}`.trim()).join(' · ')
+    let summary = rows.length ? rows.map((r) => `${r.title ? `"${r.title}"` : r.job ? `(${r.job})` : 'a conversation'} ${shortOf(r.status)}`.trim()).join(' · ')
       : towerSummary(blocks.map((b) => b.text).join('\n'));
+    /* A notice of detached commands that ended names them after its first sentence, as the Claude Code panel's line of
+       a background command that ended names the command. */
+    const cmds = blocks.filter((b) => b.kind === 'text').flatMap((b) => b.text.split('\n'))
+      .map((l) => CARD_COMMAND.exec(l)).filter(Boolean).map((m) => (m[1] || m[2]).replace(/\s+/g, ' ').trim());
+    if (cmds.length && !rows.length) summary = `${summary.replace(/[.!?]$/, '')}: ${cmds.join(', ')}`;
+    else if (cmds.length) summary += ` · ${cmds.join(', ')} ${cmds.length === 1 ? 'is' : 'are'} no longer running`;
     return { blocks, rows, summary };
   }
   /* Whether notice `card` (noticeCard) opens to the line of each conversation alone, the rest behind Show all: one with
