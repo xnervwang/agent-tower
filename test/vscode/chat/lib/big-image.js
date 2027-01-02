@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -17,7 +17,8 @@
  *     the program an image block of no more than 5 MB;
  *   - on the side bar's home page while New Conversation starts OpenCode, the picture pasted and the file picked with
  *     the home page's Attach file go in as cards, made as small as OpenCode takes.
- * The settings and tabs are put back as they were.
+ * In the open dialog the file's path is typed and Enter pressed once the dialog has taken it (pickFile()). The settings
+ * and tabs are put back as they were, and an open dialog that stays open is closed.
  */
 const fs = require('fs');
 const os = require('os');
@@ -26,6 +27,7 @@ const zlib = require('zlib');
 const { kit } = require('./t1-menu');
 const { clearBox } = require('./dragdrop-probe');
 const { sideLeftAsFound } = require('./editor-room');
+const { noQuickInput } = require('./step-reset');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const CODEX_STAND_IN = path.join(REPO, 'test', 'fake-codex-app-server.js');
@@ -46,6 +48,32 @@ const PAGES = [
   { agent: 'Antigravity', open: 'return vscode.commands.executeCommand("agentTower.chat.newAntigravityConversation");', bytes: 5 * MB, side: W },
   { agent: 'OpenCode', open: 'return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");', bytes: 3932160, side: 2000 },
 ];
+
+/*
+ * In VS Code's simple open dialog over `page`: the path `file` typed into its box, then Enter once the dialog has taken
+ * it, which is when the row of the file's name is the one in focus (the dialog reads the folder as the path changes and
+ * takes on Enter the row in focus; an Enter before that finds the words it had before), then the dialog gone. A dialog
+ * still open after Enter is closed (workbench.action.closeQuickOpen through `call`). Resolves to { shown, took, closed }:
+ * whether the dialog showed, whether it took the file before Enter, and whether Enter closed it.
+ */
+async function pickFile({ page, call, until, file, ms = 10000 }) {
+  const field = page.locator('.quick-input-widget input.input').first();
+  if (!(await field.waitFor({ state: 'visible', timeout: ms }).then(() => true, () => false))) return { shown: false, took: false, closed: false };
+  await field.fill(file);
+  const took = !!(await until(() => page.evaluate((name) => {
+    const row = document.querySelector('.quick-input-widget .quick-input-list .monaco-list-row.focused');
+    const label = row && row.querySelector('.label-name');
+    return !!label && label.textContent.trim() === name;
+  }, path.basename(file)).catch(() => false), ms, 100));
+  await field.press('Enter').catch(() => {});
+  const gone = async () => !(await page.locator('.quick-input-widget').first().isVisible().catch(() => false));
+  const closed = !!(await until(async () => ((await gone()) ? true : null), ms, 100));
+  if (!closed) {
+    await call('await vscode.commands.executeCommand("workbench.action.closeQuickOpen"); return true;').catch(() => {});
+    await until(async () => ((await gone()) ? true : null), 5000, 100);
+  }
+  return { shown: true, took, closed };
+}
 
 /* The picture as a PNG file: rows of noise, each led by filter 0. */
 function noisePng(w, h) {
@@ -198,13 +226,12 @@ async function run(t) {
   const cardsOf = (f, n = 1) => until(async () => { const r = await f.evaluate(readCards).catch(() => null); return r && r.cards >= n && r.size[0] > 0 ? r : null; }, 30000, 300);
   /* The card's picture made smaller as the page's agent's program makes it: no larger than `bytes`, its longest side `side`. */
   const fits = (r, { bytes, side }) => !!r && r.cards === 1 && !r.notes.length && r.bytes > 0 && r.bytes <= bytes && Math.max(...r.size) === side;
-  /* VS Code's open dialog, its simple one, given the path of the picture's file. */
+  /* VS Code's open dialog, its simple one, given the path of the picture's file (pickFile()); a dialog that did not take
+     the file before Enter is said in a note. */
   const pick = async () => {
-    const field = page.locator('.quick-input-widget input.input').first();
-    if (!(await field.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false))) return false;
-    await field.fill(file);
-    await page.keyboard.press('Enter');
-    return true;
+    const r = await pickFile({ page, call, until, file });
+    if (r.shown && !r.took) console.log(`  note  big image: the open dialog did not show ${path.basename(file)} as its row in focus within 10 s of the path typed; Enter was pressed all the same`);
+    return r;
   };
   const made = [];
   try {
@@ -251,8 +278,8 @@ async function run(t) {
         await f.click('#attach', { timeout: 8000 }).catch(() => {});
         await f.locator('#menu .menu-item', { hasText: /Attach file/ }).first().click({ timeout: 8000 }).catch(() => {});
         const asked = await pick();
-        const three = asked ? await cardsOf(f) || await f.evaluate(readCards).catch(() => null) : null;
-        check(asked && fits(three, p), say(`the picture's file of ${fileBytes} bytes picked with Attach file goes in the same way`), { asked, three });
+        const three = asked.shown ? await cardsOf(f) || await f.evaluate(readCards).catch(() => null) : null;
+        check(asked.shown && fits(three, p), say(`the picture's file of ${fileBytes} bytes picked with Attach file goes in the same way`), { asked, three });
         const claudeDir = await call('return process.env.CLAUDE_CONFIG_DIR || require("path").join(require("os").homedir(), ".claude");').catch(() => '');
         const since = Date.now() - 1000;
         await f.fill('#input', 'What is in this picture?');
@@ -287,12 +314,13 @@ async function run(t) {
         await home.click('#homeAttach', { timeout: 8000 }).catch(() => {});
         await home.locator('#homeAttachPop .home-item', { hasText: /Attach file/ }).first().click({ timeout: 8000 }).catch(() => {});
         const asked = await pick();
-        const two = asked ? await cardsOf(home) || await home.evaluate(readCards).catch(() => null) : null;
-        check(asked && fits(two, oc), 'big image, side bar home page: the picture\'s file picked with its Attach file goes in the same way', { asked, two });
+        const two = asked.shown ? await cardsOf(home) || await home.evaluate(readCards).catch(() => null) : null;
+        check(asked.shown && fits(two, oc), 'big image, side bar home page: the picture\'s file picked with its Attach file goes in the same way', { asked, two });
         await home.evaluate(clearBox).catch(() => {});
       }
     }
   } finally {
+    await noQuickInput({ page, call, until }).catch(() => {});
     await clear();
     for (const id of made) await k.close(id);
     await k.setting('agentTower.chat.engine', was.engine).catch(() => {});
@@ -305,4 +333,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run: sideLeftAsFound(run), noisePng, putIn, readCards };
+module.exports = { run: sideLeftAsFound(run), noisePng, putIn, readCards, pickFile };

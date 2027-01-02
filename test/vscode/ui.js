@@ -43,6 +43,7 @@ const steps = require('./lib/steps');
 const shards = require('./lib/shards');
 const pixels = require('./lib/pixels');
 const deadline = require('./chat/lib/run-deadline');
+const stepReset = require('./chat/lib/step-reset');
 
 const { sleep, until } = win;
 const SOURCE = path.join(__dirname, 'source');
@@ -181,12 +182,19 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
   /* Set for a run whose steps show the stand-ins' conversations only: each step starts with the chat pages' own sources
      given up, as a window reloaded by an earlier step has registered them again. */
   let quietChat = false;
+  /* What a step changes in the user's settings and leaves open over the window is put back as it ends
+     (chat/lib/step-reset.js), unless a step of this run needs it; with no window open, the settings file alone. */
+  const keepLeft = new Set();
+  for (const [x, ns] of Object.entries(steps.table().needs)) if (!picked || picked.has(x)) for (const y of ns) keepLeft.add(y);
+  const reset = stepReset.createStepReset({ page: () => (w ? page : null), call: () => (w ? call : null), until,
+    files: stepReset.settingsFiles({ user: profile.user, folder: profile.folder }), keep: keepLeft, say: (line) => console.log(`  note  ${line}`) });
   const step = async (name, fn) => {
     if (picked && !picked.has(name)) return;
     console.log(`\n── ${name}`);
     current = name;
     used.clock.start(name);
     if (quietChat) await chatSources('dispose').catch(() => {});
+    await reset.begin(name);
     const failedBefore = failedChecks;
     try { await fn(); done.add(name); } catch (e) {
       check(false, `${name}: ran to its end`, String((e && e.stack) || e).split('\n').slice(0, 4).join(' | '));
@@ -195,6 +203,7 @@ async function openWindows({ exe, vsix, profile, env, playwright, out, check: re
       await page.screenshot({ path: path.join(shotsDir, `failed-${name}.png`) }).catch(() => {});
       await keepState(name);
     }
+    await reset.end().catch((e) => console.log(`  note  what ${name} left was not put back: ${(e && e.message) || e}`));
     used.clock.stop();
     saveTimes({ out, note, look: looking }, used);
   };
