@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -13,6 +13,7 @@
    - the two questions of STYLE.questions with AskUserQuestion;
    and then ends the turn. An allow runs a Write or an Edit on the folder; the command and getDiagnostics answer with
    made-up words. */
+const { DECLINED } = require('../claude-stand-in');
 const fs = require('fs');
 const path = require('path');
 
@@ -43,7 +44,7 @@ async function asks(ctx, name, input, extra) {
 
 async function play(ctx) {
   const at = (rel) => path.join(ctx.cwd, rel);
-  const refused = (id) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'The user refused this call.', is_error: true }] },
+  const refused = (id) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: DECLINED, is_error: true }] },
     parent_tool_use_id: null, ...ctx.base() });
   ctx.answer([{ type: 'text', text: 'I will write the plan, revise it, make the output folder, read the problems and ask two questions.' }], 'tool_use');
 

@@ -24,7 +24,7 @@ Closed rows moved to the plan's `closed` folder don't appear in any count or lis
 
 To move the plan's closed rows there now, right-click the bar, choose **Archive Closed Rows**, then choose **Archive** in the dialog that asks first (see [Archive closed rows](work-plan.md#archive-closed-rows)).
 
-You won't see the bar if your conversation has no plan, or its plan file can't be read or has no rows.
+You won't see the bar if your conversation has no plan, or its plan file can't be read or has no rows, unless the conversation has a supervisor or is one. Then the bar shows only the [supervisor label](#the-supervisor-label).
 
 ### The hover lists
 

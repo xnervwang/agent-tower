@@ -424,7 +424,7 @@ async function plan(t) {
   check(!!fit && fit.width > 0 && fit.past.length === 0 && !fit.pageScroll, "at half the editor's width the row under the message box, send button included, fits in the box, and the page does not scroll sideways", fit);
   await pointerAway(chat);
   await quiet(call);
-  await shot('cx-tl-plan-ask', { features: ['codex-plan-row'], part: '#workbench\\.parts\\.editor',
+  await shot('cx-tl-plan-ask', { given: true, features: ['codex-plan-row'], part: '#workbench\\.parts\\.editor',
     expect: 'Two editors side by side. In the Codex conversation on the left, the message "Plan how refunds are imported.", the reply, and a row "Codex’s plan Import refunds", with "Import refunds" as a blue link; its dot on the timeline at the left is blue and ringed, not green. At the foot of the page is a card "Implement this plan?" with the row "1 Yes, implement this plan" picked like an answer on Codex\'s card: the row is a little lighter than the card, its "1" is in a small green-filled square, and two small faint arrows, up and down, sit at the row\'s right end. Then comes "2" in a small outlined square and "No, and tell Codex what to do differently". The card is in the message box\'s place: under it only the Work locally strip, a bar of its own, and no message box or row of buttons. On the right a tab "Import refunds" shows the plan: the title "Import refunds" and its three numbered steps. No tab named Untitled and no Markdown preview tab.' });
   /* A click on the title with the tab closed opens it again, in front; with it open, brings it to the front. */
   await closePlanTabs(call);
@@ -436,7 +436,7 @@ async function plan(t) {
     'a click on the plan\'s title opens its tab again, in front, with no untitled document and no Markdown preview', reopened);
   await pointerAway(chat);
   await quiet(call);
-  await shot('cx-tl-plan-tab', { features: ['codex-plan-row'], part: '#workbench\\.parts\\.editor',
+  await shot('cx-tl-plan-tab', { given: true, features: ['codex-plan-row'], part: '#workbench\\.parts\\.editor',
     expect: 'The plan\'s tab "Import refunds" is in front beside the Codex conversation, showing the plan\'s title and its three numbered steps; no tab is named Untitled and none shows a dot for unsaved changes.' });
   await clickOn(chat, '#log .plan-row .plan-link');
   await sleep(800);
@@ -705,7 +705,7 @@ async function narrowFoot(t) {
     'there no two parts of the row touch, all stay inside the box, each line is level and clear of the next, no button is on a line by itself, and the model\'s name and the words of Plan, IDE context and the approval mode are whole or their icons alone', split);
   await pointerAway(chat);
   await quiet(call);
-  await shot('cx-tl-plan-narrow', { features: ['codex-narrow-footer'], part: '#workbench\\.parts\\.editor',
+  await shot('cx-tl-plan-narrow', { given: true, features: ['codex-narrow-footer'], part: '#workbench\\.parts\\.editor',
     expect: `The editor area split in two: on the left a Codex conversation about ${NARROW_PAGE} pixels wide, the message "Look through the importers, then plan the refunds." and its reply; on the right an empty editor group. Under the conversation's message box's field, inside its rounded border, two lines. The first: +, /, the model's whole name, the Plan switch as a lightbulb with its word or alone, the IDE context switch as its icon with its whole words or alone where it is on, a pill "Show: All", then the approval mode as a small hand icon alone, with no words after it, and the round send button at the right end. The second: the information, Focus view and sound buttons at its left, then the round context ring after them. No word is cut short, nothing of the rows is cut off at the box's right edge, and the page has no horizontal scroll bar along its bottom.` });
   /* Each side of MODE_ICON_ROW, about where the approval mode switches to its icon. Each row width is reached by
      setting the page to that width plus `aside`, which is the same at any width. */
@@ -725,10 +725,10 @@ async function narrowFoot(t) {
     await pointerAway(chat);
     await quiet(call);
     if (iconOnly) {
-      await shot('cx-tl-plan-mode-icon', { features: ['codex-narrow-approval-icon'], part: '#workbench\\.parts\\.editor',
+      await shot('cx-tl-plan-mode-icon', { given: true, features: ['codex-narrow-approval-icon'], part: '#workbench\\.parts\\.editor',
         expect: `The editor area split in two, a Codex conversation on the left a little wider than before, its row under the message box ${want} pixels wide. In that row the approval mode is a small hand icon alone, with no words after it, right before the round send button at the right end, inside the box.` });
     } else {
-      await shot('cx-tl-plan-mode-words', { features: ['codex-narrow-approval-icon'], part: '#workbench\\.parts\\.editor',
+      await shot('cx-tl-plan-mode-words', { given: true, features: ['codex-narrow-approval-icon'], part: '#workbench\\.parts\\.editor',
         expect: `The editor area split in two, a Codex conversation on the left, its row under the message box ${want} pixels wide. In that row the approval mode, right before the round send button at the right end inside the box, is its whole words "Ask for approval" with no icon before them, or a small hand icon alone where the row has no room for them; the Plan switch and IDE context are each a whole word after their icon or their icon alone. No button's words are cut short to a few letters and an ellipsis.` });
     }
   }
@@ -810,7 +810,7 @@ async function tabWords(t) {
       await quiet(call);
       const look = { features: ['codex-row-words-whole'], part: '#workbench\\.parts\\.editor',
         expect: `The editor area split in two: on the left a Codex conversation about ${want} pixels wide, the message "Which importer reads the refunds file?" and its reply "The CSV importer reads it."; on the right an empty editor group. Under the message box's field one line of buttons, inside the box and level: +, /, the model's whole name, IDE context as its icon alone or with its whole words "IDE context", the information, Focus view and sound buttons and the round context ring, then at the right end the approval mode as its whole words "Ask for approval" or a small hand icon alone, and the round send button. No second line of buttons under it, and no button's words are cut short to a letter or two, or to half of them and an ellipsis.` };
-      if (want === 541) await shot('cx-tl-plan-tab-541', look); else await shot('cx-tl-plan-tab-500', look);
+      if (want === 541) await shot('cx-tl-plan-tab-541', { ...look, given: true }); else await shot('cx-tl-plan-tab-500', { ...look, given: true });
     }
     /* Wider than the narrow box the row stays on one line, as Codex's composer footer does from 1074 down to 274 pixels:
        Codex's own buttons give up their words before any part takes a line under the row, which this extension's own
@@ -1350,7 +1350,7 @@ async function cards(t) {
     'its words come after the icon of a photo over a tilted card; the icon is square and level with the words', viewed);
   await pointerAway(chat);
   await quiet(call);
-  await shot('cx-tl-cards', { features: ['codex-row-looks'], part: '#workbench\\.parts\\.editor',
+  await shot('cx-tl-cards', { given: true, features: ['codex-row-looks'], part: '#workbench\\.parts\\.editor',
     expect: 'A Codex conversation. At its top, in the middle of the log, a small branch icon and "Continued from chat" in blue, not underlined, with a thin line at each side; then a line across the log "Model changed from GPT-5.4 to GPT-5.5." with a swap icon before it and an ⓘ after it, with no dot of the timeline before it. Then the message "Import the refunds and show me the screenshot." with no toolbar over it, a row with a small icon of a photo over a tilted card and "Viewed an image" with a chevron and nothing else after it, a small blue picture with a light band under it, the reply, and a card "Edited 5 files" with +72 -6 under it and Undo at its right, three file rows (a grey folder, then the name, the counts at the right), ending with a row across the card "Show 2 more files" and a chevron, whose words start where the file rows\' words start. The card has no dot on the line down the left and its left edge is under the reply\'s first letter.' });
   await clickOn(chat, '#log .changes-card .changes-more');
   const whole = await until(() => chat.evaluate(() => {
@@ -1363,7 +1363,7 @@ async function cards(t) {
     'Show 2 more files lists all five, none with a tip of its own, and the last row then says Collapse files at the same height', whole);
   await pointerAway(chat);
   await quiet(call);
-  await shot('cx-tl-files-open', { features: ['codex-row-looks'], part: '#workbench\\.parts\\.editor',
+  await shot('cx-tl-files-open', { given: true, features: ['codex-row-looks'], part: '#workbench\\.parts\\.editor',
     expect: 'The same change card listing all five files, with "Collapse files" and an upward chevron as its last row across the card, its words where the file names start; no tooltip over any file row.' });
   /* A narrow line (the row is the container its narrow look is for) hides the branch icon and the lines at its sides;
      the words stay in the middle. */
@@ -1382,7 +1382,7 @@ async function cards(t) {
   check(narrow.mark === 'none' && narrow.sides.every((d) => d === 'none') && narrow.off <= 2, 'on a narrow line the branch icon and the lines at its sides go, and the words stay in the middle', narrow);
   await pointerAway(chat);
   await quiet(call);
-  await shot('cx-tl-fork-narrow', { features: ['codex-row-looks'], part: '#workbench\\.parts\\.editor',
+  await shot('cx-tl-fork-narrow', { given: true, features: ['codex-row-looks'], part: '#workbench\\.parts\\.editor',
     expect: 'The line at the top of the log narrowed to 400 pixels at its left: "Continued from chat" in blue in the middle of that line, with no branch icon before it and no thin lines at its sides; the rest of the conversation as before.' });
   await chat.evaluate(() => { document.querySelector('#log .cx-forked').style.width = ''; });
   await oneFileCard(t, chat, now);
@@ -1831,14 +1831,14 @@ async function commands(t) {
   await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = 0; });
   await pointerAway(chat);
   await quiet(call);
-  await shot('cx-tl-commands', { features: ['codex-command-rows'], part: '#workbench\\.parts\\.editor',
+  await shot('cx-tl-commands', { given: true, features: ['codex-command-rows'], part: '#workbench\\.parts\\.editor',
     expect: `A Codex conversation with three command rows under the message. First "Shell ${OK_LINE}", with no /bin/bash before it. Then, with a yellow shield where the dot would be, "Command declined by auto-review: /bin/bash -lc '${BAD_LINE}'", opened on the command and a part "Why it was denied" with "${WHY}". Then a command card for the ticker whose row ends with "Running", and under the command "Started in the background" at the left and an underlined "Show output" at the right, no output shown. No row or line anywhere says Auto-review or Auto-reviewing.` });
   await clickOn(chat, '#log .cx-left-show');
   const shown = await until(async () => { const r = (await chat.evaluate(readCommands)).rows.find((x) => x.show); return r && r.out && r.out.shown ? r : null; }, 5000);
   check(!!shown && shown.show.text === 'Hide output' && shown.show.expanded === 'true' && /tick 1\s+tick 2/.test(shown.out.text), 'Show output shows what it printed so far, and says Hide output', shown);
   await pointerAway(chat);
   await quiet(call);
-  await shot('cx-tl-bg-shown', { features: ['codex-command-rows'], part: '#workbench\\.parts\\.editor',
+  await shot('cx-tl-bg-shown', { given: true, features: ['codex-command-rows'], part: '#workbench\\.parts\\.editor',
     expect: 'The ticker\'s card now shows its output "tick 1" and "tick 2" in its output box, and the link at the right under the command says "Hide output".' });
   await clickOn(chat, '#log .cx-left-show');
   const hidden = await until(async () => { const r = (await chat.evaluate(readCommands)).rows.find((x) => x.show); return r && (!r.out || !r.out.shown) ? r : null; }, 5000);
@@ -1916,7 +1916,7 @@ async function requests(t) {
   check(!!foot && foot.gap >= -1 && foot.gap <= FOOT_GAP, `in a short conversation the card ends right over Work locally, at most ${FOOT_GAP}px above it, the log's spare room over the card`, foot);
   await pointerAway(chat);
   await quiet(call);
-  await shot('cx-tl-req-permissions', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
+  await shot('cx-tl-req-permissions', { given: true, features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
     expect: `The request "${PERMISSIONS.title}" is at the foot of the page, in place of the hidden message box and right above Work locally, with "${PERMISSIONS.detail}" under it in grey, not in a box, and its answers Allow once, Allow this conversation and Deny. The question is not repeated on a second line.` });
   /* Where the focus goes back to once the page has it again with nothing on it focused (lib/focus-back.js), as Codex's
      panel puts it: nowhere while the request waits, its approval taking the message box's place; in the box after. */
@@ -1954,7 +1954,7 @@ async function requests(t) {
   const keyStays = await chat.evaluate(() => ({ id: document.activeElement && document.activeElement.id, value: document.getElementById('input').value }));
   check(keyStays.id === 'log' && keyStays.value === '', 'a letter typed on the log stays there, as on Codex\'s panel', keyStays);
   await chat.evaluate(() => document.getElementById('input').focus());
-  await shot('focus-back-03-codex', { features: ['focus-back'], part: '#workbench\\.parts\\.editor',
+  await shot('focus-back-03-codex', { given: true, features: ['focus-back'], part: '#workbench\\.parts\\.editor',
     expect: 'The Codex conversation after the request for permissions was denied: "Fetch the exchange rates." and Working… under it, no request card above the message box, and the message box with the focus, its border in the focus colour.' });
 
   /* An MCP tool's approval, its call waiting (987, the call's ring). */
@@ -1979,7 +1979,7 @@ async function requests(t) {
     'its call\'s row waits for the answer with the blue ringed dot', { waiting, blue });
   await pointerAway(chat);
   await quiet(call);
-  await shot('cx-tl-req-mcp', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
+  await shot('cx-tl-req-mcp', { given: true, features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
     expect: 'A row for the ledger\'s get_totals call whose timeline dot at the left is blue and ringed, and at the foot of the page, in the message box\'s place right above Work locally, its approval "Allow the ledger MCP server to run tool "get_totals"?" with a rounded grey box of two lines, "Month  April" and "Currency  EUR", with the names in grey and the values lined up in the editor font. Then come the answers Allow once, Allow this conversation, Always allow and Deny.' });
 
   /* An MCP server's link (988). */
@@ -1995,7 +1995,7 @@ async function requests(t) {
     'its three answers in a row, not numbered, with no keys to press under them', p3 && p3.buttons);
   await pointerAway(chat);
   await quiet(call);
-  await shot('cx-tl-req-link', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
+  await shot('cx-tl-req-link', { given: true, features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
     expect: 'At the foot of the page, in the message box\'s place right above Work locally, is a card titled "MCP server “importer” asks you to open a link", the address https://example.com/bank/sign-in?from=importer with example.com in bold, "Sign in to the bank portal to allow the import." under it, and three buttons on one line: a filled "Open in browser", then "I’m done, continue" and "Decline" with grey borders. No numbers on the buttons, no "Press 1 to 3", no "Action required" and no "Requested by".' });
   await post(chat, viewOf([...linkEvents, { type: 'permissionSettled', requestId: 'rq-link', decision: 'deny', choice: 'decline', at: at(3) }], now));
   const gone3 = await until(async () => ((await cards()) === 0 ? true : null), 5000);
@@ -2436,7 +2436,7 @@ async function focus(t) {
     'the turn\'s time line shows once, over its last reply\'s words', folded.times);
   await pointerAway(chat);
   await quiet(call);
-  await shot('cx-tl-focus-folded', { features: ['codex-focus-fold'], part: '#workbench\\.parts\\.editor',
+  await shot('cx-tl-focus-folded', { given: true, features: ['codex-focus-fold'], part: '#workbench\\.parts\\.editor',
     expect: `A Codex conversation in Focus view: the message "Fix the refund importer.", the line "I will look at the importers first.", one line "${FOCUS_WORDS[0]}" with a chevron, the reply "${FOCUS_MID}", one line "${FOCUS_WORDS[1]}" with a chevron, the line "${FOCUS_NOTE}", one line "${FOCUS_WORDS[2]}" with a chevron, the line "Checking the result once more.", then the last reply "${FOCUS_LAST}" with one small grey time line right over its words and the copy and bookmark icons under them. No thinking row, no command row and no other grey time line shows.` });
   /* A click on the line between the replies shows its steps; the time line still shows once. */
   await chat.evaluate((mid) => {
@@ -2450,7 +2450,7 @@ async function focus(t) {
   check(open.times.length === 1 && open.times[0].reply === FOCUS_LAST.slice(0, 40), 'opened, the steps show no time line of their own: the turn\'s still shows once, over its last reply', open.times);
   await pointerAway(chat);
   await quiet(call);
-  await shot('cx-tl-focus-open', { features: ['codex-focus-fold'], part: '#workbench\\.parts\\.editor',
+  await shot('cx-tl-focus-open', { given: true, features: ['codex-focus-fold'], part: '#workbench\\.parts\\.editor',
     expect: `The same Codex conversation in Focus view with the line under the reply "${FOCUS_MID}" opened: under it its steps, two thinking rows, the command row "npm test -- refunds", file change rows for src/import/csv.js and src/refunds.js, then a Collapse row. None of these rows has a grey time line with a time, ctx or a model; the only one is over the last reply "${FOCUS_LAST}".` });
   await chat.click('#focusBtn', { timeout: 10000 }).catch(() => {});
 }
@@ -2500,7 +2500,7 @@ async function skill(t) {
   check(!!plain && plain.name === 'Read' && /CHANGELOG\.md$/.test(plain.summary) && !/skill/i.test(plain.summary), 'a read of any other file keeps its path', drawn.rows);
   await pointerAway(chat);
   await quiet(call);
-  await shot('cx-tl-skill', { features: ['codex-skill-rows'], part: '#workbench\\.parts\\.editor',
+  await shot('cx-tl-skill', { given: true, features: ['codex-skill-rows'], part: '#workbench\\.parts\\.editor',
     expect: `A Codex conversation with two turns. Under "Write the release notes." one row "Read ${SKILL_WORDS}" and the reply "Following the release notes skill.". Under "And the deploy check." the rows "Read Deploy Check skill" and "Read" followed by a path ending in CHANGELOG.md, then the reply. Not: a row naming SKILL.md or a .agents folder, words cut off or overlapping.` });
   /* Focus view on, from the page's own button: the first turn's one step is its line's words. */
   await chat.click('#focusBtn', { timeout: 10000 }).catch(() => {});
@@ -2513,7 +2513,7 @@ async function skill(t) {
   check(live.lines.includes(`Reading ${SKILL_WORDS}`), `while a read of the skill runs, its line says "Reading ${SKILL_WORDS}"`, live.lines);
   await pointerAway(chat);
   await quiet(call);
-  await shot('cx-tl-skill-reading', { features: ['codex-skill-rows'], part: '#workbench\\.parts\\.editor',
+  await shot('cx-tl-skill-reading', { given: true, features: ['codex-skill-rows'], part: '#workbench\\.parts\\.editor',
     expect: `A Codex conversation in Focus view: the message "Write the release notes." and under it one line "Reading ${SKILL_WORDS}" with the shimmer or ring of work under way. Not: "Reading SKILL.md", words cut off or overlapping.` });
   await chat.click('#focusBtn', { timeout: 10000 }).catch(() => {});
   await closeTab(call, uri);
@@ -2545,7 +2545,7 @@ async function turnSkills(t) {
   check(!!line && line.lines === 1, 'Codex: the line has room on one line after the buttons', line);
   await pointerAway(chat);
   await quiet(call);
-  await shot('turn-skills-codex', { features: ['turn-skills-line'], part: '#workbench\\.parts\\.editor',
+  await shot('turn-skills-codex', { given: true, features: ['turn-skills-line'], part: '#workbench\\.parts\\.editor',
     expect: `A Codex conversation in a dark theme: the message "Write the release notes and check the deploy.", the rows "Read Release Notes skill", "Read Deploy Check skill" and "Read CHANGELOG.md", the reply "${TURN_SKILLS_REPLY}", and under it on the left the Copy, Bookmark and … icons followed by "Skills:" in grey and "release-notes · deploy-check" in the blue of a link. Not: the names over the icons, cut off, or on a line of their own away from the icons.` });
   await closeTab(call, uri);
 }

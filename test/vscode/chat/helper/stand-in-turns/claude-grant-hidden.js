@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -8,6 +8,7 @@
    (lib/claude-grant-hidden.js). The words after the tag pick the call: "read" a Read of GRANT.file, whose answer allows
    the rule GRANT.readRule for this session; anything else a Bash call of GRANT.command, whose answer allows that command
    and lasting access to GRANT.folder in this project. Either way the call is refused once answered, and the turn ends. */
+const { DECLINED } = require('../claude-stand-in');
 const GRANT = Object.freeze({
   command: "echo 'ab\u202Ecd' > bidi.txt",
   folder: '/tmp/grant-check/x\u2066y',
@@ -29,7 +30,7 @@ async function play(ctx, words) {
       { type: 'addDirectories', directories: [GRANT.folder], destination: 'localSettings' }];
   await ctx.ask({ subtype: 'can_use_tool', tool_name: tool, display_name: tool, input, tool_use_id: toolId, ...(read ? {} : { description: GRANT.description }),
     permission_suggestions: suggestions });
-  ctx.result(toolId, 'The user refused this call.');
+  ctx.result(toolId, DECLINED);
   ctx.answer([{ type: 'text', text: GRANT.end }], 'end_turn');
   ctx.end(GRANT.end);
 }

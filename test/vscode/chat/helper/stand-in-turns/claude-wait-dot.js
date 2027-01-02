@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -7,6 +7,7 @@
    the dot of a row that waits for your answer (lib/claude-wait-dot.js): the model asks to run WAIT.command and waits
    for the answer, then asks WAIT.question with AskUserQuestion and waits for that, and ends the turn with WAIT.done
    once both were answered, else with WAIT.refused. */
+const { DECLINED } = require('../claude-stand-in');
 const WAIT = Object.freeze({
   command: 'echo ready',
   description: 'Say ready',
@@ -23,7 +24,7 @@ async function play(ctx) {
   ctx.answer([{ type: 'tool_use', id: runId, name: 'Bash', input: run }], 'tool_use');
   const allow = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'Bash', display_name: 'Bash', input: run, tool_use_id: runId, description: WAIT.description });
   const ran = !!allow && allow.behavior === 'allow';
-  ctx.result(runId, ran ? WAIT.output : 'The user refused this call.', ran ? { stdout: WAIT.output, stderr: '', interrupted: false, isImage: false } : undefined);
+  ctx.result(runId, ran ? WAIT.output : DECLINED, ran ? { stdout: WAIT.output, stderr: '', interrupted: false, isImage: false } : undefined);
 
   const askId = ctx.id('toolu');
   const input = { questions: [WAIT.question] };
@@ -34,7 +35,7 @@ async function play(ctx) {
     const content = `User has answered your questions: ${Object.entries(answers).map(([k, v]) => `"${k}"="${v}"`).join(', ')}. You can now continue with the user's answers in mind.`;
     ctx.result(askId, content, { questions: input.questions, answers });
   } else {
-    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: askId, content: 'The user refused this call.', is_error: true }] },
+    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: askId, content: DECLINED, is_error: true }] },
       parent_tool_use_id: null, ...ctx.base() });
   }
   const last = ran && answers ? WAIT.done : WAIT.refused;

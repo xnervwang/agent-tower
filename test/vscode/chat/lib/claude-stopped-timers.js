@@ -8,9 +8,14 @@
  * has stopped the conversation host, for test/vscode/chat/run.js on the stand-in claude program
  * (helper/claude-stand-in.js). In the host, the conversation's turn (helper/stand-in-turns/claude-stopped-timers.js)
  * schedules a session-only prompt and a durable one, followed in the transcript by more than 8 MB, and its Agent map
- * has both, to be delivered. When its claude then exits by itself, the open map keeps the session-only prompt, with a
- * grey dot and "Not delivered while no Claude Code process runs this conversation: its next process takes it up again."
- * over it, which stays its hover text as the map's times tick on, and a message sent then starts a claude that takes it
+ * has both, to be delivered. Both fire once: each card's second line starts with when it fires ("once at" and its
+ * time), as the Claude Code panel's row for the CronCreate call says, not with the cron expression that pins that time,
+ * on the map opened first and again after the Stop. Their CronCreate rows in the log say under them, in place of the
+ * program's words, when each fires, session-only for the one its session alone keeps, and its id, as the Claude Code
+ * panel writes them, with no cron expression and no recurring or durable field. When its claude then exits by
+ * itself, the open map keeps the session-only prompt, with a grey dot and "Not delivered while no Claude Code process runs this conversation: its
+ * next process takes it up again." over it, which stays its hover text as the map's times tick on, and a message sent
+ * then starts a claude that takes it
  * up from the transcript, to be delivered again. After Stop, with the host and its claude gone and no other session of
  * the project holding its scheduler lock, the open page's map shows both as not to be delivered, each with a grey dot:
  * the session-only prompt with that hover text, and the durable one with "Will not be delivered: no Claude Code runs in
@@ -43,6 +48,9 @@ const NOT_NOW = 'Not delivered while no Claude Code process runs this conversati
 const TICKED = 2500;
 /* The message held behind a turn as Stop Background Conversations stops the host (ST2c). */
 const HELD_WORDS = 'Say the single word heldatstop';
+/* Whether a scheduled prompt's second line `line` starts with when a prompt that fires once fires, as the page writes
+   a time (HH:MM, with MM/DD first on another day), and shows no cron expression. */
+const onceLine = (line) => /^once at (\d{2}\/\d{2} )?\d{2}:\d{2} · /.test(line) && !/\d+ \d+ \d+ \d+ \*/.test(line);
 
 /* In the page: the scheduled prompts' cards of the open Agent map, as [title, dot, hover, its second line]. */
 function readCards() {
@@ -50,6 +58,20 @@ function readCards() {
     const dot = c.querySelector('.map-dot');
     const kind = dot ? ([...dot.classList].find((k) => k.startsWith('dot-')) || '').slice(4) : '';
     return [(c.querySelector('.map-name') || {}).textContent || '', kind, c.title || '', (c.querySelector('.map-meta') || {}).textContent || ''];
+  });
+}
+
+/* In the page: each CronCreate call's row in the log: its prompt, the words at its right, whether its input shows, the
+   words its result's box shows, and all the words of the row that show. */
+function readJobs() {
+  const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).display !== 'none' && getComputedStyle(n).visibility !== 'hidden';
+  const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  return [...document.querySelectorAll('#log .tool.tl[data-tool="CronCreate"]')].map((r) => {
+    const state = r.querySelector('.tool-state');
+    const inPre = r.querySelector(':scope > .tool-body > .tool-in pre');
+    const outPre = r.querySelector(':scope > .tool-body > .tool-out pre');
+    return { summary: text(r.querySelector('.tool-summary')), state: shown(state) ? text(state) : '', inShown: shown(inPre), out: shown(outPre) ? text(outPre) : '',
+      seen: r.innerText.replace(/\s+/g, ' ').trim() };
   });
 }
 
@@ -108,17 +130,46 @@ async function run(t) {
     id = await fresh(known);
     const f = id ? await frameWith(page, '#input', 30000, id) : null;
     if (!check(!!f, 'a Claude Code conversation opens in a tab', { id })) return;
+    /* What the page is sent of the two CronCreate calls' items, for the notes of the check of their rows below. */
+    await f.evaluate(() => {
+      window.__cronSent = [];
+      window.addEventListener('message', (e) => {
+        const d = e.data, list = d && Array.isArray(d.items) ? d.items : [];
+        for (const it of list) {
+          if (!it || it.name !== 'CronCreate') continue;
+          const says = window.ClaudeCallSays ? window.ClaudeCallSays.rowOf(it) : null;
+          window.__cronSent.push({ type: d.type, state: it.state, display: it.display || null, result: String(it.result || '').slice(0, 48), line: says ? says.line : null });
+        }
+      });
+    });
     await f.fill('#input', '[turn:claude-stopped-timers] schedule two reminders');
     await f.press('#input', 'Enter');
     const both = [[TIMERS.session.id, true], [TIMERS.durable.id, true]];
     const armed = await until(async () => { const s = await scheduled(id); return s && same([...s].sort(), [...both].sort()) ? s : null; }, 30000, 250);
     if (!check(!!armed, 'the turn\'s two scheduled prompts are on the Agent map, both to be delivered', await scheduled(id))) return;
+    /* Their CronCreate rows, as the Claude Code panel's new look draws them: the line under each in place of the
+       program's words says when it fires, from the call's account (its next run, to the minute, as "Fri, Jan 1 at 11:06
+       AM", the year after the day in another year), session-only for the one its session alone keeps, and its id. */
+    const WHEN = /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), [A-Z][a-z]{2} \d{1,2}(, \d{4})? at \d{1,2}:\d{2} [AP]M$/;
+    const jobOk = (list, t) => {
+      const j = (list || []).find((x) => x.summary === t.prompt);
+      const [when, ...rest] = j ? j.out.split(' · ') : [];
+      return !!j && j.state === '' && !j.inShown && WHEN.test(when || '') && JSON.stringify(rest) === JSON.stringify(t.durable ? [t.id] : ['session-only', t.id])
+        && !/\d+ \d+ \d+ \d+ \*/.test(j.seen) && !/\b(recurring|durable)\b/.test(j.seen);
+    };
+    const jobsOk = (list) => [TIMERS.session, TIMERS.durable].every((t) => jobOk(list, t));
+    const jobs = await until(async () => { const j = await f.evaluate(readJobs).catch(() => null); return jobsOk(j) ? j : null; }, 15000, 250)
+      || await f.evaluate(readJobs).catch(() => null);
+    check(jobsOk(jobs),
+      'each job\'s row is "Schedule" and its prompt, nothing at its right, and under it, in place of the program\'s words, one line of when it fires, as the Claude Code panel writes it from the call\'s account, session-only for the one its session alone keeps, and its id; neither its cron expression nor its recurring and durable fields show',
+      { jobs, sent: await f.evaluate(() => window.__cronSent || null).catch(() => null) });
     const cards = () => f.evaluate(readCards).catch(() => null);
     await f.fill('#input', '/tasks');
     await f.press('#input', 'Enter');
     const shown = await until(async () => { const c = await cards(); return c && same(c.map((x) => x.slice(0, 2)).sort(), [[TIMERS.durable.prompt, 'timer'], [TIMERS.session.prompt, 'timer']].sort()) ? c : null; }, 15000, 250);
     check(!!shown, '/tasks opens the map with both prompts, each with the orange timer dot', await cards());
     const byPrompt = (c, p) => (c || []).find((x) => x[0] === p);
+    check(!!shown && shown.every((x) => onceLine(x[3])), 'the second line of each, which fires once, starts with when it fires, not with its cron expression', shown);
 
     // ST2b. The claude exits by itself after a turn: the session-only prompt stays on the open map, grey, until a
     //       message starts the next claude, which takes it up from the transcript although its CronCreate is more
@@ -182,12 +233,14 @@ async function run(t) {
     const lineOf = (p) => ((byPrompt(drawn, p) || [])[3] || '');
     check(!!drawn && / · paused until a turn starts$/.test(lineOf(TIMERS.session.prompt)) && / · will not be delivered$/.test(lineOf(TIMERS.durable.prompt)),
       'and each card\'s second line says in words that it is not delivered now: the session-only one waits for a turn, the durable one will not be delivered', drawn);
+    check(!!drawn && [TIMERS.session.prompt, TIMERS.durable.prompt].every((p) => onceLine(lineOf(p))),
+      'each of the two, which fire once, says when it fires, as the Claude Code panel\'s row for its CronCreate call does, and not its cron expression', drawn);
     await sleep(TICKED);
     const later = await cards();
     const se2 = byPrompt(later, TIMERS.session.prompt), du2 = byPrompt(later, TIMERS.durable.prompt);
     check(!!drawn && !!se2 && !!du2 && se2[2].startsWith(NOT_NOW) && du2[2].startsWith(NOT_DELIVERED), 'both hover texts are unchanged after the map\'s times have ticked on', later);
     await shot('cst1-stopped-timers', { features: ['claude-stopped-timers'], part: EDITOR,
-      expect: `A Claude Code chat tab with the Agent map open near the top. Under the conversation's own row there are two scheduled prompts, "${TIMERS.session.prompt}" and "${TIMERS.durable.prompt}", each with a small grey dot (not orange) before it. The second line of "${TIMERS.session.prompt}" ends "· paused until a turn starts" and that of "${TIMERS.durable.prompt}" "· will not be delivered", after "never fired", in the card's grey.` });
+      expect: `A Claude Code chat tab with the Agent map open near the top. Under the conversation's own row there are two scheduled prompts, "${TIMERS.session.prompt}" and "${TIMERS.durable.prompt}", each with a small grey dot (not orange) before it. The second line of each starts "once at" and the time it fires (hours and minutes, with the month and day first on another day); that of "${TIMERS.session.prompt}" ends "· paused until a turn starts" and that of "${TIMERS.durable.prompt}" "· will not be delivered", after "never fired", in the card's grey. Not: a bare cron expression such as "6 11 1 1 *" on either line.` });
     await f.click('#background .map-close').catch(() => {});
     // ST3a. The stop ended the other conversation's claude with the message still held behind its turn: that page
     //       shows nothing Queued, and its message box has the message's words back.
@@ -337,7 +390,7 @@ async function run(t) {
     await h.click('#background .map-close').catch(() => {});
     await h.fill('#input', '[turn:claude-stopped-timers] more');
     await h.press('#input', 'Enter');
-    const added = await until(async () => { const s = await scheduled(copyId); return same(ofAll(s), [[TIMERS.extra.id, true], [TIMERS.listed.id, true]]) ? s : null; }, 30000, 250);
+    const added = await until(async () => { const s = await scheduled(copyId); return same(ofAll(s), [[TIMERS.extra.id, true], [TIMERS.listed.id, true]].sort()) ? s : null; }, 30000, 250);
     check(!!added, 'when a turn of that claude schedules one more prompt, the map adds it beside the listed one, both to be delivered', { got: await scheduled(copyId) });
   } finally {
     if (copyId) await closeTab(copyId);

@@ -2963,12 +2963,24 @@
       });
       return dd;
     };
-    /* A dialog's rows; `breaks`: the values are the Status dialog's (statusValue). */
+    /* A value that is a list, `entries` in `dd` written ", " apart as Claude Code's panel writes them, each entry with
+       its comma in a box of its own (cl-entry), which a line breaks inside only where the entry is longer than the
+       line: a path or a domain is not split at one of its hyphens while the line has room for the whole of it. */
+    const entriesValue = (dd, entries) => {
+      entries.forEach((x, i) => {
+        if (i > 0) dd.append(document.createTextNode(' '));
+        dd.append(el('span', 'cl-entry', i < entries.length - 1 ? `${x},` : x));
+      });
+      return dd;
+    };
+    /* A dialog's rows; `breaks`: the values are the Status dialog's (statusValue). A row with `entries` in place of a
+       `value` holds a list (entriesValue). */
     const rowsOf = (rows, breaks = false) => {
       const dl = el('dl', 'cl-rows');
       for (const r of rows) {
         const cls = `cl-value${r.warn ? ' warn' : ''}`;
-        dl.append(el('dt', 'cl-label', r.label), breaks ? statusValue(el('dd', cls), r.value) : el('dd', cls, r.value));
+        dl.append(el('dt', 'cl-label', r.label), Array.isArray(r.entries) ? entriesValue(el('dd', cls), r.entries)
+          : breaks ? statusValue(el('dd', cls), r.value) : el('dd', cls, r.value));
       }
       return dl;
     };
@@ -3608,7 +3620,7 @@
       if (v.managedDomains) out.push(el('p', 'cl-help', 'The allowed domains are set by a higher-priority configuration.'));
       if (v.restrictions.length) {
         const r = section('Restrictions');
-        r.append(rowsOf(v.restrictions.map(([label, values]) => ({ label, value: values.join(', ') }))));
+        r.append(rowsOf(v.restrictions.map(([label, values]) => ({ label, entries: values }))));
         out.push(r);
       }
       return out;

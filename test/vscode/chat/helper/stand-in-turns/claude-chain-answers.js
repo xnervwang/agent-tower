@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -9,6 +9,7 @@
    keep and so sends no permission_suggestions; or, when the words say `short`, CHAIN.short, a chain of 5, for which it
    suggests a rule for each command, kept for this project. An allowed command answers with no output, a denied one
    with the refusal; then the turn ends. */
+const { DECLINED } = require('../claude-stand-in');
 const two = (i) => String(i).padStart(2, '0');
 /* A chain of `n` commands on one line: a mkdir, then a touch for each file. */
 const chainOf = (n) => [`mkdir -p notes/q/a00`, ...Array.from({ length: n - 1 }, (_, i) => `&& touch notes/q/a${two(i + 1)}`)].join(' ');
@@ -30,7 +31,7 @@ async function play(ctx, words) {
     decision_reason_type: 'subcommandResults', permission_suggestions: short ? CHAIN.suggested : null });
   if (answer && answer.behavior === 'allow') ctx.result(toolId, '', { stdout: '', stderr: '', interrupted: false, isImage: false });
   else {
-    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
+    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINED, is_error: true }] },
       parent_tool_use_id: null, ...ctx.base() });
   }
   ctx.answer([{ type: 'text', text: CHAIN.done }], 'end_turn');

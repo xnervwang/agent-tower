@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -8,6 +8,7 @@
    Monitor, and asks to run TIP.command with Bash, offering a rule for it in the project's local settings, so that its
    card has the fold button, a second answer naming a place the user can change, and the arrow that opens the menu of
    places. Once the request is answered the turn ends. The words and ids are made up. */
+const { DECLINED } = require('../claude-stand-in');
 const TIP = Object.freeze({
   code: 'print("tips")',
   monitor: Object.freeze({ command: 'sleep 1; echo tips-done', description: 'Watch the tips check', timeout_ms: 60000 }),
@@ -28,7 +29,7 @@ async function play(ctx) {
   const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: 'Bash', input, tool_use_id: toolId, display_name: 'Bash', description: TIP.description,
     permission_suggestions: [{ type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: TIP.rule }], behavior: 'allow', destination: 'localSettings' }] });
   if (answer && answer.behavior === 'allow') ctx.result(toolId, '', { stdout: '', stderr: '', interrupted: false, isImage: false });
-  else ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
+  else ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINED, is_error: true }] },
     parent_tool_use_id: null, ...ctx.base() });
   ctx.answer([{ type: 'text', text: TIP.done }], 'end_turn');
   ctx.end(TIP.done);

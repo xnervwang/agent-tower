@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -9,6 +9,7 @@
    - to Write BOX.file, a file the folder does not hold, so that every line of the change is added;
    - to Edit it, replacing BOX.old with BOX.new, whose first line is unchanged and whose last is added;
    and then ends the turn. An allow runs the Write or the Edit on the folder. */
+const { DECLINED } = require('../claude-stand-in');
 const fs = require('fs');
 const path = require('path');
 
@@ -30,7 +31,7 @@ async function asks(ctx, name, input, extra) {
 
 async function play(ctx) {
   const file = path.join(ctx.cwd, BOX.file);
-  const refused = (id) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'The user refused this call.', is_error: true }] },
+  const refused = (id) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: DECLINED, is_error: true }] },
     parent_tool_use_id: null, ...ctx.base() });
   ctx.answer([{ type: 'text', text: 'I will write the notes and then revise them.' }], 'tool_use');
 

@@ -319,6 +319,7 @@ const deadline = require('./lib/run-deadline');
 const LIVE = { root: '', window: null, step: () => 'start' };
 const stepGuard = require('./lib/step-guard');
 const shotPlace = require('./lib/shot-place');
+const { givenExpect } = require('./lib/given-view');
 const { pickMenuItem } = require('./lib/menu-pick');
 const MAP_DIALOG = require('./lib/map-dialog');
 const { stepLog } = require('./lib/step-log');
@@ -977,8 +978,10 @@ async function main() {
      one before. `settle` is the wait before it, for a state that lasts only a moment, and is not waited in a run
      without pictures (NO_SHOTS); `on`, the page of another window a step opened, to shoot that one. `screen`
      ({ display, xauthority }, lib/screen-shot.js screenOf()) takes the whole screen instead, for a dialog the system
-     draws outside every page; then { ok: false, why } when no picture could be taken. */
-  const shot = async (name, { features, expect, unchanged = null, part = null, frame = null, note, settle = 600, on = null, screen = null } = {}) => {
+     draws outside every page; then { ok: false, why } when no picture could be taken. `given`, for a picture of a tab
+     whose log the step gave the page itself, adds to its expect what that means for the tab and the header
+     (lib/given-view.js). */
+  const shot = async (name, { features, expect, unchanged = null, part = null, frame = null, note, settle = 600, on = null, screen = null, given = false } = {}) => {
     const pg = on || page;
     if (!NO_SHOTS) await sleep(settle);
     if (!on) await clearAgentHostNotice().catch(() => {});
@@ -1009,7 +1012,7 @@ async function main() {
     /* The size of `image`, from its PNG header. */
     const head = fs.readFileSync(image);
     const size = { width: head.readUInt32BE(16), height: head.readUInt32BE(20) };
-    steps.push({ name, features: features || [name], expect, unchanged, image: path.basename(image), full: path.basename(full),
+    steps.push({ name, features: features || [name], expect: given ? givenExpect(expect) : expect, unchanged, image: path.basename(image), full: path.basename(full),
       previous: previous ? path.basename(previous) : null, width: size.width, height: size.height, log: await logSince(), ...(notes.length ? { note: notes.join('; ') } : {}) });
     previous = full;
     fs.writeFileSync(path.join(shots, 'look.json'), JSON.stringify(steps, null, 2));

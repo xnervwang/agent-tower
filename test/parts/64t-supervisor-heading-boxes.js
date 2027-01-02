@@ -69,7 +69,7 @@ module.exports = async ({ eq, root }) => {
   const head = view.body({ why: '', front: { key: 'codex:S', title: 'Release supervisor', agent: 'Codex', manageable: true }, choose: null, ledBy: null,
     all: false, newer: false, count: 0, closed: 0, observed: 0, full: false, stale: false, groups: [], envelope: '' });
   eq([['display:flex', 'flex-wrap:wrap', 'flex:0 1 auto', 'min-width:0', 'max-width:100%'].filter((d) => !ctl.includes(d)),
-    /<\/span><\/span><span class="ctl"><label class="every"[^]*data-switch="all"[^]*data-switch="new"[^]*<span class="acts"><button data-act="selectAll">Select all<\/button><button data-act="clear">Clear<\/button><\/span><span class="acts"[^>]*><button data-act="archivePlans"[^>]*>Archive closed plan rows<\/button><\/span><\/span><\/div>/.test(head)],
+    /<\/span><\/span><span class="ctl"><label class="every"[^]*data-switch="all"[^]*data-switch="new"[^]*<span class="acts">(?:<span class="box"[^>]*>)?<button data-act="selectAll"[^>]*>Select all<\/button>(?:<\/span>)?(?:<span class="box"[^>]*>)?<button data-act="clear"[^>]*>Clear<\/button>(?:<\/span>)?<\/span><span class="acts"[^>]*><button data-act="archivePlans"[^>]*>Archive closed plan rows<\/button><\/span><\/span><\/div>/.test(head)],
   [[], true], 'the two switches and the three buttons go together after the heading\'s words, on its line or the next, and wrap among themselves where the panel is narrower than all five');
 
   /* ── The boxes, as the Settings editor's checkbox ── */

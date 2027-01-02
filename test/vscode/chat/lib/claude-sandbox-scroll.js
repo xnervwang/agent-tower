@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -26,6 +26,8 @@
  *   the keys       with the focus on the box or on ×, ↓ scrolls what is in it 40px, Page Down 7/8 of what shows, Home
  *                  and End to either end, as the panel's dialog does; with the focus in its box for a pattern, ↓
  *                  scrolls nothing; the same keys scroll the Status dialog
+ *   restrictions   in Light Modern, each row of Restrictions holds the profile's paths or domains written ", " apart,
+ *                  each of them whole on one line of the row where a line has room for it
  *
  * The theme and the channel setting are put back as they were.
  */
@@ -34,7 +36,17 @@ const pixels = require('../../lib/pixels');
 const { kit, litRow } = require('./t1-menu');
 const { inks, EXPECT } = require('./claude-styleset');
 const { readStatus, scrollRough, endRough } = require('./claude-status-scroll');
+const { SANDBOX } = require('../helper/stand-in-profiles/claude-sandbox-scroll');
 const SP = require('./screen-px');
+
+/* The Restrictions rows the profile's sandbox gives, by the names the dialog writes, each with its entries. */
+function restrictionLists() {
+  const x = SANDBOX.restrictions;
+  const rows = [['Denied reads', x.fs_deny_read], ['Allowed within denied reads', x.fs_allow_read], ['Allowed writes', x.fs_allow_write],
+    ['Denied within allowed writes', x.fs_deny_write], ['Allowed domains', x.network_allowed_domains], ['Denied domains', x.network_denied_domains],
+    ['Allowed Unix sockets', x.unix_sockets], ['Patterns ignored on Linux', x.ignored_glob_patterns], ['Unix socket entries with no effect on Linux', x.ignored_unix_sockets]];
+  return Object.fromEntries(rows.filter(([, v]) => v.length));
+}
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const BOX = '.cl-cover > .cl-dialog-box.cl-sandbox-box';
@@ -85,6 +97,47 @@ function sizes(sel) {
   const box = document.querySelector(sel.box), c = document.querySelector(sel.content);
   if (!box || !c) return null;
   return { width: box.getBoundingClientRect().width, view: innerWidth, scrollTop: c.scrollTop, max: c.scrollHeight - c.clientHeight, shown: c.clientHeight };
+}
+/* In the page: the rows of the dialog's Restrictions section, read against `lists` (each row's name to the entries the
+   program gave for it): how many rows there are; each row whose words are not its entries written ", " apart; and each
+   entry (a path or a domain with the comma after it) broken over two lines or more though one line of its row's value
+   has room for the whole of it, which is measured on one line in the value's own font. */
+function restrictionsRough({ box, lists }) {
+  const d = document.querySelector(box);
+  const sec = d && [...d.querySelectorAll('.cl-section')].find((s) => ((s.querySelector('.cl-section-title') || {}).textContent || '') === 'Restrictions');
+  if (!sec) return null;
+  const out = { rows: 0, words: [], broken: [] };
+  for (const dt of sec.querySelectorAll('dt.cl-label')) {
+    const dd = dt.nextElementSibling;
+    if (!dd) continue;
+    out.rows += 1;
+    const label = dt.textContent, text = dd.textContent;
+    if (!lists[label] || text !== lists[label].join(', ')) out.words.push({ label, text });
+    /* The value's text nodes, each with where its words start in the value's words. */
+    const nodes = [];
+    const walk = document.createTreeWalker(dd, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(), at = 0; n; at += n.length, n = walk.nextNode()) nodes.push({ n, at });
+    const point = (i) => { const k = nodes.filter((x) => x.at <= i).pop(); return k ? [k.n, Math.min(i - k.at, k.n.length)] : [dd, 0]; };
+    const cs = getComputedStyle(dd);
+    const room = dd.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;white-space:nowrap';
+    dd.append(probe);
+    let start = 0;
+    for (const entry of text.split(', ')) {
+      const piece = start + entry.length < text.length ? `${entry},` : entry;
+      const r = document.createRange();
+      r.setStart(...point(start));
+      r.setEnd(...point(start + piece.length));
+      const lines = new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top))).size;
+      probe.textContent = piece;
+      const wide = probe.getBoundingClientRect().width;
+      if (lines > 1 && wide <= room - 0.5) out.broken.push({ label, entry: piece, lines, wide: Math.round(wide), room: Math.round(room) });
+      start += entry.length + 2;
+    }
+    probe.remove();
+  }
+  return out;
 }
 /* In the page: puts the focus on the dialog's box, on its ×, or in its box for a pattern, what is in it scrolled to its
    top. */
@@ -232,8 +285,14 @@ async function run(t) {
       check(!!z && endRough(z).length === 0, `${name}: scrolled to its end, the box shows some room under its last line, no more than two and a half lines`,
         zWas && { bottom: zWas.content.bottom, last: zWas.words.lastBottom, scrollTop: zWas.content.scrollTop, max: zWas.content.max });
       if (name === 'light') {
+        /* The restrictions' paths and domains: each whole on its line where the line has room for it. */
+        const lists = restrictionLists();
+        const cut = await f.evaluate(restrictionsRough, { box: BOX, lists });
+        check(!!cut && cut.rows === Object.keys(lists).length && !cut.words.length && !cut.broken.length,
+          'the Restrictions rows hold the program\'s paths and domains written ", " apart, each whole on one line of its row where a line has room for it, not broken at a hyphen or a slash inside it',
+          cut);
         await shot('claude-sandbox-scroll-03-light', { features: ['claude-sandbox-scroll'], part: EDITOR,
-          expect: 'The Sandbox dialog in the light theme, white on a dimmed page, scrolled to its end: the section "Restrictions" with grey names ("Denied reads", "Allowed writes", "Allowed domains"…) beside long lists of made-up paths and domains, "Allowed Unix sockets" the last, some room under it before the dialog\'s rounded foot; at the top, under the title, the line scrolled past fades out into the white. The thin scroll bar\'s thumb is at the foot of its lane.' });
+          expect: 'The Sandbox dialog in the light theme, white on a dimmed page, scrolled to its end: the section "Restrictions" with grey names ("Denied reads", "Allowed writes", "Allowed domains"…) beside long lists of made-up paths and domains written a comma apart, "Allowed Unix sockets" the last, some room under it before the dialog\'s rounded foot; at the top, under the title, the line scrolled past fades out into the white. The thin scroll bar\'s thumb is at the foot of its lane. Each path and domain whole on its line, a line ending after a comma. Not: a path or a domain split over two lines, as "/projects/stand-" over "in/workspace-2/build" or "mirror-" over "3.example.com".' });
       }
     }
 

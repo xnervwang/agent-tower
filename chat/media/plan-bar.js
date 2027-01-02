@@ -233,6 +233,10 @@ var agentTowerPlanBar = (function () {
        as its secondary input background is, with 8px corners. Any other page keeps the input's look. */
     + 'body[data-agent="Claude Code"] [' + MARK + '],body[data-agent="OpenCode"] [' + MARK + '],body[data-agent="Antigravity"] [' + MARK + ']{background:var(--vscode-menu-background, var(--vscode-input-background, #252526));border-radius:8px}'
     + '[' + MARK + ']:hover{border-color:var(--vscode-focusBorder, #007fd4)}'
+    /* A bar with no plan is only the supervisor label, which is a button of its own: the bar keeps its border and arrow
+       pointer. */
+    + '[' + MARK + '][data-plan=none],[' + MARK + '][data-plan=none]:hover{cursor:default;border-color:var(--vscode-input-border, var(--vscode-widget-border, rgba(128,128,128,.35)))}'
+    + '[' + MARK + '][data-plan=none] .apb-sup[role=button]{cursor:pointer}'
     + '[' + MARK + ']:focus-visible{outline:1px solid var(--vscode-focusBorder, #007fd4);outline-offset:-1px}'
     + '[' + MARK + '] svg{display:block;flex:none}'
     + '.apb-icon{display:flex;flex:none;color:' + MUTED + '}'
@@ -353,7 +357,9 @@ var agentTowerPlanBar = (function () {
 
   /*
    * What the bar draws for `summary` at `width`, or null for no bar:
-   *   { compact, bubbles: [{ state, n }], done, questions, supervisor, label, lists }
+   *   { compact, plan, bubbles: [{ state, n }], done, questions, supervisor, label, lists }
+   * `plan` is false for a summary with no rows to count (`total` 0 and not `allDone`) that names supervisors: the bar is
+   * then the supervisor label alone, with no list icon, Plan or arrow, and a click beside the label opens nothing.
    * `lists` holds the hover list of each part, under the bubble's state ('handoff' for the rows handed to another
    * conversation), 'ask' for "to decide", 'sup' for the
    * supervisor label and '' for the list icon and Work plan, each { now, head, rows: [{ state, text, depth, wait, link }], more };
@@ -364,16 +370,26 @@ var agentTowerPlanBar = (function () {
    */
   function model(summary, width, wasCompact, lang) {
     var s = summary;
-    if (!s || typeof s !== 'object' || !(s.total > 0 || s.allDone)) return null;
-    var counts = s.counts || {}, asking = s.asking || {}, handoff = Math.max(0, +s.handoff || 0);
+    if (!s || typeof s !== 'object') return null;
     var w = SAY[langOf(lang)];
+    var compact = width > 0 && width < (wasCompact ? COMPACT_BELOW + HYSTERESIS : COMPACT_BELOW);
+    /* A summary with no rows to count and supervisors is the supervisor label alone. */
+    if (!(s.total > 0 || s.allDone)) {
+      var only = supervisorOf(s.supervisors, compact, lang);
+      if (!only) return null;
+      return {
+        compact: compact, plan: false, bubbles: [], done: false, questions: '',
+        supervisor: { text: only.text, short: only.short, tiny: only.tiny || '', dim: only.dim, target: only.target, self: only.self },
+        label: supervisorOf(s.supervisors, false, lang).text + (only.dim ? ' ' + only.dim : ''), lists: { sup: only.list }
+      };
+    }
+    var counts = s.counts || {}, asking = s.asking || {}, handoff = Math.max(0, +s.handoff || 0);
     /* A bubble's count: the handed-off rows come out of the waiting ones. */
     var countOf = function (state) {
       if (state === 'handoff') return handoff;
       return Math.max(0, (+counts[state] || 0) - (+asking[state] || 0) - (state === 'waiting' ? handoff : 0));
     };
     var sayOf = function (state, n) { return state === 'handoff' ? w.handoff(n) : n + ' ' + WORD[state]; };
-    var compact = width > 0 && width < (wasCompact ? COMPACT_BELOW + HYSTERESIS : COMPACT_BELOW);
     var q = +s.questions || 0;
     var open = Array.isArray(s.open) ? s.open : [];
     var rows = [];
@@ -434,6 +450,7 @@ var agentTowerPlanBar = (function () {
       + (sup ? '; ' + supervisorOf(s.supervisors, false, lang).text + (sup.dim ? ' ' + sup.dim : '') : '');
     return {
       compact: compact,
+      plan: true,
       bubbles: bubbles,
       done: !!s.allDone,
       questions: q ? (compact ? String(q) : w.decide(q)) : '',
@@ -602,12 +619,18 @@ var agentTowerPlanBar = (function () {
       while (el.firstChild) el.removeChild(el.firstChild);
       el.setAttribute('aria-label', m.label);
       el.setAttribute('data-compact', m.compact ? '1' : '0');
+      /* With no plan the bar itself is no button: only the supervisor label does anything. */
+      el.setAttribute('role', m.plan ? 'button' : 'group');
+      el.setAttribute('tabindex', m.plan ? '0' : '-1');
+      el.setAttribute('data-plan', m.plan ? 'rows' : 'none');
       /* The part whose hover lists every open row: its key is the one model() gives that list. */
-      var front = part(doc, 'span', 'apb-plan');
-      front.setAttribute('data-key', '');
-      front.appendChild(icon(doc, 'list', ''));
-      if (!m.compact) front.appendChild(part(doc, 'span', 'apb-name', 'Work plan'));
-      el.appendChild(front);
+      if (m.plan) {
+        var front = part(doc, 'span', 'apb-plan');
+        front.setAttribute('data-key', '');
+        front.appendChild(icon(doc, 'list', ''));
+        if (!m.compact) front.appendChild(part(doc, 'span', 'apb-name', 'Work plan'));
+        el.appendChild(front);
+      }
       for (var i = 0; i < m.bubbles.length; i++) {
         var b = part(doc, 'span', 'apb-b');
         b.setAttribute('data-state', m.bubbles[i].state);
@@ -677,7 +700,7 @@ var agentTowerPlanBar = (function () {
         el.appendChild(sp);
         supText = { el: words, box: sp, dim: !!m.supervisor.dim, full: m.supervisor.text, short: m.supervisor.short, tiny: m.supervisor.tiny };
       }
-      if (!m.compact) {
+      if (m.plan && !m.compact) {
         var chev = icon(doc, 'chevron', '');
         chev.className = 'apb-chev';
         el.appendChild(chev);
@@ -738,9 +761,11 @@ var agentTowerPlanBar = (function () {
       }
       return null;
     };
-    el.addEventListener('click', function (ev) { ev.preventDefault(); hideList(); call(o.onOpen); });
+    var planned = function () { return !!shown && shown.plan !== false; };
+    el.addEventListener('click', function (ev) { ev.preventDefault(); hideList(); if (planned()) call(o.onOpen); });
     el.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      if (!planned()) return;
       ev.preventDefault(); call(o.onOpen);
     });
     el.addEventListener('mouseover', function (ev) {

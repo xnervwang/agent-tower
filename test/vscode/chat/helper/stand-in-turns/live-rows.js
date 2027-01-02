@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -12,6 +12,7 @@
  * notice, then the model's thinking, its first words written with the turn's start, so that they reach the page in one
  * update. The model thinks on until the step writes the gate ROWS.gate; then its reply ROWS.after ends that turn.
  */
+const { DECLINED } = require('../claude-stand-in');
 const kit = require('./t7-bg-kit');
 
 const ROWS = Object.freeze({
@@ -55,7 +56,7 @@ async function play(ctx) {
   if (answers) {
     ctx.result(ask, `User has answered your questions: ${Object.entries(answers).map(([k, v]) => `"${k}"="${v}"`).join(', ')}.`, { questions: ROWS.ask, answers });
   } else {
-    const said = answer && typeof answer.message === 'string' && answer.message ? answer.message : 'The user refused this call.';
+    const said = answer && typeof answer.message === 'string' && answer.message ? answer.message : DECLINED;
     const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: ask, content: said, is_error: true }] };
     ctx.out({ type: 'user', message, parent_tool_use_id: null, ...ctx.base(), tool_use_result: `Error: ${said}` });
     words = ROWS.refused;

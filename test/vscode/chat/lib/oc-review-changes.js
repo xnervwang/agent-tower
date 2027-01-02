@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -92,12 +92,12 @@ async function run(t) {
 
     await writeTurn(second, 'beta');
     const stale = await until(async () => { const x = await read(); return x && x.stale ? x : null; }, 10000);
-    check(!!stale && stale.words.join() === '+1' && stale.statsOpacity < 1 && /before the latest turn: click to count again\.$/.test(stale.title),
-      'oc-review-changes: after another turn the figures stay, in a paler ink, as counted before the latest turn', stale || await read());
+    check(!!stale && stale.words.join() === '+1' && stale.statsOpacity < 1 && stale.mark !== 'none' && /before the latest turn: click to count again\.$/.test(stale.title),
+      'oc-review-changes: after another turn the figures stay, in a paler ink, as counted before the latest turn, with the Changes mark before them as before the first count', stale || await read());
     check((await reads()) === readsBefore + 1, 'oc-review-changes: the turn that ended read nothing', { before: readsBefore, after: await reads() });
     await page.mouse.move(5, 5);
     await shot('oc-review-changes-03-stale', { features: ['oc-review-changes'], part: EDITOR,
-      expect: 'An OpenCode chat tab after a second turn that wrote review-b.txt. In the header at the top right, the first button reads "+1" inside a thin frame, the figure paler than a fresh green. Not: the square icon with no frame, or "+2".' });
+      expect: 'An OpenCode chat tab after a second turn that wrote review-b.txt. In the header at the top right, the first button shows a small square icon with a plus and a minus in it and then "+1", inside a thin frame, the figure paler than a fresh green. Not: the icon alone with no frame, the figure alone, or "+2".' });
     await chat.click('.oc-review');
     const again = await until(async () => { const x = await read(); return x && !x.stale && x.words.join() === '+2' ? x : null; }, 15000);
     /* The second opening's documents: review-b.txt, and review-a.txt beside it in the same set. */
@@ -106,8 +106,8 @@ async function run(t) {
       const b = d.find((x) => /\/review-b\.txt$/.test(x.path));
       return b && d.some((x) => /\/review-a\.txt$/.test(x.path) && x.set === b.set) && b.text === 'beta' ? d : null;
     }, 15000);
-    check(!!again && again.label === 'Review changes: 2 files, 2 lines added' && !!both,
-      'oc-review-changes: a click counts again: +2 in the usual ink, and the diff holds both files', { button: again || await read(), docs: both || await changeDocs(), tabs: await changeTabs() });
+    check(!!again && again.label === 'Review changes: 2 files, 2 lines added' && again.mark === 'none' && again.statsOpacity === 1 && !!both,
+      'oc-review-changes: a click counts again: +2 in the usual ink with no mark, and the diff holds both files', { button: again || await read(), docs: both || await changeDocs(), tabs: await changeTabs() });
   } finally {
     await closeChangeTabs().catch(() => {});
     for (const f of ['review-a.txt', 'review-b.txt']) { try { fs.rmSync(path.join(folder, f), { force: true }); } catch (_) { /* gone */ } }

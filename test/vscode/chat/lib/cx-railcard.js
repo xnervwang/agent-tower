@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -341,7 +341,7 @@ async function run(t) {
       check(!clear.over.length, `${at}: the card's answers are clear of its change's box and the row under it, with the card scrolled to its top and to its end`, clear);
     }
     if (where === 'tab' && asked === TAB_WIDTHS[0] && c.name === 'edit') {
-      await shot('cx-railcard-1-edit-tab', { features: ['codex rail clear of a request'], part: EDITOR,
+      await shot('cx-railcard-1-edit-tab', { given: true, features: ['codex rail clear of a request'], part: EDITOR,
         expect: 'A Codex conversation in a wide tab: "Check the budget totals." with its reply, then "Split the monthly total out." and at the foot of the page, right above Work locally, the message box hidden while it waits, the open request "Make this edit to totals.js?" with its change. On the right the strip of five buttons (to the top, up, a tall one with a chevron, down, to the bottom) stands over the log above the card, clear of it: the card\'s fold arrow at the right end of its title is whole and nothing covers it.' });
     }
     if (where === 'side' && asked === SIDE_WIDTHS[1] && c.name === 'command') {

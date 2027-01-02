@@ -1,11 +1,12 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
  * Tests for the line under a turn that failed, on all three kinds of conversation, as the Claude Code panel draws it:
- * Copy error, Try again, which sends what P.againWords gives (turn-error-latest.test.js), and Show Logs.
+ * Copy error, Try again, which sends what P.againWords gives (turn-error-latest.test.js), and Show logs, in the words of
+ * the Claude Code panel's banner.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -47,7 +48,7 @@ test('the page draws the three buttons, and the panel shows the logs', () => {
   assert.match(PAGE, /if \(time\) stampIn\(time, item\);\n\s*if \(item\.turnError === true\) entry\.el\.append\(errorActions\(item\)\);/);
   assert.match(PAGE, /row\.append\(btn\('Copy error', \(b\) => \{\n\s*api\.postMessage\(\{ type: 'copy', text: String\(item\.text \|\| ''\) \}\);/);
   assert.match(PAGE, /if \(asked\) row\.append\(btn\('Try again', \(\) => \{ if \(!head \|\| head\.status === 'idle'\) api\.postMessage\(\{ type: 'send', text: P\.againWords\(ordered\.map\(\(x\) => x\.item\)\) \}\); \}\)\);/, 'Try again sends what againWords gives (turn-error-latest.test.js)');
-  assert.match(PAGE, /row\.append\(btn\('Show Logs', \(\) => api\.postMessage\(\{ type: 'showLogs' \}\)\)\);/);
+  assert.match(PAGE, /row\.append\(btn\('Show logs', \(\) => api\.postMessage\(\{ type: 'showLogs' \}\)\)\);/);
   const vscode = createFakeVscode();
   const ran = [];
   vscode.commands.executeCommand = async (id) => { ran.push(id); };

@@ -42,7 +42,7 @@ The model and effort new Claude Code conversations start with are `agentTower.ch
 
 To open an existing conversation in a chat tab, right-click its Claude Code row in the Conversations sidebar and choose **Open in Agent Tower Chat**.
 
-If you have the conversation open in Agent Tower in another VS Code window, the chat tab offers to take it over. The tab shows `This conversation is open in <where>. Close it there to continue it here.` when the conversation is open in Claude Code's panel or a terminal running `claude`. To retry, click **Try again** in the tab, select the conversation again from a list or use **Open Conversation**.
+If you have the conversation open in Agent Tower in another VS Code window, the chat tab offers to take it over. When the conversation is open in Claude Code's panel or a terminal running `claude`, the tab shows its history below the banner `Open in <where>. This tab opens it here once it is closed there.` To retry, click **Try again** in the banner, select the conversation again from a list or use **Open Conversation**.
 
 ### When another program adds turns to an open conversation
 
@@ -136,7 +136,7 @@ After the conversation changes a file, a row can show **Diagnostics · Editor pr
 
 For a `WebFetch` call, the `Web fetch` row links to the address.
 
-For a `WebSearch` call, the `Web search` row ends with a count of the pages the search found, such as `6 results`. Click the count to see a list of page titles, each linked to its page. The row lists no pages if a plugin rewrote the result or the search ran a query other than the one in the call. If the result ends with `Web search error: <code>`, the row marks the search as failed.
+For a `WebSearch` call, the `Web search` row ends with a count of the pages the search found, such as `6 results`. Click the count to see a list of page titles, each linked to its page. The row lists no pages if a plugin rewrote the result or the search ran a query other than the one in the call. Its box is then open from the start and shows the text the search gave Claude, which can end with a reminder written for Claude. If the result ends with `Web search error: <code>`, the row marks the search as failed.
 
 Rows use the same names as in Claude Code's panel, such as `Send message` or `Create task`. The rows for the following calls show more detail:
 
@@ -144,7 +144,7 @@ Rows use the same names as in Claude Code's panel, such as `Send message` or `Cr
 | --- | --- | --- | --- |
 | `TodoWrite` | `Update todos` | How many items are done, such as `1 of 2 done` | Doesn't start open |
 | `ScheduleWakeup` | `Schedule wakeup` | Its reason and when it wakes, such as `10m · until 09:13` | The call's fields and its result, if the result doesn't say when it wakes |
-| `CronCreate` | `Schedule` | Its prompt and its schedule | The call's fields and its result |
+| `CronCreate` | `Schedule` | Its prompt | One line: when the job runs, such as `Fri, Jan 1 at 11:06 AM` or `Every day at 9:00 AM`, then `session-only` if only this session keeps it, then the job's ID. The call's fields and its result, if the result doesn't say when the job runs |
 | `TaskStop` | `Stop task` | The task and the stopped command's description; the command it stopped says **Stopped** | The result, listed one field per line |
 | `EnterWorktree` | `Enter worktree` | The worktree's name | Its result. When Claude Code returns it as one text, the row leaves off its closing note that the session now works in the worktree; click the result to open all of it in an editor |
 | `ExitWorktree` | `Exit worktree` | What it does with the worktree, such as `keep` | Its result |
@@ -187,7 +187,7 @@ When you choose **Export session** from the `/` menu, the export dialog opens. I
 
 ### Changed files
 
-In the header of your Claude Code conversation, `+N −M` counts the lines added and removed in the files it changed, compared with what each file contained before the conversation first changed it. The count includes files changed by `Edit`, `Write`, `MultiEdit` and `NotebookEdit`. Like Claude Code's panel, Agent Tower also counts changes from Bash commands run inside a git repository in **Auto** or **Bypass permissions** mode.
+In the header of your Claude Code conversation, `+N −M` counts the lines added and removed in the files it changed, compared with what each file contained before the conversation first changed it. When the changed files have no lines added or removed, it shows the number of files instead, such as `2 files`. On a page 360 pixels wide or narrower the button shows only its icon, and at 249 pixels or narrower it stays out of sight until you reach it with the keyboard. The count includes files changed by `Edit`, `Write`, `MultiEdit` and `NotebookEdit`. Like Claude Code's panel, Agent Tower also counts changes from Bash commands run inside a git repository in **Auto** or **Bypass permissions** mode.
 
 Within that repository, Agent Tower counts new files the command creates as well as changes to tracked files, including deletions. It skips files ignored by the repository's `.gitignore` and files outside the repository. A rename counts as deleting the old name and creating the new one. A file changed only by commands doesn't count if it isn't text or if its earlier or current version is over 4 MB.
 
@@ -276,9 +276,13 @@ Claude Code shows permission requests and questions on cards just above the mess
 
 For a shell command, both the card and the row in the conversation show the agent's description. Open the details to see the command itself.
 
-When Claude Code suggests a rule, you see it in the second answer, which might read `Allow npm test * in this project (just you)`. The underlined text in that answer shows where the rule is kept. Hover over it to see the name of its settings file, or click it to choose **This session**, **This project (just you)**, **This project (shared)** or **All projects**. The current choice is checked. Press Esc to close the menu without answering.
+When Claude Code suggests a rule, you see it in the second answer, which might read `Yes, allow npm test * for this project (just you)`. The underlined text in that answer shows where the rule is kept. Hover over it to see the name of its settings file, or click it to choose **This session**, **This project (just you)**, **This project (shared)** or **All projects**. The current choice is checked. Press Esc to close the menu without answering.
 
-With the message box empty, press Enter to choose the highlighted answer. The highlight starts on **Yes**. You can still type in the message box while the card is open. Any message you send waits until the current turn ends. To decline the request with instructions, type what Claude Code should do instead in the box under **Deny**, then press Enter or select **Deny**. With the focus on one of the card's answers, Esc declines the request. Clicking the card's text leaves the focus in the message box. From there, Esc stops a running turn while `agentTower.chat.escapeStops` is on (the default), and otherwise declines the request.
+If Claude Code suggests no rule or mode to keep, as with a long chain of commands, the card leaves out the usual second answer. As in Claude Code's own panel, **Yes** stays at 1, **No** moves from 3 to 2 and the box with the placeholder `Tell Claude what to do instead` moves from 4 to 3. Run `/permissions` to open Claude Code's Permission rules dialog, where you can add rules or remove one you kept with the second answer.
+
+To change a Bash or PowerShell command before you allow it, click in the command box and type. The second answer stays if its rule still covers the edited command. Otherwise it disappears, and **No** and the box for instructions move up one number. When you choose **Yes** or the second answer, Claude Code runs what's in the command box at that moment. If a command contains characters that change the direction of the surrounding text, the box is read-only and shows each such character as its code, for example `«U+202E»`. The line below the box reads `This command has hidden characters, so it can’t be edited here. To change it, tell Claude what to do instead.` After an edited command runs, open its row in the conversation. The line above the box reads `Claude’s request, before it was changed`, as in Claude Code's panel. The box shows the original command, and the output below it comes from the command you allowed.
+
+With the message box empty, press Enter to choose the highlighted answer. The highlight starts on **Yes**. You can still type in the message box while the card is open. Any message you send waits until the current turn ends. To decline the request with instructions, type what Claude Code should do instead in the box under **No**, then press Enter or select **No**. With the focus on one of the card's answers, Esc declines the request. Clicking the card's text leaves the focus in the message box. From there, Esc stops a running turn while `agentTower.chat.escapeStops` is on (the default), and otherwise declines the request.
 
 A background subagent can send you a permission request after its starting turn ends, even several turns later. When you stop a turn with a pending permission request, its card closes as soon as Claude Code withdraws the request. A request Claude Code still needs, such as a background subagent's, stays open.
 

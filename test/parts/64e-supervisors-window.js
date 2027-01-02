@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -53,7 +53,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([b.api.stewardsOf('codex', X2).map((s) => [s.sessionId, s.lead, s.title]), b.api.stewardOf('codex', X2)],
       [[[X1, true, 'Codex supervisor']], { sourceId: 'codex', sessionId: X1 }], 'the core\'s stewardsOf() and stewardOf() answer from Agent Tower\'s table');
     const html = viewModule.body(m1);
-    eq([/Managed by <\/span><b><span class="t">Codex supervisor<\/span>/.test(html), /data-key="codex:Conv0002" checked/.test(html), /<span class="role lead"[^>]*>Lead<\/span>/.test(html)], [true, true, true],
+    eq([/<b><span class="t">Codex supervisor<\/span>[^]*?<\/b> <span class="said">manages 1 conversation<\/span>/.test(html), /data-key="codex:Conv0002" checked/.test(html), /<span class="role lead"[^>]*>Lead<\/span>/.test(html)], [true, true, true],
       'the panel draws the supervisor, the ticked row and its role');
     await sup.view().act({ type: 'switch', which: 'new', on: true });
     eq(!!svc.state().table[`codex:${X1}`].newSince, true, 'a switch in the panel turns New conversations on');

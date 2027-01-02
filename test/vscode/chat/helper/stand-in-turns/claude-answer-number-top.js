@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -9,6 +9,7 @@
    project's local settings; once that is answered it asks to call the editor's getDiagnostics tool of
    claude-mcp-wrap.js, suggesting a rule for the whole tool. Each call gets its result when allowed, or the refusal, and
    the turn then ends. */
+const { DECLINED } = require('../claude-stand-in');
 const { CUT } = require('./claude-rule-name-cut');
 const { WRAP } = require('./claude-mcp-wrap');
 
@@ -20,7 +21,7 @@ const TOP = Object.freeze({
 });
 
 function refused(ctx, toolId) {
-  ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
+  ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINED, is_error: true }] },
     parent_tool_use_id: null, ...ctx.base() });
 }
 

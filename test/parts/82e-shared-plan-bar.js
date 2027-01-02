@@ -341,6 +341,36 @@ module.exports = async ({ eq, root, wait }) => {
     t.destroy();
   }
 
+  /* \u2500\u2500 A conversation with no plan that has supervisors \u2500\u2500 */
+  {
+    const lead = { sourceId: 'codex', sessionId: 'cccc', title: 'Fleet lead', open: true };
+    const none = { total: 0, done: 0, counts: {}, asking: {}, questions: 0, allDone: false, current: null, open: [], asks: [] };
+    const opened = [], plain = [], managedAt = [];
+    const d4 = stand();
+    const u = bar.create(d4, { onOpen: () => plain.push('open'), onSupervisor: (x) => opened.push(x.title), onManaged: (x) => managedAt.push(x.sessionId) });
+    d4.body.appendChild(u.el);
+    u.fit(600);
+    eq([bar.model(none, 600), (u.update(none), u.el.style.display)], [null, 'none'], 'with no rows and no supervisors there is no bar');
+    u.update(Object.assign({}, none, { supervisors: { lead, observers: [], leading: [], observing: [], manages: 0 } }));
+    const kinds = u.el.childNodes.map((c) => c.className);
+    eq([u.el.style.display, u.model().plan, kinds.filter((k) => k !== 'apb-gap'), u.el.find('apb-sup').find('apb-text').textContent,
+      u.el.getAttribute('role'), u.el.getAttribute('tabindex'), u.el.getAttribute('aria-label'), u.el.find('apb-sup').getAttribute('data-lead')],
+    ['', false, ['apb-sup'], 'Supervisor: Fleet lead', 'group', '-1', 'Supervisor: Fleet lead', 'codex'],
+    'with no plan the bar shows the lead\'s label alone: no list icon, Plan or arrow, and the bar is no button');
+    u.el.fire('click');
+    u.el.fire('keydown', { key: 'Enter' });
+    u.el.find('apb-sup').fire('click');
+    eq([plain, opened], [[], ['Fleet lead']], 'a click beside the label opens nothing, and the label still opens the lead');
+    u.update(Object.assign({}, none, { supervisors: { lead: null, observers: [], leading: [lead], observing: [lead], manages: 2,
+      self: { sourceId: 'claude-code', sessionId: 'self' } } }));
+    u.el.find('apb-sup').fire('click');
+    eq([u.el.find('apb-sup').find('apb-text').textContent, managedAt], ['Leads 1 \u00b7 Observes 1', ['self']],
+      'a supervisor with no plan of its own shows what it leads and observes, and the label opens its panel');
+    u.update(busy);
+    eq([u.el.getAttribute('role'), u.el.getAttribute('tabindex'), u.model().plan], ['button', '0', true], 'once the plan has rows the bar is a button again');
+    u.destroy();
+  }
+
   /* \u2500\u2500 The supervisor label on a narrow bar \u2500\u2500 */
   {
     const d = stand();
