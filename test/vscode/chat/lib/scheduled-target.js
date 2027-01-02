@@ -20,7 +20,8 @@
  * - A's chat page shows a card for each of the three, though none sends to A: Sends to names B by its title and agent,
  *   or the folder and agent of the new conversation, temporary for the third, and the two that start new conversations
  *   say what those run with, that they may run every tool, and, in a warning apart from the facts, that they run every
- *   tool without asking; B's has no warning. Expires gives B's end in its zone and says Never on the other two. Only
+ *   tool without asking; B's has no warning. When is the one time each runs, which names its zone, UTC, once; the
+ *   dialogs below write it alike. Expires gives B's end in its zone and says Never on the other two. Only
  *   the first card shows, saying that two more wait, its question and its Approve both in sight; pictures of it at the
  *   page's width and about a side bar wide.
  * - Approve… of each shows the dialog with the same Sends to, Runs with and Allowed without asking, and Asked for by
@@ -98,7 +99,10 @@ async function run(t) {
     check(ends >= asked45[0] && ends <= asked45[1] && tasks[1].expiresAt === null && tasks[2].expiresAt === null,
       `${NAME}: B's task ends 45 days after it was asked for; the two that name no end have none`, { ends: tasks.map((x) => x.expiresAt), asked45 });
     /* B's end as the approval dialog and the card write it, in the task's zone. */
-    const endsUtc = ends ? require(path.join(__dirname, '..', '..', '..', '..', 'src', 'scheduled-tasks', 'words')).timeText(ends, String(tasks[0].tz || 'UTC'), Date.now()) : '';
+    const { timeText } = require(path.join(__dirname, '..', '..', '..', '..', 'src', 'scheduled-tasks', 'words'));
+    const endsUtc = ends ? timeText(ends, String(tasks[0].tz || 'UTC'), Date.now()) : '';
+    /* When of the three, which run once: their time names its zone, UTC, and nothing after it names the zone again. */
+    const once = `Once, ${timeText(Date.parse(`${at}:00Z`), 'UTC', Date.now())}`;
 
     // T1. A's page shows the three cards.
     const cards = () => a.f.evaluate(() => [...document.querySelectorAll('#dock > .task-ask-wrap')].map((c) => ({ id: c.dataset.id,
@@ -119,6 +123,8 @@ async function run(t) {
     const bEnds = card(toB.id).facts.Expires || '';
     check(!!shown && !!ends && bEnds !== 'Never' && new RegExp(`\\b${new Date(ends).getUTCDate()}\\b`).test(bEnds) && card(fresh.id).facts.Expires === 'Never' && card(temp.id).facts.Expires === 'Never',
       `${NAME}: Expires on B's card gives the day it ends; on the other two it says Never`, shown && shown.map((c) => c.facts.Expires));
+    check(!!shown && [toB, fresh, temp].every((x) => card(x.id).facts.When === once),
+      `${NAME}: When on each card is the one time it runs, whose zone it names once: ${once}`, shown && shown.map((c) => c.facts.When));
     /* What of the cards shows: how many, the one shown, whether its question and its Approve are both inside its card
        and inside the page, and how many it says wait after it. */
     const inSight = () => a.f.evaluate(() => {
@@ -195,6 +201,9 @@ async function run(t) {
     const endLine = (id) => lines[id].find((l) => l.startsWith('Expires: ')) || '';
     check(!!endsUtc && endLine(toB.id) === `Expires: ${endsUtc}` && endLine(fresh.id) === 'Expires: Never' && endLine(temp.id) === 'Expires: Never' && ![toB, fresh, temp].some((x) => lines[x.id].some((l) => /^(Ends|Revision): /.test(l))),
       `${NAME}: Expires in B's dialog gives its end in the task's zone, as its card does; in the other two it says Never; no dialog has Ends or Revision`, { toB: endLine(toB.id), fresh: endLine(fresh.id), temp: endLine(temp.id), endsUtc });
+    const whenLine = (id) => lines[id].find((l) => l.startsWith('When: ')) || '';
+    check([toB, fresh, temp].every((x) => whenLine(x.id) === `When: ${once}`),
+      `${NAME}: When in each dialog is as on its card, the zone named once`, [toB, fresh, temp].map((x) => whenLine(x.id)));
     check([toB, fresh, temp].every((x) => (store.state(x.id) || {}).status === 'active'), `${NAME}: approved, each is active`, [toB, fresh, temp].map((x) => store.state(x.id)));
 
     // T3. At their time the runs go where they send.
