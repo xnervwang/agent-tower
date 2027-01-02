@@ -234,7 +234,9 @@ async function run(t) {
           effort: r.dataset.recentEffort, name: r.querySelector('.menu-name').textContent, desc: r.querySelector('.menu-desc').textContent })) : [] };
       });
       const menuOpen = async (f) => { if (await f.evaluate(() => document.getElementById('modelMenu').hidden)) await f.click('#model'); };
-      const effortTo = async (f, value) => { await menuOpen(f); await f.click(`#modelMenu .model-effort-steps .effort-step[data-effort="${value}"]`); };
+      /* A level pressed on the slider: at OpenCode's Default its knob sits on the first level (chat/media/effort-slider.js),
+         and a press that lands on the knob takes the level under it. */
+      const effortTo = async (f, value) => { await menuOpen(f); await f.click(`#modelMenu .model-effort-steps .effort-step[data-effort="${value}"]`, { force: true }); };
       const recentUntil = (f, ok, ms = 15000) => until(async () => { await menuOpen(f); const r = await recentOf(f); return ok(r.rows) ? r : null; }, ms);
       const is = (r, model, effort) => !!r && r.model === model && r.effort === effort;
       const backendList = (body, arg) => call(`const fb = require(process.env.AGENT_TOWER_CHAT_TEST_BACKEND); ${body}`, arg);

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -634,7 +634,9 @@ async function run(t) {
       const picked = await until(async () => ((await modelOf(a.f)) === m1 ? m1 : null), 15000);
       const e1 = e0.steps.find((x) => x !== e0.step && x !== 'default') || 'high';
       await openMenu(a.f);
-      await a.f.click(`#modelMenu .effort-step[data-effort="${e1}"]`).catch(() => {});
+      /* While the effort is OpenCode's Default the slider's knob sits on its first level (chat/media/effort-slider.js):
+         a press there lands on the knob, and the slider takes the level under it. */
+      await a.f.click(`#modelMenu .effort-step[data-effort="${e1}"]`, { force: true }).catch(() => {});
       await closeMenu(a.f);
       const effortPicked = await until(async () => { const e = await effortOf(a.f); return e.step === e1 ? e : null; }, 10000);
       await sleep(800);

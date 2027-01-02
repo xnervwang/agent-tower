@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -93,7 +93,9 @@ async function run(t) {
     if (row) await pickRow(row.name);
     const open = await until(async () => { const r = await read(); return r.models && r.focusEffort ? r : null; }, 10000, 200);
     check(!!open, 'OC3: /effort opens the model menu with the focus on its effort levels', await read());
-    await f.click('#modelMenu .effort-step[data-effort="low"]');
+    /* While the effort is OpenCode's Default the knob sits on the first level, Low, as on a Claude Code page while no
+       level is set (chat/media/effort-slider.js): the press lands on the knob, and the slider takes the level under it. */
+    await f.click('#modelMenu .effort-step[data-effort="low"]', { force: true });
     const low = await until(async () => { const r = await read(); return /low/i.test(r.effort) ? r : null; }, 10000, 200);
     check(!!low, "OC3: Low picked there becomes the conversation's effort, which the model pill names", await read());
     await f.click('#model').catch(() => {});
