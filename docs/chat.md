@@ -504,7 +504,7 @@ On a Codex page, **Focus view** keeps each message Codex writes between tool cal
 
 #### What a folded line says
 
-While a call runs, the line says `Reading <file>` (`Reading <skill> skill` for a skill's `SKILL.md`), `Searching for <query>`, `Listing files`, `Editing files`, `Searching the web`, or the MCP call's own words. For commands, it says `Running command` or gives the number of commands so far, such as `Running 3 commands`. While Codex thinks between calls, the line shows the latest thinking title or `Working` if there is no title. When a call needs approval, the line says `Waiting for permission…`.
+On a Codex page, while a call runs, the line says `Reading <file>` (`Reading <skill> skill` for a skill's `SKILL.md`), `Searching for <query>`, `Listing files`, `Editing files`, `Searching the web`, or the MCP call's own words. For commands, it says `Running command` or gives the number of commands so far, such as `Running 3 commands`. While Codex thinks between calls, the line shows the latest thinking title or `Working` if there is no title. When a call needs approval, the line says `Waiting for permission…`.
 
 A single finished step shows its own details, such as `Read src/refunds.js`, `Read Release Notes skill` or `Edited csv.js`. For a single finished command, the line shows how long it ran, as in `Ran npm test in 3s` or `Ran npm test in 1m 15s`. For a run under a second, the line says `Ran npm test`. If the only step is a command still running in the background after the turn, the line says `Started background terminal with <command>`.
 
