@@ -706,16 +706,36 @@ async function editStep(t) {
       const row = m.querySelector(':scope > .user-actions');
       const shown = (e) => !e.hidden && getComputedStyle(e).visibility === 'visible' && e.getClientRects().length > 0;
       const editBox = m.querySelector(':scope > .edit-box');
+      const warn = editBox && editBox.querySelector('.edit-warn');
+      const box = (e) => (e ? e.getBoundingClientRect() : null);
+      const [w, c, s] = [box(warn), box(editBox && editBox.querySelector('.edit-cancel')), box(editBox && editBox.querySelector('.edit-send'))];
       return { hovered: m.matches(':hover'), editing: !!editBox, row: !!row && row.getClientRects().length > 0, rowHeight: row ? row.getBoundingClientRect().height : -1,
         buttons: row ? [...row.querySelectorAll('button')].filter(shown).map((b) => b.getAttribute('aria-label') || b.title || b.className) : [],
-        boxButtons: editBox ? [...editBox.querySelectorAll('button')].filter(shown).map((b) => b.textContent.trim()) : [] };
+        boxButtons: editBox ? [...editBox.querySelectorAll('button')].filter(shown).map((b) => b.textContent.trim() || b.getAttribute('aria-label') || '') : [],
+        warn: warn && shown(warn) ? warn.textContent.replace(/\s+/g, ' ').trim() : '',
+        info: (() => { const i = editBox && editBox.querySelector('.edit-info'); return i ? i.title : ''; })(),
+        /* The warning ends before Cancel starts when they share a line, and lies wholly above the buttons when it
+           has a line of its own: it never lies over them. */
+        clear: !!(w && c && s) && (w.bottom <= c.top + 0.5 || w.right <= c.left + 0.5) && (w.bottom <= s.top + 0.5 || w.right <= s.left + 0.5) };
     });
     await chat.hover('#log .edit-box .edit-text').catch(() => {});
     const editing = await until(() => ownButtons().then((r) => (r && r.editing && r.hovered ? r : null)), 5000) || await ownButtons();
-    check(!!editing && editing.editing && editing.hovered && !editing.row && editing.buttons.length === 0 && editing.boxButtons.join() === 'Cancel,Send',
-      'with Edit message\'s box open and the pointer over it, the message shows only Cancel and Send: no Copy message, Fork from here or Rewind to here, and their row takes no room', editing);
+    check(!!editing && editing.editing && editing.hovered && !editing.row && editing.buttons.length === 0 && editing.boxButtons.join() === 'About workspace changes,Cancel,Send',
+      'with Edit message\'s box open and the pointer over it, the message shows only the box\'s info button, Cancel and Send: no Copy message, Fork from here or Rewind to here, and their row takes no room', editing);
+    check(!!editing && editing.warn === 'Sending this edit will replace the reply and remove later messages from this chat.' && editing.clear
+      && editing.info === 'Codex will continue from here in the same workspace. Editing the chat won\u2019t undo file changes or the effects of commands that already ran.',
+    'the box says, as Codex\'s own editor does, that sending the edit replaces the reply and removes later messages, clear of Cancel and Send, and its info button that the files stay as they are', editing);
     await shot('cxm8b-editing', { features: ['codex edit latest message'], part: EDITOR,
-      expect: 'The same conversation, the last message "Please implement the plan." now a box being edited, the pointer over it: the box holds the words "Please implement the plan." with Cancel and Send at its bottom right, and no other button anywhere in or around the box (no copy icon, no "Fork from here", no "Rewind to here"). Under the box, its reply "Implemented.".' });
+      expect: 'The same conversation, the last message "Please implement the plan." now a box being edited, the pointer over it: the box holds the words "Please implement the plan."; under them one row with, at its left in small grey type, "Sending this edit will replace the reply and remove later messages from this chat." and a small round info icon right after it, and Cancel and Send at its right, the words not under or over the buttons; no other button anywhere in or around the box (no copy icon, no "Fork from here", no "Rewind to here"). Under the box, its reply "Implemented.".' });
+    /* The info button shows its words under the buttons on a click, as Codex opens its tooltip, and hides them on a
+       second one. */
+    const moreShown = () => chat.evaluate(() => { const x = document.querySelector('#log .edit-box .edit-more'); return !!x && !x.hidden && x.getClientRects().length > 0 ? x.textContent : ''; });
+    await chat.evaluate(() => { const i = document.querySelector('#log .edit-box .edit-info'); if (i) i.click(); });
+    const opened = await until(() => moreShown().then((x) => x || null), 3000);
+    await chat.evaluate(() => { const i = document.querySelector('#log .edit-box .edit-info'); if (i) i.click(); });
+    const closed = await until(() => moreShown().then((x) => (x ? null : true)), 3000);
+    check(opened === 'Codex will continue from here in the same workspace. Editing the chat won\u2019t undo file changes or the effects of commands that already ran.' && !!closed,
+      'a click on the info button shows that the edit undoes no file change, and a second click hides it', { opened, closed });
     await chat.evaluate(() => { const c = document.querySelector('#log .edit-box .edit-cancel'); if (c) c.click(); });
     /* Cancelled, the message's buttons are shown on pointing at it again. */
     await t.page.mouse.move(2, 450).catch(() => {});

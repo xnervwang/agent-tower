@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -343,6 +343,13 @@ async function run(t) {
     await page.keyboard.press('2');
     check(!!await until(() => c.evaluate(() => (document.activeElement && document.activeElement.classList.contains('perm-deny') ? true : null)), 3000),
       'and 2 takes the focus to its box');
+    /* Esc from the box sends the comment, as Send feedback and keep planning does, and that answer says so, as the panel's
+       new look words it then. */
+    const esc = await c.evaluate(() => {
+      const no = document.querySelector('#log .permission:not(.settled) .perm-actions button[data-decision="deny"]');
+      return no ? getComputedStyle(no, '::after').content : null;
+    });
+    check(esc === '"Esc to send comments"', 'with the focus in the box, Send feedback and keep planning says "Esc to send comments", not "Esc to cancel"', esc);
     await shot('plan-preview-05-numbered', { features: ['plan preview'], part: '#workbench\\.parts\\.editor',
       expect: 'Right: the "Add CSV export" tab, "Ready for review" and its hint as one head line over a thin line, no framed box; "read the exporter" lit with a small blue round 1 right after "exporter", not inside the word. Left: the card "Send 1 comment?" with no "Comments (1)" title, a blue round 1 before “read the expo” and "Name the columns", an X to remove it, then "1 Send feedback and keep planning" and "2 Tell Claude what to do instead" with the focus in that box; no 4 and no circled ①.' });
   }

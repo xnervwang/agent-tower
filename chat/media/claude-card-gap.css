@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* A Claude Code page's request card waiting in the log stands 6px over the message box, open or folded to its title, as
@@ -37,6 +37,11 @@ body[data-agent="Claude Code"] #log > .permission:not(.settled) {
 body[data-agent="Claude Code"] #log > .permission[data-cc-card-next]:not(.settled),
 body[data-agent="Claude Code"] #log > .permission[data-cc-card-next][data-card-state]:not(.settled) {
   margin-bottom: var(--cc-card-gap);
+}
+/* Only the first of them stays over the box as the log scrolls; the others (the script marks them) stay in the log's
+   flow, with none of the inset above (chat-log.css). */
+body[data-agent="Claude Code"] #log > .permission[data-cc-card-after]:not(.settled) {
+  bottom: auto;
 }
 /* A high contrast theme's card has no shadow of its own (claude-look.css --cc-card-shadow), only the ground. */
 body.vscode-high-contrast[data-agent="Claude Code"] #log > .permission:not(.settled) {

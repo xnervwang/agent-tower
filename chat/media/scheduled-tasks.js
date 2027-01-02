@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -33,7 +33,10 @@
  *   was approved, and the notes on what an approval holds (src/scheduled-tasks/approval.js); its title says when it
  *   waits for approval again because its script changed, and Approve is greyed out until its command has been read.
  *   Approve and Reject post 'taskAnswer' { id, revision, answer } for the revision the card shows and wait for
- *   'taskAnswered' { id, ok }; the card goes once the task no longer waits. The card is no part
+ *   'taskAnswered' { id, ok }; the card goes once the task no longer waits. The question, with who made the task,
+ *   stays over the rest and the buttons under it, so that the two are in sight together while the prompt and the facts
+ *   between them scroll. Of several cards only the first shows, saying how many more wait; the next shows once it goes,
+ *   as a permission request waits behind the one shown. The card is no part
  *   of the conversation: it goes in the dock over the message box, over the parts joined to the box's top as the token
  *   mode's ask does (token-ask.js JOINED), and steps aside while a request of the conversation waits (dock-yields,
  *   dock-yield.css).
@@ -282,11 +285,27 @@
       }
       if (c && !c.ready) { card.approve.disabled = true; card.approve.title = c.error ? 'It cannot be approved now' : 'Its command and files are being read'; }
       const title = c && c.again ? `Approve the scheduled task ${numbered(a.number, `"${a.name}"`)} again? Its script changed.` : `Approve the scheduled task ${numbered(a.number, `"${a.name}"`)}?`;
-      box.append(...[el('div', 'task-ask-title', title), el('div', 'task-ask-desc', madeBy(a)), warn,
-        el('pre', 'task-ask-prompt', a.prompt), facts, ...more, acts].filter(Boolean));
+      /* Its question over what it will do and its buttons under it, so that the two stay in sight together while what
+         lies between them scrolls; under the question, how many more tasks wait behind it (waiting()). */
+      card.more = el('div', 'task-ask-more');
+      const head = el('div', 'task-ask-head');
+      head.append(el('div', 'task-ask-title', title), el('div', 'task-ask-desc', madeBy(a)), card.more);
+      const body = el('div', 'task-ask-body');
+      body.append(...[warn, el('pre', 'task-ask-prompt', a.prompt), facts, ...more].filter(Boolean));
+      box.append(head, body, acts);
       wrap.append(box);
       card.wrap = wrap;
       return card;
+    }
+    /* The cards show one at a time, the first in the dock (scheduled-tasks.css): each says how many wait after it, which
+       the first says while it is the one shown. */
+    function waiting() {
+      const kids = [...deps.dock.children];
+      const drawn = [...cards.values()].filter((c) => c.wrap.parentNode === deps.dock).sort((x, y) => kids.indexOf(x.wrap) - kids.indexOf(y.wrap));
+      drawn.forEach((c, i) => {
+        const n = drawn.length - 1 - i;
+        c.more.textContent = n ? `${n} more scheduled ${n === 1 ? 'task waits' : 'tasks wait'} for your approval after this one.` : '';
+      });
     }
     function show(asks) {
       const list = asks.map(askOf).filter(Boolean);
@@ -300,6 +319,7 @@
         else deps.dock.insertBefore(card.wrap, overBox());
         cards.set(a.id, card);
       }
+      waiting();
     }
     return {
       handles: (type) => type === 'scheduling' || type === 'taskAnswered',

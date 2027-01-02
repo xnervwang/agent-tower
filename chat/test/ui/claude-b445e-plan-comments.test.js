@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -90,6 +90,18 @@ test('in the new look the page lists comments this way, and with comments the "T
   assert.match(PAGE, /const shown = entry\.denyKey \|\| '4';\n\s*if \(key && key\.textContent !== shown\) key\.textContent = shown;/, 'and back to 4 without');
   assert.match(PAGE, /if \(entry && entry\.denyKey === '2' && \/\^\[2-4\]\$\/\.test\(e\.key\)\) \{ if \(e\.key === '2' && !entry\.denyBox\.hidden && !entry\.denyBox\.disabled\) \{ e\.preventDefault\(\); entry\.denyBox\.focus\(\); \} return; \}/,
     '2 takes the focus to the box, 3 and 4 answer nothing');
+});
+
+test('with comments No says "Esc to send comments" while the focus is in the box, as the panel\'s new look words it, since Esc then sends them', () => {
+  assert.match(PAGE, /const no = entry\.decide\.find\(\(b\) => b\.dataset\.decision === 'deny'\);\n\s*if \(no\) no\.toggleAttribute\('data-sends-comments', notes\.length > 0\);/,
+    'the card marks its No while it has comments, and clears the mark without them');
+  assert.match(PAGE, /const message = denies && !entry\.denyBox\.hidden \? P\.planFeedback\(words, notes\) : '';/, 'a denial with comments sends them');
+  const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-look.css'), 'utf8');
+  assert.match(rule(LOOK, 'body[data-look="panel"] .permission:not(.settled) .perm-actions:has(> .perm-deny-row:focus-within) > button[data-esc="Esc"][data-sends-comments]::after'),
+    /content: "Esc to send comments";/);
+  const plain = LOOK.indexOf('\nbody[data-look="panel"] .permission:not(.settled) .perm-actions:has(> .perm-deny-row:focus-within) > button[data-esc="Esc"]::after {');
+  const sends = LOOK.indexOf('\nbody[data-look="panel"] .permission:not(.settled) .perm-actions:has(> .perm-deny-row:focus-within) > button[data-esc="Esc"][data-sends-comments]::after {');
+  assert.ok(plain >= 0 && sends > plain, 'after "Esc to cancel", which it overrides');
 });
 
 /* All the declarations of `selector`'s rule in `css`. */

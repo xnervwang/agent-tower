@@ -96,7 +96,7 @@ A chat tab's icon is a large white letter on a rounded square that fills the ico
 
 The square is filled while the conversation's own program runs, whether or not a tab shows it, and an outline once it has stopped. A chat tab can stay open after its program stops. When a Claude Code conversation has been idle for a while, its program exits and the tab's icon changes to an outline. Your next message starts the program again, and the square fills in.
 
-In the **Conversations** sidebar, a row shows an outline with the letter in the agent's colour when the conversation's program isn't running. This icon also appears on a tab VS Code has restored but hasn't shown yet, and on a Codex tab whose conversation couldn't be resumed. The stripe at the start of a row in the sidebar (see [Read a row](conversations.md#read-a-row)), not the icon, says whether a tab is open.
+In the **Conversations** sidebar, a row shows an outline with the letter in the agent's colour when the conversation's program isn't running. A tab that VS Code has restored but hasn't shown yet uses the same outline without a status dot, even if its conversation is running or waiting for you. When you bring up the tab, it gets its icon and dot. A Codex tab shows the outline if its conversation couldn't be resumed. The stripe at the start of a row in the sidebar (see [Read a row](conversations.md#read-a-row)), not the icon, says whether a tab is open.
 
 In a light theme, Codex's green outline is a little thicker so that it stays visible. The **New** bar shows the outlined icon.
 
@@ -438,7 +438,7 @@ In a narrow sidebar, the menu also lists the history button and, if you're viewi
 
 #### A new conversation's page
 
-A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. If the list includes another agent's conversation, each row starts with the agent's coloured letter icon from the session list. A Codex page shows the agent's logo in that place. Click a row to replace the new conversation with the one you selected. It opens in the same tab, or in the sidebar if you started there. In a folder with no conversations, you see a suggestion for what to ask or [the day's tip](#the-days-tip).
+A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. It leaves out [temporary conversations](temporary-conversations.md). If the list includes another agent's conversation, each row starts with the agent's coloured letter icon from the session list. A Codex page shows the agent's logo in that place. Click a row to replace the new conversation with the one you selected. It opens in the same tab, or in the sidebar if you started there. In a folder with no conversations, you see a suggestion for what to ask or [the day's tip](#the-days-tip).
 
 If the conversation uses another worktree of the folder's repository, **In worktree** and the worktree's name appear at the top of the page. Select **Open** to open the worktree's folder in a new window.
 
@@ -550,6 +550,14 @@ On the OpenCode and Antigravity pages, an error starts with its kind, such as `T
 
 A red dot marks the row for a failed turn. **Try again** appears only when resending your message may work, such as when the server is busy or didn't answer.
 
+If the agent's program quits during a turn on a Claude Code, OpenCode or Antigravity page, a red box appears at the top of the page. It sits over the conversation, as it does in Claude Code's own panel. The first line names the agent: `<agent> stopped unexpectedly.` On an OpenCode page, it reads `OpenCode stopped unexpectedly.` The next line says `Send a message to continue this session.`
+
+**Details** shows the signal or exit code if known, as in `Details · SIGKILL`. Select **Details** to see the program's exit message, such as `OpenCode exited (SIGKILL)`. You can select **Show logs** from the box on all three pages. On a Claude Code page, **Troubleshooting** opens Claude Code's page on diagnosing problems.
+
+The box is the only sign of the interruption. No error row appears for the turn. The part of the reply the agent wrote stays visible, with no **Copy error** or **Try again** under it. The box closes when you send your next message. To close it sooner, select ×.
+
+If the program writes its own error message and exits with code 1, the box says `Error: <agent> process exited with code 1.` The program's message appears below it. The box omits the prompt to continue and **Details**.
+
 #### Model, sign-in and account errors
 
 If the provider can't serve the model you requested, **Switch model** appears under the error on the Claude Code, OpenCode and Antigravity pages. The model might not exist, or your account might not have access to it. On Amazon Bedrock, this can also happen if Bedrock serves the model only through an inference profile and refuses the plain model ID. Select **Switch model** to open this conversation's model list.
@@ -574,7 +582,7 @@ In Claude Code and OpenCode, click the ring or focus it and press Enter to open 
 
 The background pill under the message box counts the subagents and background work the conversation started that are still running. Commands the current turn is running count too.
 
-The pill's dot is red while the conversation waits for you and green while anything it started is still running. In a Claude Code conversation, the dot is also red when a subagent failed after your last message and no subagent is still running; the pill then reads `1 agent failed`, with no request waiting for you. If all that's left is a pending Codex [wake-up](codex.md#wake-ups) or a Claude Code scheduled prompt that's due to be sent, the dot is orange. A grey dot means only a paused wake-up, a Codex [goal](codex.md#goals) or ended work remains.
+The pill's dot is red while the conversation waits for you and green while anything it started is still running. In a Claude Code conversation, the dot is also red when a subagent failed after your last message and no subagent is still running; the pill then reads `1 agent failed`, with no request waiting for you. If all that's left is a pending Codex [wake-up](codex.md#wake-ups) or a Claude Code scheduled prompt that's due to be sent, the dot is orange. A grey dot means only a paused wake-up, a Codex [goal](codex.md#goals) or ended work remains. When only subagents that have ended remain, the pill reads `Agents`, or `Subagents` in OpenCode and Antigravity.
 
 #### Agent map
 

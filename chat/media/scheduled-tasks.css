@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* Agent Tower's scheduled tasks that send their prompt to this conversation (scheduled-tasks.js), the same rules on
@@ -16,9 +16,11 @@
    (chat.css .permission): framed in the page's mark mixed with the box's ground, 8px corners and padding, its question a
    size larger and bold, its answers stacked, each across the card, the first filled with the page's main button. Its
    prompt is in a well of the editor's font, scrolled within it past 160 pixels; a warning that the task's new
-   conversations run every tool without asking comes over it, tinted with the theme's warning colour; the card itself
-   scrolls past 60% of the page's height, so that the log keeps room above it. In a card narrower than 300 pixels, as in
-   a narrow side bar, each fact's value goes under its name. */
+   conversations run every tool without asking comes over it, tinted with the theme's warning colour. The card is at
+   most 60% of the page's height, so that the log keeps room above it: its question stays at its top and its answers at
+   its bottom while what lies between them scrolls. Of several cards the first shows alone, as a permission request
+   waits behind the one shown. In a card narrower than 300 pixels, as in a narrow side bar, each fact's value goes under
+   its name. */
 .map-sched-num {
   flex: 0 0 auto;
   color: var(--vscode-descriptionForeground);
@@ -39,7 +41,13 @@
   container: task-ask / inline-size;
   margin-bottom: 8px;
 }
+/* One card at a time: the next shows once the first is answered. */
+#dock > .task-ask-wrap ~ .task-ask-wrap {
+  display: none;
+}
 .task-ask {
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
   max-height: 60vh;
   overflow-y: auto;
@@ -54,10 +62,23 @@
   font-weight: 700;
   overflow-wrap: anywhere;
 }
-.task-ask-desc {
+.task-ask-desc, .task-ask-more {
   margin-top: 2px;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+.task-ask-more:empty {
+  display: none;
+}
+/* The question and the buttons keep their room; what lies between them scrolls, down to a few lines, under which the
+   whole card scrolls. */
+.task-ask-head, .task-ask > .task-ask-acts {
+  flex: none;
+}
+.task-ask-body {
+  flex: 0 1 auto;
+  min-height: 4em;
+  overflow-y: auto;
 }
 /* That the task's new conversations run every tool without asking: the theme's warning colour mixed into the card's
    ground, as a Claude Code page draws a call auto mode held back (claude-call-says.css .auto-blocked), a ring of it in

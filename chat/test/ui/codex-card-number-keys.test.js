@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -60,7 +60,7 @@ test("on a Codex page the keydown that answers with a number gives it up unless 
   const guard = "if (LOOK === 'codex' && /^[1-9]$/.test(e.key) && (!P.numberInCard(document.activeElement, (openPermission() || dockedAsk() || {}).el) || (!openPermission() && !!dockedAsk() && cxCovered(dockedAsk().el)))) return;";
   const at = PAGE.indexOf(guard);
   assert.ok(at > 0, 'the guard is there');
-  const block = PAGE.indexOf("    if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && (CS && CS.numberAnswers(document.activeElement, !!menu) !== null ? CS.numberAnswers(document.activeElement, !!menu) : P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu))) {\n      const entry = openPermission();", at);
+  const block = PAGE.indexOf("    if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && (CS && CS.numberAnswers(document.activeElement, !!menu) !== null ? CS.numberAnswers(document.activeElement, !!menu) : P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu))) {\n      const entry = keyRequest();", at);
   assert.ok(block > at, 'right before the block that answers, found by its full text');
   assert.equal(PAGE.slice(at + guard.length, block).replace(/\/\*[\s\S]*?\*\//g, '').trim(), '', 'nothing between them');
 });

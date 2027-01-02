@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -46,6 +46,23 @@ test('while a turn runs an OpenCode message offers the fork alone', () => {
 
 test('a host whose OpenCode takes back both together only has Rewind to here', () => {
   assert.deepEqual(menus('OpenCode', { ...OPENCODE, rewindModes: ['both'] }, ['first', 'later'])[1], ['fork: Fork session from here', 'rewind: Rewind to here']);
+});
+
+test('Rewind session to here, which asks nothing, says on pointing at it that it goes back at once and leaves the files, on an OpenCode and a Claude Code page', () => {
+  const rowsOf = (agent, caps) => {
+    const userEntries = ['first', 'later'].map((text) => ({ item: { kind: 'user', text } }));
+    const msgMenuRows = new Function('AGENT', 'NEW_LOOK', 'caps', 'head', 'userEntries', 'C', 'agentMap', 'rewindTitle', 'hook',
+      `${ROWS}\nreturn msgMenuRows;`)(agent, true, caps, { status: 'idle' }, userEntries, { holdsWork: () => false }, new Map(), () => 'title', pageHook({ AGENT: agent }));
+    return msgMenuRows(userEntries[1]);
+  };
+  const claude = { rewind: true, forkFrom: true, codeRewind: 'menu', rewindModes: ['both', 'conversation', 'code'] };
+  for (const [agent, caps] of [['OpenCode', OPENCODE], ['Claude Code', claude]]) {
+    const row = rowsOf(agent, caps).find((r) => r.act === 'rewind-session');
+    assert.ok(row, `${agent}: the menu has Rewind session to here`);
+    assert.equal(row.title, 'Takes the conversation back to before this message without asking: your message goes back into the message box, and the files stay as they are.',
+      `${agent}: its tooltip says what the rewind does with nothing to confirm`);
+  }
+  assert.match(PAGE, /if \(r\.title\) row\.title = r\.title;/, 'the menu draws a row\'s tooltip');
 });
 
 test("Claude Code's menu has no Rewind to here: its rewinds are the code alone, its fork, and the conversation alone", () => {

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -70,6 +70,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const fh = V.body(fm);
   eq(/^<div class="top">[\s\S]*?<\/div><div class="banner bad">Tasks run only while VS Code is open: the entry that starts the background process could not be written \(You \(someone\) are not allowed to use this program \(crontab\)\)\. <button data-act="entryRetry">Try Again<\/button><\/div>/.test(fh),
     true, 'the line is the one right under the top row');
+  const STARTS = 'Runs scheduled tasks even while VS Code is closed: the system starts the background process at boot and every minute after that.';
+  const BROKEN = 'Allowed, but not working now: tasks run only while VS Code is open, for the reason on the line under this row.';
+  const off2 = V.model(list, ctx({ consent: true, entry: { state: 'failed', needed: true, consent: true, reason: 'disabled: the entry is off in Login Items' } })).closed;
+  eq([fm.closed.title, off2.title, off2.pressed], [`${STARTS} ${BROKEN}`, `${STARTS} ${BROKEN}`, true],
+    'while that line shows, the pressed button\'s hover text says it is allowed but not working, not that it is on');
+  eq(V.model(list, ctx({ consent: true, entry: failed, lang: 'zh-cn' })).closed.title,
+    'VS Code 关着时也运行定时任务：系统在开机时启动后台进程，之后每分钟再拉起一次。已允许，但现在没有生效：定时任务只在 VS Code 开着时运行，原因见这一行下面那条。', 'and so in Simplified Chinese');
+  eq(V.model(list, ctx({ consent: true, entry: { state: 'failed', needed: false, consent: true, reason: 'denied: no' } })).closed.title, `${STARTS} On now.`,
+    'with no task that wants the entry, no line shows and the hover text says it is on');
   eq(V.model(list, ctx({ consent: true, entry: { state: 'failed', needed: false, consent: true, reason: 'denied: no' } })).entry, null, 'with no task that wants the entry, a failure is not shown');
   eq([V.entryLine({ state: 'installed', needed: true, consent: true }, 'linux'), V.entryLine({ state: 'absent', needed: true, consent: false }, 'linux'),
     V.entryLine({ state: 'absent', needed: true, consent: null }, 'linux')], [null, null, null], 'entryLine gives a line only for a failure');

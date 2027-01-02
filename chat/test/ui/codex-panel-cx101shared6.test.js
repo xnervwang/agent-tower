@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -102,7 +102,7 @@ const answerRules = (css) => rules(css).flatMap((r) => r.sels.filter((s) => /\.p
 
 test('claude-look.css draws a request card\'s answers on a Codex page too, except on a Codex card that opens a link', () => {
   const found = answerRules(read('claude-look.css'));
-  assert.equal(found.length, 17, `the rules for the answers: ${found.map((x) => x.sel).join('\n')}`);
+  assert.equal(found.length, 23, `the rules for the answers: ${found.map((x) => x.sel).join('\n')}`);
   for (const { sel } of found) {
     assert.ok(!sel.includes(NOT_CODEX), `leaves a Codex page out: ${sel}`);
     assert.match(sel, /^body(\.vscode-high-contrast)?\[data-agent\](:not\(\.vscode-high-contrast\))? \.permission:not\(\.settled, \.cx-link\) \.perm-actions/, sel);

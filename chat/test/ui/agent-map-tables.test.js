@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -29,7 +29,8 @@ const map = () => ({
   subagents: [{ key: 'subagent:0:s1', kind: 'subagent', title: 'Explore the parser', startMs: NOW - 120000 },
     { key: 'subagent:0:s0', kind: 'subagent', title: 'Old look', dot: 'stopped', ended: true }],
   background: [{ key: 'command:0:b1', kind: 'command', command: 'npm run watch', startMs: NOW - 300000 }],
-  scheduled: [{ key: 'scheduled:0:c1', prompt: 'Look at CI again' }],
+  scheduled: [{ key: 'scheduled:0:c1', prompt: 'Look at CI again' }, { key: 'scheduled:0:c2', prompt: 'Check the build', armed: false, durable: true },
+    { key: 'scheduled:0:c3', prompt: 'Read the log', armed: false, durable: false }],
 });
 const built = (extra = {}) => G.build({ map: map(), links: links(), me: { title: 'Main', dot: 'working' }, now: NOW, ...extra });
 const byKey = (ts) => Object.fromEntries(ts.map((t) => [t.key, t]));
@@ -56,8 +57,9 @@ test('the rows say what the cards, chips and lines say', () => {
   assert.deepStrictEqual(rows('manages'), [['Managed one', 'this window', 'waits on you 2', '']], 'its badge as its state');
   assert.deepStrictEqual(t.waitsOn.columns.map((c) => c.key), ['name', 'rows', 'count', 'acts']);
   assert.deepStrictEqual(rows('waitsOn'), [['You', '2, 4', '2', '']], 'the rows that wait on it, and their count');
-  assert.deepStrictEqual([t.timers.columns.map((c) => c.key), rows('timers')], [['name', 'details', 'acts'], [['Look at CI again', 'scheduled prompt', '']]],
-    'a timer has a column for its buttons (a wake-up\'s Remove, a scheduled task\'s Pause or Resume), which the view fills');
+  assert.deepStrictEqual([t.timers.columns.map((c) => c.key), rows('timers')], [['name', 'details', 'acts'], [['Look at CI again', 'scheduled prompt', ''],
+    ['Check the build', 'scheduled prompt · will not be delivered', ''], ['Read the log', 'scheduled prompt · paused until a turn starts', '']]],
+    'a timer has a column for its buttons (a wake-up\'s Remove, a scheduled task\'s Pause or Resume), which the view fills; a scheduled prompt that will not be delivered says so');
   for (const k of Object.keys(t)) for (const r of t[k].rows) assert.ok(r.info && r.info.kind, `${k}: each row carries what a click on it picks`);
 });
 

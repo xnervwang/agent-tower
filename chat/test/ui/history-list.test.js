@@ -60,12 +60,16 @@ test('the line under the search says how many run, and how many wait for you whe
   assert.equal(L.countWords(null), '0 in progress');
 });
 
-test('a row that waits for you says what for, one that runs says so, and the others say nothing', () => {
-  assert.deepEqual(L.labelOf(list.rows[1]), { text: 'Needs approval', kind: 'wait' });
+test('a row that waits for you says what for once, in the pill where its time goes; one that runs says so, and the others say nothing', () => {
+  assert.deepEqual(L.labelOf(list.rows[1]), { text: '', kind: '' }, 'no label beside the pill, which says it already');
+  assert.equal(L.needsWords(list.rows[1]), 'Needs approval', 'the pill says what it waits for');
+  assert.equal(L.needsWords({ needs: true }), 'Needs input', 'and Needs input when nothing more is known');
+  assert.deepEqual(L.labelOf(list.rows[1], false, true), { text: 'Needs approval', kind: 'wait' }, 'the current row, which keeps its time and has no pill, has the label');
   assert.deepEqual(L.labelOf(list.rows[0]), { text: 'Running', kind: 'run' });
-  assert.deepEqual(L.labelOf({ runs: true, needs: true, wait: 'Needs input' }), { text: 'Needs input', kind: 'wait' }, 'waiting comes before running');
+  assert.deepEqual(L.labelOf({ runs: true, needs: true, wait: 'Needs input' }), { text: '', kind: '' }, 'waiting comes before running: no Running beside the pill');
   assert.deepEqual(L.labelOf(list.rows[2]), { text: '', kind: '' });
   assert.deepEqual(L.labelOf(null), { text: '', kind: '' });
+  assert.match(PAGE, /setText\(r\._p\.needs, L\.needsWords\(row\)\);/, 'the page writes those words in the row\'s pill');
 });
 
 test('Down from no row marks the first and Up the last; the mark stops at either end', () => {
@@ -116,11 +120,13 @@ test('the search icon has its size written on it, as every svg of the chat page 
   assert.match(made[1], /setAttribute\('height', '16'\)/);
 });
 
-test('Codex\'s Recent chats labels a row that waits for the user, Needs approval or Needs input, and no row for running', () => {
-  assert.deepEqual(L.labelOf(list.rows[1], true), { text: 'Needs approval', kind: 'wait' });
-  assert.deepEqual(L.labelOf({ needs: true, wait: 'Needs input', runs: true }, true), { text: 'Needs input', kind: 'wait' });
+test('Codex\'s Recent chats says of a row that waits for the user Needs approval or Needs input, once, and labels no row for running', () => {
+  assert.deepEqual(L.labelOf(list.rows[1], true), { text: '', kind: '' }, 'the pill says it');
+  assert.equal(L.needsWords(list.rows[1]), 'Needs approval');
+  assert.deepEqual(L.labelOf({ needs: true, wait: 'Needs input', runs: true }, true), { text: '', kind: '' });
+  assert.deepEqual(L.labelOf({ needs: true, wait: 'Needs input', runs: true }, true, true), { text: 'Needs input', kind: 'wait' }, 'the current row has the label');
   assert.deepEqual(L.labelOf(list.rows[0], true), { text: '', kind: '' }, 'no Running tag there');
-  assert.match(PAGE, /const tag = L\.labelOf\(row, recent\);/);
+  assert.match(PAGE, /const tag = L\.labelOf\(row, recent, current\);/);
   const hidden = CSS.slice(CSS.indexOf('.hl-root.hl-recent .hl-head,'), CSS.indexOf('{ display: none !important; }', CSS.indexOf('.hl-root.hl-recent .hl-head,')));
   assert.ok(hidden && !hidden.includes('.hl-tag') && !hidden.includes('.sl-actions'), 'its tags and its hover buttons are not hidden');
 });
@@ -202,7 +208,7 @@ test('Codex\'s Recent chats has no heading: a search also finds archived Codex c
   assert.deepEqual(L.archivedPart({ ...arch, rows: [], self: 'c9' }, 'panel', true).rows.map((r) => r.key), ['z'], 'with the page\'s own conversation archived, the page\'s agent is still known from it');
   assert.deepEqual(L.labelOf(arch.archived[0], true), { text: 'Archived', kind: 'archived' });
   assert.deepEqual(L.labelOf(arch.archived[0], false), { text: '', kind: '' }, 'the history button\'s box has the heading instead');
-  assert.deepEqual(L.labelOf({ archived: true, needs: true, wait: 'Needs input' }, true), { text: 'Needs input', kind: 'wait' }, 'what it waits for comes first');
+  assert.deepEqual(L.labelOf({ archived: true, needs: true, wait: 'Needs input' }, true), { text: '', kind: '' }, 'what it waits for comes first, in its pill');
   assert.equal(L.emptyWords({ ...arch, rows: [] }, [], true, L.archivedPart({ ...arch, rows: [] }, '', true)), 'No chats yet');
   assert.equal(L.emptyWords({ ...arch, rows: [] }, [], true, L.archivedPart({ ...arch, rows: [] }, 'panel', true)), '');
   assert.match(CSS, /\.hl-tag\.hl-archived \{/);
