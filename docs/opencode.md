@@ -24,7 +24,7 @@ In the model list, the effort slider shows only the levels OpenCode offers for t
 
 ## Install OpenCode
 
-Install OpenCode 2, as [Install OpenCode](install-agents.md#install-opencode) describes: OpenCode 1 conversations lack the work plan, supervising and the other features listed under [OpenCode versions](#opencode-versions). If Agent Tower can't find OpenCode when you start a conversation, its dialog offers **Download OpenCode** if there's a download for your machine. To chat with OpenCode 1, install it with `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.
+To install OpenCode 2, see [Install OpenCode](install-agents.md#install-opencode). OpenCode 1 conversations lack the [work plan](work-plan.md), supervising and the other features listed under [OpenCode versions](#opencode-versions). If Agent Tower can't find OpenCode when you start a conversation, its dialog offers **Download OpenCode** if there's a download for your machine. To chat with OpenCode 1, install it with `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.
 
 When `agentTower.chat.opencode.path` is empty, Agent Tower looks for `opencode` in this order:
 
@@ -116,7 +116,7 @@ To pass environment variables to OpenCode, set `agentTower.chat.opencode.environ
 
 Run **Test OpenCode Connection** to count the models OpenCode lists. For example, you might see `OpenCode 2.4.1 is connected: 120 models, 40 of them on Amazon Bedrock.` Before you open a conversation, you see `OpenCode <version> is installed. Its models show up once you open a conversation.`
 
-If OpenCode lists no models on Amazon Bedrock, you see the information message `OpenCode <version> is connected: N models, none of them on Amazon Bedrock.` You can still use OpenCode with its other providers. Select **Set Up Amazon Bedrock** in the message to see the ways to set up Bedrock credentials. If Amazon Bedrock refuses the credentials, you see the error message `Amazon Bedrock refused the credentials: <error>.` Its **How to fix** button lists the same setup options.
+The test can also show `OpenCode <version> is connected: N models, none of them on Amazon Bedrock.` You can still use OpenCode with its other providers, or select **Set Up Amazon Bedrock** to open a dialog with the credential options. A credential error in an earlier Bedrock turn appears in the test result as `Amazon Bedrock refused the credentials: <error>.` That message's **How to fix** button lists the same options.
 
 ### Restarting OpenCode
 
@@ -146,11 +146,11 @@ Choose **Yes** to leave **Plan**. Agent Tower returns to the mode the conversati
 
 ## Questions
 
-With OpenCode 2.4.1 or later, the model can ask you questions. They appear in a card above the message box, under a **Question** row in the conversation. For each question, the card shows a heading such as `Colour`, the question text, its options, and a box with the placeholder `Type your own answer`, or `Add your own answer` where you can choose several options.
+With OpenCode 2.4.1 or later, questions from the model appear in a card above the message box, under a **Question** row. Below each question's heading, such as `Colour`, you can choose from its options or type in the box that says `Type your own answer` (`Add your own answer` if you can choose several options).
 
-Choose an option or type your own answer for each question, then select **Submit**. The row shows `Answered:` followed by your answers, for example `Answered: Colour: Blue`.
+Answer each question, then select **Submit**. The row shows your answers, for example `Answered: Colour: Blue`.
 
-If you select **Cancel**, OpenCode ends the turn without an answer and the row shows `Dismissed`. While the card waits for your answer, the line under it shows the keyboard shortcut to stop the turn: `Esc stops the turn`.
+If you select **Cancel**, OpenCode ends the turn without an answer and the row shows `Dismissed`. A line under the card reads `Esc stops the turn`.
 
 ## Changed files
 
@@ -158,7 +158,7 @@ After the first turn, **Review changes** appears as the first button at the top 
 
 Click **Review changes** to open a multi-file diff named `Changes: <title>`. The diff compares each file as it is now with the version just before the conversation first changed it. The button then shows `+N −M`, the lines added and removed. Agent Tower asks OpenCode for the changes only when you click the button, and each click starts a separate OpenCode process that runs for about a second.
 
-For each call that changes a file, the row and the card that asks you to allow it show `+N −M`, the lines that call added and removed. **Review changes** compares each file with its contents before the conversation first changed it, so the row counts can add up to a different total from the one on the button. When there are too many lines to compare one by one, the call's count starts with `Up to`. For example, `Up to +700 −700` means the call added at most 700 lines and removed at most 700.
+When a tool call changes a file, the call's row on the conversation page shows how many lines it added and removed (`+N −M`). A permission request card for the call shows the same count. **Review changes** compares each file with its contents before the conversation first changed it, so the row counts can add up to a different total from the one on the button. If a change has too many lines to compare line by line, the call's count starts with `Up to`. For example, `Up to +700 −700` means the call added at most 700 lines and removed at most 700.
 
 OpenCode takes snapshots of the conversation's folder at the start and end of each step in a reply. The diff also covers files changed by shell commands, but not files outside the conversation's folder. If you click while a turn is running, the count includes only the finished steps of that turn along with changes from earlier turns.
 
@@ -176,7 +176,7 @@ Hover over one of your messages and click **Fork or rewind**. The menu lists the
 | **Rewind to here** | Asks what goes back, **Code and conversation** or **Conversation only**, and lists the files the first one puts back. The files stay as they are until you click **Rewind**; **Cancel** changes nothing | Waits for the turn to end |
 | **Rewind session to here** | Takes the conversation back to before this message without asking; the message goes back into the message box and the files stay as they are | Waits for the turn, and for the work it left running in the background, to end |
 
-Typing `/rewind` opens **Rewind to before…**, a list of your messages; picking one does what **Rewind to here** does on that message (see [Slash commands](chat.md#slash-commands)). **Rewind session to here** isn't offered on your first message. Putting files back needs the same snapshots as [Changed files](#changed-files); without them, **Rewind to here** offers only **Conversation only** and says why.
+Typing `/rewind` opens **Rewind to before…**, a list of your messages; picking one is the same as choosing **Rewind to here** on that message (see [Slash commands](chat.md#slash-commands)). **Rewind session to here** isn't offered on your first message. Putting files back needs the same snapshots as [Changed files](#changed-files); without them, **Rewind to here** offers only **Conversation only** and says why.
 
 ## Settings
 

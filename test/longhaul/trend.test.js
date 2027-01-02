@@ -166,6 +166,20 @@ test('a page over the rows\' limit on one sample only gave its rows back by the 
   assert.match(T.verdict(same, []).suspected[0].why, /kept 1100 rows or more on two samples in a row from 3\.333 h \(Codex a\), over its limit 1000/);
 });
 
+test('a count is not suspected for a slope off its baseline by less than one step across the judged hours, and is for more', () => {
+  const base = { 'host.threads': { mean: -0.051, noise: 0 }, 'extHost.rss': { mean: 0, noise: 0 } };
+  const nightWith = (key, slope) => ({ hours: 4, warmupHours: 1, metrics: { [key]: { slope } } });
+  /* 12 threads all night, the 13 that a profile makes caught on the second sample after the warm-up rather than the first. */
+  assert.strictEqual(T.verdict(nightWith('host.threads', 0), [], { baseline: base }).line, 'flat');
+  const more = T.verdict(nightWith('host.threads', 0.4), [], { baseline: base });
+  assert.match(more.line, /^suspected growth: host\.threads \(host\)$/, 'one thread more and a bit over the three hours');
+  assert.match(more.suspected[0].why, /slope 0\.4 threads\/h is 0\.451 over the baseline's -0\.051/);
+  /* Two nights a little over, each by less than a step: not the two-night rise either. */
+  assert.strictEqual(T.verdict(nightWith('host.threads', 0.2), [nightWith('host.threads', 0.2)], { baseline: base }).line, 'flat');
+  /* A figure that is no count has no step: any rise over a noise of 0 stays suspected. */
+  assert.match(T.verdict(nightWith('extHost.rss', 0.1), [], { baseline: base }).line, /^suspected growth: extHost\.rss/);
+});
+
 test("all the chat pages' DOM is judged by the night's highest value: a late peak's slope is no growth, a level past the week's is", () => {
   const m = T.METRICS.find((x) => x.key === 'counts.chatDomSum');
   assert.strictEqual(m.by, 'max');

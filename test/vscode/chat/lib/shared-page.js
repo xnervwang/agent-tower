@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -122,9 +122,10 @@ async function run(t) {
      for `words` a little. */
   const said = async (f, words) => (await until(() => f.evaluate((w) => { const l = document.querySelector('.live-say'); return l && l.textContent === w ? w : null; }, words), 3000))
     || f.evaluate(() => { const l = document.querySelector('.live-say'); return l ? l.textContent : ''; });
-  /* The editor in front when it is an Attachment one: its tab's label, and the length and start of its text. */
+  /* The editor in front when it is an Attachment one, named as the Claude Code panel's new look names it, Attachment, or
+     Attachment (2) beside another: its tab's label, and the length and start of its text. */
   const attachmentEditor = () => call(`const e = vscode.window.activeTextEditor; const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
-    return e && tab && /^Attachment \\(/.test(tab.label) ? { label: tab.label, length: e.document.getText().length, start: e.document.getText().slice(0, 48) } : null;`);
+    return e && tab && /^Attachment(?: \\(\\d+\\))?$/.test(tab.label.trim()) ? { label: tab.label, length: e.document.getText().length, start: e.document.getText().slice(0, 48) } : null;`);
   /* The cards on the last message you sent. */
   const sentCards = (f) => f.evaluate(() => {
     const u = [...document.querySelectorAll('#log .msg.user')].pop();
@@ -279,7 +280,7 @@ async function run(t) {
     check(!!reopened && reopened.length === LONG.length && LONG.startsWith(reopened.start),
       'a click on the sent message\'s Pasted text card opens its words in an Attachment editor, when the engine gives them with the message', reopened);
     await shot('pt03-sent-paste-opened', { features: ['pasted text card'],
-      expect: 'A text editor whose tab reads "Attachment (" and a short id ")" opened beside the chat, in an editor group to its right (the chat\'s group is locked, as its lock button shows); its lines read "Line 1 of the build log, pasted to look at.", "Line 2 of the build log…" and so on. In the chat, the sent message has a "Pasted text" card above its words, and the reply lists what the paste read, cut short by the fake backend after its first 500 characters.' });
+      expect: 'A text editor whose tab reads "Attachment", with no code after it, opened beside the chat, in an editor group to its right (the chat\'s group is locked, as its lock button shows); its lines read "Line 1 of the build log, pasted to look at.", "Line 2 of the build log…" and so on. In the chat, the sent message has a "Pasted text" card above its words, and the reply lists what the paste read, cut short by the fake backend after its first 500 characters.' });
     if (reopened) await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");');
   });
 

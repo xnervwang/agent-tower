@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -12,7 +12,9 @@
  * whose panel has Work locally joined to the top of the box. The pages: a Claude Code conversation on the stand-in
  * claude program after one turn (the claude-look-sizes profile and turn), an OpenCode conversation on the fake backend
  * after one turn, and a Codex conversation with an earlier turn on the stand-in app-server
- * (test/fake-codex/hidden-model.js). Each reading is noted with the page's width. Then, in Dark Modern, with Agent
+ * (test/fake-codex/hidden-model.js). Each reading is noted with the page's width. On the Codex page, whose log has a
+ * Working folder changed line, that line's longest folder, made narrower than itself, breaks with each of its lines
+ * starting at its button's left edge. Then, in Dark Modern, with Agent
  * Tower's plan bar over the message box (lib/menu-over-bar.js): the / list, the model menu and the mode menu (the
  * approval mode menu on a Codex page) each cover the bar's capsules they overlap: the topmost element there is the
  * menu's, and its surface hides the capsule. Then, with the chat as wide as the editor again, which parts of the bar
@@ -238,6 +240,27 @@ async function run(t) {
       await until(() => x.evaluate(() => (!/Loading/.test(document.getElementById('model').textContent) && /Earlier answer/.test(document.getElementById('log').textContent)) || null), 20000);
       const width = await narrow(x);
       check(isWide(width), `the Codex page is ${WIDTH}px wide`, width);
+      // The stand-in's folder /w is gone, so the log has a "Working folder changed" line naming the folder Codex
+      // works in instead. Its longest folder is given a width too small for it, so that it breaks whatever that
+      // folder is on this machine, and the lines it breaks into are read against the button's left edge.
+      const broken = await x.evaluate(() => {
+        const b = [...document.querySelectorAll('#log .cwd-notice button.cwd-path')]
+          .sort((p, q) => q.textContent.length - p.textContent.length)[0];
+        if (!b) return null;
+        const was = b.style.maxWidth;
+        b.style.maxWidth = `${Math.max(40, Math.floor(b.getBoundingClientRect().width * 0.6))}px`;
+        const r = document.createRange();
+        r.selectNodeContents(b);
+        const lines = [...r.getClientRects()].filter((q) => q.width > 0);
+        const box = b.getBoundingClientRect();
+        const cs = getComputedStyle(b);
+        const left = box.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
+        const out = { folder: b.textContent, lines: lines.length, offsets: lines.map((q) => Math.round((q.left - left) * 10) / 10) };
+        b.style.maxWidth = was;
+        return out;
+      });
+      check(!!broken && broken.lines > 1 && broken.offsets.every((d) => Math.abs(d) <= 1),
+        'the folder of the "Working folder changed" line, broken over lines inside its button, starts each line at the button\'s left edge, none centred', broken);
       await menus({ key: 'codex', name: 'Codex', f: x, width, modelGap: 4 });
       await overBar({ key: 'codex', name: 'Codex', f: x });
       await single();

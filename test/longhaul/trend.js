@@ -18,9 +18,12 @@
  * keeps each open conversation's events; the load starts conversations as it goes), so it is the rise beyond the
  * baseline's that is growth. A metric whose `by` is 'max' is judged the same way by the highest value it took on the
  * night in place of its slope: one that climbs to a level and comes down again has a slope that says more about when it
- * peaked than how high. A metric with a `limit` is also judged by the highest value it kept on two regular samples in
- * a row, of the same page where the samples name one: over the limit is suspected growth, baseline or not, as a page
- * that no longer gives its rows back stays over it, while one over it on a single sample gave them back by the next.
+ * peaked than how high. A count (of threads, processes, handles, rows, nodes, listeners or documents) moves by whole
+ * steps, so its slope is suspected only when it is over the baseline's also by more than one step across the judged
+ * hours: a slope off by less is where in the night a sample caught a step, not a rise. A metric with a `limit` is also
+ * judged by the highest value it kept on two regular samples in a row, of the same page where the samples name one:
+ * over the limit is suspected growth, baseline or not, as a page that no longer gives its rows back stays over it,
+ * while one over it on a single sample gave them back by the next.
  * Once BASELINE holds figures, they alone judge, and a metric without an entry there is not judged; while it is
  * empty, the figures come from the first BASELINE_NIGHTS nights of the history.
  */
@@ -53,6 +56,9 @@ const TWICE = 2;
  * when it comes before that program stops: in the first hour samples come a little over or under 5 minutes apart, so
  * the count goes between 9 and 11; after the first reload they come about 300 s apart and count them each time, so
  * it steps from 9 to 11 once and stays there.
+ * host.threads is 12 all night but on the samples taken while run.js profiles the host's CPU, at the warm-up's end and
+ * at the load's end, which count 13: its slope is -0.051 when the first sample after the warm-up falls in that first
+ * profile and 0 when the next one does, which differ by less than one thread across the night (leastRise()).
  * counts.chatDomSum's entry, whose `by` is 'max', is the mean and the standard deviation of the night's highest value,
  * from the same nights' samples.
  */
@@ -296,6 +302,17 @@ function stdev(values) {
 /* What a night is judged by for metric `m`: its slope, or the highest value it took for one whose `by` is 'max'. */
 const judgedBy = (m) => (m.by === 'max' ? 'max' : 'slope');
 
+/* The units of the metrics that count things, whose values move by whole steps. */
+const COUNTS = new Set(['threads', 'processes', 'handles', 'rows', 'nodes', 'listeners', 'documents']);
+
+/* The least rise per hour over the baseline that is one for metric `m` on night `s` (summarize()'s): one step across
+   the night's hours after its warm-up for a count judged by its slope, else 0. */
+function leastRise(m, s) {
+  if (judgedBy(m) !== 'slope' || !COUNTS.has(m.unit)) return 0;
+  const hours = Number(at(s, 'hours')) - Number(at(s, 'warmupHours'));
+  return hours > 0 ? 1 / hours : 0;
+}
+
 /* Each metric's { mean, noise } from `history` (night summaries, oldest first): the mean and the standard deviation of
    its slope (or its highest value, judgedBy()) over the first BASELINE_NIGHTS nights, where they all have one. */
 function baselineOf(history) {
@@ -335,9 +352,11 @@ function verdict(night, history = [], { baseline = BASELINE } = {}) {
     const prevValue = at(before, 'metrics', m.key, by);
     const prevOver = Number.isFinite(prevValue) ? round(prevValue - mean, 4) : null;
     const what = by === 'max' ? `the highest value ${value} ${m.unit}` : `slope ${value} ${m.unit}/h`;
+    const least = leastRise(m, night);
+    const prevLeast = before ? leastRise(m, before) : 0;
     const why = [];
-    if (over > K * floor) why.push(`${what} is ${over} over the baseline's ${mean}, over ${K} times the normal variation ${nz}`);
-    if (over > TWICE * floor && prevOver !== null && prevOver > TWICE * floor) why.push(`it rose beyond the baseline's ${mean} by over ${TWICE} times the normal variation ${nz} on this night (${value}) and the one before (${prevValue})`);
+    if (over > Math.max(K * floor, least)) why.push(`${what} is ${over} over the baseline's ${mean}, over ${K} times the normal variation ${nz}`);
+    if (over > Math.max(TWICE * floor, least) && prevOver !== null && prevOver > Math.max(TWICE * floor, prevLeast)) why.push(`it rose beyond the baseline's ${mean} by over ${TWICE} times the normal variation ${nz} on this night (${value}) and the one before (${prevValue})`);
     if (why.length) suspected.push({ key: m.key, label: m.label, who: m.who, [by]: value, mean, noise: nz, why: why.join('; ') });
   }
   for (const m of METRICS.filter((x) => Number.isFinite(x.limit))) {

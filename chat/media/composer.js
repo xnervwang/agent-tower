@@ -1665,7 +1665,7 @@
      that has words, a link in it by its words as the Bookmarks panel's rows have it (media/bookmarks-panel.js).
      With `opts.rules` (a Codex conversation, as the official Codex panel lists it) a compaction is a 'rule' row only once it
      completed: "Context compacted" and its time (`opts.clock(at)`), with `target` the id of the user's first message
-     after it, or '' when there is none yet. With `opts.own` (a Claude Code page) a message is a row only when the user
+     after it, or '' when there is none yet. With `opts.own` (every page asks for it) a message is a row only when the user
      typed it: not one a supervisor passed on (`supervisor`), one with a `sender` (another conversation's, a subagent's,
      a `claude --bg` session's, a hand-off), a scheduled prompt (`wakeup`) or one marked `synthetic`. */
   const MARK_LINKS = /(`[^`]*`)|!?\[((?:[^[\]]|\[[^[\]]*\])*)\]\((?:[^()\s]|\([^()\s]*\))*(?:\s+(?:"[^"]*"|'[^']*'))?\)|<([A-Za-z][A-Za-z0-9+.-]{1,31}:[^<>\s]*|[^<>\s@]+@[^<>\s@]+)>/g;

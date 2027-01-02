@@ -1,10 +1,10 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
- * The dot of a Claude Code page's row that went wrong (a call that failed, a request declined or dismissed, a call whose
+ * The dot of a Claude Code page's row that went wrong (a call that failed, a request dismissed, a call whose
  * background command failed), as the Claude Code panel's new look draws the dot of such a row (media/chat.css): its
  * error mark, --cc-error-mark of media/claude-look.css, in place of the theme's red. Only the colour changes: the ring
  * of a call that was declined or stopped keeps winning over it, and a Codex or OpenCode page keeps the theme's red.
@@ -22,7 +22,7 @@ const CHAT = rulesOf(chatText.style());
 const LOOK = rulesOf(read('claude-look.css'));
 const ROW = rulesOf(read('claude-row-look.css'));
 
-const FAILED = ['.tl.state-error::before', '.tl.decision-deny::before', '.tl.decision-dismissed::before'];
+const FAILED = ['.tl.state-error::before', '.tl.decision-dismissed::before'];
 const BG_FAILED = 'body #log .tool.tl.state-done.bg-failed:not(.bg-runs)::before';
 const CC = 'body[data-agent="Claude Code"] .tl::before';
 const HCL = 'body.vscode-high-contrast-light[data-agent="Claude Code"] .tl::before';
@@ -31,7 +31,8 @@ const RED = 'var(--fail-dot, var(--fail))';
 test("a row that went wrong takes its page's red for its dot, the theme's unless the page sets its own", () => {
   for (const s of FAILED) assert.equal(of(CHAT, s).background, RED, s);
   const rule = CHAT.find((r) => r.selector === FAILED[0]);
-  assert.ok(FAILED.every((s) => CHAT.some((r) => r.selector === s && r.decl === rule.decl)), 'one rule for the three');
+  assert.ok(FAILED.every((s) => CHAT.some((r) => r.selector === s && r.decl === rule.decl)), 'one rule for them');
+  assert.equal(of(CHAT, '.permission.settled.tl.decision-deny::before').background, 'transparent', 'a request you denied did not go wrong (permission-denied-row.test.js)');
   assert.equal(of(CHAT, BG_FAILED).background, RED, 'and a call whose background command failed, as the panel marks it');
 });
 

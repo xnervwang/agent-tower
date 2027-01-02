@@ -33,7 +33,7 @@ After the title, you'll see `N questions`, `N open`, `N in a state this version 
 
 A conversation with a plan shows the open count even at `0 open`. The unknown-state count appears only above zero and covers rows in a state from a newer version of Agent Tower. No other count includes those rows.
 
-If a conversation has no work plan, its row shows its state without an open count. You see `no work plan` only when you hover over the row, on the line after the state. A bell at the end of the row means there's a reply you haven't read. An alarm clock (⏰) there, before the bell when both show, means a [scheduled task](scheduled-tasks-manage.md#conversations-with-an-alarm-clock) will send its prompt to the conversation or can wake it with a command's result.
+If a conversation has no work plan, you see its state on the row but no open count. Only the hover text shows `no work plan`, on the line below the state. A bell at the end of the row means there's a reply you haven't read. An alarm clock (⏰) there, before the bell when both show, means a [scheduled task](scheduled-tasks-manage.md#conversations-with-an-alarm-clock) will send its prompt to the conversation or can wake it with a command's result.
 
 Hover over a conversation to see its title, agent, state, and what it's doing: `Running a turn`, `Turn over, only background work running`, `Waiting for you` or `Stopped`. You'll also see `Folder: <path>` and, if there's an unread reply, `Has a reply you have not read`.
 

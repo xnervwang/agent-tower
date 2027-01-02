@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -191,7 +191,7 @@ test('each conversation\'s head opens its own diff; answering one moves only its
   } finally { a.chat.dispose(); b.chat.dispose(); }
 });
 
-test('a history drawn when a tab opens opens no diff; once its first waiting request is answered, the next one opens', () => {
+test('a history drawn when a tab opens opens the diff of its first waiting request by itself, as the panel does after a reload; once it is answered, the next one opens', () => {
   const vscode = createFakeVscode();
   const panel = createFakePanel();
   const conversation = createFakeConversation({ turns: [] });
@@ -207,11 +207,12 @@ test('a history drawn when a tab opens opens no diff; once its first waiting req
       { type: 'permission', requestId: 'h8d2', request: edit('/w/q.txt'), at: 1002 },
     ], null);
     panel.fromPage({ type: 'ready' });
-    assert.deepEqual(opened(vscode), []);
-    assert.equal(timers.waiting().length, 0);
+    assert.deepEqual(opened(vscode), [], 'not while the history is drawn');
+    assert.deepEqual(timers.run(), [250], 'a moment after it, as a request that comes to the head of the queue');
+    assert.deepEqual(opened(vscode), ['h8d1'], 'the first waiting request alone');
     conversation.emit({ type: 'permissionSettled', requestId: 'h8d1', decision: 'allowOnce' });
     assert.deepEqual(timers.run(), [250]);
-    assert.deepEqual(opened(vscode), ['h8d2']);
+    assert.deepEqual(opened(vscode), ['h8d1', 'h8d2']);
   } finally { chat.dispose(); }
 });
 

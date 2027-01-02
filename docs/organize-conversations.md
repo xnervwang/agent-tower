@@ -24,7 +24,7 @@ Click the pencil button on the row, choose **Rename** from its menu or press F2 
 
 Leaving the title empty keeps the current title. You can rename archived conversations too.
 
-The list supports renaming for all of Agent Tower's Claude Code and Codex conversations, and for OpenCode conversations with OpenCode 2. For conversations added by another extension, that extension determines whether you can rename them. A row whose agent can't rename it, such as an [Antigravity](antigravity.md#limits) conversation's, has no pencil and no **Rename** in its menu, and F2 does nothing on it.
+The list supports renaming for all of Agent Tower's Claude Code and Codex conversations, and for OpenCode conversations with OpenCode 2. For conversations added by another extension, that extension determines whether you can rename them. If the agent can't rename a conversation, as with [Antigravity](antigravity.md#limits) conversations, the row has no pencil button or **Rename** menu item, and pressing F2 on the row does nothing.
 
 A conversation that's running or waiting for you in a terminal or another program can't be renamed from the list. You'll see `"<title>" runs in <place>, which would write its old title back. Rename it there.`
 

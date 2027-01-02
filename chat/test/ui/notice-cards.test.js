@@ -120,7 +120,7 @@ function page({ agent = 'Claude Code', lang = 'en' } = {}) {
     const T = { QUEUE_WORDS: QW };
     ${constLine('LANG_TAGS')}${constLine('senderTitle')}
     ${constLine('noticesKept')}${constLine('HELD_BUSY')}${constLine('heldBusy')}${constLine('heldSendable')}${constLine('queuedDrawing')}${constLine('queuedCardsKept')}
-    ${cut('el')}${cut('icon')}${cut('put')}${cut('metaRow')}${cut('keepSentPictures', false)}${cut('attachmentEl', false)}${cut('queuedCardEl', false)}
+    ${cut('el')}${cut('icon')}${cut('put')}${cut('metaRow')}${cut('keepSentPictures', false)}${cut('attachmentEl', false)}${cut('numberPictures', false)}${cut('queuedCardEl', false)}
     ${cut('codexQueuedThumbs', false)}${cut('createAside')}${cut('fillAside')}${cut('asideWords')}${cut('paintTowerNotice')}
     ${cut('towerCard', false)}${cut('noticeBody', false)}${cut('noticeRowEl', false)}${cut('queuedNotice', false)}
     const SVG_NS = 'http://www.w3.org/2000/svg';

@@ -2510,7 +2510,7 @@
         "agentTower.chat.codex.contextMeter": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "The context ring in a Codex page's toolbar, as **Show context usage** in Codex Settings sets it, with the share of the context window in use. Off, Codex pages have no ring. Until you set it here or in Codex Settings, Codex pages follow `#agentTower.chat.contextMeter#`. If that setting is also unset, Codex pages have no meter, as in the Codex extension. Changes take effect at once."
+          "markdownDescription": "The context ring in a Codex page's toolbar, with the share of the context window in use, as **Show context usage** in Codex Settings sets it. Off, Codex pages have no ring. Until you set it here or in Codex Settings, Codex pages follow `#agentTower.chat.contextMeter#`. If that setting is also unset, Codex pages have no ring, as in the Codex extension. Changes take effect at once."
         },
         "agentTower.chat.codex.reviewDelivery": {
           "type": "string",
@@ -2678,7 +2678,7 @@
         "agentTower.chat.turnFigures": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Beside the time on a turn's last reply: how long the turn took, its share of the context window, the conversation's cost so far where the agent reports one, and its model and effort; in Claude Code, Antigravity and OpenCode, over each reply block, thinking row and tool call, the context share, cost so far and model at that point. Changes take effect at once."
+          "markdownDescription": "Shows how long a turn took beside the time on its last reply, along with the turn's share of the context window, the conversation cost so far (if the agent reports it), and the model and effort used; in Claude Code, Antigravity and OpenCode, each reply block and thinking row shows all but the duration, with values from that point in the turn. Changes take effect at once."
         },
         "agentTower.chat.replyDuration": {
           "type": "boolean",
@@ -2713,7 +2713,7 @@
         "agentTower.chat.cost": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "What the conversation has cost so far, up to that row, in the figures (`agentTower.chat.turnFigures`), such as `cost $0.19`, where the agent reports one. Changes take effect at once."
+          "markdownDescription": "When the agent reports a cost, a row's figures (`agentTower.chat.turnFigures`) show the conversation's total cost up to that point, for example `cost $0.19`. Changes take effect at once."
         },
         "agentTower.chat.modelName": {
           "type": "boolean",

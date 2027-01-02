@@ -1,6 +1,6 @@
 # Uninstall
 
-Uninstalling Agent Tower leaves your plans, your settings and several of its folders on the machine. When VS Code removes Agent Tower, it runs Agent Tower's uninstall script itself; you don't run the script. If an installed extension depends on Agent Tower, uninstall that one first; VS Code does not uninstall Agent Tower while that extension is installed.
+Uninstalling Agent Tower leaves your plans, your settings and several of its folders on the machine. When VS Code removes Agent Tower, it runs Agent Tower's uninstall script. If an installed extension depends on Agent Tower, uninstall that one first; VS Code does not uninstall Agent Tower while that extension is installed.
 
 ## Before you uninstall
 

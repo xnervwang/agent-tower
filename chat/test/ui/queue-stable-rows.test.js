@@ -72,7 +72,7 @@ function queuePage({ agent = 'Claude Code', wait = false } = {}) {
     const sentPicturesOf = new Map();
     let entriesDrawn = 0;
     ${constLine('HELD_BUSY')}${constLine('heldBusy')}${constLine('heldSendable')}${constLine('queuedDrawing')}${constLine('queuedCardsKept')}
-    ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('keepSentPictures')}${cut('attachmentEl')}${cut('queuedCardEl', false)}
+    ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('keepSentPictures')}${cut('attachmentEl')}${cut('numberPictures')}${cut('queuedCardEl', false)}
     const queuedOpen = new Set();
     const queuedFolds = { next: [], shown: [] };
     const foldOf = new Map();
