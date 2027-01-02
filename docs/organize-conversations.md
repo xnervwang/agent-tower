@@ -20,7 +20,7 @@ To show only pinned conversations that aren't archived, click **Filter by status
 
 ## Rename a conversation
 
-Click the pencil button on the row, choose **Rename** from its menu or press F2 with the row highlighted. The title opens for editing with all its text selected. Type a title and press Enter or click elsewhere to save it, or press Escape to cancel.
+Click the pencil button on the row, choose **Rename** from its menu or press F2 with the row highlighted. The title opens for editing with all its text selected. Type a title and press Enter, click elsewhere or switch the sidebar to another view to save it, or press Escape to cancel.
 
 Leaving the title empty keeps the current title. You can rename archived conversations too.
 
@@ -78,7 +78,7 @@ In the search box, press Down to highlight the first visible row. Enter opens th
 
 You can make your own sections, called groups, and put conversations from any agent in them. Click **New Group** (the folder button) in the **Conversations** sidebar's title bar. You can also choose **New Group** from [a group header's menu](#the-group-headers-menu).
 
-The new group appears after your other groups with its name, `New group`, ready to edit. Type a name and press Enter or click elsewhere to keep it. If you press Escape or leave the name empty, the group keeps the name `New group`.
+The new group appears after your other groups with its name, `New group`, ready to edit. Type a name and press Enter, click elsewhere or switch the sidebar to another view to keep it. If you press Escape or leave the name empty, the group keeps the name `New group`.
 
 **New Group** does nothing once your project reaches its limit of 100 groups.
 

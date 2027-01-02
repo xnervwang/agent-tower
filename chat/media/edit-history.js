@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -47,10 +47,14 @@
     return last && last.isConnected && last.ownerDocument === doc ? last : null;
   }
 
-  /* Carries `command` out in `doc`, `last` the element that had the focus last. */
+  /* Carries `command` out in `doc`, `last` the element that had the focus last: in the box that has the focus alone,
+     as the box's own keys do (media/edit-keys.js history), when the page loaded that. */
   function carryOut(doc, command, last) {
     const back = refocusOf(doc, last);
     if (back) { try { back.focus({ preventScroll: true }); } catch (_) { /* gone */ } }
+    const keys = doc.defaultView && doc.defaultView.EditKeys;
+    const box = keys && typeof keys.fieldOf === 'function' ? keys.fieldOf(doc.activeElement) : null;
+    if (box && typeof keys.history === 'function') return keys.history(box, command, doc);
     try { return doc.execCommand(command) === true; } catch (_) { return false; }
   }
 
