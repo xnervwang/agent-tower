@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -198,11 +198,16 @@ module.exports = async ({ ok, bad, eq, tmp, root, wait }) => {
     control.setTabs([tab]);
     control.fireTabs();
     await wait(40);
-    const whileBoth = view.description;
+    /* The agent's part of the view's description; the title after it comes once the session list has the conversation. */
+    const agentOf = (d) => String(d || '').split(' \u00b7 ')[0];
+    const whileBoth = agentOf(view.description);
     rOne.registration.dispose();
     await wait(40);
-    eq([whileBoth, view.description], ['One', 'Three'],
+    eq([whileBoth, agentOf(view.description)], ['One', 'Three'],
       'the source registered first answers for a tab both know, and a source unregistering does not take the tab back');
+    for (const end = Date.now() + 5000; Date.now() < end && view.description !== 'Three \u00b7 Three task';) await wait(10);
+    eq(view.description, 'Three \u00b7 Three task',
+      'once the session list has the conversation in front, the view\'s description names it after its agent, so that two of one agent are told apart');
 
     /* A focus report is acted on a moment after it was made, and by then the reader may have switched tabs. The tab is
        the later signal and wins. */
