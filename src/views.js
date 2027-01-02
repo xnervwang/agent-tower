@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -1456,11 +1456,14 @@ function create(host, opts = {}) {
     const withOpen = (list) => list.map((c) => Object.assign({}, c, { open: openFor(c.sourceId, c.sessionId) }));
     return m ? { leads: withOpen(m.leads), observes: withOpen(m.observes) } : null;
   };
+  /* A conversation with no plan to count still has its supervisors drawn (planSummary.unplanned): who leads it, or what
+     it leads, shows on its page whether or not it keeps a plan. */
   const summaryNow = (sourceId, sessionId) => {
     if (!registry.get(sourceId)) return null;
     const s = planSummary.summarize(planOf(sourceId, sessionId).plan, { waitedFor });
-    const sup = s && supervisorLabel.summaryPart(stewardsFor(sourceId, sessionId), managedNow(sourceId, sessionId), { sourceId, sessionId });
-    return sup ? Object.assign({}, s, { supervisors: sup }) : s;
+    const sup = supervisorLabel.summaryPart(stewardsFor(sourceId, sessionId), managedNow(sourceId, sessionId), { sourceId, sessionId });
+    if (!sup) return s;
+    return Object.assign({}, s || planSummary.unplanned(), { supervisors: sup });
   };
   const freeze = (v) => {
     if (v && typeof v === 'object') { for (const k of Object.keys(v)) freeze(v[k]); Object.freeze(v); }
