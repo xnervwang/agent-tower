@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -168,7 +168,7 @@ function queuePage({ agent = 'Claude Code' } = {}) {
     const sentPictures = [];
     const sentPicturesOf = new Map();
     let entriesDrawn = 0;
-    ${constLine('HELD_BUSY')}${constLine('heldBusy')}${constLine('queuedDrawing')}${constLine('queuedCardsKept')}
+    ${constLine('HELD_BUSY')}${constLine('heldBusy')}${constLine('heldSendable')}${constLine('queuedDrawing')}${constLine('queuedCardsKept')}
     ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('keepSentPictures')}${cut('attachmentEl')}${cut('queuedCardEl', false)}
     /* The queue's folds (queuedFold, showQueue), with stand-ins for what measures them and for their buttons. */
     const queuedOpen = new Set();
@@ -177,8 +177,9 @@ function queuePage({ agent = 'Claude Code' } = {}) {
     const foldWatch = { observe() {}, unobserve() {} };
     function paintFolds() {}
     function foldButton(entry, cls, text) { const b = el('button', cls, text); b.hidden = true; return b; }
-    ${constLine('queuedShown')}${cut('queuedRowKey')}${cut('showQueue')}${cut('queuedFold')}
-    ${cut('heldRows')}${cut('heldButtons')}${cut('queuedBox')}${cut('paintQueued')}
+    ${constLine('queuedShown')}${cut('queuedRowKey')}${constLine('saidBelow')}${cut('showQueue')}${cut('queuedFold')}
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    ${cut('heldRows')}${cut('sendAllGlyph')}${cut('heldButtons')}${cut('queuedBox')}${cut('paintQueued')}
     return { paintQueued, keepSentPictures, queuedEl, log };`;
   const make = new Function('document', 'P', 'C', 'api', 'AGENT', 'asked', body);
   const page = make(doc, P, C, { postMessage: (m) => posted.push(m) }, agent, asked);
@@ -280,8 +281,8 @@ function codexQueue() {
     const foldWatch = { observe() {}, unobserve() {} };
     function paintFolds() {}
     function foldButton(entry, cls, text) { const b = el('button', cls, text); b.hidden = true; return b; }
-    ${constLine('queuedShown')}${cut('queuedRowKey')}${cut('showQueue')}${cut('queuedFold')}
-    ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('codexQueuedThumbs', false)}${cut('queueGlyph')}${cut('cxQueuedRow')}${cut('paintAgentQueue')}
+    ${constLine('queuedShown')}${cut('queuedRowKey')}${constLine('saidBelow')}${cut('showQueue')}${cut('queuedFold')}
+    ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('codexQueuedThumbs', false)}${cut('queueGlyph')}${cut('queueDrag')}${cut('cxQueuedRow')}${cut('nameQueueHandles')}${cut('placeSendAll')}${cut('sendAllGlyph')}${cut('paintAgentQueue')}
     /* codex-chat.js gives the page its pictures (codexQueuedThumbs) through hook() and its words (CXP). */
     const hook = (name) => (name === 'codexQueuedThumbs' ? codexQueuedThumbs : null);
     return { paintAgentQueue, queuedEl };`;

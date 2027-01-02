@@ -135,9 +135,10 @@
  *                                         conversation can take them back (the snap's `takesBack`), else those that
  *                                         wait in the conversation itself for its next turn (Codex's waiting()):
  *                                         [{ messageId, text, attachments, extra? }]
- *   takeBack, sendNow { key, messageId }  true once the program took that queued message back (takeBack: or the
- *                                         conversation one waiting in it, takeBackWaiting()), or stopped what it did
- *                                         to start on it
+ *   takeBack, sendNow, sendOne { key, messageId }  true once the program took that queued message back (takeBack:
+ *                                         or the conversation one waiting in it, takeBackWaiting()), or stopped what
+ *                                         it did to start on the queued messages (sendNow) or on that one alone
+ *                                         (sendOne, OpenCode's)
  *   accountInfo { engine, sessionId }     the engine's accountInfo(sessionId) (its part of Account & usage), or null
  *   stop { by? }                          { stopped }: closes every conversation, stops the runners and exits. `by`
  *                                         'user' for the user's own stop, whose messages held behind a turn go back to
@@ -2861,6 +2862,10 @@ function createHost(deps) {
       const rec = recordOrThrow(p && p.key);
       return typeof rec.conv.sendNow === 'function' ? (await rec.conv.sendNow(String((p && p.messageId) || ''))) === true : false;
     },
+    async sendOne(p) {
+      const rec = recordOrThrow(p && p.key);
+      return typeof rec.conv.sendOne === 'function' ? (await rec.conv.sendOne(String((p && p.messageId) || ''))) === true : false;
+    },
     checkBackground(p) { const rec = recordOrThrow(p && p.key); if (typeof rec.conv.checkBackground === 'function') rec.conv.checkBackground(); return true; },
     async reload(p, c) {
       const rec = recordOrThrow(p && p.key);
@@ -3087,7 +3092,7 @@ function createHost(deps) {
     module(p, c) { return parts().call(p || {}, c); },
   };
   const CONVERSATION_OPS = new Set(['send', 'abort', 'setModel', 'preferEffort', 'setOption', 'respondPermission', 'respondQuestion', 'checkBackground', 'runInBackground', 'commandOutput', 'stopBackground',
-    'takeBack', 'sendNow']);
+    'takeBack', 'sendNow', 'sendOne']);
 
   function answer(c, id, method, params) {
     if (!leftDone && !UNGATED.has(method)) {
