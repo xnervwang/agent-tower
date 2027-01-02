@@ -20,6 +20,8 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', '..', '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const PKG = JSON.parse(read('package.json'));
+/* The chat page's scripts, chat.js among them (page-text.js). */
+const PAGE = require('./page-text').script();
 
 /* The hosts of the webviews whose pages draw boxes, with the view type each gives VS Code. */
 const HOSTS = [
@@ -37,7 +39,7 @@ test('each page with boxes loads edit-keys.js before the scripts that use it and
   const names = SCRIPTS.map((s) => s[1]);
   assert.ok(names.includes('edit-keys.js') && names.indexOf('edit-keys.js') < names.indexOf('composer.js') && names.indexOf('edit-keys.js') < names.indexOf('chat.js'),
     'a chat page loads it before composer.js and chat.js');
-  assert.match(read('chat/media/chat.js'), /if \(EDIT\) EDIT\.install\(document, \{ mac: EDIT_MAC, codex: \(\) => LOOK === 'codex', post: \(m\) => api\.postMessage\(m\), own: \(field, action\) => field === input && action === 'undo' && undoPaste\(\) \}\);/,
+  assert.match(PAGE, /if \(EDIT\) EDIT\.install\(document, \{ mac: EDIT_MAC, codex: \(\) => LOOK === 'codex', post: \(m\) => api\.postMessage\(m\), own: \(field, action\) => field === input && action === 'undo' && undoPaste\(\) \}\);/,
     'a chat page installs it with the message box\'s own Undo of a Pasted text card');
 
   const { pageHtml } = require('../../../src/session-list-view.js');
@@ -52,12 +54,13 @@ test('each page with boxes loads edit-keys.js before the scripts that use it and
   assert.match(sidebar, /if \(window\.EditKeys\) window\.EditKeys\.install\(document, \{ mac: MAC, codex: \(\) => document\.body\.dataset\.look === 'codex', post: \(m\) => vscode\.postMessage\(m\) \}\);/);
 
   const answer = read('src/answer-view.js');
-  assert.match(answer, /<script nonce="\$\{nonce\}">\$\{editKeys\(\)\}<\/script>\n<script nonce="\$\{nonce\}">if \(window\.EditKeys\) window\.EditKeys\.install\(document, \{ mac: \/Mac\/\.test\(navigator\.platform \|\| ''\), post: \(m\) => vscode\.postMessage\(m\) \}\);<\/script>/,
+  assert.match(answer, /<script nonce="\$\{nonce\}">\$\{editKeys\(\)\}<\/script>\n<script nonce="\$\{nonce\}">if \(window\.EditKeys\) window\.EditKeys\.install\(document, \{ mac: [^}]+, post: \(m\) => vscode\.postMessage\(m\) \}\);<\/script>/,
     'the Answer view embeds it after its script, which holds the VS Code API');
 
   const form = read('src/scheduled-tasks/form.js');
-  assert.match(form, /<script nonce="\$\{nonce\}">\$\{editKeys\(\)\}<\/script><script nonce="\$\{nonce\}">\$\{SCRIPT\}<\/script>/, 'a scheduled task\'s form embeds it before its script');
-  assert.match(form, /\nif \(window\.EditKeys\) window\.EditKeys\.install\(document, \{ mac: \/Mac\/\.test\(navigator\.platform \|\| ''\), post: \(m\) => vscode\.postMessage\(m\) \}\);\n`;/);
+  assert.match(form, /<script nonce="\$\{nonce\}">\$\{SCRIPT\}<\/script><script nonce="\$\{nonce\}">\$\{editKeys\(\)\}<\/script><script nonce="\$\{nonce\}">\$\{EDIT_INSTALL\}<\/script>/,
+    'a scheduled task\'s form embeds it after its script, which holds the VS Code API');
+  assert.match(form, /const EDIT_INSTALL = `if \(window\.EditKeys\) window\.EditKeys\.install\(document, \{ mac: [^}]+, post: \(m\) => vscode\.postMessage\(m\) \}\);`;/);
 
   const plan = read('chat/src/host/plan-preview.js');
   assert.ok(plan.indexOf("media('edit-keys.js')") > 0 && plan.indexOf("media('edit-keys.js')") < plan.indexOf("media('plan-preview.js')"), 'the plan\'s tab loads it before its page');
@@ -86,7 +89,7 @@ test('each of those webviews\' extension side watches it for a box\'s menu, and 
   const hidden = PKG.contributes.menus.commandPalette.filter((c) => /^agentTower\.edit/.test(c.command));
   assert.deepEqual(hidden.map((c) => [c.command, c.when]), Object.keys(titles).map((c) => [c, 'false']), 'not in the Command Palette');
   const host = read('src/host.js');
-  assert.match(host, /'editUndo', 'editRedo', 'editSelectAll'\];/, 'the core registers the three commands');
+  assert.match(host, /\n  'editUndo', 'editRedo', 'editSelectAll',\n/, 'the core registers the three commands');
   assert.match(host, /if \(Object\.prototype\.hasOwnProperty\.call\(editMenu\.COMMANDS, name\)\) return editMenu\.run\(name\);/);
 });
 
@@ -103,8 +106,9 @@ test('the boxes that keep the page\'s keys let the editing keys go on, and those
   assert.match(head, /if \(!\(edit\(\) && edit\(\)\.goesOn\(e, MAC\)\)\) e\.stopPropagation\(\);/, 'a chat tab\'s title box');
   assert.match(head, /box\.addEventListener\('blur', \(\) => \{ if \(!\(edit\(\) && edit\(\)\.menuHolds\(box\)\)\) close\(keep\); \}\);/);
   assert.match(read('chat/media/history-list.js'), /if \(!\(edit && edit\.fieldOf\(e\.target\) && edit\.goesOn\(e, [^)]+\), document\.body\.dataset\.look === 'codex'\)\)\) e\.stopPropagation\(\);/, 'the history list\'s search field');
-  const chat = read('chat/media/chat.js');
+  const chat = PAGE;
   assert.equal((chat.match(/if \(!\(EDIT && EDIT\.goesOn\(e, EDIT_MAC, LOOK === 'codex'\)\)\) e\.stopPropagation\(\);/g) || []).length, 2, 'a Codex page\'s boxes to edit its goal and a message');
+  assert.match(read('chat/media/sketch-text.js'), /if \(keys && typeof keys\.menuHolds === 'function' && keys\.menuHolds\(field\)\) return;\n\s*done\(false\);/, 'a sketch\'s words being typed');
 });
 
 test('no other box keeps every key from the page: a keydown that starts by stopping the key is on an element that takes no typing', () => {

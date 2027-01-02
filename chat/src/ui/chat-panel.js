@@ -1362,8 +1362,8 @@ class ChatPanel {
     diffKeyVscode = vscode;
     this.subs = [
       subscribe(this.conversation, (ev) => this.dispatch(ev)),
-      toOff(webview.onDidReceiveMessage((msg) => this.onPageMessage(msg))),
       toOff(editMenu.watch(webview)),
+      toOff(webview.onDidReceiveMessage((msg) => this.onPageMessage(msg))),
       toOff(this.panel.onDidChangeViewState(() => {
         if (this.panel.visible) this.schedule();
         this.pauseSuggestions(false);

@@ -33,14 +33,16 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.EditKeys = api;
-}(typeof self !== 'undefined' ? self : this, () => {
+  else if (root) root.EditKeys = api;
+}(typeof self !== 'undefined' ? self : typeof window !== 'undefined' ? window : this, () => {
   /* The menu's context key that names a box, read by the when clauses of package.json's webview/context items. */
   const MENU_KEY = 'agentTowerEditField';
   /* The page's message to its extension side as a box's right-click menu opens, and the extension side's message back
      with the item picked. */
   const MENU_MESSAGE = 'agentTowerEditMenu';
   const COMMAND_MESSAGE = 'agentTowerEditCommand';
+  /* The class VS Code's webview puts on the page's body while VS Code's menu for the webview is open. */
+  const MENU_OPEN = 'vscode-context-menu-visible';
   /* What install() carries out in a box, from a key or from the menu. */
   const ACTIONS = Object.freeze(['selectAll', 'undo', 'redo']);
   /* The types of input that take typed text. */
@@ -128,13 +130,14 @@
   const pages = typeof WeakMap === 'function' ? new WeakMap() : null;
 
   /* Whether box `field` loses the focus only to its own right-click menu: VS Code draws the menu in the window and gives
-     it the keyboard, so the page loses the focus and the box has a blur as the menu opens. A box that ends its editing
-     as it loses the focus keeps it open through this one, as VS Code's own boxes keep the focus while their menu is
-     open; it is over once the page has the focus back or takes a key or a press. */
+     it the keyboard, so the box has a blur as the menu opens. A box that ends its editing as it loses the focus keeps it
+     open through this one, as VS Code's own boxes keep the focus while their menu is open. It holds from the right
+     click on the box until the menu closes (VS Code takes MENU_OPEN off the body), the page has the focus back, or the
+     page takes a key or a press. */
   function menuHolds(field) {
     const doc = field && field.ownerDocument;
     const st = doc && pages ? pages.get(doc) : null;
-    return !!st && st.held === field && typeof doc.hasFocus === 'function' && !doc.hasFocus();
+    return !!st && !!field && st.held === field;
   }
 
   /*
@@ -172,6 +175,16 @@
       if (typeof post === 'function') { try { post({ type: MENU_MESSAGE }); } catch (_) { /* the menu's other items still work */ } }
     });
     const win = doc.defaultView;
+    /* The menu closing: VS Code takes MENU_OPEN off the body. */
+    const watchBody = () => {
+      const body = doc.body;
+      const Observer = win && win.MutationObserver;
+      if (!body || typeof Observer !== 'function') return;
+      const open = () => !!(body.classList && body.classList.contains(MENU_OPEN));
+      let was = open();
+      new Observer(() => { const now = open(); if (was && !now) letGo(); was = now; }).observe(body, { attributes: true, attributeFilter: ['class'] });
+    };
+    if (doc.body) watchBody(); else doc.addEventListener('DOMContentLoaded', watchBody);
     if (win && typeof win.addEventListener === 'function') {
       win.addEventListener('focus', letGo);
       win.addEventListener('message', (ev) => {
@@ -183,5 +196,5 @@
     return true;
   }
 
-  return { MENU_KEY, MENU_MESSAGE, COMMAND_MESSAGE, ACTIONS, selectAllKey, historyKey, clipboardKey, editKey, goesOn, fieldOf, run, menuHolds, install };
+  return { MENU_KEY, MENU_MESSAGE, COMMAND_MESSAGE, MENU_OPEN, ACTIONS, selectAllKey, historyKey, clipboardKey, editKey, goesOn, fieldOf, run, menuHolds, install };
 }));

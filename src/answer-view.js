@@ -128,8 +128,8 @@ class AnswerView {
     view.webview.html = this.html();
     view.webview.options = { enableScripts: true };
     this.shownBrief = '';
-    view.webview.onDidReceiveMessage((m) => this.receive(m));
     const menu = editMenu.watch(view.webview);
+    view.webview.onDidReceiveMessage((m) => this.receive(m));
     view.onDidDispose(() => { menu.dispose(); if (this.view === view) this.view = null; });
     this.paint();
   }
@@ -702,7 +702,7 @@ class AnswerView {
 </script>
 <script nonce="${nonce}">${enterKeys()}</script>
 <script nonce="${nonce}">${editKeys()}</script>
-<script nonce="${nonce}">if (window.EditKeys) window.EditKeys.install(document, { mac: /Mac/.test(navigator.platform || ''), post: (m) => vscode.postMessage(m) });</script></body></html>`;
+<script nonce="${nonce}">if (window.EditKeys) window.EditKeys.install(document, { mac: /Mac/.test((typeof navigator !== 'undefined' && navigator.platform) || ''), post: (m) => vscode.postMessage(m) });</script></body></html>`;
   }
 }
 

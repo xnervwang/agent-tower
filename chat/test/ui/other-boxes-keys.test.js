@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -22,6 +22,7 @@ const fs = require('fs');
 const path = require('path');
 
 const EK = require('../../media/enter-keys.js');
+const EDIT = require('../../media/edit-keys.js');
 const C = require('../../media/composer.js');
 const SQ = require('../../media/side-question.js');
 const PN = require('../../media/plan-notes.js');
@@ -290,7 +291,7 @@ test('Edit message on a Codex page: Alt+Enter starts a new line and sends nothin
   const doc = page();
   const el = (tag, cls, text) => { const n = doc.createElement(tag); n.className = cls || ''; if (text != null) n.textContent = text; return n; };
   const posted = [];
-  const openEdit = new Function('el', 'api', 'showRewind', 'EK', 'document', `${PAGE.slice(at, end)}\nreturn openEdit;`)(el, { postMessage: (m) => posted.push(m) }, () => {}, EK, doc);
+  const openEdit = new Function('el', 'api', 'showRewind', 'EK', 'EDIT', 'EDIT_MAC', 'LOOK', 'document', `${PAGE.slice(at, end)}\nreturn openEdit;`)(el, { postMessage: (m) => posted.push(m) }, () => {}, EK, EDIT, false, 'codex', doc);
   const entry = { item: { id: 'msg-ae1', text: 'Plan it' }, box: new El(doc, 'div') };
   doc.body.append(entry.box);
   openEdit(entry);
@@ -301,6 +302,9 @@ test('Edit message on a Codex page: Alt+Enter starts a new line and sends nothin
   assert.equal(e.defaultPrevented, true);
   assert.deepEqual(posted, [], 'nothing sent');
   assert.ok(entry.editing, 'the box stays open');
+  assert.equal(area.fire('keydown', ctrl('z')).stopped, false, 'Undo goes on, to the page\'s editing keys (media/edit-keys.js)');
+  assert.equal(area.fire('keydown', ctrl('c')).stopped, false, 'and Copy to VS Code');
+  assert.equal(area.fire('keydown', key({ key: '1', keyCode: 49 })).stopped, true, 'a key the page would take stays with the box');
   area.fire('keydown', key());
   assert.deepEqual(posted, [{ type: 'editMessage', itemId: 'msg-ae1', text: 'Plan it\n' }]);
 });

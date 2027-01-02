@@ -215,6 +215,9 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Rename Session Tab** | no | A Claude Code or OpenCode chat page's right-click menu; same as **Rename Conversation** | [Chat pages](chat.md#commands) |
 | **Add Session Tab to Group** | no | A Claude Code, Antigravity or OpenCode chat page's right-click menu; same as **Add to Group...** | [Chat pages](chat.md#commands) |
 | **Copy Link** | no | The chat page's right-click menu on a link | [Chat pages](chat.md#commands) |
+| **Undo** | no | The right-click menu of a text box on Agent Tower's pages | [Chat pages](chat.md#commands) |
+| **Redo** | no | The right-click menu of a text box on Agent Tower's pages | [Chat pages](chat.md#commands) |
+| **Select All** | no | The right-click menu of a text box on Agent Tower's pages | [Chat pages](chat.md#commands) |
 | **Open in Integrated Browser** | no | The chat page's right-click menu on a web link | [Chat pages](chat.md#commands) |
 | **Reveal in Explorer View** | no | The chat page's right-click menu on a link to a file | [Chat pages](chat.md#commands) |
 | **Quote Reply Text** | no | The chat page's right-click menu on words selected in a reply | [Chat pages](chat.md#commands) |

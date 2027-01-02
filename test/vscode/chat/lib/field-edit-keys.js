@@ -129,7 +129,10 @@ async function run(t) {
   const press = async (combo) => { if (cdp && KEYS.raw.includes(combo)) await pressRaw(cdp, combo); else await page.keyboard.press(combo); };
   const clip = () => call('return vscode.env.clipboard.readText();').catch(() => null);
   const clipIs = async (words) => !!(await until(async () => ((await clip()) === words ? true : null), 3000, 100));
+  /* Closes VS Code's menu when one is open; with none, Escape would be the box's, and end a name's editing. */
+  const menuShown = () => page.evaluate(() => [...document.querySelectorAll('.context-view .monaco-menu, .context-view-block')].some((e) => e.getClientRects().length > 0)).catch(() => false);
   const closeMenu = async () => {
+    if (!await menuShown()) return;
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => ![...document.querySelectorAll('.context-view .monaco-menu, .context-view-block')].some((e) => e.getClientRects().length > 0),
       null, { timeout: 5000 }).catch(() => {});
@@ -137,7 +140,7 @@ async function run(t) {
 
   /* The keys, then the menu, in box `sel` of page `f`, box `name`, which holds `words` and has the keyboard; `open()`
      tells whether a name or a title is still being edited. */
-  const box = async (f, sel, name, words, open = null) => {
+  const box = async (f, sel, name, words, open = null, leaveOpen = false) => {
     const read = () => f.evaluate(boxNow, sel).catch((e) => ({ error: e.message }));
     /* Reads the box until `want` is true of the reading or `ms` pass, as VS Code carries out its side of a key a moment
        after the key. */
@@ -180,14 +183,16 @@ async function run(t) {
        no menu at all is tried once more, as a menu closes as it opens when the window loses the focus meanwhile. */
     const menuOn = async (item) => {
       for (let i = 0; i < 2; i++) {
-        await f.locator(sel).click({ button: 'right' });
+        const clicked = await f.locator(sel).click({ button: 'right', timeout: 5000 }).then(() => true, () => false);
+        if (!clicked) return [];
         const shown = await page.locator(`${MENU} .action-label`, { hasText: item }).first().waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
         if (shown || i) break;
         await closeMenu();
       }
       return page.locator(`${MENU} .actions-container > li`).evaluateAll(groupsOf).catch(() => []);
     };
-    const pick = (item) => page.locator(`${MENU} .action-label`).filter({ hasText: new RegExp(`^${item}$`) }).first().click();
+    /* Picks `item` from the open menu; whether it was there. */
+    const pick = (item) => page.locator(`${MENU} .action-label`).filter({ hasText: new RegExp(`^${item}$`) }).first().click({ timeout: 3000 }).then(() => true, () => false);
     const still = async (what) => { if (open) check(await open(), `${name}: ${what}, the box is still being edited`); };
     const groups = await menuOn('Select All');
     check(hasOwnMenu(groups), `${name}: a right click in the box opens a menu with VS Code's own boxes' items: Undo and Redo, Cut, Copy and Paste, Select All`, groups);
@@ -205,8 +210,12 @@ async function run(t) {
     await viaUi('agentTower.editRedo', () => pick('Redo'));
     await expect('Redo picked from the menu brings it back', '', (r) => r.text === words);
     await still('after Undo and Redo from the menu');
+    /* For a picture, the menu open again. */
+    if (leaveOpen) await menuOn('Select All');
     return groups;
   };
+  /* Runs part `what` of the step; an error in it fails that part and the next part runs. */
+  const part = async (what, fn) => { try { await fn(); } catch (e) { check(false, `${what}: the part ran to its end`, String((e && e.message) || e).split('\n')[0]); await closeMenu().catch(() => {}); } };
 
   const oc = await opencode.open(t);
   if (!oc || !oc.f) return;
@@ -226,8 +235,8 @@ async function run(t) {
       await h.act(oc.id, 'rename');
       const NAME = '.sl-title.sl-editing';
       const editing = () => h.sl.evaluate((s) => !!document.querySelector(s), NAME).catch(() => false);
-      if (check(!!await until(async () => (await editing()) || null, 5000), 'Rename puts the name in a box')) {
-        await box(h.sl, NAME, 'the name in the list', WORDS, editing);
+      if (check(!!await until(async () => (await editing()) || null, 5000), 'Rename puts the name in a box')) await part('the name in the list', async () => {
+        await box(h.sl, NAME, 'the name in the list', WORDS, editing, true);
         await shot('fek1-name-menu', { features: ['box edit menu', 'box edit keys'], part: SIDEBAR,
           expect: `The Conversations list in the side bar, a conversation's name being edited in place and holding "${WORDS}", and over it VS Code's right-click menu with, in three groups, Undo and Redo, then Cut, Copy and Paste, then Select All.` });
         await closeMenu();
@@ -239,16 +248,18 @@ async function run(t) {
         const vs = await page.locator(`${MENU} .action-label`).count().catch(() => 0);
         check(!!items && items.length > 0 && items.some((x) => /^Rename/.test(x)) && vs === 0, 'a right click on the row still opens the list\'s own menu, with Rename in it', { items, vs });
         await h.done();
-      }
+      });
+      if (await editing()) await page.keyboard.press('Escape');
 
       // The list's search box.
       await call('return vscode.commands.executeCommand("agentTower.searchSessions");');
       const SEARCH = '.sl-search input';
       if (check(!!await until(() => h.sl.evaluate((s) => { const i = document.querySelector(s); return !!i && document.activeElement === i; }, SEARCH).catch(() => false), 5000), 'Search puts the keyboard in the list\'s search box')) {
-        await h.sl.evaluate(wordsIn, [SEARCH, WORDS]);
-        await box(h.sl, SEARCH, 'the list\'s search box', WORDS);
-        await closeMenu();
-        await h.sl.evaluate(wordsIn, [SEARCH, '']);
+        await part('the list\'s search box', async () => {
+          await h.sl.evaluate(wordsIn, [SEARCH, WORDS]);
+          await box(h.sl, SEARCH, 'the list\'s search box', WORDS);
+        });
+        await h.sl.evaluate(wordsIn, [SEARCH, '']).catch(() => {});
         await page.keyboard.press('Escape');
       }
     }
@@ -261,10 +272,15 @@ async function run(t) {
       await head.click();
       const titled = () => oc.f.evaluate((s) => !!document.querySelector(s), TITLE).catch(() => false);
       if (check(!!await until(async () => (await titled()) || null, 5000), 'a click on the title puts it in a box')) {
-        await box(oc.f, TITLE, 'the title in the tab\'s header', WORDS, titled);
-        await closeMenu();
-        await page.keyboard.press('Escape');
-        check(!!await until(async () => (!(await titled()) ? true : null), 5000), 'Escape leaves the title as it was');
+        await part('the title in the tab\'s header', async () => {
+          /* The words set as a script sets them, whatever the title is now. */
+          await oc.f.evaluate(wordsIn, [TITLE, WORDS]);
+          await box(oc.f, TITLE, 'the title in the tab\'s header', WORDS, titled);
+        });
+        if (await titled()) {
+          await page.keyboard.press('Escape');
+          check(!!await until(async () => (!(await titled()) ? true : null), 5000), 'Escape leaves the title as it was');
+        }
       }
     }
 
@@ -274,8 +290,10 @@ async function run(t) {
     const FIND = '#claudeFind input';
     if (check(!!await until(() => oc.f.evaluate((s) => { const i = document.querySelector(s); return !!i && !i.closest('[hidden]') && document.activeElement === i; }, FIND).catch(() => false), 5000), 'Find in Conversation puts the keyboard in the tab\'s Find bar')) {
       check(await front(), 'with the conversation\'s tab, a custom editor, in front');
-      await oc.f.evaluate(wordsIn, [FIND, WORDS]);
-      await box(oc.f, FIND, 'the Find bar', WORDS);
+      await part('the Find bar', async () => {
+        await oc.f.evaluate(wordsIn, [FIND, WORDS]);
+        await box(oc.f, FIND, 'the Find bar', WORDS, null, true);
+      });
       await shot('fek2-find-menu', { features: ['box edit menu', 'box edit keys'], part: EDITOR,
         expect: `An OpenCode conversation in a tab with its Find bar open under the tab's title, the bar's box holding "${WORDS}", and over it VS Code's right-click menu with Undo and Redo, then Cut, Copy and Paste, then Select All, among the page's own items.` });
       await closeMenu();

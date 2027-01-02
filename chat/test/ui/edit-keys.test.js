@@ -85,7 +85,13 @@ function page() {
     addEventListener: on(listeners.doc), hasFocus() { return this.focused; }, getSelection: () => selection,
     execCommand(c) { this.commands.push(c); return true; },
   };
-  doc.defaultView = { addEventListener: on(listeners.win) };
+  /* The body's classes, and the observers of their changes, which classes() calls as the browser would. */
+  const observers = [];
+  const bodyClasses = new Set();
+  doc.body = { classList: { contains: (c) => bodyClasses.has(c) } };
+  const classes = (list) => { bodyClasses.clear(); for (const c of list) bodyClasses.add(c); for (const fn of observers) fn(); };
+  function Observer(fn) { this.observe = (target, o) => { if (target === doc.body && o.attributeFilter.includes('class')) observers.push(fn); }; }
+  doc.defaultView = { addEventListener: on(listeners.win), MutationObserver: Observer };
   const el = (tag, o = {}) => {
     const attrs = {};
     const x = { tagName: tag, type: o.type, disabled: !!o.disabled, isContentEditable: !!o.editable, parentElement: o.parent || null, ownerDocument: doc, isConnected: true,
@@ -99,7 +105,7 @@ function page() {
     for (const fn of listeners[where][type] || []) { fn(e); if (e.stopped) break; }
     return e;
   };
-  return { doc, el, fire, selection };
+  return { doc, el, fire, selection, classes };
 }
 
 test('the boxes: inputs that take text, textareas, and text edited in place, by its outermost element edited in place', () => {
@@ -187,27 +193,34 @@ test('an item picked from the menu is carried out in the box it opened on, throu
   assert.equal(selection.chosen, null);
 });
 
-test('a box keeps its editing open through the blur its own menu gives it, and not once the page has the keyboard back', () => {
-  const { doc, el, fire } = page();
+test('a box keeps its editing open through the blur its own menu gives it, until the menu closes or the page has the keyboard back', () => {
+  const { doc, el, fire, classes } = page();
   K.install(doc, { mac: false });
   const name = el('SPAN', { editable: true });
   const other = el('SPAN', { editable: true });
   fire('doc', 'contextmenu', name);
-  doc.focused = false;
-  assert.equal(K.menuHolds(name), true, 'the menu has the keyboard');
+  assert.equal(K.menuHolds(name), true, 'from the right click on it');
   assert.equal(K.menuHolds(other), false, 'another box');
-  doc.focused = true;
-  assert.equal(K.menuHolds(name), false, 'the page has the focus again');
+  classes(['vscode-dark']);
+  assert.equal(K.menuHolds(name), true, 'another class of the body changing is not the menu closing');
+  classes(['vscode-dark', K.MENU_OPEN]);
   doc.focused = false;
+  assert.equal(K.menuHolds(name), true, 'while VS Code\'s menu is open, with the keyboard away from the page');
+  classes(['vscode-dark']);
+  assert.equal(K.menuHolds(name), false, 'over once the menu closes');
+  fire('doc', 'contextmenu', name);
   fire('win', 'focus', null);
-  assert.equal(K.menuHolds(name), false, 'over once the window gave the page the focus back');
+  assert.equal(K.menuHolds(name), false, 'over once the window gives the page the keyboard back');
   fire('doc', 'contextmenu', name);
   fire('doc', 'keydown', name, letter('b'));
   assert.equal(K.menuHolds(name), false, 'over at the next key');
   fire('doc', 'contextmenu', name);
   fire('doc', 'pointerdown', name);
   assert.equal(K.menuHolds(name), false, 'over at the next press');
+  fire('doc', 'contextmenu', el('DIV'));
+  assert.equal(K.menuHolds(name), false, 'a right click outside a box');
   assert.equal(K.menuHolds(el('SPAN', { editable: true })), false);
+  assert.equal(K.menuHolds(null), false);
 });
 
 test('the extension side sends the item picked to the webview whose box opened its menu last, and to no other', async () => {

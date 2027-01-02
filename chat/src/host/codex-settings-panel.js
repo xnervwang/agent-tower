@@ -674,9 +674,9 @@ function createCodexSettings(deps) {
       });
       panel.iconPath = new vscode.ThemeIcon('settings-gear');
       panel.webview.html = html(panel.webview);
-      panel.webview.onDidReceiveMessage((msg) => onMessage(msg).catch((err) => log(`Codex Settings: ${messageOf(err)}`)));
       const menu = editMenu.watch(panel.webview);
       panel.onDidDispose(() => menu.dispose());
+      panel.webview.onDidReceiveMessage((msg) => onMessage(msg).catch((err) => log(`Codex Settings: ${messageOf(err)}`)));
       /* General shows this extension's settings: a change made in VS Code's Settings shows here too. */
       const watch = vscode.workspace && typeof vscode.workspace.onDidChangeConfiguration === 'function'
         ? vscode.workspace.onDidChangeConfiguration((e) => { if (panel && section === 'general' && e.affectsConfiguration('agentTower.chat')) read('general'); }) : null;

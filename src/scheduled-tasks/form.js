@@ -710,11 +710,12 @@ window.addEventListener('message', (e) => {
   }
 });
 vscode.postMessage({ type: 'ready', zone: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { return ''; } })() });
-if (window.EditKeys) window.EditKeys.install(document, { mac: /Mac/.test(navigator.platform || ''), post: (m) => vscode.postMessage(m) });
 `;
+/* After the page's script, whose VS Code API it uses: the form's boxes take the editing keys and the right-click menu. */
+const EDIT_INSTALL = `if (window.EditKeys) window.EditKeys.install(document, { mac: /Mac/.test((typeof navigator !== 'undefined' && navigator.platform) || ''), post: (m) => vscode.postMessage(m) });`;
 
 /* The editing keys and the right-click menu of the form's boxes, which every page's boxes share
-   (chat/media/edit-keys.js), embedded before the page's script; read once. */
+   (chat/media/edit-keys.js), embedded after the page's script; read once. */
 let editKeysText = null;
 const editKeys = () => {
   if (editKeysText === null) {
@@ -726,7 +727,7 @@ const editKeys = () => {
 function formShell(content, nonce, cspSource) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';">
-<style>${STYLE}</style></head><body>${content}<script nonce="${nonce}">${editKeys()}</script><script nonce="${nonce}">${SCRIPT}</script></body></html>`;
+<style>${STYLE}</style></head><body>${content}<script nonce="${nonce}">${SCRIPT}</script><script nonce="${nonce}">${editKeys()}</script><script nonce="${nonce}">${EDIT_INSTALL}</script></body></html>`;
 }
 
 let zoneList = null;

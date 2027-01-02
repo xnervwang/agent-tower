@@ -115,10 +115,10 @@ class SessionListView {
       noticesJs: String(pageUri(view.webview, notices)), editKeysJs: String(pageUri(view.webview, editKeys)), csp: view.webview.cspSource, nonce: crypto.randomBytes(16).toString('hex'), boot: BOOT });
     view.webview.options = { enableScripts: true, localResourceRoots: [dir, vscode.Uri.joinPath(this.extensionUri, ...PALETTE.slice(0, -1))] };
     const subs = [
+      editMenu.watch(view.webview),
       view.webview.onDidReceiveMessage((msg) => { this.receive(msg || {}).catch((e) => this.say(`session list: ${(e && e.message) || e}`)); }),
       /* Hidden, the page shows no rows: the page says again which it shows once it is back. */
       view.onDidChangeVisibility(() => { if (view.visible) { this.posted = ''; this.post(); this.list.schedule(); } else this.inView([]); }),
-      editMenu.watch(view.webview),
     ];
     /* In view, the page can put up the notifications of the operating system; hidden, it is not there to (VS Code keeps
        no hidden page of this view), and it says its permission again once it is back. */
