@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -63,7 +63,9 @@ test('the questions turn asks with AskUserQuestion, hears the answer or the refu
   events.length = 0;
   answer = { action: 'cancel' };
   await Promise.race([c.send('[turn:t6-asks-questions] one'), timeout('the second turn')]);
-  assert.ok(replyOf(events).endsWith(Q.UNANSWERED), replyOf(events));
+  /* The page closes the card by cancelling, which interrupts the turn: it stops with no reply, as claude stops it. */
+  assert.ok(!replyOf(events).includes(Q.UNANSWERED) && replyOf(events).endsWith(Q.OPENING), replyOf(events));
+  assert.deepStrictEqual(events.filter((e) => e.type === 'turnEnd').map((e) => e.reason), ['aborted'], 'the turn ends aborted');
   assert.deepStrictEqual(events.filter((e) => e.type === 'questionSettled').map((e) => e.action), ['cancel']);
   assert.ok(events.some((e) => e.type === 'toolResult' && e.isError === true), 'the refused call comes back as a failed call');
 
@@ -75,6 +77,7 @@ test('the questions turn asks with AskUserQuestion, hears the answer or the refu
     'read again, the first question is answered with Tea and Purple in Other, and the second declined');
   const rows = page(read).filter((i) => i.kind === 'question').map((i) => i.decision);
   assert.deepStrictEqual(rows, ['answered', 'dismissed'], 'a page drawn from it has the first answered and the second dismissed');
+  assert.deepStrictEqual(read.filter((e) => e.type === 'turnEnd').map((e) => e.reason).slice(-1), ['aborted'], 'and the second turn stopped, as the page then says under it');
   assert.ok(page(read).every((i) => !(i.kind === 'tool' && i.name === 'AskUserQuestion' && !i.questionItem)), 'and no call of the tool stands in their place');
 });
 
