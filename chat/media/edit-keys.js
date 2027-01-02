@@ -153,8 +153,9 @@
     pages.set(doc, st);
     const onCodex = () => (typeof codex === 'function' ? !!codex() : !!codex);
     const letGo = () => { st.held = null; };
+    /* Before the box's own keys: a key that ends its editing with a blur, as Escape does, ends it. */
+    doc.addEventListener('keydown', letGo, true);
     doc.addEventListener('keydown', (e) => {
-      letGo();
       if (e.defaultPrevented) return;
       const field = fieldOf(e.target);
       const action = field ? editKey(e, mac, onCodex()) : '';
