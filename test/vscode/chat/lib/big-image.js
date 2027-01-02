@@ -65,6 +65,18 @@ async function pickFile({ page, call, until, file, ms = 10000 }) {
     const label = row && row.querySelector('.label-name');
     return !!label && label.textContent.trim() === name;
   }, path.basename(file)).catch(() => false), ms, 100));
+  const state = took ? null : await page.evaluate(() => {
+    const w = document.querySelector('.quick-input-widget');
+    if (!w) return null;
+    const i = w.querySelector('input.input');
+    const rows = [...w.querySelectorAll('.quick-input-list .monaco-list-row')];
+    const a = document.activeElement;
+    return { value: i && i.value, busy: !!w.querySelector('.monaco-progress-container.active, .quick-input-progress .active'),
+      focused: rows.filter((r) => r.classList.contains('focused')).map((r) => (r.querySelector('.label-name') || r).textContent.trim()),
+      selected: rows.filter((r) => r.classList.contains('selected')).map((r) => (r.querySelector('.label-name') || r).textContent.trim()),
+      rows: rows.length, first: rows.slice(0, 4).map((r) => (r.querySelector('.label-name') || r).textContent.trim()),
+      count: ((w.querySelector('.quick-input-count') || {}).textContent || '').trim(), active: a ? `${a.tagName}.${a.className}`.slice(0, 80) : '' };
+  }).catch((e) => ({ error: e.message }));
   await field.press('Enter').catch(() => {});
   const gone = async () => !(await page.locator('.quick-input-widget').first().isVisible().catch(() => false));
   const closed = !!(await until(async () => ((await gone()) ? true : null), ms, 100));
@@ -72,7 +84,7 @@ async function pickFile({ page, call, until, file, ms = 10000 }) {
     await call('await vscode.commands.executeCommand("workbench.action.closeQuickOpen"); return true;').catch(() => {});
     await until(async () => ((await gone()) ? true : null), 5000, 100);
   }
-  return { shown: true, took, closed };
+  return { shown: true, took, closed, ...(state ? { state } : {}) };
 }
 
 /* The picture as a PNG file: rows of noise, each led by filter 0. */
@@ -230,7 +242,7 @@ async function run(t) {
      the file before Enter is said in a note. */
   const pick = async () => {
     const r = await pickFile({ page, call, until, file });
-    if (r.shown && !r.took) console.log(`  note  big image: the open dialog did not show ${path.basename(file)} as its row in focus within 10 s of the path typed; Enter was pressed all the same`);
+    if (r.shown && !r.took) console.log(`  note  big image: the open dialog did not show ${path.basename(file)} as its row in focus within 10 s of the path typed; Enter was pressed all the same: ${JSON.stringify(r.state)}`);
     return r;
   };
   const made = [];
