@@ -29,7 +29,7 @@ For an existing Antigravity conversation, the chat page shows the earlier messag
 
 ## Models, thinking level and mode
 
-The models you can choose on the chat page depend on the Google account or API key you use to sign in to `agy`. For each model, `agy` offers thinking levels that control how much the model reasons before it answers. Under the message box, the model button shows the model name and current thinking level side by side. Click it to open the model list and choose a different level.
+The models you can choose on the chat page depend on the Google account or API key you use to sign in to `agy`. For each model, `agy` offers thinking levels that control how much the model reasons before it answers. Under the message box, the model button shows the model name and current thinking level side by side. Click it to open the model list and choose a different level. The `/effort` command opens the same list at the thinking levels.
 
 The mode picker next to the send button lists the modes `agy` offers: Default, Accept edits, Auto and Plan. When you open the mode picker, each mode's description appears under its name. Press Shift+Tab in the message box to switch to the next mode. What you choose in either picker during a turn applies from your next message.
 

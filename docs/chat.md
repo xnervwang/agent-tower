@@ -146,7 +146,7 @@ Older replies can contain links in the form that the extensions Agent Tower repl
 
 ## Open a conversation in the sidebar
 
-You can open a conversation from any of the four agents in the **Agent Tower Chat** view. The view shows one conversation at a time and uses the same chat page as a chat tab. The conversation's title follows the view's name in the title bar. In VS Code 1.106 and later, the view is in the secondary side bar; in earlier versions, and in Cursor, it has its own activity bar container named **Agent Tower Chat**.
+You can open a conversation from any of the four agents in the **Agent Tower Chat** view. The view shows one conversation at a time and uses the same chat page as a chat tab. The conversation's title is at the top of the page, under the view's title bar. In VS Code 1.106 and later, the view is in the secondary side bar; in earlier versions, and in Cursor, it has its own activity bar container named **Agent Tower Chat**.
 
 ![An OpenCode conversation in the Agent Tower Chat view in the sidebar, beside a chat tab](../images/shots/chat-sidebar.png)
 
@@ -752,7 +752,7 @@ These settings apply to the chat pages of all four agents; for settings specific
 | `agentTower.chat.tabBarButton` | `tab` | What the Agent Tower button in an editor's title bar opens: `tab`, **Open**; `sidebar`, the chat sidebar; `off`, no button. **Open Codex** follows it too, and `off` also leaves out the hourglass button and the dependency graph's button beside it |
 | `agentTower.chat.openOnStartup` | `false` | Shows the chat sidebar once the window has started |
 | `agentTower.chat.timestamps` | `true` | Shows the time above each of your messages and with each block of a reply: under a reply's words, on the line of its copy and bookmark buttons. In Claude Code and OpenCode, rows for completed operations such as tool calls show their start and end times, as in `08:41:47→08:42:48`. A question the agent asks you shows both times after you answer or dismiss it. Other reply rows show how many seconds after your message they appeared |
-| `agentTower.chat.turnFigures` | `true` | Shows a turn's figures beside the time on its last reply: duration, context share, cost and model. In a conversation narrower than about 600 pixels, the line under a reply keeps only the time, duration and context share; hover over the figures to see the cost and model |
+| `agentTower.chat.turnFigures` | `true` | Shows a turn's figures beside the time on its last reply: duration, context share, cost and model. On the Claude Code, OpenCode and Antigravity pages, each block of a reply and each thinking row also has figures on its own time line, as each message has in Claude Code's panel; this setting hides those too. In a conversation narrower than about 600 pixels, the line under a reply keeps only the time, duration and context share; hover over the figures to see the cost and model |
 | `agentTower.chat.replyDuration` | `true` | Shows how long a turn took, first in its figures |
 | `agentTower.chat.contextShare` | `true` | Shows how much of the context window the turn used, such as `ctx 5%` |
 | `agentTower.chat.cost` | `true` | Shows what the turn cost, such as `cost $0.19`, where the agent reports it |
