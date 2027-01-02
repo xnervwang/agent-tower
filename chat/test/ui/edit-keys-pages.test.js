@@ -95,7 +95,7 @@ test('each of those webviews\' extension side watches it for a box\'s menu, and 
 
 test('the boxes that keep the page\'s keys let the editing keys go on, and those that end on a blur stay open for their own menu', () => {
   const list = read('src/page/session-list-page.js');
-  const edit = list.slice(list.indexOf('  function editText(span, was, done) {'), list.indexOf('  function rowFor(k) {'));
+  const edit = list.slice(list.indexOf('  function editText('), list.indexOf('  function rowFor(k) {'));
   assert.match(edit, /span\.contentEditable = 'plaintext-only';/, 'a name takes plain text');
   assert.match(edit, /if \(!\(EK && EK\.goesOn\(e, MAC\)\)\) e\.stopPropagation\(\);/, 'a name being edited lets the editing keys go on');
   assert.match(edit, /const onBlur = \(\) => \{ if \(!\(EK && EK\.menuHolds\(span\)\)\) finish\(true\); \};/);
