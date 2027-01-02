@@ -1176,8 +1176,8 @@
      calls of the conversation's own that the panel keeps in view whatever came with them (focusCall); and the
      conversation's latest todo list that has items and did not fail (a Claude Code TodoWrite of its
      own, not a subagent's), out of its run's line, after it. With `panel`, for a page of the panel's look whose Focus
-     view is the panel's on every agent, an OpenCode or Antigravity todowrite is that list too; a Codex page folds its
-     plan update (a todowrite as well) as Codex's panel does. */
+     view is the panel's on every agent, a todowrite (OpenCode's todo list call) is that list too; a Codex page folds
+     its plan update (a todowrite as well) as Codex's panel does. */
   const TODO_CALL = /^todo_?write$/i;
   function focusKept(items, { panel = false } = {}) {
     const out = new Set();
