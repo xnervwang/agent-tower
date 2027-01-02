@@ -774,13 +774,20 @@
         Number(e.tokensUsed) > 0 ? X.goalTokens(kilo(Number(e.tokensUsed)), Number(e.tokenBudget) > 0 ? kilo(Number(e.tokenBudget)) : '') : '',
         Number(e.timeUsedSeconds) > 0 ? X.goalTime(lasting(Number(e.timeUsedSeconds) * 1000)) : '');
     };
-    /* A scheduled prompt's and a wake-up's second line ends with when it comes next, or why it does not come now. */
+    /* A scheduled prompt's and a wake-up's second line ends with when it comes next, or why it does not come now. It is
+       several ways of saying that, longest first, of which the card draws the first that fits it whole
+       (graph-cards.js), so that a narrow card still says when rather than cutting it off: the whole line, then without
+       what the timer is, then its last part alone. The tables show the whole line (agent-map-tables.js). */
     const nextOf = (ms) => (Number(ms) > 0 ? W.next(clockOf(Number(ms), now)) : '');
+    const ways = (parts) => {
+      const p = parts.filter(Boolean);
+      return [p.join(' · '), p.slice(1).join(' · '), p.length > 1 ? p[p.length - 1] : ''].filter((x, i, all) => x && all.indexOf(x) === i);
+    };
     const timers = [
       ...list(m.scheduled).map((e) => ({ kind: 'scheduled', e, title: str(e.prompt) || W.scheduled,
-        meta: [W.scheduled, e.armed === false ? (e.durable ? W.notArmed : W.notArmedTurn) : nextOf(e.nextMs)].filter(Boolean).join(' · ') })),
+        meta: ways([W.scheduled, e.armed === false ? (e.durable ? W.notArmed : W.notArmedTurn) : nextOf(e.nextMs)]) })),
       ...list(m.wakeups).map((e) => ({ kind: 'wakeup', e, title: str(e.prompt) || W.wakeup,
-        meta: [W.wakeup, Number(e.everyMinutes) > 0 ? W.every(Number(e.everyMinutes)) : '', e.paused ? W.notArmedTurn : nextOf(e.nextMs)].filter(Boolean).join(' · ') })),
+        meta: ways([W.wakeup, Number(e.everyMinutes) > 0 ? W.every(Number(e.everyMinutes)) : '', e.paused ? W.notArmedTurn : nextOf(e.nextMs)]) })),
       ...list(m.schedules).map((e) => ({ kind: 'schedule', e, title: `${Number.isSafeInteger(e.number) && e.number > 0 ? `#${e.number} ` : ''}${str(e.name) || W.task}`, meta: [W.task, e.status && e.status.text ? str(e.status.text) : ''].filter(Boolean).join(' · ') })),
       ...(m.goal && typeof m.goal === 'object' ? [{ kind: 'goal', e: m.goal, title: str(m.goal.objective) || W.goal, meta: [W.goal, str(m.goal.status)].filter(Boolean).join(' · ') }] : []),
     ];

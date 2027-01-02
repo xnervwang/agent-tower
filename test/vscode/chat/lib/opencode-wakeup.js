@@ -74,7 +74,15 @@ async function run(t) {
     await shot('opencode-wakeup-00-sent', { features: ['opencode-wakeups'], part: oc.EDITOR,
       expect: 'An OpenCode chat tab: after the reply "Second.", one folded grey line "Scheduled wake-up: Look at the build. ..." with a chevron, then the reply "Woke up and looked at the build."; a "1 timer" pill under the message box. No error is shown.' });
 
-    // W3. The map's Timers table lists it, with Remove in its row; Remove takes it away, and no other message is sent.
+    // W3. The map's picture says when it comes next on its card, whole; its Timers table lists it, with Remove in its
+    //     row; Remove takes it away, and no other message is sent.
+    await MAP_DIALOG.graph(c.f);
+    const drawn = await until(() => c.f.evaluate(() => {
+      const card = [...document.querySelectorAll('#mapView .mv-canvas .gc-card')].find((g) => /Look at the build/.test((g.querySelector('.gc-title') || {}).textContent || ''));
+      const meta = card && card.querySelector('.gc-meta');
+      return meta ? meta.textContent : null;
+    }).catch(() => null), 15000, 250);
+    check(!!drawn && /next \d{1,2}:\d{2}$/.test(drawn) && !drawn.includes('\u2026'), "the wake-up's card in the map's picture says when it comes next, not cut off", { drawn });
     await MAP_DIALOG.table(c.f);
     const listed = await when((r) => /Look at the build/.test(r.timers) && r.remove);
     check(!!listed, "the conversation's Agent map lists its wake-up in the Timers table, with Remove in its row", listed || await now());

@@ -74,6 +74,11 @@ test('a timer\'s row says when it comes next, or that it waits for a turn: a wak
     .find((t) => t.key === 'timers').rows.map((r) => r.cells.details);
   assert.deepStrictEqual(details('en'), ['scheduled prompt · next 14:40', 'wake-up · every 1m · next 14:05', 'wake-up · every 30m · paused until a turn starts']);
   assert.deepStrictEqual(details('zh'), ['定时提示 · 下次 14:40', '唤醒 · 每 1 分钟 · 下次 14:05', '唤醒 · 每 30 分钟 · 暂停，等下一轮开始']);
+  /* The picture's card draws the first of its ways that fits it whole, so a narrow card still says when. */
+  const b = G.build({ map: m, links: { rows: [] }, me: {}, now: NOW });
+  const metaOf = (title) => b.cards.find((c) => c.title === title).meta;
+  assert.deepStrictEqual(metaOf('Look at the build.'), ['wake-up · every 1m · next 14:05', 'every 1m · next 14:05', 'next 14:05']);
+  assert.deepStrictEqual(metaOf('Look at CI again'), ['scheduled prompt · next 14:40', 'next 14:40']);
 });
 
 test('a subagent\'s and background work\'s time and tokens come from numbers(); what ended is in its table only with Show ended', () => {
