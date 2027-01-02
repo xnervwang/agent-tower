@@ -400,10 +400,15 @@ function rowMark(engine) {
 const ROW_MARKS = Object.freeze(Object.fromEntries(engineRegistry.PAGE_ENGINES.map((id) => [id, rowMark(id)])));
 /* Every agent's mark by its name, which the rows of an empty page's latest conversations start with once another
    agent's conversation is among them (media/chat.js paintRecent): the session list's letter icons, and on a Codex page,
-   which marks its rows with the agents' official logos as Codex's own page does, their packed logos. */
+   which marks its rows with the agents' official logos as Codex's own page does, their packed logos. The sidebar's
+   home page starts the rows of its Chats with the letter icons too (../host/chat-sidebar.js). */
 const markSet = (marks) => Object.keys(marks).map((id) => `<svg data-agent="${AGENT_NAMES[id]}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">${marks[id]}</svg>`).join('');
 const AGENT_MARK_SET = markSet(AGENT_MARKS);
 const ROW_MARK_SET = markSet(ROW_MARKS);
+/* The message box's placeholder of agent `agent`'s page while it is empty and idle, Codex's aside (codex-chrome.js
+   placeholderOf): Ask Claude on a Claude Code page, else Ask and the agent's name. The sidebar's home page of another
+   agent than Codex says it too, so that its box names the agent its message starts (../host/chat-sidebar.js). */
+const askWords = (engine, agent) => (engine === 'claude' ? 'Ask Claude' : `Ask ${agent}`);
 /* Agent Tower's mark (the extension's icon, images/icon.svg at the package's root), the face of Agent Tower's own
    notices in the log (media/chat.js paintTowerNotice), drawn 22px wide; its ids renamed so that they meet no other
    drawing's on the page. */
@@ -1491,8 +1496,7 @@ class ChatPanel {
        placeholder). On a Codex page it is the one Codex's composer shows: a follow-up's on a page that opens on
        messages, else a new conversation's, which in the sidebar is Codex's home page's (media/codex-chrome.js
        placeholderOf). */
-    const idleWords = engine === 'claude' ? 'Ask Claude'
-      : engine === 'codex' ? codexPlaceholder({ started: heldWelcome, home: sideBar }) : `Ask ${agent}`;
+    const idleWords = engine === 'codex' ? codexPlaceholder({ started: heldWelcome, home: sideBar }) : askWords(engine, agent);
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */
@@ -5508,4 +5512,4 @@ function readOnlyOf(info) {
     ...(info.live === true ? { live: true } : {}) };
 }
 
-module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, PROPOSED_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText, commandOfInput, promptOfCall };
+module.exports = { ChatPanel, ROW_MARK_SET, askWords, DIFF_SCHEME, OPEN_DIFFS_KEY, PROPOSED_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText, commandOfInput, promptOfCall };
