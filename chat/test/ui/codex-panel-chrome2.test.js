@@ -232,7 +232,7 @@ test("Work locally ends with a down arrow, as Codex's run location does, which s
 
 /* ---- Work locally: giving way to an approval's card on a short page ---- */
 
-test("on a page too short for both, Work locally gives way to a waiting approval's card that would be cut under the header, and comes back once the card has the room or the approval goes", () => {
+test("on a page too short for both, Work locally gives way to a waiting approval's card that cannot show all it holds under the header, and comes back once the card has the room or the approval goes", () => {
   /* A ResizeObserver that reports when the test says so (resized). */
   const sizers = [];
   const was = global.ResizeObserver;
@@ -245,8 +245,8 @@ test("on a page too short for both, Work locally gives way to a waiting approval
       const where = p.doc.body.querySelector('.cx-where');
       assert.ok(where && !where.hidden, 'Work locally is drawn');
       /* A page 300px high, as the short tab of the window step lays it out: its header's foot at 31px, the log from
-         the page's top, the bar's top at 144px with Work locally 40px high in it, the card of the approval 128.6px
-         high at the log's foot. */
+         the page's top, the bar's top at 144px with Work locally 40px high in it, and at the log's foot the card of an
+         approval that holds 225px: shown whole in 106.9px, its 2px of edges included, the rest scrolling in it. */
       const head = new where.constructor('div', p.doc);
       head.id = 'pageHead';
       head.rect = box(0, 31);
@@ -256,7 +256,8 @@ test("on a page too short for both, Work locally gives way to a waiting approval
       bottom.rect = box(144, 300);
       const card = new where.constructor('div', p.doc);
       card.className = 'permission';
-      card.rect = box(15.4, 144);
+      const lay = (top, foot, inside = foot - top - 2) => { card.rect = box(top, foot); card.clientHeight = inside; card.scrollHeight = 223; };
+      lay(37.1, 144);
       p.log.append(card);
       const mark = (on) => { if (on) bottom.setAttribute(CH.APPROVAL_COVERS, ''); else bottom.removeAttribute(CH.APPROVAL_COVERS); p.doc.changed(bottom, CH.APPROVAL_COVERS); p.flush(); };
       const gone = () => bottom.hasAttribute(CH.WHERE_GIVES);
@@ -265,30 +266,31 @@ test("on a page too short for both, Work locally gives way to a waiting approval
       p.doc.body.querySelector('.cx-where-btn').click();
       assert.ok(p.doc.body.querySelector('.cx-pop'), 'its menu is open');
       mark(true);
-      assert.equal(gone(), true, 'the card would be cut 15.6px under the header: Work locally gives way');
+      assert.equal(gone(), true, 'the 225px the card holds are more than the 113px under the header: Work locally gives way');
       assert.equal(p.doc.body.querySelector('.cx-pop'), null, 'and its menu closes with it');
-      /* The bar 40px lower without it, the card with it: it stays away. */
+      /* The bar 40px lower without it, the card taller in the room: it stays away. */
       bottom.rect = box(184, 300);
-      card.rect = box(55.4, 184);
+      lay(49.1, 184);
       resized();
-      assert.equal(gone(), true, 'with Work locally back the card would be cut again');
-      /* The page grows 16px: the card would show whole with Work locally under it, which comes back. */
-      p.log.rect = box(0, 316);
-      bottom.rect = box(200, 316);
-      card.rect = box(71.4, 200);
+      assert.equal(gone(), true, 'with Work locally back the card could still not show all it holds');
+      /* A taller page: the card shows all it holds, with room for Work locally under it, which comes back. */
+      p.log.rect = box(0, 420);
+      bottom.rect = box(304, 420);
+      lay(79, 304);
       resized();
       assert.equal(gone(), false, 'room for both');
       /* Laid out with it again, the same page keeps it. */
-      bottom.rect = box(160, 316);
-      card.rect = box(31.4, 160);
+      bottom.rect = box(264, 420);
+      lay(39, 264);
       resized();
       assert.equal(gone(), false, 'the same answer with Work locally there');
-      /* Short again, it goes; the approval no longer waiting (chat.js takes its mark off the bar), it is back. */
+      /* A card that shows all it holds but is cut under the header gives it room too. */
       p.log.rect = box(0, 300);
       bottom.rect = box(144, 300);
-      card.rect = box(15.4, 144);
+      lay(15.4, 144, 126.6);
+      card.scrollHeight = 126.6;
       resized();
-      assert.equal(gone(), true);
+      assert.equal(gone(), true, 'a card cut 15.6px under the header');
       mark(false);
       assert.equal(gone(), false, 'back once no approval covers the box');
       /* A card folded to its title is not the one Work locally gives way to, even with the bar marked. */

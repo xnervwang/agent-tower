@@ -596,13 +596,14 @@
   /* Set on the bar while Work locally gives way to the card of an approval that stands in for the message box
      (whereGivesWay); codex-chrome.css takes Work locally out of the page while the bar has this and APPROVAL_COVERS. */
   const WHERE_GIVES = 'data-cx-where-gives';
-  /* Whether Work locally gives way to such a card: whether the card, `card` px high, would not show whole under the
-     page's header with Work locally under it. `room` is the height from the page's header (or the log's top, where that
-     is lower) down to the bar's top as the page is laid out now; `where` is the height Work locally takes in the bar
-     under a card; `away` whether it has given way already, when `room` has that height in it. Codex's own page keeps its
-     run location under a request at any height; this page takes it away only where the card would otherwise be cut,
-     and brings it back once the card would show whole with it. The same page gives the same answer either way, so that
-     the row does not come and go as the bar's height changes with it. */
+  /* Whether Work locally gives way to such a card: whether all the card holds, `card` px high (what it shows and what
+     it scrolls past its foot), would not show under the page's header with Work locally under it. `room` is the height from the
+     page's header (or the log's top, where that is lower) down to the bar's top as the page is laid out now; `where` is
+     the height Work locally takes in the bar under a card; `away` whether it has given way already, when `room` has that
+     height in it. Codex's own page keeps its run location under a request at any height; this page takes it away only
+     where the card has not the room for what it holds, and brings it back once the card would have it with Work locally
+     there. What a card holds grows, if at all, with the room it is given, so the same page gives the same answer either
+     way, and the row does not come and go as the bar's height changes with it. */
   function whereGivesWay({ card, room, where, away }) {
     const c = Number(card);
     const r = Number(room);
@@ -2578,8 +2579,10 @@
     });
 
     /* While an approval's card stands in for the message box (chat.js coverBox marks the bar), Work locally gives way to
-       it on a page too short for the card to show whole under the header with Work locally under it (whereGivesWay),
-       its menu closing with it, and comes back once the card has that room, is folded or goes. Looked at again as the
+       it on a page too short for all the card holds to show under the header with Work locally under it
+       (whereGivesWay), its menu closing with it, and comes back once the card has that room, is folded or goes. The
+       card's room (claude-command-cap.js viewFor) grows with the bar's blocks it no longer stands over, so what it shows
+       grows with it. Looked at again as the
        mark comes or goes, and a frame after the log, the bar or the card changes size, so that the bar's new height is
        not reported to the page's observers in the frame that laid it out. With no approval covering the box it reads no
        layout. */
@@ -2618,7 +2621,9 @@
       const head = $('pageHead') || $('cxHead');
       const headFoot = head && head.getClientRects().length ? head.getBoundingClientRect().bottom : -Infinity;
       const room = bottom.getBoundingClientRect().top - Math.max(logEl.getBoundingClientRect().top, headFoot);
-      const gives = whereGivesWay({ card: card.getBoundingClientRect().height, room, where: whereH, away });
+      /* All the card holds: what it shows, and what scrolls in it past its height. */
+      const scrolled = Math.max(0, (Number(card.scrollHeight) || 0) - (Number(card.clientHeight) || 0));
+      const gives = whereGivesWay({ card: card.getBoundingClientRect().height + scrolled, room, where: whereH, away });
       if (gives === away) return;
       if (!gives) { bottom.removeAttribute(WHERE_GIVES); return; }
       bottom.setAttribute(WHERE_GIVES, '');
