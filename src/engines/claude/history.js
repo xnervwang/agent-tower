@@ -133,7 +133,7 @@ const { decorate, fieldsOf, tokensOf, modelOf, subagentFile } = require('./subag
 const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, addedFilesOf, pastesRestored } = require('./attachments');
 const { splitEnd } = require('../../../chat/src/notices');
 const { ASK_TOOL, settledQuestion, questionForm, earlierAnswers } = require('./question-answer');
-const { withEnding, TASK_OUTCOMES, TASK_TOOLS, MAX_LABEL } = require('./background');
+const { withEnding, nextRunOf, TASK_OUTCOMES, TASK_TOOLS, MAX_LABEL } = require('./background');
 const { callReport, handedReport } = require('./subagent-report');
 const { agentStopped, createCallRuns, callEnd, unansweredOf } = require('./call-end');
 
@@ -1474,6 +1474,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         const search = web ? web.search : searchCountOf(tools.get(id), ev.content, single ? r.toolUseResult : null, ev.isError);
         if (search) ev.display = { ...ev.display, search };
         if (web && web.query) ev.display = { ...ev.display, query: web.query };
+        /* When the job a CronCreate scheduled runs next, as while it ran (background.js nextRunOf()). */
+        const next = nextRunOf(tools.get(id), single ? r.toolUseResult : null, ev.isError);
+        if (next) ev.display = { ...ev.display, ...next };
         /* An AskUserQuestion call answered or declined: its question, in its place from when it was asked, as while
            it ran; an answered one filled in as the transcript's account of the call says. */
         const ask = asks.get(id);
@@ -1734,6 +1737,8 @@ async function subagentEvents(file, priced, seen = () => {}, meta = null) {
         if (web && web.failed) ev.failed = true;
         const search = web ? web.search : searchCountOf(tools.get(ev.id), ev.content, results.length === 1 ? r.toolUseResult : null, ev.isError);
         if (search) ev.display = { ...ev.display, search };
+        const next = nextRunOf(tools.get(ev.id), results.length === 1 ? r.toolUseResult : null, ev.isError);
+        if (next) ev.display = { ...ev.display, ...next };
         /* How the call ended, as for a result that came while the subagent ran, from the entry Claude Code's host gives
            a subagent's transcript, which carries none of the program's account of the call. */
         const end = callEnd({ tool: tools.get(ev.id) || '', text: ev.content, isError: ev.isError, entry: results.length === 1 ? subagentResultMeta(r, lastRefused) : null,

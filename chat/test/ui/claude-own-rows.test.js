@@ -128,8 +128,9 @@ test('a todo list, a wake-up and a scheduled job are named in the panel\'s words
   assert.deepEqual([job('Scheduled job c-7f3 (0 9 * * *).').line, job('Scheduled job c-7f3 (0 9 * * *).').fields], ['', JSON.stringify({ cron: '0 9 * * *', recurring: true })],
     'a result worded otherwise lists every field except the prompt');
   assert.equal(CS.rowOf({ kind: 'tool', name: 'CronCreate', state: 'running', input: JSON.stringify(input), display: { nextRun: at } }).line, '', 'no line before the call is done');
-  assert.match(PAGE, /const job = !began && typeof CSAY !== 'undefined' && CSAY && it\.name === 'CronCreate' \? CSAY\.rowOf\(it\)\.line : '';\n\s*if \(job\) result = job;/,
+  assert.match(PAGE, /const job = !began && typeof CSAY !== 'undefined' && CSAY && it\.name === 'CronCreate' \? \(CSAY\.rowOf\(it\) \|\| \{\}\)\.line \|\| '' : '';\n\s*if \(job\) result = job;/,
     'the page draws a job\'s line in place of the program\'s words, as the one line the box shows');
+  assert.match(PAGE, /entry\.outBox\.classList\.toggle\('started-line', !!began \|\| !!job\);/, 'drawn as the panel\'s notice line, as a started watch\'s is');
   assert.deepEqual(CS.rowOf({ kind: 'tool', name: 'CronDelete', state: 'done', input: '{"id":"c7f3"}' }).name, 'Cancel schedule');
   assert.equal(CS.rowOf({ kind: 'tool', name: 'Bash', state: 'done', input: '{}' }), null);
   assert.match(PAGE, /const says = CSAY \? CSAY\.rowOf\(item, \{ taskTitle \}\) : null;\n\s*if \(says\) return \{ name: says\.name, summary: says\.summary, says \};/);

@@ -7200,10 +7200,15 @@
     /* A Monitor that started shows the panel's one line for it in place of what the program said (MR). */
     const began = MR && it.name === 'Monitor' && MR.command(it.input) ? MR.started(result, it.state) : null;
     if (began) result = MR.startedLine(began);
+    /* So does a job a CronCreate scheduled, once the reply says when it runs: the panel's one line of when, session-only
+       for one its session alone keeps, and its id (ClaudeCallSays rowOf `line`; CSAY is undeclared where a check runs
+       this function on its own). */
+    const job = !began && typeof CSAY !== 'undefined' && CSAY && it.name === 'CronCreate' ? (CSAY.rowOf(it) || {}).line || '' : '';
+    if (job) result = job;
     /* So does a Bash or PowerShell call that runs on in the background, its Show output the task's details (BGS, which
        is undeclared where a check runs this on its own). */
     if (!began && typeof BGS !== 'undefined' && BGS && backgroundLine(entry, it, result)) return;
-    if (entry.outBox) entry.outBox.classList.toggle('started-line', !!began);
+    if (entry.outBox) entry.outBox.classList.toggle('started-line', !!began || !!job);
     /* The exit code the row ends with is not written again here (P.exitLess). */
     if (entry.exitAtEnd) result = P.exitLess(it.name, result);
     /* A long output folds as the Claude Code panel's new look folds it (P.headFold), with Open in editor beside the

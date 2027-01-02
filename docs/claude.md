@@ -144,7 +144,7 @@ Rows use the same names as in Claude Code's panel, such as `Send message` or `Cr
 | --- | --- | --- | --- |
 | `TodoWrite` | `Update todos` | How many items are done, such as `1 of 2 done` | Doesn't start open |
 | `ScheduleWakeup` | `Schedule wakeup` | Its reason and when it wakes, such as `10m · until 09:13` | The call's fields and its result, if the result doesn't say when it wakes |
-| `CronCreate` | `Schedule` | Its prompt and its schedule | The call's fields and its result |
+| `CronCreate` | `Schedule` | Its prompt | One line: when the job runs, such as `Fri, Jan 1 at 11:06 AM` or `Every day at 9:00 AM`, then `session-only` if only this session keeps it, then the job's ID. The call's fields and its result, if the result doesn't say when the job runs |
 | `TaskStop` | `Stop task` | The task and the stopped command's description; the command it stopped says **Stopped** | The result, listed one field per line |
 | `EnterWorktree` | `Enter worktree` | The worktree's name | Its result. When Claude Code returns it as one text, the row leaves off its closing note that the session now works in the worktree; click the result to open all of it in an editor |
 | `ExitWorktree` | `Exit worktree` | What it does with the worktree, such as `keep` | Its result |
