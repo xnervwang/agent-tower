@@ -2553,7 +2553,7 @@ async function main() {
               const rowShown = await until(async () => { const t = await selectedRow(); return /list the files/.test(t) ? t : null; }, 20000);
               check(!!rowShown, "a click on the row it waits for opens Agent Tower's Work plan view with that row selected", await selectedRow());
               await shot('04b11-plan-bar-waits-for-row', { features: ['what a row waits for', 'Agent Tower work plan'],
-                expect: 'The side bar shows Agent Tower\'s Work plan view for this conversation with three rows, "1. list the files" (doing) selected, and the two waiting rows "2. Ship it" and "3. Merge the docs" with grey clocks.',
+                expect: 'The side bar shows Agent Tower\'s Work plan view for this conversation with three rows, "1. list the files" (doing) selected, and the two waiting rows: "2. Ship it" with a grey clock and "3. Merge the docs", which waits for another conversation, with a blue arrow leaving an open box, as on the plan bar.',
                 part: '#workbench\\.parts\\.sidebar' });
               await waitWords();
               await chat.click(`[data-agent-tower-plan-bar-list] .apb-wait[data-session="${waitedId}"]`, { timeout: 5000 }).catch(() => {});

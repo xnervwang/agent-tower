@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 /* ── what a waiting row waits for (`awaits` in docs/protocol.md, Plan files), in the Work plan view and the plan bar ── */
@@ -34,7 +34,11 @@ module.exports = {
         && /^waiting for "Keeps a brief" · 3h · /.test(desc('3. Review')) && /^waiting for "An old helper" · 10m · /.test(desc('4. Old helper')),
       'a waiting row names its target before how long it has waited: the other row with its title and (done), a listed conversation by its current title, and one no source lists by the title the row recorded',
       rows && rows.map((r) => [r.title, r.description]));
-      await look('plan-waits-for', { expect: 'The Agent Tower side bar shows the Work plan of Ships the release: 4. Old helper, 3. Review, 2. Publish, each with a grey clock, and 1. Build with a green check. Beside the waiting rows: waiting for "An old helper" · 10m, waiting for "Keeps a brief" · 3h, and waiting for row 1 "Build" (done) · 30m, in that order, each cut with an ellipsis where the side bar has no room for the rest (the time first, then the duration).' },
+      const iconOf = (t) => ((rows || []).find((r) => r.title === t) || {}).icon || '';
+      check(iconOf('3. Review') === 'codicon-sign-out' && iconOf('4. Old helper') === 'codicon-sign-out' && /^codicon-(clockface|watch)$/.test(iconOf('2. Publish')),
+        'a row handed to another conversation has the plan bar\'s arrow out of a box, a row waiting for another row the clock',
+        rows && rows.map((r) => [r.title, r.icon]));
+      await look('plan-waits-for', { expect: 'The Agent Tower side bar shows the Work plan of Ships the release: 4. Old helper and 3. Review each with a blue arrow leaving an open box, 2. Publish with a grey clock, and 1. Build with a green check. Beside the waiting rows: waiting for "An old helper" · 10m, waiting for "Keeps a brief" · 3h, and waiting for row 1 "Build" (done) · 30m, in that order, each cut with an ellipsis where the side bar has no room for the rest (the time first, then the duration).' },
         page.locator('#workbench\\.parts\\.sidebar'));
 
       /* The row's hover: a link to the row it waits for, then one to the conversation. */
