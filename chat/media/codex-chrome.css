@@ -618,7 +618,7 @@ body[data-look="codex"] #queued .cx-queued-lead:disabled {
   cursor: default;
 }
 body[data-look="codex"] #queued .cx-queued-lead:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--at-theme-accent, var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 /* The handle's grip, in the line's left padding, shows on hover and while the handle has the keyboard, as on Codex's

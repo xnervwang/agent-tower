@@ -134,7 +134,7 @@ function page({ agent = 'Claude Code', lang = 'en' } = {}) {
     function paintFolds() {}
     function foldButton(entry, cls, text) { const b = el('button', cls, text); b.hidden = true; return b; }
     ${constLine('queuedShown')}${cut('queuedRowKey')}${constLine('saidBelow')}${cut('showQueue')}${cut('queuedFold')}
-    ${cut('heldRows')}${cut('heldButtons')}${cut('queuedBox')}${cut('paintQueued')}${cut('nameQueueHandles')}${cut('paintAgentQueue')}
+    ${cut('heldRows')}${cut('heldButtons')}${cut('queuedBox')}${cut('paintQueued')}${cut('nameQueueHandles')}${cut('placeSendAll')}${cut('sendAllGlyph')}${cut('paintAgentQueue')}
     function aside(item) { const entry = { item }; createAside(entry); fillAside(entry, item); return entry; }
     return { paintQueued, paintAgentQueue, aside, queuedEl, log, supKeys, titleBy };`;
   const QW = require('../../media/codex-turn.js').QUEUE_WORDS;

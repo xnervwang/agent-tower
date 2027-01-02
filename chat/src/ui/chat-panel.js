@@ -611,6 +611,7 @@ const HELD_NOTES = Object.freeze({
   remove: (agent) => `${agent} has already started on that message.`,
   edit: (agent) => `${agent} has already started on that message.`,
   send: (agent) => `${agent} could not send it now.`,
+  sendAll: (agent) => `${agent} could not send them now.`,
 });
 /* How long the page waits for more of the messages withdrawn together before it gives their words back. */
 const UNSENT_MS = 50;
@@ -1781,7 +1782,7 @@ ${files.scripts}
       try { this.claudeExtras.onEvent(ev); } catch (_) { /* the page's extras only */ }
     }
     /* The held messages the agent can now take back or send at once, which the page offers the buttons of. */
-    if (ev && ev.type === 'queue' && Array.isArray(ev.messageIds)) { this.dispatch({ type: 'ui.heldActions', messageIds: ev.messageIds, sendNow: this.canSendNow() }); return; }
+    if (ev && ev.type === 'queue' && Array.isArray(ev.messageIds)) { this.dispatch({ type: 'ui.heldActions', messageIds: ev.messageIds, sendNow: this.canSendNow(), sendOne: this.canSendOne() }); return; }
     /* A message of yours that the agent dropped (OpenCode's, behind a turn the user stopped) or did not send (the
        conversation let go before it went, its program did not start): the page gives its words back (giveBack). */
     if (ev && ev.type === 'userMessageWithdrawn' && (ev.reason === 'discarded' || ev.reason === 'unsent')) {
@@ -4912,6 +4913,14 @@ ${files.scripts}
     try { const can = typeof c.queueActions === 'function' ? c.queueActions() : null; return !!(can && can.sendNow); } catch (_) { return false; }
   }
 
+  /* Whether sendOne() works now, which sends one held message alone: OpenCode's. Claude Code's program sends every
+     message it keeps queued once it is asked to send one now, so a Claude Code conversation has none. */
+  canSendOne() {
+    const c = this.conversation;
+    if (!this.takesBack() || typeof c.sendOne !== 'function') return false;
+    try { const can = typeof c.queueActions === 'function' ? c.queueActions() : null; return !!(can && can.sendOne); } catch (_) { return false; }
+  }
+
   /* Saves the edited files before message `op` goes (beforeSend), for SAVE_MS at most, each step a line of the
      window's log. Never rejects. */
   saveFirst(op) {
@@ -4929,8 +4938,10 @@ ${files.scripts}
   }
 
   /* `remove` takes held message `id` back; `edit` takes it back and puts its words into the message box, after what
-     the box holds; `send` has the agent stop what it does and start on it. The page is told when the agent would
-     not. The row goes with the agent's userMessageWithdrawn, or turns into the message once a turn takes it up. */
+     the box holds; `send` has the agent stop what it does and start on it alone, where the agent can (sendOne()), and
+     on all of them where it cannot, which is then the last of them; `sendAll` has it start on all of them, in the
+     order sent (sendNow()). The page is told when the agent would not. The row goes with the agent's
+     userMessageWithdrawn, or turns into the message once a turn takes it up. */
   async heldAction(action, id) {
     const c = this.conversation;
     if (!this.takesBack() || !id || !HELD_NOTES[action]) return;
@@ -4939,7 +4950,10 @@ ${files.scripts}
        conversation's, a hand-off or a notice in the message box would go as the user's once sent. */
     if (action === 'edit' && row && !row.typed) { this.post({ type: 'heldSettled', id }); return; }
     let done = false;
-    try { done = action === 'send' ? typeof c.sendNow === 'function' && await c.sendNow(id) : await c.takeBack(id); } finally { this.post({ type: 'heldSettled', id }); }
+    const one = action === 'send' && this.canSendOne();
+    try {
+      done = one ? await c.sendOne(id) : action === 'send' || action === 'sendAll' ? typeof c.sendNow === 'function' && await c.sendNow(id) : await c.takeBack(id);
+    } finally { this.post({ type: 'heldSettled', id }); }
     if (!done) this.post({ type: 'note', text: HELD_NOTES[action](this.agentName()) });
     if (done && action === 'edit' && row && row.full) this.post({ type: 'compose', refs: [], draft: row.full });
   }
@@ -4969,6 +4983,15 @@ ${files.scripts}
       const first = this.state.agentQueue && this.state.agentQueue.items[0];
       const target = id || (first ? first.id : '');
       if (target) await c.steerQueued(target);
+    } else if (action === 'steerAll' && typeof c.steerQueued === 'function') {
+      /* Send all now: every queued message, in the queue's order, into the running turn, as Steer sends one; with no
+         turn running, the queue goes on in that order, as Resume has it and as Codex goes on with it after a turn. */
+      const ids = this.state.agentQueue ? this.state.agentQueue.items.map((q) => q.id) : [];
+      if (this.state.status === 'idle') {
+        if (typeof c.resumeQueue === 'function') await c.resumeQueue();
+        return;
+      }
+      for (const q of ids) if (!(await c.steerQueued(q))) break;
     } else if (action === 'move' && typeof c.reorderQueued === 'function') {
       /* Move up, Move down and dragging a message, as on Codex's own page: the others keep their order around it. */
       const ids = this.state.agentQueue ? this.state.agentQueue.items.map((q) => q.id) : [];

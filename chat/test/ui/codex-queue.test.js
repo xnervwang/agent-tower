@@ -127,6 +127,34 @@ test('the panel takes the queue\'s buttons to the conversation, and Turn off que
   } finally { chat.dispose(); }
 });
 
+test('Send all now steers every queued message into the running turn in the queue\'s order; with no turn running the queue goes on, as Resume has it', async () => {
+  const panel = createFakePanel();
+  const conv = codexConv({ steerQueued: async (id) => { conv.calls.push(['steerQueued', id]); return id !== 'q9'; } });
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond: () => {} });
+  try {
+    panel.fromPage({ type: 'ready' });
+    await settle();
+    conv.emit({ type: 'turnStart', turnId: 't1', at: 1 });
+    conv.emit({ type: 'queue', items: ['q3', 'q1', 'q2'].map((id) => ({ id, text: `words of ${id}`, mine: true })) });
+    await settle();
+    panel.fromPage({ type: 'queueAction', action: 'steerAll' });
+    await until(() => conv.calls.length === 3);
+    assert.deepEqual(conv.calls, [['steerQueued', 'q3'], ['steerQueued', 'q1'], ['steerQueued', 'q2']], 'each in the queue\'s order, as it is now');
+    conv.emit({ type: 'queue', items: ['q1', 'q9', 'q2'].map((id) => ({ id, text: `words of ${id}`, mine: true })) });
+    await settle();
+    panel.fromPage({ type: 'queueAction', action: 'steerAll' });
+    await until(() => conv.calls.length === 5);
+    await settle(40);
+    assert.deepEqual(conv.calls.slice(3), [['steerQueued', 'q1'], ['steerQueued', 'q9']], 'one Codex would not take stops the rest, which stay queued in their order');
+    conv.emit({ type: 'turnEnd', turnId: 't1', reason: 'aborted', at: 2 });
+    conv.emit({ type: 'queue', items: [{ id: 'q2', text: 'words of q2', mine: true }], paused: 'interrupted' });
+    await settle();
+    panel.fromPage({ type: 'queueAction', action: 'steerAll' });
+    await until(() => conv.calls.length === 6);
+    assert.deepEqual(conv.calls[5], ['resumeQueue']);
+  } finally { chat.dispose(); }
+});
+
 test('Move up, Move down and dragging a queued message give Codex the queue\'s new order, that message moved and the others in theirs', async () => {
   const panel = createFakePanel();
   const conv = codexConv();

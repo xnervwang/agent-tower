@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -1047,7 +1047,7 @@ function connectHost(options = {}) {
         },
         queueActions() {
           const a = p.snap.queueActions && typeof p.snap.queueActions === 'object' ? p.snap.queueActions : {};
-          return { takeBack: a.takeBack === true, sendNow: a.sendNow === true };
+          return { takeBack: a.takeBack === true, sendNow: a.sendNow === true, sendOne: a.sendOne === true };
         },
         async takeBack(messageId) {
           await p.live();
@@ -1056,6 +1056,10 @@ function connectHost(options = {}) {
         async sendNow(messageId) {
           await p.live();
           return (await p.ask('sendNow', { messageId: String(messageId || '') }).catch(() => false)) === true;
+        },
+        async sendOne(messageId) {
+          await p.live();
+          return (await p.ask('sendOne', { messageId: String(messageId || '') }).catch(() => false)) === true;
         },
       } : {}),
       respondQuestion(requestId, given) {

@@ -82,7 +82,8 @@ function queuePage({ agent = 'Claude Code', wait = false } = {}) {
     function paintFolds(entries) { folded.push(entries); for (const e of entries) paintFold(e); }
     ${constLine('queuedShown')}${cut('queuedRowKey', false)}
     ${cut('foldButton')}${constLine('saidBelow')}${cut('showQueue')}${cut('queuedFold')}
-    ${cut('heldRows')}${cut('heldButtons', false)}${cut('queuedBox')}${cut('paintQueued')}
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    ${cut('heldRows')}${cut('sendAllGlyph')}${cut('heldButtons', false)}${cut('queuedBox')}${cut('paintQueued')}
     return { paintQueued, queuedEl, queuedOpen, answered: typeof sendWaitAnswered === 'function' ? sendWaitAnswered : null };`;
   const page = new Function('document', 'P', 'C', 'api', 'AGENT', 'watched', 'folded', body)(doc, P, C, { postMessage: (m) => posted.push(m) }, agent, watched, folded);
   return { ...page, doc, posted, watched, folded };
@@ -119,8 +120,8 @@ test('while heads come every 16 ms with the same queue, a press held 100 ms on S
     assert.ok(page.queuedOpen.has('u1'), `${agent}: Show more opened the message`);
     assert.equal(moreOf(page, 'u1').hidden, true, `${agent}: the message stays open as the heads go on`);
     assert.ok(press(page, () => actOf(page, 'u1', 'remove'), held), `${agent}: Remove from queue is the same button from its press to its release`);
-    assert.ok(press(page, () => actOf(page, 'u2', 'send'), held), `${agent}: Send now is the same button from its press to its release`);
-    assert.deepEqual(page.posted.filter((m) => m.type === 'heldAction').map((m) => `${m.action}:${m.id}`), ['remove:u1', 'send:u2']);
+    assert.ok(press(page, () => actOf(page, 'u2', 'sendAll'), held), `${agent}: Send all now is the same button from its press to its release`);
+    assert.deepEqual(page.posted.filter((m) => m.type === 'heldAction').map((m) => `${m.action}:${m.id}`), ['remove:u1', 'sendAll:u2']);
     assert.equal(rowOf(page, 'u1').dataset.busy, 'remove', `${agent}: the row pressed says what it does`);
   }
 });
@@ -182,15 +183,36 @@ test('Send all now says Sending… on every message it sends, once, under the la
     const page = queuePage({ agent });
     page.paintQueued(held(['u1', 'u2', 'u3']));
     const rows = ['u1', 'u2', 'u3'].map((id) => rowOf(page, id));
-    assert.equal(actOf(page, 'u3', 'send').getAttribute('aria-label'), 'Send all now', `${agent}: on the last of them`);
-    assert.ok(!actOf(page, 'u1', 'send') && !actOf(page, 'u2', 'send'), `${agent}: and on no other`);
-    actOf(page, 'u3', 'send').click();
-    assert.deepEqual(rows.map((r) => r.dataset.busy), ['send', 'send', 'send'], `${agent}: every one it sends is busy`);
+    assert.equal(actOf(page, 'u3', 'sendAll').getAttribute('aria-label'), 'Send all now', `${agent}: on the last of them`);
+    assert.ok(!actOf(page, 'u1', 'sendAll') && !actOf(page, 'u2', 'sendAll'), `${agent}: and on no other`);
+    assert.ok(!rows.some((r) => r.querySelector('.queued-act[data-action="send"]')), `${agent}: with no Send now of one alone where the agent sends them all`);
+    actOf(page, 'u3', 'sendAll').click();
+    assert.deepEqual(rows.map((r) => r.dataset.busy), ['sendAll', 'sendAll', 'sendAll'], `${agent}: every one it sends is busy`);
     assert.deepEqual(rows.map((r) => r.querySelector('.queued-state').textContent), ['Sending…', 'Sending…', 'Sending…']);
     assert.deepEqual(rows.map((r) => 'saidBelow' in r.dataset), [true, true, false], `${agent}: said once, under the last`);
     actOf(page, 'u1', 'remove').click();
-    assert.deepEqual(page.posted.filter((m) => m.type === 'heldAction').map((m) => `${m.action}:${m.id}`), ['send:u3'], `${agent}: Remove from queue waits for the agent's answer`);
+    assert.deepEqual(page.posted.filter((m) => m.type === 'heldAction').map((m) => `${m.action}:${m.id}`), ['sendAll:u3'], `${agent}: Remove from queue waits for the agent's answer`);
   }
+});
+
+test('where the agent sends one held message alone, each has Send now, which says Sending… on that one alone, and the last has Send all now beside it', () => {
+  const page = queuePage({ agent: 'OpenCode' });
+  const alone = (ids) => ({ ...held(ids), heldActions: { ids, sendNow: true, sendOne: true } });
+  page.paintQueued(alone(['u1', 'u2', 'u3']));
+  const rows = ['u1', 'u2', 'u3'].map((id) => rowOf(page, id));
+  assert.deepEqual(rows.map((r) => r.querySelectorAll('.queued-act').map((b) => b.dataset.action)),
+    [['remove', 'edit', 'send'], ['remove', 'edit', 'send'], ['remove', 'edit', 'send', 'sendAll']]);
+  assert.deepEqual([actOf(page, 'u2', 'send').getAttribute('aria-label'), actOf(page, 'u2', 'send').title],
+    ['Send now', 'Send now, only this message. OpenCode may stop what it’s doing.']);
+  assert.deepEqual([actOf(page, 'u3', 'sendAll').getAttribute('aria-label'), actOf(page, 'u3', 'sendAll').title],
+    ['Send all now', 'Send all now, in the order queued. OpenCode may stop what it’s doing.']);
+  assert.ok(actOf(page, 'u3', 'sendAll').querySelector('.send-all-mark'), 'its mark the two triangles');
+  actOf(page, 'u2', 'send').click();
+  assert.deepEqual(rows.map((r) => r.dataset.busy || ''), ['', 'send', ''], 'the one pressed alone');
+  assert.deepEqual(rows.map((r) => r.querySelector('.queued-state').textContent), ['Queued', 'Sending…', 'Queued']);
+  assert.deepEqual(page.posted.filter((m) => m.type === 'heldAction').map((m) => `${m.action}:${m.id}`), ['send:u2']);
+  page.paintQueued(alone(['u1']));
+  assert.deepEqual(rowOf(page, 'u1').querySelectorAll('.queued-act').map((b) => b.dataset.action), ['remove', 'edit', 'send'], 'one alone has no Send all now');
 });
 
 /* paintAgentQueue on a page in `look`, as in codex-queue-dock.test.js. */
@@ -228,7 +250,7 @@ function codexQueue(look) {
     function foldButton(entry, cls, text) { const b = el('button', cls, text); b.hidden = true; return b; }
     ${constLine('queuedShown')}${cut('queuedRowKey', false)}
     ${constLine('saidBelow')}${cut('showQueue')}${cut('queuedFold')}
-    ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('markSender')}${cut('codexQueuedThumbs')}${cut('queueGlyph')}${cut('queueDrag')}${cut('cxQueuedRow')}${cut('nameQueueHandles')}${cut('paintAgentQueue')}
+    ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('markSender')}${cut('codexQueuedThumbs')}${cut('queueGlyph')}${cut('queueDrag')}${cut('cxQueuedRow')}${cut('nameQueueHandles')}${cut('placeSendAll')}${cut('sendAllGlyph')}${cut('paintAgentQueue')}
     const hook = (name) => (name === 'codexQueuedThumbs' ? codexQueuedThumbs : null);
     return { paintAgentQueue, queuedEl };`;
   const page = new Function('document', 'P', 'api', 'QUEUE_WORDS', 'CXP', body)(doc, P, { postMessage: (m) => posted.push(m) }, QUEUE_WORDS, require('../../media/codex-chat.js'));

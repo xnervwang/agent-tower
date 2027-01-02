@@ -203,7 +203,10 @@ test('the panel offers the buttons by the queue events and takes them to the age
     assert.equal(posted(panel, 'note').pop().text, 'Claude Code has already started on that message.', 'too late to take it back');
     panel.fromPage({ type: 'heldAction', action: 'send', id: 'u2' });
     await settle(40);
-    assert.deepEqual(conversation.calls.filter((c) => c[0] === 'sendNow'), [['sendNow', 'u2']]);
+    assert.deepEqual(conversation.calls.filter((c) => c[0] === 'sendNow'), [['sendNow', 'u2']], 'Claude Code sends them all at once: Send now asks it to, on the only one');
+    panel.fromPage({ type: 'heldAction', action: 'sendAll', id: 'u2' });
+    await settle(40);
+    assert.deepEqual(conversation.calls.filter((c) => c[0] === 'sendNow'), [['sendNow', 'u2'], ['sendNow', 'u2']], 'and Send all now');
     const notes = posted(panel, 'note').length;
     panel.fromPage({ type: 'heldAction', action: 'nap', id: 'u2' });
     await settle(40);
@@ -213,6 +216,30 @@ test('the panel offers the buttons by the queue events and takes them to the age
     const h = lastHead(panel);
     assert.deepEqual(h.held, []);
     assert.equal(chat.state.items.filter((it) => it.kind === 'user' && it.messageId === 'u2').length, 1, 'taken up, it is one item of the log');
+  } finally { chat.dispose(); }
+});
+
+test('where the agent sends one held message alone (OpenCode\'s sendOne), Send now takes that one to it and Send all now all of them; the page is told it can', async () => {
+  const conversation = holding('opencode', {
+    queueActions: () => ({ takeBack: true, sendNow: true, sendOne: true }),
+    sendOne: async (id) => { conversation.calls.push(['sendOne', id]); return true; },
+  });
+  const { panel, chat } = setup(conversation);
+  try {
+    await settle();
+    conversation.emit({ type: 'turnStart', turnId: 't1', at: 1 });
+    for (const [id, at] of [['h1', 2], ['h2', 3], ['h3', 4]]) conversation.emit({ type: 'userMessage', messageId: id, ownId: true, text: `words ${id}`, at, held: true });
+    conversation.emit({ type: 'queue', messageIds: ['h1', 'h2', 'h3'] });
+    await settle(40);
+    assert.deepEqual(lastHead(panel).heldActions, { ids: ['h1', 'h2', 'h3'], sendNow: true, sendOne: true });
+    panel.fromPage({ type: 'heldAction', action: 'send', id: 'h2' });
+    await settle(40);
+    panel.fromPage({ type: 'heldAction', action: 'sendAll', id: 'h3' });
+    await settle(40);
+    assert.deepEqual(conversation.calls, [['sendOne', 'h2'], ['sendNow', 'h3']]);
+    assert.deepEqual(posted(panel, 'heldSettled').map((m) => m.id), ['h2', 'h3']);
+    assert.equal(posted(panel, 'note').length, 1, 'the stand-in\'s sendNow goes only for u2: Send all now on h3 is said not to have gone');
+    assert.equal(posted(panel, 'note').pop().text, 'OpenCode could not send them now.');
   } finally { chat.dispose(); }
 });
 
@@ -353,16 +380,18 @@ test('a conversation that takes nothing back offers no buttons and takes none to
 });
 
 test('the page draws each held message as your message\'s box with Queued, and its buttons as Claude Code\'s own', () => {
-  for (const words of ["'Remove from queue'", "'Edit'", "'Send all now'", "'Send now'", "'Answer first, then send.'", "`${label}. ${AGENT === 'Claude Code' ? 'Claude' : AGENT} may stop what it’s doing.`",
-    "remove: 'Removing…', edit: 'Moving…', send: 'Sending…'", 'const row = queuedBox(it);',
+  for (const words of ["'Remove from queue'", "'Edit'", "'Send all now'", "'Send now'", "'Answer first, then send.'", "`Send now, only this message. ${who} may stop what it’s doing.`",
+    "`Send all now, in the order queued. ${who} may stop what it’s doing.`", "const who = AGENT === 'Claude Code' ? 'Claude' : AGENT;",
+    "remove: 'Removing…', edit: 'Moving…', send: 'Sending…', sendAll: 'Sending…'", 'const row = queuedBox(it);',
     "if (busy) { row.dataset.busy = busy; state.textContent = HELD_BUSY[busy]; } else row.dataset.canChange = '';",
     "api.postMessage({ type: 'heldAction', action, id: it.messageId })", "if (it.typed && AGENT !== 'Claude Code') acts.append(act('edit', 'edit', 'Edit', 'Edit'));",
-    'const last = acts && !!h.heldActions.sendNow && it === changeable[changeable.length - 1];', "m.type === 'heldSettled'",
+    'const one = can && (alone || changeable.length === 1);', 'const all = can && changeable.length > 1 && it === changeable[changeable.length - 1];',
+    "const alone = sends && h.heldActions.sendOne === true;", "m.type === 'heldSettled'",
     'const rows = [...heldRows({ ...h, held }), ...queued.map((q) => ({ key: queuedRowKey(\'queued\', q, q.at ? stamp(q.at) : \'\'), said: true, draw: () => queuedBox(q) }))];',
     "said.forEach((row, i) => { if (saidBelow(row.dataset.busy || '', i < said.length - 1 ? said[i + 1].dataset.busy || '' : null)) row.dataset.saidBelow = ''; else delete row.dataset.saidBelow; });",
-    "for (const id of action === 'send' ? heldSendable.filter((x) => !heldBusy.has(x)) : [it.messageId]) heldBusy.set(id, action);",
+    "for (const id of action === 'sendAll' ? heldSendable.filter((x) => !heldBusy.has(x)) : [it.messageId]) heldBusy.set(id, action);",
     'heldSendable = changeable.map((it) => it.messageId);',
-    "if (all) for (const [other, busy] of [...heldBusy]) if (busy === 'send') was = heldBusy.delete(other) || was;",
+    "if (all) for (const [other, busy] of [...heldBusy]) if (busy === 'sendAll') was = heldBusy.delete(other) || was;",
     "showNote(many ? `Your ${what} weren’t sent. They’re back in the message box.` : `Your ${what} wasn’t sent. It’s back in the message box.`);",
     "showNote(many ? `These ${what} weren’t sent. Press Up in the empty message box to bring them back.` : `This ${what} wasn’t sent. Press Up in the empty message box to bring it back.`);",
     ".map((u) => String(u.item.text || '')).concat(unsentTexts).filter((t) => t.trim()).slice(-200);"]) {
@@ -384,7 +413,8 @@ test('Queued, and Sending… after Send all now, are said once, under the last o
      it leaves it to the row under it. */
   const words = (busy) => busy.map((b, i) => (saidBelow(b, i < busy.length - 1 ? busy[i + 1] : null) ? '' : b || 'Queued'));
   assert.deepEqual(words(['', '', '']), ['', '', 'Queued']);
-  assert.deepEqual(words(['send', 'send', 'send']), ['', '', 'send'], 'Send all now pressed: Sending… once, under the last');
+  assert.deepEqual(words(['sendAll', 'sendAll', 'sendAll']), ['', '', 'sendAll'], 'Send all now pressed: Sending… once, under the last');
+  assert.deepEqual(words(['', 'send', '']), ['Queued', 'send', 'Queued'], 'Send now pressed on one: Sending… on that one');
   assert.deepEqual(words(['', 'remove', '']), ['Queued', 'remove', 'Queued']);
   assert.deepEqual(words(['remove', '', '']), ['remove', '', 'Queued'], 'a row being removed says so, with rows that wait under it');
   assert.deepEqual(words(['edit', 'edit']), ['edit', 'edit']);

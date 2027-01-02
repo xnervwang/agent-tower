@@ -32,9 +32,10 @@
  *   { type: 'ui.reviewed', requestId, after }   request `requestId` was allowed with some of its diff's changes
  *                     rejected (chat-panel.js): the request and its call's row show the change `after` makes, the
  *                     call marked `reviewed: true`
- *   { type: 'ui.heldActions', messageIds, sendNow? }   at each `queue` event that names `messageIds`, the held
- *                     messages the conversation can now take back (takeBack()), and whether sendNow() works now;
- *                     head().heldActions carries them as { ids, sendNow }, or null while none can be
+ *   { type: 'ui.heldActions', messageIds, sendNow?, sendOne? }   at each `queue` event that names `messageIds`, the
+ *                     held messages the conversation can now take back (takeBack()), whether sendNow() (Send all now)
+ *                     works now, and whether sendOne() (Send now on one of them alone) does; head().heldActions carries
+ *                     them as { ids, sendNow }, with sendOne: true where it works, or null while none can be
  *
  * Why the messages the agent holds cannot be written to the program yet (a sendWait event, src/engines/contract.js):
  * head().sendWait is { reason: 'stale' | 'elsewhere' | 'left', waitsFor, canSwitch, where }, with `openHere: true` once an
@@ -3657,7 +3658,7 @@ function reduce(s, ev, now) {
 
     case 'ui.heldActions': {
       const ids = (Array.isArray(ev.messageIds) ? ev.messageIds : []).filter((x) => typeof x === 'string' && x).map((x) => x.slice(0, 200)).slice(0, MAX_HELD);
-      return { ...s, heldActions: ids.length ? { ids, sendNow: ev.sendNow === true } : null };
+      return { ...s, heldActions: ids.length ? { ids, sendNow: ev.sendNow === true, ...(ev.sendOne === true ? { sendOne: true } : {}) } : null };
     }
 
     case 'ui.sending': {

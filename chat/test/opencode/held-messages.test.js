@@ -6,9 +6,10 @@
 /*
  * The messages sent while an OpenCode turn runs: each is held at once, a userMessage with `held` and an id of the
  * engine's own (`ownId`), with a `queue` event naming the held ones; its turn takes it up with a userMessage of the same
- * id. takeBack() withdraws one ('takenBack'), sendNow() (the page's Send now, Send all now for more than one) stops the
- * running turn so that every message held then goes next, all of them in one prompt, the earliest first, a stop drops
- * them ('discarded') and letting the conversation go before they went withdraws them as 'unsent'. The stand-in for
+ * id. takeBack() withdraws one ('takenBack'), sendNow() (the page's Send all now) stops the running turn so that every
+ * message held then goes next, all of them in one prompt, the earliest first, sendOne() (its Send now) so that one alone
+ * goes next and the others after it in order, a stop drops them ('discarded') and letting the conversation go before
+ * they went withdraws them as 'unsent'. The stand-in for
  * `opencode acp` keeps each prompt it is sent, answers session/prompt only when the test says so, and session/cancel
  * with a cancelled turn.
  */
@@ -122,7 +123,7 @@ test('a message sent while a turn runs is held at once, and its turn takes it up
   assert.deepEqual(view().held.map((x) => x.text), ['Second.']);
   assert.deepEqual(view().heldActions.ids, [held.messageId]);
   assert.deepEqual(s.queued(), [{ messageId: held.messageId, text: 'Second.', attachments: [] }]);
-  assert.deepEqual(s.queueActions(), { takeBack: true, sendNow: true });
+  assert.deepEqual(s.queueActions(), { takeBack: true, sendNow: true, sendOne: true });
   agents[0].finish(s.id);
   await first;
   await until(() => agents[0].texts(s.id).length === 2, 'the second prompt');
@@ -218,6 +219,32 @@ test('Send all now, on the newest of three held messages, stops the running turn
   assert.deepEqual(shown(events).filter((e) => e[0] === 'message').map((e) => e.slice(1)), [['First.', events.find((e) => e.text === 'First.').messageId],
     ['Second.', ids[0]], ['Third.', ids[1]], ['Fourth.', ids[2]]], 'each takes its held row\'s place, in the order sent');
   assert.deepEqual(view().items.filter((it) => it.kind === 'user').map((it) => it.text), ['First.', 'Second.', 'Third.', 'Fourth.'], 'one item each in the log, in order');
+});
+
+test('Send now on one held message stops the running turn and sends that one alone; the others go after it, each in its turn, in the order sent', async (t) => {
+  const { oc, agents } = setup(t);
+  const { s, events, view } = await opened(oc);
+  const first = s.send('First.');
+  await until(() => agents[0].texts(s.id).length === 1, 'the first prompt');
+  const later = ['Second.', 'Third.', 'Fourth.'].map((w) => s.send(w));
+  const ids = events.filter((e) => e.held).map((e) => e.messageId);
+  assert.deepEqual(s.queueActions(), { takeBack: true, sendNow: true, sendOne: true });
+  assert.equal(await s.sendOne('held:nothing'), false, 'not one it holds');
+  assert.equal(await s.sendOne(ids[1]), true, 'pressed on the middle one');
+  assert.equal((await first).reason, 'aborted');
+  await until(() => agents[0].texts(s.id).length === 2, 'the next prompt');
+  assert.deepEqual(agents[0].texts(s.id), ['First.', 'Third.'], 'that one alone');
+  assert.deepEqual(view().held.map((x) => x.messageId), [ids[0], ids[2]], 'the others still queued, in the order sent');
+  agents[0].finish(s.id);
+  assert.equal((await later[1]).reason, 'endTurn');
+  await until(() => agents[0].texts(s.id).length === 3, 'the one after');
+  agents[0].finish(s.id);
+  assert.equal((await later[0]).reason, 'endTurn');
+  await until(() => agents[0].texts(s.id).length === 4, 'the last');
+  agents[0].finish(s.id);
+  assert.equal((await later[2]).reason, 'endTurn');
+  assert.deepEqual(agents[0].texts(s.id), ['First.', 'Third.', 'Second.', 'Fourth.']);
+  assert.deepEqual(view().items.filter((it) => it.kind === 'user').map((it) => it.text), ['First.', 'Third.', 'Second.', 'Fourth.'], 'each at the end of the log as its turn takes it');
 });
 
 test('a message sent after Send all now was pressed goes after the ones it sent, in a turn of its own; one taken back before they go does not go', async (t) => {

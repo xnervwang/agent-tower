@@ -178,7 +178,8 @@ function queuePage({ agent = 'Claude Code' } = {}) {
     function paintFolds() {}
     function foldButton(entry, cls, text) { const b = el('button', cls, text); b.hidden = true; return b; }
     ${constLine('queuedShown')}${cut('queuedRowKey')}${constLine('saidBelow')}${cut('showQueue')}${cut('queuedFold')}
-    ${cut('heldRows')}${cut('heldButtons')}${cut('queuedBox')}${cut('paintQueued')}
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    ${cut('heldRows')}${cut('sendAllGlyph')}${cut('heldButtons')}${cut('queuedBox')}${cut('paintQueued')}
     return { paintQueued, keepSentPictures, queuedEl, log };`;
   const make = new Function('document', 'P', 'C', 'api', 'AGENT', 'asked', body);
   const page = make(doc, P, C, { postMessage: (m) => posted.push(m) }, agent, asked);
@@ -281,7 +282,7 @@ function codexQueue() {
     function paintFolds() {}
     function foldButton(entry, cls, text) { const b = el('button', cls, text); b.hidden = true; return b; }
     ${constLine('queuedShown')}${cut('queuedRowKey')}${constLine('saidBelow')}${cut('showQueue')}${cut('queuedFold')}
-    ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('codexQueuedThumbs', false)}${cut('queueGlyph')}${cut('queueDrag')}${cut('cxQueuedRow')}${cut('nameQueueHandles')}${cut('paintAgentQueue')}
+    ${cut('el')}${cut('icon')}${cut('metaRow')}${cut('codexQueuedThumbs', false)}${cut('queueGlyph')}${cut('queueDrag')}${cut('cxQueuedRow')}${cut('nameQueueHandles')}${cut('placeSendAll')}${cut('sendAllGlyph')}${cut('paintAgentQueue')}
     /* codex-chat.js gives the page its pictures (codexQueuedThumbs) through hook() and its words (CXP). */
     const hook = (name) => (name === 'codexQueuedThumbs' ? codexQueuedThumbs : null);
     return { paintAgentQueue, queuedEl };`;

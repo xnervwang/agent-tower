@@ -14423,6 +14423,33 @@
     } });
     showQueue(rows);
     nameQueueHandles();
+    placeSendAll();
+  }
+  /* Send all now on the last of two or more messages in Codex's queue, beside its Steer: every queued message, in the
+     queue's order, into the turn in progress, as Steer sends one; with no turn running the queue goes on in that
+     order, as Resume has it. Put on the row as it is, so that a message joining the queue leaves the rows as they
+     were. */
+  function placeSendAll() {
+    const W = T.QUEUE_WORDS;
+    const lines = queuedShown.map((r) => r.el).filter((e) => e && e.dataset && e.dataset.queue);
+    lines.forEach((line, i) => {
+      const acts = line.querySelector('.queued-actions');
+      if (!acts) return;
+      const of = (action) => [...acts.children].find((x) => x.dataset && x.dataset.action === action) || null;
+      const had = of('steerAll');
+      const wants = i === lines.length - 1 && lines.length > 1 && !!W.sendAll;
+      if (had && !wants) had.remove();
+      if (!wants || had) return;
+      const more = of('more');
+      const b = el('button', 'queued-act');
+      b.type = 'button';
+      b.dataset.action = 'steerAll';
+      b.title = W.sendAllTitle;
+      b.setAttribute('aria-label', W.sendAll);
+      b.append(sendAllGlyph());
+      b.addEventListener('click', (e) => { e.stopPropagation(); api.postMessage({ type: 'queueAction', action: 'steerAll' }); });
+      if (more) acts.insertBefore(b, more); else acts.append(b);
+    });
   }
   /* How many of a message's pictures its line in a Codex page's queue shows; the others are counted after them. */
   const CX_QUEUED_PICTURES = 3;
@@ -14578,12 +14605,14 @@
   }
   /* The messages the agent holds for a turn to take up (head.held), as Claude Code's own page draws them at the end of
      its transcript: each the box queuedBox draws, with Queued at its top right. On one the agent can now take back
-     (head.heldActions) hover gives Queued's place to Remove from queue, Edit (for words you typed) and, on the last of
-     them, Send now (Send all now for more than one), which sends them all. A button pressed says what it does until
-     the agent has answered: Send all now on every message it sends, as the Claude Code panel marks them. */
-  const HELD_BUSY = Object.freeze({ remove: 'Removing…', edit: 'Moving…', send: 'Sending…' });
+     (head.heldActions) hover gives Queued's place to Remove from queue, Edit (for words you typed), Send now, which
+     sends that message alone, on each where the agent can (heldActions.sendOne, OpenCode's) and otherwise on the only
+     one, and, on the last of two or more, Send all now, which sends them all in the order queued, as the Claude Code
+     panel's Send all now on the last of them. A button pressed says what it does until the agent has answered: Send
+     all now on every message it sends, as the Claude Code panel marks them. */
+  const HELD_BUSY = Object.freeze({ remove: 'Removing…', edit: 'Moving…', send: 'Sending…', sendAll: 'Sending…' });
   const heldBusy = new Map();
-  /* The ids of the held messages Send now sends, as heldRows last drew them. */
+  /* The ids of the held messages Send all now sends, as heldRows last drew them. */
   let heldSendable = [];
   function heldRows(h) {
     const held = Array.isArray(h.held) ? h.held : [];
@@ -14593,15 +14622,32 @@
     const changeable = held.filter((it) => ids.includes(it.messageId) && !it.waiting);
     heldSendable = changeable.map((it) => it.messageId);
     const answering = h.status === 'waiting';
+    const sends = !!(h.heldActions && h.heldActions.sendNow);
+    const alone = sends && h.heldActions.sendOne === true;
     return held.map((it) => {
       const acts = ids.includes(it.messageId);
-      const last = acts && !!h.heldActions.sendNow && it === changeable[changeable.length - 1];
-      /* Its buttons by what they read besides the message: the one pressed, and Send now's words and whether it waits
-         for an answer, on the last of them. */
-      const buttons = acts ? [heldBusy.get(it.messageId) || '', last ? changeable.length > 1 : null, last && answering] : null;
+      const can = acts && sends && changeable.includes(it);
+      const one = can && (alone || changeable.length === 1);
+      const all = can && changeable.length > 1 && it === changeable[changeable.length - 1];
+      /* Its buttons by what they read besides the message: the one pressed, Send now, Send all now, and whether they
+         wait for an answer. */
+      const buttons = acts ? [heldBusy.get(it.messageId) || '', one, all, (one || all) && answering] : null;
       const draw = () => { const row = queuedBox(it); row.dataset.queued = it.messageId; heldButtons(row, it, buttons); return row; };
       return { key: queuedRowKey('held', it, it.at ? stamp(it.at) : ''), part: JSON.stringify(buttons), said: true, draw, redo: (row) => heldButtons(row, it, buttons) };
     });
+  }
+  /* The mark of Send all now: two triangles pointing up, one over the other, in the lines of 1.25 of the page's other
+     marks (the queue's, queueGlyph; Send now's arrow on a page in the panel's look), so that it reads as more than the
+     one arrow of Send now. */
+  function sendAllGlyph() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'send-all-mark');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', 'M8 2.75 11.75 6.75H4.25Z M8 8.75 11.75 12.75H4.25Z');
+    svg.append(p);
+    return svg;
   }
   /* The buttons of the row of held message `it` (heldRows) as `buttons` has them, or none, in place of those it has. */
   function heldButtons(row, it, buttons) {
@@ -14612,36 +14658,36 @@
     delete row.dataset.canChange;
     if (state) state.textContent = 'Queued';
     if (!state || !buttons) return;
-    const [busy, many, answering] = buttons;
+    const [busy, one, all, answering] = buttons;
     if (busy) { row.dataset.busy = busy; state.textContent = HELD_BUSY[busy]; } else row.dataset.canChange = '';
     const acts = el('div', 'queued-actions');
     acts.setAttribute('role', 'group');
     acts.setAttribute('aria-label', 'Queued message');
-    const act = (action, name, label, title, disabled = false) => {
+    /* `mark` is a codicon's name, or a function that draws the mark. */
+    const act = (action, mark, label, title, disabled = false) => {
       const b = el('button', 'queued-act');
       b.type = 'button';
       b.dataset.action = action;
       b.setAttribute('aria-label', label);
       b.title = title;
       if (disabled) b.setAttribute('aria-disabled', 'true');
-      b.append(icon(name));
+      b.append(typeof mark === 'function' ? mark() : icon(mark));
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         if (disabled || heldBusy.has(it.messageId)) return;
-        for (const id of action === 'send' ? heldSendable.filter((x) => !heldBusy.has(x)) : [it.messageId]) heldBusy.set(id, action);
+        for (const id of action === 'sendAll' ? heldSendable.filter((x) => !heldBusy.has(x)) : [it.messageId]) heldBusy.set(id, action);
         heldBusy.set(it.messageId, action);
         api.postMessage({ type: 'heldAction', action, id: it.messageId });
         paintQueued(paintQueued.head);
       });
       return b;
     };
+    const who = AGENT === 'Claude Code' ? 'Claude' : AGENT;
     acts.append(act('remove', 'trash', 'Remove from queue', 'Remove from queue'));
     /* On a Claude Code page a queued row has only Remove from queue and Send now, as in the Claude Code panel. */
     if (it.typed && AGENT !== 'Claude Code') acts.append(act('edit', 'edit', 'Edit', 'Edit'));
-    if (many !== null) {
-      const label = many ? 'Send all now' : 'Send now';
-      acts.append(act('send', 'arrow-up', label, answering ? 'Answer first, then send.' : `${label}. ${AGENT === 'Claude Code' ? 'Claude' : AGENT} may stop what it’s doing.`, answering));
-    }
+    if (one) acts.append(act('send', 'arrow-up', 'Send now', answering ? 'Answer first, then send.' : `Send now, only this message. ${who} may stop what it’s doing.`, answering));
+    if (all) acts.append(act('sendAll', sendAllGlyph, 'Send all now', answering ? 'Answer first, then send.' : `Send all now, in the order queued. ${who} may stop what it’s doing.`, answering));
     state.after(acts);
   }
   /* The line over the messages the agent holds before it writes them anywhere (head.sendWait). It says why they wait,
@@ -14727,7 +14773,7 @@
   /* Whether a queued row whose button says `busy` ('' for none) leaves its word to the row under it, whose button says
      `below` (null under the last): Queued, and Sending… after Send all now, are said once, under the last of the rows
      that say it, as the Claude Code panel says them; any other word is said on its own row. */
-  const saidBelow = (busy, below) => below !== null && below === busy && (busy === '' || busy === 'send');
+  const saidBelow = (busy, below) => below !== null && below === busy && (busy === '' || busy === 'sendAll');
   /* Shows `rows` ({ key, draw, said, part, redo }) as the queue at the end of the log (keepQueuedLast). A row shown
      before under the same key stays where it is, the same element with its buttons, whether it is open and the watch on
      its size, so that a head that changes nothing in the queue, which comes about every 16 ms while the agent streams,
@@ -22043,9 +22089,9 @@
       /* The agent has answered a held message's button: the message shows as it is now, and after Send all now each
          message it marked (heldButtons). */
       const id = String(m.id || '');
-      const all = heldBusy.get(id) === 'send';
+      const all = heldBusy.get(id) === 'sendAll';
       let was = heldBusy.delete(id);
-      if (all) for (const [other, busy] of [...heldBusy]) if (busy === 'send') was = heldBusy.delete(other) || was;
+      if (all) for (const [other, busy] of [...heldBusy]) if (busy === 'sendAll') was = heldBusy.delete(other) || was;
       if (was && head) paintQueued(head);
     } else if (m.type === 'readOnly') {
       applyReadOnly(m);

@@ -29,7 +29,8 @@
  * and a `queue` event naming the held ones; its turn gives the userMessage again under that id. takeBack(id) withdraws
  * one ('takenBack'), sendNow(id) stops the turn that plays so that every message held then goes next, all in one turn,
  * each given again under its id in the order sent and the turn playing the first one's steps, as the engine sends them
- * in one prompt; abort() drops them ('discarded') and dispose() lets them go ('unsent').
+ * in one prompt, sendOne(id) so that that one alone goes next and the others after it in order; abort() drops them
+ * ('discarded') and dispose() lets them go ('unsent').
  */
 
 const TIMED = new Set(['turnStart', 'userMessage', 'toolCall', 'toolResult', 'turnEnd']);
@@ -197,7 +198,17 @@ function createFakeConversation(opts = {}) {
         stop();
         return true;
       },
-      queueActions: () => ({ takeBack: true, sendNow: true }),
+      /* Stops the turn that plays so that held message `id` alone goes next, the others after it in the order sent. */
+      async sendOne(id) {
+        const job = queue.find((x) => x.heldId && x.heldId === id);
+        if (!job) return false;
+        queue.splice(queue.indexOf(job), 1);
+        job.together = false;
+        queue.unshift(job);
+        stop();
+        return true;
+      },
+      queueActions: () => ({ takeBack: true, sendNow: true, sendOne: true }),
       queued: () => queue.filter((job) => job.heldId).map((job) => ({ messageId: job.heldId, text: job.text, attachments: carried(job) })),
     });
   }

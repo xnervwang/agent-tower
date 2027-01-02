@@ -1758,7 +1758,8 @@ function createOpenCode(opts = {}) {
       if (p && !error) refreshTitle(p);
     }
 
-    /* The next queued message, while no turn runs, unless the queue is held (interrupt()). */
+    /* The next queued message, while no turn runs, unless the queue is held (interrupt()). A message sendOne() put first
+       goes alone; the ones Send all now marked go together (nextItem()). */
     async function drain() {
       while (queue.length && !h.running && !h.disposed && !h.heldQueue) await runOne(nextItem());
     }
@@ -1912,9 +1913,9 @@ function createOpenCode(opts = {}) {
         emit([{ type: 'userMessageWithdrawn', messageId, reason: 'takenBack' }, queueEvent()]);
         return true;
       },
-      /* The page's Send now, Send all now for more than one, which it offers on the newest held message as Claude Code's
-         panel does: stops the running turn so that every message held now, `messageId` among them, goes next, all in
-         one prompt, in the order sent (nextItem()). One sent later waits for that turn. */
+      /* The page's Send all now, which it offers on the newest held message as Claude Code's panel does: stops the
+         running turn so that every message held now, `messageId` among them, goes next, all in one prompt, in the order
+         sent (nextItem()). One sent later waits for that turn. */
       async sendNow(messageId) {
         if (!queue.some((q) => q.heldId && q.heldId === messageId)) return false;
         for (const q of queue) if (q.heldId) q.together = true;
@@ -1923,8 +1924,21 @@ function createOpenCode(opts = {}) {
         else drain();
         return true;
       },
+      /* The page's Send now on held message `messageId`: stops the running turn so that this message alone goes next;
+         the others wait behind it in the order sent, and go after it as they would after any turn. */
+      async sendOne(messageId) {
+        const i = queue.findIndex((q) => q.heldId && q.heldId === messageId);
+        if (i < 0) return false;
+        const [item] = queue.splice(i, 1);
+        item.together = false;
+        queue.unshift(item);
+        h.heldQueue = false;
+        if (h.running || h.own) stopRunning();
+        else drain();
+        return true;
+      },
       queueActions() {
-        return { takeBack: true, sendNow: true };
+        return { takeBack: true, sendNow: true, sendOne: true };
       },
       queued() {
         return queue.filter((q) => q.heldId).map((q) => ({ messageId: q.heldId, text: q.text, attachments: q.attachments }));
