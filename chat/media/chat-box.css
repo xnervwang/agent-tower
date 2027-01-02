@@ -137,7 +137,9 @@ button.problems-found {
 button.problems-found:hover {
   background: var(--pill);
 }
+/* A long folder breaks inside the button; its later lines start at the left edge, not centred as a button's text is. */
 button.cwd-path {
+  text-align: start;
   padding: 0 4px;
   font-family: var(--mono);
   font-size: var(--small);
