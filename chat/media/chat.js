@@ -13469,12 +13469,12 @@
   function renderSide() {
     const entries = ordered;
     markDays(entries);
-    /* Your messages and the compactions, a Codex conversation's as rules timed to the minute. A Claude Code page lists
-       only the messages you typed (`own`): none a supervisor passed on, another conversation, a subagent or a
-       background session sent, and no scheduled prompt.
+    /* Your messages and the compactions, a Codex conversation's as rules timed to the minute. Every page lists only the
+       messages you typed (`own`), as its list is named Your messages: none a supervisor passed on, another
+       conversation, a subagent or a background session sent, and no scheduled prompt.
        A page with no Bookmarks panel, a Codex one in the sidebar, lists its bookmarked replies here too. */
     const rows = C.outlineRows(MP ? entries.map((e) => e.item).filter(Boolean) : markedItems(), MP ? null : markedAll(),
-      LOOK === 'codex' ? { rules: true, clock: (ms) => (KIT ? KIT.stamp(ms, false) : stamp(ms)) } : AGENT === 'Claude Code' ? { own: true } : undefined);
+      LOOK === 'codex' ? { rules: true, own: true, clock: (ms) => (KIT ? KIT.stamp(ms, false) : stamp(ms)) } : { own: true });
     /* The rail's buttons step through every message in the log, those the list leaves out too. */
     const users = entries.filter((e) => e.item && e.item.kind === 'user' && e.item.hidden !== true).length;
     rail.hidden = !users;

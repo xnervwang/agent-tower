@@ -474,7 +474,7 @@ In any of these chats, the row you are reading stays in place on the screen. The
 
 #### Moving between messages and conversations
 
-The handle on the rail at the right edge of the page lists your messages. On a Claude Code page the list leaves out messages you didn't type: those a [supervisor](supervisor.md) sends for you, messages from other conversations, subagents and background sessions, and scheduled prompts. On a Codex page in the sidebar, the list also includes your bookmarked replies because the page has no **Bookmarks** panel. When no text field has focus, press `,` for your previous message or `.` for your next message. Navigation stops at your last message, and the keys do nothing when `agentTower.chat.conversationNavigation` is off.
+The handle on the rail at the right edge of the page lists your messages. On every agent's page the list leaves out messages you didn't type: those a [supervisor](supervisor.md) sends for you, messages from other conversations, subagents and background sessions, and scheduled prompts. On a Codex page in the sidebar, the list also includes your bookmarked replies because the page has no **Bookmarks** panel. When no text field has focus, press `,` for your previous message or `.` for your next message. Navigation stops at your last message, and the keys do nothing when `agentTower.chat.conversationNavigation` is off.
 
 The rail sits beside the scrollbar. While a permission request, question or plan waits for your answer, the rail moves above its card. If the window is too short for the rail to fit there, it disappears. It returns when you answer the request or the window has room again.
 
