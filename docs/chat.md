@@ -177,7 +177,7 @@ When **New Conversation** would start OpenCode, or when Codex can't start, the e
 
 With Codex, **Chats** lists only Codex conversations. Conversations that are running, waiting for you or have an unread reply appear first, followed by the most recently started ones, at least three in all. Each row shows how long ago the conversation started unless a turning ring marks it as running or waiting, or a dot marks an unread reply.
 
-When **New Conversation** starts OpenCode, **Chats** shows the three most recently active conversations across all agents, each with how long ago it was active. For either agent, click **View all** to open the whole list. Send a message in the box under **Chats** to start a conversation in the view.
+When **New Conversation** starts OpenCode, **Chats** shows the three most recently active conversations across all agents, each with how long ago it was active. If they include another agent's conversation, each row starts with the agent's coloured letter icon from the session list. For either agent, click **View all** to open the whole list. Send a message in the box under **Chats** to start a conversation in the view. For OpenCode, the empty box says `Ask OpenCode`.
 
 #### Pictures, files and sketches under Chats
 

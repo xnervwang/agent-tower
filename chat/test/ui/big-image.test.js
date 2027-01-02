@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -276,6 +276,6 @@ test('another agent\'s home page is told which agent it is, for how far it makes
     history: { parts: () => ({ roots: [], csp: 'x', head: '', tail: '' }), attach: () => ({ dispose() {} }) } });
   s.provider.resolveWebviewView(view);
   for (let i = 0; i < 100 && !posts.some((m) => m.type === 'homeCodex'); i++) await new Promise((r) => setTimeout(r, 10));
-  assert.deepEqual(posts.filter((m) => m.type === 'homeCodex'), [{ type: 'homeCodex', on: false, agent: 'OpenCode' }]);
+  assert.deepEqual(posts.filter((m) => m.type === 'homeCodex'), [{ type: 'homeCodex', on: false, agent: 'OpenCode', ask: 'Ask OpenCode' }]);
   s.dispose();
 });

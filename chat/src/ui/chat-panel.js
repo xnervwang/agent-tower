@@ -258,7 +258,6 @@ const turnPages = require('../host/turn-pages');
 const stepPrune = require('../host/step-prune');
 const { groupOf } = require('../host/models');
 const agentMap = require('../host/agent-map');
-const { logoFiles, tabDrawings } = require('../host/logo');
 /* The page's own logic that needs no DOM (media/composer.js), for what the host decides as the page does. */
 const pageLogic = require('../../media/composer.js');
 const { pickedDocument } = require('../host/picked-files');
@@ -362,21 +361,9 @@ const EDIT_COMMAND_TOOLS = new Set(['Bash', 'PowerShell']);
 const GRANT_PLACES = Object.freeze(['localSettings', 'userSettings', 'projectSettings', 'session']);
 /* Each agent's mark in the wordmark of the empty page, beside the agent's name: its official logo packed with Agent
    Tower, the file Agent Tower draws beside its conversations (src/host/logo.js logoFiles), in the 24-unit box of the
-   marks, on one line as the page's empty view is and without its title, which would show on hover. A logo with a file
-   for each theme holds both, each shown in its own theme (chat.css .mark-light, .mark-dark). */
-function packedMark(engine) {
-  const files = logoFiles(path.join(__dirname, '..', '..'), engine);
-  if (!files) return '';
-  const one = (file, cls) => {
-    let svg = '';
-    try { svg = fs.readFileSync(file, 'utf8'); } catch (_) { return ''; }
-    const open = /<svg\b[^>]*>/.exec(svg), vb = open && /viewBox="([^"]+)"/.exec(open[0]);
-    const drawing = vb ? svg.slice(open.index + open[0].length, svg.lastIndexOf('</svg>')).replace(/<title\b[\s\S]*?<\/title>/g, '').replace(/\s*\n\s*/g, ' ').replace(/>\s+</g, '><').trim() : '';
-    return drawing ? `<svg${cls ? ` class="${cls}"` : ''} width="24" height="24" viewBox="${vb[1]}" fill="none">${drawing}</svg>` : '';
-  };
-  return files.light === files.dark ? one(files.light, '') : one(files.light, 'mark-light') + one(files.dark, 'mark-dark');
-}
-const AGENT_MARKS = Object.freeze(Object.fromEntries(engineRegistry.PAGE_ENGINES.map((id) => [id, packedMark(id)])));
+   marks (./agent-marks.js agentMarks). */
+const agentMarks = require('./agent-marks');
+const AGENT_MARKS = agentMarks.agentMarks();
 /* The wordmark of a Claude Code page's empty page: the Claude Code panel's own drawn wordmark (images/claude-code-wordmark.svg,
    see ThirdPartyNotices.txt), its letters in the ink of the text around it, read as the
    agent's name; the heading of its sign-in page is a copy of it (media/claude-signin.js). Other agents keep their mark
@@ -393,23 +380,13 @@ function wordmarkOf(engine, agent) {
   }
   return `<svg class="wordmark-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[engine]}</svg><span class="wordmark-name">${agent}</span>`;
 }
-/* Each agent's mark at the start of a row of an empty page's latest conversations: the letter icon in the agent's
-   colour that the session list draws beside a conversation with no tab (../host/logo.js tabDrawings, its closed
-   state), a drawing for each theme (chat.css .mark-light, .mark-dark), or the agent's packed logo where there is none. */
-function rowMark(engine) {
-  const drawn = tabDrawings(path.join(__dirname, '..', '..'), engine);
-  const closed = drawn && drawn.closed;
-  if (!closed) return AGENT_MARKS[engine];
-  const one = (svg, cls) => String(svg).replace(/^<svg\b[^>]*>/, `<svg${cls ? ` class="${cls}"` : ''} width="24" height="24" viewBox="0 0 24 24" fill="none">`);
-  return closed.light === closed.dark ? one(closed.light, '') : one(closed.light, 'mark-light') + one(closed.dark, 'mark-dark');
-}
-const ROW_MARKS = Object.freeze(Object.fromEntries(engineRegistry.PAGE_ENGINES.map((id) => [id, rowMark(id)])));
 /* Every agent's mark by its name, which the rows of an empty page's latest conversations start with once another
    agent's conversation is among them (media/chat.js paintRecent): the session list's letter icons, and on a Codex page,
-   which marks its rows with the agents' official logos as Codex's own page does, their packed logos. */
-const markSet = (marks) => Object.keys(marks).map((id) => `<svg data-agent="${AGENT_NAMES[id]}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">${marks[id]}</svg>`).join('');
-const AGENT_MARK_SET = markSet(AGENT_MARKS);
-const ROW_MARK_SET = markSet(ROW_MARKS);
+   which marks its rows with the agents' official logos as Codex's own page does, their packed logos; and the message
+   box's placeholder while it is empty and idle, Codex's aside (./agent-marks.js). */
+const AGENT_MARK_SET = agentMarks.agentMarkSet();
+const ROW_MARK_SET = agentMarks.rowMarkSet();
+const { askWords } = agentMarks;
 /* Agent Tower's mark (the extension's icon, images/icon.svg at the package's root), the face of Agent Tower's own
    notices in the log (media/chat.js paintTowerNotice), drawn 22px wide; its ids renamed so that they meet no other
    drawing's on the page. */
@@ -1502,8 +1479,7 @@ class ChatPanel {
        placeholder). On a Codex page it is the one Codex's composer shows: a follow-up's on a page that opens on
        messages, else a new conversation's, which in the sidebar is Codex's home page's (media/codex-chrome.js
        placeholderOf). */
-    const idleWords = engine === 'claude' ? 'Ask Claude'
-      : engine === 'codex' ? codexPlaceholder({ started: heldWelcome, home: sideBar }) : `Ask ${agent}`;
+    const idleWords = engine === 'codex' ? codexPlaceholder({ started: heldWelcome, home: sideBar }) : askWords(engine, agent);
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */
