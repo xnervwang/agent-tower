@@ -4811,8 +4811,8 @@
      shows their section, and a card over the message box for each a model made or changed (scheduled-tasks.js). */
   /* The name this page's mode menu gives mode option value `value`, for the permission mode a scheduled task keeps
      (src/schedules/permission.js optionOf), '' for none: Claude Code's in the panel's words; 'unasked', which only an
-     OpenCode task's gives, for OpenCode's prompts off, as the menu's Bypass permissions, which it lists only while they
-     are off; another agent's as its menu lists them. */
+     OpenCode task's gives, for OpenCode's prompts off, as the menu's Build under OpenCode's own rules, which it lists only
+     while they are off; another agent's as its menu lists them. */
   const modeName = (value) => {
     if (AGENT === 'Claude Code') { const m = C.claudeModes([{ value }])[0]; return (m && m.name) || ''; }
     if (value === 'unasked') return C.permissionModes(null, false, true).entries[0].name;

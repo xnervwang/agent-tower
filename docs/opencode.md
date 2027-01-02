@@ -138,7 +138,7 @@ Agent Tower also restarts OpenCode when a turn fails because OpenCode lost the c
 
 ## Plan mode
 
-Choose a mode under the message box: **Bypass permissions** or **Plan**. With `agentTower.chat.opencode.askPermissions` on (see [Settings](#settings)), **Ask before edits** and **Edit automatically** take the place of **Bypass permissions**. In **Plan**, OpenCode reads the code and plans the work without changing files.
+Choose a mode under the message box: **Build** or **Plan**. In **Build**, your OpenCode configuration's permission rules decide which tools ask first, so OpenCode can still show permission requests. With `agentTower.chat.opencode.askPermissions` on (see [Settings](#settings)), **Ask before edits** and **Edit automatically** take the place of **Build**. In **Plan**, OpenCode reads the code and plans the work without changing files.
 
 When a **Plan** turn ends with a reply, `Implement this plan?` appears above the message box with **Yes** and **No**. You won't see it after a turn you stopped or one that ended in an error.
 

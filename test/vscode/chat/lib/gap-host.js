@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -679,19 +679,20 @@ async function steps(ctx) {
   check(!!started, 'with no chat tab open, it starts a conversation and focuses its message box', where);
 
   // 11m. With agentTower.chat.opencode.askPermissions off, OpenCode runs under its own permission rules, so the mode
-  //      pill of a tab already open offers Bypass permissions in place of Ask before edits and Edit automatically.
+  //      pill of a tab already open offers Build, OpenCode's name for its build agent, in place of Ask before edits and
+  //      Edit automatically, and no Claude Code name for a mode that never asks.
   f = await chatPage();
   const pill = () => f.evaluate(() => { const s = document.getElementById('mode'); return s && !s.hidden ? [...s.options].map((o) => o.textContent) : null; });
   await setting('agentTower.chat.opencode.askPermissions', false);
-  const bypass = await until(async () => { const m = await pill(); return m && m[0] === 'Bypass permissions' && !m.includes('Ask before edits') && !m.includes('Edit automatically') ? m : null; }, 20000);
-  check(!!bypass, 'with askPermissions off, the open tab\'s mode pill offers Bypass permissions instead of Ask before edits and Edit automatically', bypass || await pill());
+  const bypass = await until(async () => { const m = await pill(); return m && m[0] === 'Build' && !m.includes('Bypass permissions') && !m.includes('Ask before edits') && !m.includes('Edit automatically') ? m : null; }, 20000);
+  check(!!bypass, 'with askPermissions off, the open tab\'s mode pill offers Build instead of Ask before edits and Edit automatically, and no Bypass permissions', bypass || await pill());
   const tips = await f.evaluate(() => { const s = document.getElementById('mode'); return s ? { pill: s.title, option: (s.options[0] || {}).title || '' } : null; });
   const unasked = "OpenCode's own permission rules apply; by default, its build agent runs tools without asking";
   check(!!tips && tips.pill === `${unasked} (Shift+Tab)` && tips.option === unasked,
-    "the pill's hover text and the hover text of its Bypass permissions entry say OpenCode's own rules apply and its build agent runs tools unasked by default", tips);
+    "the pill's hover text and the hover text of its Build entry say OpenCode's own rules apply and its build agent runs tools unasked by default", tips);
   await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
   await shot('host-11-bypass-permissions', { features: ['bypass permissions'], part: '#workbench\\.parts\\.editor',
-    expect: 'An empty conversation; in the row under the message box, the mode pill near the right reads "Bypass permissions", cut short with an ellipsis (such as "Bypass perm…") where the chat is too narrow; the row does not wrap. No error notice.' });
+    expect: 'An empty conversation; in the row under the message box, the mode pill near the right reads "Build" after a struck-through shield; the row does not wrap. No error notice.' });
   await setting('agentTower.chat.opencode.askPermissions', true);
   const asks = await until(async () => { const m = await pill(); return m && m[0] === 'Ask before edits' && m[1] === 'Edit automatically' ? m : null; }, 20000);
   check(!!asks, 'and with askPermissions on, the pill offers Ask before edits and Edit automatically', asks || await pill());

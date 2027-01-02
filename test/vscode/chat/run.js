@@ -1313,7 +1313,7 @@ async function main() {
     check(!!chat, 'the chat page loaded in the tab');
     if (chat) {
       /* Dimmed is the button faded, or, as a Claude Code or OpenCode page dims it, its mark see-through over a faint fill;
-         in Bypass permissions, OpenCode's mode while agentTower.chat.opencode.askPermissions is off, as the panel dims it
+         in Bypass permissions, or in OpenCode's Build while agentTower.chat.opencode.askPermissions is off, as the panel dims it
          there, a faint tint of the mode's colour under a solid mark, where the lit button is filled with that colour. */
       const sendLook = () => chat.evaluate(() => {
         const s = document.getElementById('send'), cs = getComputedStyle(s), mode = document.getElementById('mode');
@@ -2013,7 +2013,7 @@ async function main() {
             const inPlan = recorded();
             check(planShown && !fs.existsSync(planFile) && !!inPlan && inPlan.agent === 'plan', 'with Plan picked, the next turn runs as the plan agent and writes no file',
               { planShown, file: fs.existsSync(planFile), agent: inPlan && inPlan.agent });
-            /* Build is Ask before edits ('build'), or Bypass permissions ('build:bypass') while
+            /* Build is Ask before edits ('build'), or Build itself ('build:bypass') while
                agentTower.chat.opencode.askPermissions is off, as it is by default. */
             const build = ((await pickers())[0].values || []).find((v) => v === 'build' || v === 'build:bypass') || 'build';
             await chat.selectOption('#mode', build);
