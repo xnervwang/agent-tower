@@ -1,10 +1,10 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
-/* The Supervisor panel while a new Claude Code conversation with no message yet is in front: it shows "Managed by
-   this new conversation". On the stand-in claude program (lib/claude-supervisor-untitled.js). */
+/* The Supervisor panel while a new Claude Code conversation with no message yet is in front: it shows "This new
+   conversation manages no conversations". On the stand-in claude program (lib/claude-supervisor-untitled.js). */
 module.exports = {
   order: 6120,
   needs: [],

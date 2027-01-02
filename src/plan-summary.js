@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -118,7 +118,15 @@ function summarize(plan, { waitedFor } = {}) {
   };
 }
 
+/* The figures of a conversation with no rows to count (no plan, one that cannot be read, or none of its rows counted),
+   for a summary that carries only its supervisors: `total` 0 and `allDone` false, which a plan bar draws as its
+   supervisor label alone. */
+const unplanned = () => ({
+  total: 0, done: 0, counts: { discussing: 0, todo: 0, doing: 0, waiting: 0, parked: 0, done: 0 }, current: null, allDone: false,
+  questions: 0, asking: { discussing: 0, waiting: 0 }, handoff: 0, asks: [], open: [],
+});
+
 /* Whether two summaries draw the same bar. */
 const same = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || null);
 
-module.exports = { summarize, same, COUNTED, MAX_OPEN, MAX_TITLE };
+module.exports = { summarize, unplanned, same, COUNTED, MAX_OPEN, MAX_TITLE };

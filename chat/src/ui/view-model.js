@@ -857,8 +857,21 @@ function oneLine(s, max = 200) {
    that description, as the Claude Code panel names it; the command shows when the row opens. A file Claude Code sends
    you (SendUserFile, `engine` 'claude') is named by the names of the files it sends, as the panel lists them after the
    row's name. */
+/* A supervisor's tool, as OpenCode names it (chat/opencode-plugin/agent-work-plan/index.js), maybe after a prefix, and
+   as Codex names the work plan server's (<server>_<tool>); the same pattern as chat/src/host/supervise.js TOOL. */
+const SUPERVISE_TOOL = /(?:^|[_.:/-])supervise_(?:relay|manage|take_lead|hand_over|model|open|resume|close|archive|transfer|draft|peek|list)$/;
+/* What a supervisor's tool call is about: the conversation or conversations it names (`to`, `key`, `ids`), then what
+   it passes on or does (`text`, `op`), joined with " · ". The page names each conversation by its title where it knows
+   one (chat.js superviseSummary). */
+function superviseSummary(input) {
+  const part = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
+  const who = [part(input.to) || part(input.key), part(input.ids), part(input.folder)].filter(Boolean).join(' ');
+  const what = part(input.op) ? [part(input.op), part(input.value)].filter(Boolean).join(' ') : part(input.text);
+  return [who, what].filter(Boolean).join(' \u00b7 ');
+}
 function summarizeInput(name, input, engine) {
   if (!input || typeof input !== 'object') return '';
+  if (SUPERVISE_TOOL.test(String(name || ''))) return oneLine(superviseSummary(input));
   if (engine === 'claude' && name === 'SendUserFile') return oneLine(claudeToolNames.sentWords(input), 1000);
   const described = shellDescription(name, input);
   if (described) return oneLine(described);
@@ -3616,7 +3629,10 @@ function reduce(s, ev, now) {
           const told = relayOf(q.text);
           /* A supervisor's message for the user, which is not words the user typed (the page offers it no Edit message). */
           const sup = told ? null : supervisorOf(q.text);
-          return { id: q.id.slice(0, 200), text: clip(told && told.sender ? told.body : splitEnd(String(q.text == null ? '' : q.text))[0], 4000), mine: q.mine !== false,
+          /* Its words alone, as the message it becomes shows them: without the first line that names the sender or the
+             supervisor. */
+          const words = told && told.sender ? told.body : sup ? splitEnd(sup.body)[0] : splitEnd(String(q.text == null ? '' : q.text))[0];
+          return { id: q.id.slice(0, 200), text: clip(words, 4000), mine: q.mine !== false,
             ...(told && told.notice ? { notice: told.notice } : {}), ...(told && told.sender ? { sender: told.sender } : {}),
             ...(sup ? { supervisor: { sourceId: sup.sourceId, sessionId: sup.sessionId, title: sup.title } } : {}),
             ...(attachmentsOf(q.attachments).length ? { attachments: attachmentsOf(q.attachments) } : {}) };
