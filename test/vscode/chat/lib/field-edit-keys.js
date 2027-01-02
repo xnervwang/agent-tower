@@ -121,6 +121,12 @@ function wordsIn([sel, words]) {
   return true;
 }
 
+/* In a page: whether box `sel` has the keyboard: the page has it, and the box is the element that does. */
+function hasKeys(sel) {
+  const x = document.querySelector(sel);
+  return !!x && document.hasFocus() && document.activeElement === x;
+}
+
 /* t: { page, call, ext, check, shot, until, sleep } */
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep } = t;
@@ -276,6 +282,7 @@ async function run(t) {
         await shot('fek1-name-menu', { features: ['box edit menu', 'box edit keys'], part: SIDEBAR,
           expect: `The Conversations list in the side bar, a conversation's name being edited in place and holding "${WORDS}", and over it VS Code's right-click menu with, in three groups, Undo and Redo, then Cut, Copy and Paste, then Select All.` });
         await closeMenu();
+        check(!!await until(() => h.sl.evaluate(hasKeys, NAME).catch(() => false), 5000), 'once the menu closes, the name being edited has the keyboard again');
         await page.keyboard.press('Escape');
         check(!!await until(async () => (!(await editing()) ? true : null), 5000), 'Escape leaves the name as it was');
         /* The row's own menu is the list's, not VS Code's. */
@@ -314,6 +321,7 @@ async function run(t) {
           await box(oc.f, TITLE, 'the title in the tab\'s header', WORDS, titled);
         });
         if (await titled()) {
+          check(!!await until(() => oc.f.evaluate(hasKeys, TITLE).catch(() => false), 5000), 'once the menu closes, the title being edited has the keyboard again');
           await page.keyboard.press('Escape');
           check(!!await until(async () => (!(await titled()) ? true : null), 5000), 'Escape leaves the title as it was');
         }
