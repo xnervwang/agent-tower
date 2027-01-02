@@ -4190,7 +4190,7 @@ ${files.scripts}
       /* A text an editor command attached, clicked on its card above the message box: the text in an editor of its own,
          titled Attachment, as Claude Code's panel opens it (src/host/open-content.js). */
       case 'openAttachment':
-        if (typeof msg.text === 'string' && msg.text) openContent(this.vscode, { title: 'Attachment', text: msg.text }).catch((err) => this.showError(err));
+        if (typeof msg.text === 'string' && msg.text) openContent(this.vscode, { title: 'Attachment', text: msg.text, named: true }).catch((err) => this.showError(err));
         break;
       /* Open in editor over a Claude Code request card's cut lines: the call's own change as the page gives it, in a
          read-only editor beside the conversation titled Proposed change, as the Claude Code panel opens it in VS Code
@@ -4204,7 +4204,7 @@ ${files.scripts}
          names them (src/host/open-content.js). */
       case 'openPasted': {
         const text = typeof msg.text === 'string' ? msg.text : '';
-        if (text.trim()) openContent(this.vscode, { title: 'Attachment', text }).catch((err) => this.showError(err));
+        if (text.trim()) openContent(this.vscode, { title: 'Attachment', text, named: true }).catch((err) => this.showError(err));
         break;
       }
       /* A web fetch's Fetched: the page it got, as its address, a blank line and the text, wrapped in a read-only

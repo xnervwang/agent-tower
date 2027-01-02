@@ -11063,6 +11063,7 @@
           entry.attKey = attKey;
           if (CM) CM.userAttachments(entry, atts, attachmentEl);
           else entry.att.replaceChildren(...atts.map(attachmentEl));
+          numberPictures(entry.att);
         }
         entry.att.hidden = !atts.length;
         paintWakeup(entry, item);
@@ -12755,6 +12756,18 @@
   /* A card for what went with a message (P.attachmentCard): a picture the agent names by its file shows small and opens
      large on a click, a file or selection opens in the editor. It is the Claude Code panel's chip on every agent's
      page: a picture's is its thumbnail and Image, or with nothing to draw it from an image's icon as wide. */
+  /* The cards of the pictures a message carried, in `box`, named by their place among them as the Claude Code panel names
+     them and as their larger view is headed (P.pictureName, viewerName): Image 1, Image 2 …, or Image for one alone. */
+  function numberPictures(box) {
+    const cards = box ? [...box.children].filter((c) => c.classList.contains('att-card') && c.classList.contains('att-image')) : [];
+    cards.forEach((c, i) => {
+      const name = P.pictureName('', i, cards.length);
+      const words = c.querySelector('.att-name');
+      if (words && words.textContent !== name) words.textContent = name;
+      const img = c.querySelector('img.att-img');
+      if (img && img.alt !== name) img.alt = name;
+    });
+  }
   /* The words of each sent Pasted text's card (attachmentEl), for a click on it. */
   const sentPastes = new WeakMap();
   function attachmentEl(a) {
@@ -14927,6 +14940,7 @@
     if (cards.length) {
       const att = el('div', 'user-att');
       att.append(...cards.map(queuedCardEl));
+      numberPictures(att);
       box.append(att);
       row.dataset.chips = '';
     }

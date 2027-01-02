@@ -667,7 +667,7 @@ Right-click a web link in a reply and select **Open in Integrated Browser** to o
 
 Right-click elsewhere on the page and select **Add to Group...** (on a Claude Code, Antigravity or OpenCode page, **Add Session Tab to Group**) to put the conversation in a group in the **Conversations** sidebar. Choose an existing group or select **New group…** and name it. On such a page in an editor tab, the menu also has **Mark Session as Unread**, and on a Claude Code or OpenCode page **Rename Session Tab**.
 
-Click an image displayed smaller than its real size to open it over the page, as large as the panel allows. In Claude Code and OpenCode, the image opens in a box with the image's name at the top, or `Image` for a pasted or sent picture. Select **Open in editor** to view the image in an editor tab beside the conversation. To close the box, select **Close preview**, press Esc or click outside it.
+Click an image displayed smaller than its real size to open it over the page, as large as the panel allows. In Claude Code and OpenCode, the image opens in a box with the image's name at the top, or `Image` for a pasted or sent picture, `Image 1`, `Image 2` and so on for the pictures of a message that carried several, as their cards are named. Select **Open in editor** to view the image in an editor tab beside the conversation. To close the box, select **Close preview**, press Esc or click outside it.
 
 The Codex preview shows **Download image**, zoom buttons and the alt text. If the reply has several images, use **Previous image** and **Next image**. Press Esc or click anywhere except a button to close the preview.
 
