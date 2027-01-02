@@ -7,10 +7,11 @@
  * The words of the scheduled tasks that follow VS Code's display language: how often a task runs (words.js
  * frequencyOf), how long a one-time task that has run stays before the scheduler removes it (words.js removalText), and
  * the Scheduled tasks view's button that runs the tasks while VS Code is closed (view.js closedToggle). English, and
- * Simplified Chinese (src/l10n/scheduled-tasks.zh-cn.js) while VS Code runs in it; any other language gets English. The
+ * Simplified Chinese (src/l10n/scheduled-tasks.zh-cn.js) and Traditional Chinese (src/l10n/scheduled-tasks.zh-tw.js) while
+ * VS Code runs in one of them; any other language gets English. The
  * view's and the cards' other words are English in every language.
  *
- *   langOf(editorLanguage)   'zh-cn' or 'en', as src/conversations-text.js language() tells them
+ *   langOf(editorLanguage)   'zh-tw', 'zh-cn' or 'en', as src/conversations-text.js language() tells them
  *   textFor(lang)            the entries for `lang`, English for one this file has none for
  *
  * No editor API here.
@@ -67,7 +68,8 @@ const EN = Object.freeze({
   gap: ' ',
 });
 
-const TEXT = Object.freeze({ en: EN, 'zh-cn': Object.freeze({ ...EN, ...require('../l10n/scheduled-tasks.zh-cn') }) });
+const TEXT = Object.freeze({ en: EN, 'zh-cn': Object.freeze({ ...EN, ...require('../l10n/scheduled-tasks.zh-cn') }),
+  'zh-tw': Object.freeze({ ...EN, ...require('../l10n/scheduled-tasks.zh-tw') }) });
 
 const langOf = (editor) => language(editor);
 const textFor = (lang) => TEXT[lang] || TEXT.en;

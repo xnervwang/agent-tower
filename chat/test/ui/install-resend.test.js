@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -113,7 +113,7 @@ test('nothing goes again when the install does not find the program, or when som
 });
 
 test("the page's line is in VS Code's language, and its Install button names the error it is under", () => {
-  assert.deepEqual(P.INSTALL_RESENT, { en: 'Installed. Sent your last message again.', zh: '已安装，重新发送了刚才的消息。' });
+  assert.deepEqual(P.INSTALL_RESENT, { en: 'Installed. Sent your last message again.', zh: '已安装，重新发送了刚才的消息。', 'zh-tw': '已安裝，重新傳送了剛才的訊息。' });
   assert.equal(P.installResentWords('zh-cn'), '已安装，重新发送了刚才的消息。');
   assert.equal(P.installResentWords('en'), 'Installed. Sent your last message again.');
   assert.equal(P.installResentWords(''), 'Installed. Sent your last message again.');

@@ -13,6 +13,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const P = require('../../media/chat.js');
 const chatText = require('./page-text');
+const { fakeEl } = require('./codex-fake-page');
 
 const PAGE = chatText.script();
 
@@ -26,8 +27,7 @@ test("a message's sender label and its hover follow the language as the supervis
   const peer = { sourceId: 'codex', sessionId: 'c0ffee00-0000-4000-8000-000000000071' };
   assert.deepEqual(['zh-tw', 'zh', 'en'].map((l) => P.speakerTip(l, peer, false, 'panel')),
     ['點擊打開傳送方的對話', '点击打开发送方的对话', "Click to open the sender's conversation."], 'the hover of the name on a panel page');
-  const part = () => ({ dataset: {} });
-  const parts = { box: part(), name: part(), tag: part(), mark: part() };
+  const parts = { box: fakeEl('div'), name: fakeEl('a'), tag: fakeEl('span'), mark: fakeEl('span') };
   P.fillSender(parts, peer, { title: 'Release work', sup: false, lang: 'zh-tw', langTag: 'zh-TW', look: 'panel' });
   assert.deepEqual([parts.box.title, parts.box.lang], ['來自 Release work 的訊息', 'zh-TW'], "the label's hover on a message's row");
   P.fillSender(parts, peer, { title: 'Release work', sup: false, lang: 'zh', langTag: 'zh-CN', look: 'panel' });

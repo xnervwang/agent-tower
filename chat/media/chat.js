@@ -1596,15 +1596,17 @@
   const PEER_SLOTS = 8;
   const peerKey = (s) => (s && s.sessionId ? `${s.sourceId || ''}:${String(s.sessionId).toLowerCase()}`
     : `${(s && s.kind) || 'peer'}:${String((s && s.title) || '').replace(/\s+/g, ' ').trim().toLowerCase()}`);
-  /* The label on a message from another conversation, in `lang` (chosen as for the supervisor's badge): `pre` and
+  /* The label on a message from another conversation, in `lang` (relayLanguage: 'zh-tw', 'zh' or 'en'): `pre` and
      `post` go on either side of `name`, the sender's title; `full` is the whole label. With `supervisor` set, the
      label says the message is not the user's. */
   function senderWords(lang, title, supervisor) {
     const name = String(title || '').trim() || '?';
-    const words = lang === 'zh'
-      ? (supervisor ? { pre: '主管 ', post: ' 发来的消息 · 不是你的话', tip: '点击打开主管的对话' } : { pre: '来自 ', post: ' 的消息', tip: '点击打开发送方的对话' })
-      : (supervisor ? { pre: 'Message from supervisor ', post: ' · not from you', tip: "Click to open the supervisor's conversation." }
-        : { pre: 'Message from ', post: '', tip: "Click to open the sender's conversation." });
+    const words = lang === 'zh-tw'
+      ? (supervisor ? { pre: '主管 ', post: ' 發來的訊息 · 不是你的話', tip: '點擊打開主管的對話' } : { pre: '來自 ', post: ' 的訊息', tip: '點擊打開傳送方的對話' })
+      : lang === 'zh'
+        ? (supervisor ? { pre: '主管 ', post: ' 发来的消息 · 不是你的话', tip: '点击打开主管的对话' } : { pre: '来自 ', post: ' 的消息', tip: '点击打开发送方的对话' })
+        : (supervisor ? { pre: 'Message from supervisor ', post: ' · not from you', tip: "Click to open the supervisor's conversation." }
+          : { pre: 'Message from ', post: '', tip: "Click to open the sender's conversation." });
     return { ...words, name, full: `${words.pre}${name}${words.post}` };
   }
   /* The title a message from another conversation names its sender by: the title
@@ -1645,9 +1647,10 @@
   const OPEN_TIPS = Object.freeze({ en: 'Open this conversation', zh: '打开这个对话', 'zh-tw': '打開這個對話' });
   /* What the page says once Install under a turn's error that its agent's program is not installed found the program
      and sent that turn's message again (chat-panel.js installAndResend), in VS Code's display language as the
-     supervisor's badge reads it (badgeLanguage). */
-  const INSTALL_RESENT = Object.freeze({ en: 'Installed. Sent your last message again.', zh: '已安装，重新发送了刚才的消息。' });
-  const installResentWords = (ui) => INSTALL_RESENT[badgeLanguage('auto', ui)] || INSTALL_RESENT.en;
+     supervisor's words read it, Traditional Chinese apart (relayLanguage). */
+  const INSTALL_RESENT = Object.freeze({ en: 'Installed. Sent your last message again.', zh: '已安装，重新发送了刚才的消息。',
+    'zh-tw': '已安裝，重新傳送了剛才的訊息。' });
+  const installResentWords = (ui) => INSTALL_RESENT[relayLanguage('auto', ui)] || INSTALL_RESENT.en;
   /* What the name of a message's sender says beside it, in `lang` (relayLanguage): '' for another conversation, which
      its name says, else what the sender is to this conversation. `supervisor` says the sender supervises it. */
   function speakerTag(lang, s, supervisor) {
@@ -1668,7 +1671,7 @@
     if (s && s.kind === 'job') return zh ? (tw ? '點擊在 agent map 裡顯示它' : '点击在 agent map 里显示它') : 'Click to show it on the agent map.';
     if (s && !s.sessionId) return 'Sent from another Claude Code session with SendMessage';
     if (look === 'codex') return OPEN_TIPS[lang] || OPEN_TIPS.en;
-    return senderWords(zh ? 'zh' : 'en', '', supervisor).tip;
+    return senderWords(tw ? 'zh-tw' : zh ? 'zh' : 'en', '', supervisor).tip;
   }
   /* The letter a sender's round mark shows: the first letter or digit of its name, in capitals, '?' for none. */
   function speakerInitial(name) {
@@ -1692,7 +1695,7 @@
     setPart(p.tag, 'textContent', tag);
     setPart(p.tag, 'hidden', !tag);
     setPart(p.mark, 'textContent', speakerInitial(title));
-    setPart(p.box, 'title', senderWords(lang === 'en' ? 'en' : 'zh', title, sup).full);
+    setPart(p.box, 'title', senderWords(lang === 'en' ? 'en' : lang === 'zh-tw' ? 'zh-tw' : 'zh', title, sup).full);
     setData(p.name, 'source', s.sourceId || '');
     setData(p.name, 'session', s.sessionId || '');
     for (const [key, value] of [['kind', s.kind], ['tool', s.toolId], ['job', s.job]]) {
@@ -4595,8 +4598,7 @@
   const running = () => !!head && (AGENT === 'Claude Code' && typeof head.runs === 'boolean' ? head.runs : head.status !== 'idle');
   let skew = 0;
   let supBadge = { mode: 'auto', ui: '' };
-  const supLang = () => P.badgeLanguage(supBadge.mode, supBadge.ui);
-  /* The words around a message's sender and its supervisor, in the same language with Traditional Chinese apart. */
+  /* The words around a message's sender and its supervisor, in the badges' language with Traditional Chinese apart. */
   const relayLang = () => P.relayLanguage(supBadge.mode, supBadge.ui);
   const LANG_TAGS = Object.freeze({ en: 'en', zh: 'zh-CN', 'zh-tw': 'zh-TW' });
   const planLang = () => P.planLanguage(supBadge.mode, supBadge.ui);
@@ -9483,17 +9485,22 @@
   }
   function paintWakeup(entry, item) {
     const fired = item.wakeup && typeof item.fired === 'string' ? item.fired : '';
-    const zh = P.badgeLanguage('auto', supBadge.ui) === 'zh';
+    /* The badges' language with Traditional Chinese apart (relayLanguage): `zh` is false for English, else 'zh' or
+       'zh-tw', as line-msg.js takes it, and the wake-up's words are line-msg.js's in it. */
+    const lang = P.relayLanguage('auto', supBadge.ui);
+    const zh = lang === 'en' ? false : lang;
+    const tag = lang === 'zh-tw' ? 'zh-TW' : zh ? 'zh-CN' : 'en';
+    const wake = (key, en) => (LM && LM[key][lang]) || en;
     /* A scheduled task's message (`scheduled`, the task's name) is named and hovers as that task's (line-msg.js), a
        wake-up's as the wake-up's. */
     const task = item.wakeup === true && typeof item.scheduled === 'string' && !!LM;
-    const tip = task ? LM.taskTip(item.scheduled, zh) : zh ? '这条消息由这个对话设下的定时唤醒发出，不是你发的' : 'Sent by the wake-up this conversation set, not by you';
+    const tip = task ? LM.taskTip(item.scheduled, zh) : wake('WAKE_TIP', 'Sent by the wake-up this conversation set, not by you');
     /* On a Claude Code page the box's head says what fired the prompt, in the badges' language, and shows no badge,
        matching the Claude Code panel; its hover says what fired the prompt and who sent it, a task's that the task did. */
     if (AGENT === 'Claude Code' && fired) {
-      paintFired(entry, task ? (zh ? LM.taskLabel(item.scheduled, true) : fired) : zh ? '定时唤醒' : fired, task ? tip : `${fired} · ${tip}`);
+      paintFired(entry, task ? (zh ? LM.taskLabel(item.scheduled, zh) : fired) : zh ? wake('WAKE', fired) : fired, task ? tip : `${fired} · ${tip}`);
       const head = entry.meta.querySelector('.wake-fired');
-      if (head) head.lang = zh ? 'zh-CN' : 'en';
+      if (head) head.lang = tag;
       if (entry.wake) { entry.wake.remove(); entry.wake = null; }
       return;
     }
@@ -9505,8 +9512,8 @@
       return;
     }
     if (!entry.wake) entry.wake = el('span', 'wake-badge');
-    entry.wake.lang = zh ? 'zh-CN' : 'en';
-    put(entry.wake, task ? (zh ? LM.TASK.zh : LM.TASK.en) : zh ? '定时唤醒' : 'Scheduled wake-up');
+    entry.wake.lang = tag;
+    put(entry.wake, task ? LM.TASK[lang] || LM.TASK.en : wake('WAKE', 'Scheduled wake-up'));
     /* A Codex page heads the message with it, on a line of its own (codex-messages.css); other pages put it after the
        time. It looks and hovers the same on every page. The message's words are drawn again on each fill, so on a Codex
        page it goes back in front each time. */
@@ -9524,7 +9531,8 @@
   const LM = window.LineMsg || null;
   function paintLineMsg(entry, item) {
     if (!LM) return;
-    const zh = P.badgeLanguage('auto', supBadge.ui) === 'zh';
+    const lang = P.relayLanguage('auto', supBadge.ui);
+    const zh = lang === 'en' ? false : lang;
     const had = !!entry.lineHead;
     if (LM.paint(entry, item, { doc: document, zh, time: item.at ? stamp(item.at) : '', mark: AGENT === 'Claude Code' })) entry.unfolded = true;
     else if (had && AGENT === 'Claude Code') entry.unfolded = false;
@@ -14678,7 +14686,7 @@
       row.classList.add('peer');
       markSender(row, it.sender);
       const title = senderTitle(it.sender);
-      const w = P.senderWords(supLang(), title, supervises(it.sender));
+      const w = P.senderWords(relayLang(), title, supervises(it.sender));
       lead.append(el('span', 'peer-mark', P.speakerInitial(title)));
       from = el('span', 'cx-queued-from', w.name);
       from.title = w.full;
@@ -15130,7 +15138,7 @@
     const clip = el('div', 'fold-clip');
     if (q.sender) {
       const title = senderTitle(q.sender);
-      const w = P.senderWords(supLang(), title, supervises(q.sender));
+      const w = P.senderWords(relayLang(), title, supervises(q.sender));
       /* Its name opens the sender's conversation and the words after it say what it is to this one, as on its message
          once it comes (paintSender). */
       const from = el('span', 'peer-from queued-from');

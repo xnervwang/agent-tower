@@ -118,13 +118,17 @@ const TEXT = {
     briefGone: 'This conversation is no longer in the list. This is how it stood when it last was.',
   },
   'zh-cn': require('./l10n/conversations.zh-cn'),
+  'zh-tw': require('./l10n/conversations.zh-tw'),
 };
 
 const LANGUAGES = Object.keys(TEXT);
 
-/** zh-cn when VS Code runs in Simplified Chinese, en otherwise. */
+/** zh-tw when VS Code runs in Traditional Chinese (Taiwan, Hong Kong, Macau, zh-Hant), as the plan bar tells it apart;
+    zh-cn when it runs in Simplified Chinese; en otherwise. */
 function language(editor) {
-  return /^zh(-cn|-hans|-sg)?$/i.test(String(editor || '')) ? 'zh-cn' : 'en';
+  const s = String(editor || '');
+  if (/^zh[-_](tw|hk|mo|hant)\b/i.test(s)) return 'zh-tw';
+  return /^zh(-cn|-hans|-sg)?$/i.test(s) ? 'zh-cn' : 'en';
 }
 
 /* Chinese, Japanese and Korean script, written as escapes because shipped source files contain only English. */

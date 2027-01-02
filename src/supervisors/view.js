@@ -217,7 +217,7 @@ function subjectsOf(svc, list, t, isOpen) {
  */
 function model(svc, front, opts = {}) {
   const out = { front: null, why: 'none', ledBy: null, choose: null, all: false, newer: false, count: 0, active: null, closed: 0, observed: 0, full: false, stale: false, groups: [],
-    lang: opts.lang === 'zh-cn' ? 'zh-cn' : 'en' };
+    lang: opts.lang === 'zh-cn' || opts.lang === 'zh-tw' ? opts.lang : 'en' };
   if (!svc) return out;
   const canStop = (sourceId) => { try { return typeof opts.canStop === 'function' ? opts.canStop(sourceId) === true : opts.canStop === true; } catch (_) { return false; } };
   const list = svc.sessions();

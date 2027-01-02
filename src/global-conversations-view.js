@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -69,14 +69,35 @@ const WORDS = Object.freeze({
     graphTip: '\u6253\u5f00\u4f9d\u8d56\u56fe\uff0c\u628a\u8fd9\u4e2a\u5bf9\u8bdd\u653e\u5728\u6b63\u4e2d', viewTip: '\u6309\u5bf9\u8bdd\u7684\u5de5\u4f5c\u6587\u4ef6\u5939\u5206\u7ec4\uff0c\u6216\u6309\u4e3b\u7ba1\u5206\u7ec4',
     notOpenTip: '\u6ca1\u6709\u5728\u4efb\u4f55\u7a97\u53e3\u91cc\u6253\u5f00', collapse: '\u6298\u53e0', expand: '\u5c55\u5f00', ages: { s: '\u79d2', m: '\u5206\u949f', h: '\u5c0f\u65f6', d: '\u5929' },
   }),
+  'zh-tw': Object.freeze({
+    tabTitle: '\u6240\u6709\u5c0d\u8a71', title: '\u6240\u6709\u5c0d\u8a71',
+    windows: (n) => `\u672c\u6a5f ${n} \u500b\u8996\u7a97`, conversations: (n) => `${n} \u500b\u5c0d\u8a71`, needs: (n) => `${n} \u500b\u5728\u7b49\u4f60`,
+    all: '\u5168\u90e8', needsYou: '\u5728\u7b49\u4f60', working: '\u5728\u5de5\u4f5c', hideIdle: '\u96b1\u85cf\u9592\u7f6e',
+    byProject: '\u6309\u5c08\u6848', bySupervisor: '\u6309\u4e3b\u7ba1',
+    notRunning: '\u6c92\u5728\u57f7\u884c', here: '\u672c\u8996\u7a97', noWindow: '\u6c92\u958b\u8996\u7a97', folderUnknown: '\u4e0d\u77e5\u9053\u5728\u54ea\u500b\u8cc7\u6599\u593e',
+    window: (n) => `\u8996\u7a97 ${n}`,
+    approve: '\u7b49\u4f60\u6838\u51c6\uff1a', asks: '\u554f\uff1a', noStatus: '\u6c92\u5beb\u73fe\u6cc1', doing: '\u5728\u505a\uff1a',
+    stale: (n) => `\u5beb\u65bc ${n} \u524d\uff0c\u4e4b\u5f8c\u53c8\u57f7\u884c\u904e`,
+    waits: { permission: '\u5728\u7b49\u4f60\u6838\u51c6', question: '\u6709\u554f\u984c\u8981\u4f60\u7b54', plan: '\u6709\u8a08\u756b\u8981\u4f60\u770b',
+      choice: '\u5728\u7b49\u4f60\u9078', heldMessage: '\u6709\u5225\u7684\u5c0d\u8a71\u50b3\u4f86\u7684\u8a0a\u606f\u8981\u4f60\u770b', '': '\u5728\u7b49\u4f60' },
+    agentMap: 'Agent map', dependencies: '\u4f9d\u8cf4\u5716', supervisorOf: (t) => `\u4e3b\u7ba1\uff1a${t}`,
+    leads: (n) => `\u4e3b\u7ba1 \u00b7 \u9818 ${n} \u500b\u5c0d\u8a71`, noLead: '\u7121\u4eba\u76e3\u7763', count: (n) => `${n} \u500b\u5c0d\u8a71`,
+    empty: '\u672c\u6a5f\u6c92\u6709\u6253\u958b\u6216\u5728\u57f7\u884c\u7684\u5c0d\u8a71\u3002', nothingShown: '\u9019\u500b\u7be9\u9078\u4e0b\u6c92\u6709\u5c0d\u8a71\u3002',
+    openTip: '\u6309\u5169\u4e0b\u6216\u6309 Enter\uff0c\u5728\u5b83\u7684\u8996\u7a97\u88e1\u6253\u958b', supervisorTip: '\u6253\u958b\u4e3b\u7ba1\u7684\u5c0d\u8a71',
+    projectTip: '\u5728\u6309\u5c08\u6848\u6aa2\u8996\u88e1\u770b\u5b83\u7684\u5c08\u6848', mapTip: '\u5728 agent map \u6aa2\u8996\u88e1\u6253\u958b\u9019\u500b\u5c0d\u8a71',
+    graphTip: '\u6253\u958b\u4f9d\u8cf4\u5716\uff0c\u628a\u9019\u500b\u5c0d\u8a71\u653e\u5728\u6b63\u4e2d', viewTip: '\u6309\u5c0d\u8a71\u7684\u5de5\u4f5c\u8cc7\u6599\u593e\u5206\u7d44\uff0c\u6216\u6309\u4e3b\u7ba1\u5206\u7d44',
+    notOpenTip: '\u6c92\u6709\u5728\u4efb\u4f55\u8996\u7a97\u88e1\u6253\u958b', collapse: '\u647a\u758a', expand: '\u5c55\u958b', ages: { s: '\u79d2', m: '\u5206\u9418', h: '\u5c0f\u6642', d: '\u5929' },
+  }),
 });
 
-/* The page's words for the editor's language: Chinese for a Chinese editor, else English, with the Conversations view's
-   names of the states (src/conversations-text.js). A function becomes its template, `{n}` for its count or title, and,
-   where one reads otherwise, its template for one under the key and One. */
+/* The page's words for the editor's language: Chinese for a Chinese editor, Traditional for one the Conversations view
+   gives Traditional (src/conversations-text.js language()), else English, with that view's names of the states. A
+   function becomes its template, `{n}` for its count or title, and, where one reads otherwise, its template for one
+   under the key and One. */
 function wordsFor(language) {
   const zh = /^zh/i.test(String(language || ''));
-  const w = zh ? WORDS.zh : WORDS.en;
+  const tw = conversationsText.language(language) === 'zh-tw';
+  const w = tw ? WORDS['zh-tw'] : zh ? WORDS.zh : WORDS.en;
   const out = {};
   for (const [k, v] of Object.entries(w)) {
     if (typeof v !== 'function') { out[k] = v; continue; }
@@ -84,7 +105,7 @@ function wordsFor(language) {
     const one = v(1).replace(/(?<!\d)1(?!\d)/, '{n}');
     if (one !== out[k]) out[`${k}One`] = one;
   }
-  const states = conversationsText.textFor(zh ? 'zh-cn' : 'en').state;
+  const states = conversationsText.textFor(tw ? 'zh-tw' : zh ? 'zh-cn' : 'en').state;
   out.states = { prompt: states.prompt, needs: states.needs, working: states.working, unread: states.unread, idle: states.idle, stopped: w.notRunning };
   return out;
 }

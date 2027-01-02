@@ -6,7 +6,8 @@
 /*
  * The item at the right of the status bar for agentTower.chat.replyStreaming: how the chat pages draw a reply that is
  * still being written. It names the way in effect by the words its description starts with on the Settings editor
- * (package.nls.json, or package.nls.zh-cn.json while VS Code runs in Simplified Chinese), and a click lists the three
+ * (package.nls.json, or package.nls.zh-cn.json or package.nls.zh-tw.json while VS Code runs in Simplified or
+ * Traditional Chinese), and a click lists the three
  * ways, each with the first part of its description after its name (TEXT detail), the whole of which does not fit on
  * a row of the list, the one in effect marked and under the cursor. The one picked is written to the user
  * settings: the setting's scope is application, which VS Code reads from the user settings alone, so a workspace's
@@ -19,7 +20,7 @@
  *                                           closed, the way in effect was picked, or the write failed (which is said,
  *                                           with its time, src/notice-time.js).
  *   modeOf(value)                          the way a value of the setting draws: one of MODES, paragraphs for any other
- *   wordsOf(lang)                          the item's words in `lang`, 'en' or 'zh-cn'
+ *   wordsOf(lang)                          the item's words in `lang`, 'en', 'zh-cn' or 'zh-tw'
  */
 const { language } = require('../../../src/conversations-text');
 const noticeTime = require('../../../src/notice-time');
@@ -33,7 +34,8 @@ const ICON = '$(quote)';
 /* Where the item that opened the chat stood, as the Claude Code panel's ✻ Claude Code stands. */
 const PRIORITY = 0;
 /* The descriptions on the Settings editor; English for a key the Chinese file lacks. */
-const NLS = { en: require('../../../package.nls.json'), 'zh-cn': require('../../../package.nls.zh-cn.json') };
+const NLS = { en: require('../../../package.nls.json'), 'zh-cn': require('../../../package.nls.zh-cn.json'),
+  'zh-tw': require('../../../package.nls.zh-tw.json') };
 
 const TEXT = {
   en: {
@@ -73,6 +75,23 @@ const TEXT = {
     current: '当前',
     failed: (product, why) => `${product} 没能保存回复出字方式的设置：${why}`,
   },
+  'zh-tw': {
+    short: { paragraphs: '按段', lines: '按行', asItArrives: '逐字' },
+    detail: {
+      paragraphs: '和 Claude Code 面板一樣：第一段邊寫邊顯示',
+      lines: '一行寫完才顯示，一行寫了 1 秒還沒寫完就先顯示已寫的部分',
+      asItArrives: '回覆每來一段就顯示一段',
+    },
+    name: (product) => `${product} 回覆顯示方式`,
+    item: (short) => `回覆：${short}`,
+    head: (short) => `回覆顯示方式：${short}`,
+    click: (setting) => `點擊換一種。設定項目是 ${setting}。`,
+    label: (short) => `回覆顯示方式：${short}。點擊換一種。`,
+    title: '回覆顯示方式',
+    placeholder: '對話頁上正在寫的回覆怎麼顯示',
+    current: '目前',
+    failed: (product, why) => `${product} 沒能儲存回覆顯示方式的設定：${why}`,
+  },
 };
 
 const wordsOf = (lang) => TEXT[lang] || TEXT.en;
@@ -83,7 +102,7 @@ function create(vscode, prefix, { name = '', log = () => {} } = {}) {
   const setting = `${prefix}.${KEY}`;
   const config = () => vscode.workspace.getConfiguration(prefix);
   const lang = () => language(vscode.env && vscode.env.language);
-  const described = (key) => NLS[lang()][key] || NLS.en[key] || '';
+  const described = (key) => (NLS[lang()] || NLS.en)[key] || NLS.en[key] || '';
   const now = () => modeOf(config().get(KEY));
   const subs = [];
   let item = null;

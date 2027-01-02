@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -18,7 +18,8 @@
  * tests require it.
  *
  * lineOf(item, zh, mark) gives what a user item's line shows: { kind, icon, label, preview, tip }, or null for one that
- * keeps its box; `zh` for a page whose badges are in Chinese. With `mark` (a Claude Code page) a scheduled prompt keeps
+ * keeps its box; `zh` for a page whose badges are in Chinese, 'zh-tw' where they are in Traditional Chinese and true or
+ * 'zh' where in Simplified. With `mark` (a Claude Code page) a scheduled prompt keeps
  * its box, headed by what fired it (chat.js paintFired); one the program fired without sending its text gets a line
  * with `mark` true and what fired it as its label ("Scheduled task started"): the Claude Code panel heads such a
  * prompt's box with those words alone, so there is nothing to open. paint(entry, item, { doc, zh, time, mark }) puts
@@ -39,17 +40,22 @@
   else root.LineMsg = api;
 }(typeof self !== 'undefined' ? self : this, () => {
   const oneLine = (t) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
-  const WAKE = Object.freeze({ en: 'Scheduled wake-up', zh: '定时唤醒' });
+  const WAKE = Object.freeze({ en: 'Scheduled wake-up', zh: '定时唤醒', 'zh-tw': '排程喚醒' });
   const FROM_PROGRAM = new Set(['peer', 'subagent-message', 'subagent-report']);
-  const WAKE_TIP = Object.freeze({ en: 'Sent by the wake-up this conversation set, not by you', zh: '这条消息由这个对话设下的定时唤醒发出，不是你发的' });
-  const TASK = Object.freeze({ en: 'Scheduled task', zh: '定时任务' });
+  const WAKE_TIP = Object.freeze({ en: 'Sent by the wake-up this conversation set, not by you', zh: '这条消息由这个对话设下的定时唤醒发出，不是你发的',
+    'zh-tw': '這則訊息由這個對話設定的排程喚醒送出，不是你傳的' });
+  const TASK = Object.freeze({ en: 'Scheduled task', zh: '定时任务', 'zh-tw': '排程任務' });
+  /* The key of the words above for `zh`: 'zh-tw' for Traditional Chinese, 'zh' for any other Chinese, 'en' for none. */
+  const keyOf = (zh) => (zh === 'zh-tw' ? 'zh-tw' : zh ? 'zh' : 'en');
   const taskLabel = (name, zh) => {
     const n = oneLine(name);
+    if (zh === 'zh-tw') return n ? `${TASK['zh-tw']}「${n}」` : TASK['zh-tw'];
     if (zh) return n ? `${TASK.zh}“${n}”` : TASK.zh;
     return n ? `${TASK.en} "${n}"` : TASK.en;
   };
   const taskTip = (name, zh) => {
     const n = oneLine(name);
+    if (zh === 'zh-tw') return n ? `這則訊息由排程任務「${n}」送出，不是你傳的` : '這則訊息由排程任務送出，不是你傳的';
     if (zh) return n ? `这条消息由定时任务“${n}”发出，不是你发的` : '这条消息由定时任务发出，不是你发的';
     return n ? `Sent by the scheduled task "${n}", not by you` : 'Sent by a scheduled task, not by you';
   };
@@ -59,8 +65,8 @@
     if (item.wakeup === true) {
       const preview = oneLine(item.text);
       const task = typeof item.scheduled === 'string';
-      const tip = task ? taskTip(item.scheduled, zh) : [oneLine(item.fired), zh ? WAKE_TIP.zh : WAKE_TIP.en].filter(Boolean).join(' · ');
-      const named = task ? taskLabel(item.scheduled, zh) : (zh ? WAKE.zh : WAKE.en);
+      const tip = task ? taskTip(item.scheduled, zh) : [oneLine(item.fired), WAKE_TIP[keyOf(zh)]].filter(Boolean).join(' · ');
+      const named = task ? taskLabel(item.scheduled, zh) : WAKE[keyOf(zh)];
       if (mark && !preview) return { kind: 'wake', icon: 'clock', label: zh || task ? named : oneLine(item.fired) || WAKE.en, preview: '', tip, mark: true };
       if (mark) return null;
       return { kind: 'wake', icon: 'clock', label: named, preview, tip };
@@ -130,7 +136,7 @@
     h.time.hidden = !time;
     put(h.label, line.label);
     put(h.preview, line.preview);
-    h.lang = line.kind === 'wake' && zh ? 'zh-CN' : 'en';
+    h.lang = line.kind === 'wake' && zh ? (zh === 'zh-tw' ? 'zh-TW' : 'zh-CN') : 'en';
     if (h.title !== line.tip) h.title = line.tip;
     row.classList.add('line-msg');
     row.classList.toggle('line-mark', entry.lineMark);

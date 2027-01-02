@@ -154,8 +154,51 @@
           you: (a) => `${a} 在等你`, row: (a, b) => `${a} 在等 ${b}`, timer: (a, b) => `${a} 定时回到 ${b}` }),
       }),
     }),
+    'zh-tw': Object.freeze({
+      supervisedBy: '主管', waitingOnThis: '在等本對話', messages: '訊息', thisConversation: '本對話', underWay: '在做、在等',
+      startedHere: '本對話啟動的', manages: '監督', waitsOn: '在等',
+      here: '本視窗', window: '別的視窗', background: 'Tower 背景', none: '未打開',
+      activity: { working: '在做', needs: '在等', background: '背景在執行', idle: '閒置' },
+      lead: '主管', observer: '旁觀', you: '你', waitsYou: '等你', doing: '在做', unnamed: '?', unnamedTip: '在等別的對話，計畫沒寫是哪個',
+      done: '已完成', dropped: '已放棄', missing: '計畫裡沒有',
+      ended: (n) => `已結束 ${n} 個`, hideEnded: '收起已結束', endedTip: '展開已結束的', hideTip: '收起已結束的',
+      sub: '子代理', bgTask: '背景任務', detached: '遺留的處理程序', worker: 'claude -p', bgSession: 'claude --bg', run: 'opencode run',
+      exec: 'codex exec', scheduled: '排程提示', wakeup: '喚醒', goal: '目標', task: '排程任務', waits: '在等', failed: '失敗',
+      endedWord: '已結束', every: (m) => `每 ${m} 分鐘`, build: 'CI 或建置', someone: '別人', other: '別的事', messagesCount: (n) => `${n} 則訊息`,
+      notArmed: '不會送達', notArmedTurn: '暫停，等下一輪開始', next: (t) => `下次 ${t}`,
+      overlap: Object.freeze({ overlapHead: '改動和另外 {n} 個對話重疊', overlapHeadOne: '改動和另外 1 個對話重疊',
+        overlapTree: '同一個工作區 {n}：在那裡的編輯和提交可能帶上對方的改動', overlapBranch: '分支 {n}，在 {y}：兩個分支合併時這些檔案會碰上',
+        overlapWorktree: '另一個工作樹 {n}：合併時這些檔案會碰上', overlapBoth: '兩邊都改了：', overlapTheirs: '沒有共同的檔案；它改了：',
+        overlapMore: '還有 {n} 個', overlapMoreConvs: '還有 {n} 個對話', overlapUntitled: '沒有標題的對話' }),
+      legend: { manage: '主管', observe: '旁觀', start: '本對話啟動的', relay: '轉達或訊息', wait: '在等', mutual: '互相等',
+        you: '在等你', row: '在等另一行', timer: '排程', here: '本視窗', window: '別的視窗', background: 'Tower 背景', none: '未打開' },
+      tips: Object.freeze({
+        at: (clock, ago) => (ago === 'now' ? `${clock}（剛剛）` : `${clock}（${ago}前）`),
+        rows: (doing, waiting) => `行：在做 ${doing}，在等 ${waiting}`,
+        waitsYou: '在等你回答的行：', unnamed: '在等計畫沒寫名字的對話的行：',
+        turn: (t) => `本輪開始於 ${t}`, latest: (t, line) => `最近一句${t ? `（${t}）` : ''}：${line}`, subs: (n) => `${n} 個子代理在執行`,
+        leads: '主管本對話', observes: '旁觀本對話', managed: '由本對話主管', watched: '由本對話旁觀', itWaitsYou: (n) => `它有 ${n} 行在等你回答`,
+        waitedBy: '它在等本對話的行：', waitsOnIt: '本對話在等它的行：', eachOther: '它和本對話互相等',
+        msgIn: (n, t) => `它傳來 ${n} 則${t ? `，最近 ${t}` : ''}`, msgOut: (n, t) => `傳給它 ${n} 則${t ? `，最近 ${t}` : ''}`,
+        started: (t) => `開始於 ${t}`, ended: (t) => `結束於 ${t}`, ran: (d) => `已執行 ${d}`, pid: (p) => `PID ${p}`, model: (m) => `模型：${m}`,
+        doingNow: (s) => `正在：${s}`, backgrounded: '它的任務在背景執行', unseen: '有沒人讀過的回覆', active: (t) => `最近活動 ${t}`,
+        parked: '已交回報告，自己啟動的命令還在執行', command: (c) => `$ ${c}`, needs: '在等你回答',
+        tokens: (n) => `${n} tokens`, cost: (c) => `花費 $${c}`, session: (s) => `工作階段 ${s}`, leftBy: (s) => `由 claude -p ${s} 留下`,
+        cron: (c, again) => `時間：${c}${again ? '，重複' : '，只一次'}`, next: (t) => `下次：${t}`, last: (t) => `上次：${t}`,
+        notArmed: '不會送達', expires: (t) => `到期 ${t}`, paused: '已暫停',
+        goalTokens: (used, budget) => `tokens：${used}${budget ? ` / ${budget}` : ''}`, goalTime: (d) => `用時：${d}`,
+        since: (t) => `開始等於 ${t}`, question: (q) => `問題：${q}`, waitsOn: (x) => `在等：${x}`, rowsOn: '在等它的行：',
+        endedList: '已結束的：', section: (text, n) => `${text}：${n}`, bus: (to) => `在等 ${to} 的行：`,
+        rowsN: (n) => `${n} 行`, messagesN: (n) => `${n} 則訊息`,
+        line: Object.freeze({ manage: (a, b) => `${a} 主管 ${b}`, observe: (a, b) => `${a} 旁觀 ${b}`, start: (a, b) => `${a} 啟動了 ${b}`,
+          relay: (a, b) => `${a} 給 ${b} 轉達或傳訊息`, wait: (a, b) => `${a} 在等 ${b}`, mutual: (a, b) => `${a} 和 ${b} 互相等`,
+          you: (a) => `${a} 在等你`, row: (a, b) => `${a} 在等 ${b}`, timer: (a, b) => `${a} 排程回到 ${b}` }),
+      }),
+    }),
   });
-  const wordsOf = (lang) => (/^zh/i.test(String(lang || '')) ? WORDS.zh : WORDS.en);
+  /* The words for `lang`, the plan bar's language (chat.js planLanguage): Traditional Chinese for Taiwan, Hong Kong,
+     Macau and zh-Hant as the plan bar tells them apart, Simplified for any other Chinese, English otherwise. */
+  const wordsOf = (lang) => (/^zh[-_](tw|hk|mo|hant)\b/i.test(String(lang || '')) ? WORDS['zh-tw'] : /^zh/i.test(String(lang || '')) ? WORDS.zh : WORDS.en);
   /* media/graph-cards.js, which the page loads after this file and node gets by require(). */
   const graphCards = () => (typeof module === 'object' && module.exports && typeof require === 'function' ? require('./graph-cards')
     : typeof self !== 'undefined' ? self.GraphCards : null);

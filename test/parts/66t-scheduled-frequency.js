@@ -1,11 +1,12 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
  * How often a scheduled task runs, as the Scheduled tasks view's rows and the agent map's task cards write it
- * (src/scheduled-tasks/words.js frequencyOf): words in VS Code's display language first, English or Simplified Chinese,
+ * (src/scheduled-tasks/words.js frequencyOf): words in VS Code's display language first, English, Simplified or
+ * Traditional Chinese,
  * then the cron line as the task has it; the common shapes only (every N minutes, every hour at a minute, every day,
  * some days of every week, some days of every month, and once), a cron line of another shape as it is written, with no
  * words. The hover text names the whole schedule and the task's zone. The view's row and the chat page's card both
@@ -22,7 +23,9 @@ module.exports = async ({ eq, root }) => {
   const say = (schedule, lang) => W.frequencyOf(schedule, LA, { lang, now: NOW }).text;
 
   eq([T.langOf('zh-cn'), T.langOf('zh-CN'), T.langOf('zh-hans'), T.langOf('zh-tw'), T.langOf('en'), T.langOf('ja'), T.langOf('')],
-    ['zh-cn', 'zh-cn', 'zh-cn', 'en', 'en', 'en', 'en'], 'Simplified Chinese while VS Code runs in it, English for any other language');
+    ['zh-cn', 'zh-cn', 'zh-cn', 'zh-tw', 'en', 'en', 'en'], 'Simplified or Traditional Chinese while VS Code runs in it, English for any other language');
+  eq([say(cron('0 9 * * 6,0'), 'zh-tw'), say(cron('*/30 * * * *'), 'zh-tw')], ['週末 09:00 · 0 9 * * 6,0', '每 30 分鐘 · */30 * * * *'],
+    'in Traditional Chinese the words are Traditional');
 
   /* ── English ── */
   const en = [
