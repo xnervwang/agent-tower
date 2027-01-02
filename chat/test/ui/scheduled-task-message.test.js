@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -52,17 +52,17 @@ const el = (tag, cls, text) => {
   return e;
 };
 /* A row of a user item as chat.js makes one, and paintWakeup run on it on a page of `agent` and `look`. */
-function painted(item, { agent, look, zh = false }) {
+function painted(item, { agent, look, zh = false, ui = zh ? 'zh-cn' : 'en' }) {
   const row = el('div', 'msg user'), meta = el('div', 'meta'), time = el('span', 'time', '10:42'), body = el('div', 'bubble', item.text);
   meta.append(time);
   row.append(meta, body);
   const entry = { el: row, meta, time, body, item };
-  const ctx = { P, LM, AGENT: agent, LOOK: look, supBadge: { mode: 'auto', ui: zh ? 'zh-cn' : 'en' }, el, put: (n, t) => { if (n.textContent !== t) n.textContent = t; } };
+  const ctx = { P, LM, AGENT: agent, LOOK: look, supBadge: { mode: 'auto', ui }, el, put: (n, t) => { if (n.textContent !== t) n.textContent = t; } };
   vmod.runInNewContext(`${fn('  function paintWakeup(entry, item) {')}${fn("  function paintFired(entry, words, tip = '') {")} paintWakeup(entry, item);`, { ...ctx, entry, item });
   const head = meta.querySelector('.wake-fired');
   return { entry, fired: row.classList.contains('fired'), head: head ? head.textContent : '', headTip: head ? head.title : '', clock: !!meta.querySelector('.wake-clock'),
     badge: entry.wake ? { text: entry.wake.textContent, title: entry.wake.title, in: entry.wake.parent === body ? 'body' : entry.wake.parent === meta ? 'meta' : '' } : null,
-    text: row.textContent };
+    text: row.textContent, headLang: head ? head.lang : '', badgeLang: entry.wake ? entry.wake.lang : '' };
 }
 
 test('a Claude Code page keeps its box, headed by a clock, the time and the task, as the panel heads a scheduled prompt', () => {
@@ -96,6 +96,31 @@ test('a Codex or an OpenCode page folds it to a line naming the task, as it fold
   }
   const bare = LM.lineOf(itemOf('opencode', `${T.scheduledPrefix('')}Look.`));
   assert.equal(bare.label, 'Scheduled task', 'a task with no name on its line');
+});
+
+test('in a Traditional Chinese VS Code the head, the badge and the line are in Traditional words; Simplified stays Simplified', () => {
+  const TIP_TW = `這則訊息由排程任務「${NAME}」送出，不是你傳的`;
+  const WAKE_TIP_TW = '這則訊息由這個對話設定的排程喚醒送出，不是你傳的';
+  for (const ui of ['zh-tw', 'zh-hk']) {
+    const claude = painted(itemOf('claude'), { agent: 'Claude Code', look: 'panel', ui });
+    assert.deepEqual([claude.head, claude.headTip, claude.headLang], [`排程任務「${NAME}」`, TIP_TW, 'zh-TW'], `${ui}: a Claude Code page heads the box with the task`);
+    const own = painted({ kind: 'user', wakeup: true, fired: 'Scheduled task started', text: 'Post the count.' }, { agent: 'Claude Code', look: 'panel', ui });
+    assert.deepEqual([own.head, own.headTip], ['排程喚醒', `Scheduled task started · ${WAKE_TIP_TW}`], `${ui}: and a wake-up's box with the wake-up`);
+    for (const [engine, agent, look] of [['opencode', 'OpenCode', 'panel'], ['codex', 'Codex', 'codex']]) {
+      const p = painted(itemOf(engine), { agent, look, ui });
+      assert.deepEqual([p.badge.text, p.badge.title, p.badgeLang], ['排程任務', TIP_TW, 'zh-TW'], `${ui}, ${agent}: the badge of a scheduled task`);
+      const wake = painted({ kind: 'user', wakeup: true, text: 'Look at the build.' }, { agent, look, ui });
+      assert.deepEqual([wake.badge.text, wake.badge.title], ['排程喚醒', WAKE_TIP_TW], `${ui}, ${agent}: a wake-up's`);
+    }
+  }
+  const line = LM.lineOf(itemOf('opencode'), 'zh-tw');
+  assert.deepEqual([line.label, line.tip], [`排程任務「${NAME}」`, TIP_TW], "the folded line's words");
+  assert.deepEqual([LM.lineOf(itemOf('opencode', `${T.scheduledPrefix('')}Look.`), 'zh-tw').label, LM.lineOf({ kind: 'user', wakeup: true, text: 'Hi' }, 'zh-tw').label],
+    ['排程任務', '排程喚醒'], 'a task with no name, and a wake-up');
+  const zh = painted(itemOf('codex'), { agent: 'Codex', look: 'codex', ui: 'zh-cn' });
+  assert.deepEqual([zh.badge.text, zh.badge.title, zh.badgeLang], ['定时任务', TIP_ZH, 'zh-CN'], 'a Simplified Chinese VS Code keeps its Simplified words');
+  const ja = painted(itemOf('codex'), { agent: 'Codex', look: 'codex', ui: 'ja' });
+  assert.deepEqual([ja.badge.text, ja.badge.title, ja.badgeLang], ['Scheduled task', TIP, 'en'], 'and any other language English');
 });
 
 test('opened, the line still names the task; and the line the model reads shows nowhere on any page', () => {
