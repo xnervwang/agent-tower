@@ -84,6 +84,12 @@ test('the time under a reply reads as Codex\'s page writes it, and no line of Co
   assert.equal(CT.dayParts, undefined);
 });
 
+test("the working line names a command still running out of view Shell, as the command's own row is named, and any other call by its name", () => {
+  assert.deepEqual(['shell', 'exec_command', 'bash', 'local_shell'].map(CT.clockName), ['Shell', 'Shell', 'Shell', 'Shell']);
+  assert.equal(CT.clockName('apply_patch'), 'apply_patch');
+  assert.equal(CT.clockName(''), 'tool');
+});
+
 test('the page loads codex-timeline.js and its styles, and draws with it on a Codex page only', () => {
   const conv = { id: 'thr-1', engine: 'codex', on() { return () => {}; }, send() {}, abort() {}, setModel: async () => {} };
   const chat = new ChatPanel({ vscode: createFakeVscode(), panel: createFakePanel(), extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond() {} });

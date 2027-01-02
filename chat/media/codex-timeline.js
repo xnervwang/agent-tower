@@ -210,8 +210,9 @@
   const DETAIL_MODES = Object.freeze(['STEPS_PROSE', 'STEPS_COMMANDS', 'STEPS_EXECUTION']);
   const PROSE = 'STEPS_PROSE';
   const detailLevel = (v) => (v === PROSE ? PROSE : 'STEPS_COMMANDS');
-  /* The name the working line gives a call still running out of view: Codex's own name for a command. */
-  const clockName = (name) => (isShell(name) ? 'exec_command' : String(name || 'tool'));
+  /* The name the working line gives a call still running out of view: Shell for a command, the name its row has
+     (codex-chat.js CODEX_CALL_NAMES). */
+  const clockName = (name) => (isShell(name) ? 'Shell' : String(name || 'tool'));
   /* A wait of Codex's clock.sleep tool (Codex's sleep item), which Codex's page leaves out of the log altogether. */
   const isSleep = (it) => !!it && it.kind === 'tool' && it.name === 'sleep';
   const REVIEW_KIND = /^item\/autoApprovalReview\//;

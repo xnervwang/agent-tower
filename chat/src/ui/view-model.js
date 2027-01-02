@@ -679,13 +679,14 @@ const sameWindowModel = (a, b) => {
 function resolvesUnmarked(id, to) {
   return LONG_MARK.test(String(id || '')) && typeof to === 'string' && !!to && !LONG_MARK.test(to) && bareModel(to) === bareModel(id);
 }
-/* The model as a reply's figures name it: in a Codex conversation without the openai. in front, and shortModel()'s
+/* The model as a reply's figures name it: in a Codex conversation without the codex/ the engine puts in front of a
+   turn's model, then without the openai. in front, and shortModel()'s
    name otherwise. In a Claude Code conversation the [1m] mark the engine gives the model of a
    pick named with it stays only where the pick resolves to a model named with it (`to`, head().pickResolved):
    a model whose long context is a model of its own, as "us.anthropic.claude-sonnet-4-6[1m]", and not one whose own
    window is the long one (resolvesUnmarked). */
 function figureModel(id, engine, to) {
-  if (engine === 'codex') return String(id || '').replace(/^openai\./, '');
+  if (engine === 'codex') return String(id || '').replace(/^codex\//, '').replace(/^openai\./, '');
   return shortModel(engine === 'claude' && resolvesUnmarked(id, to) ? unmarked(id) : id);
 }
 /* The rows written before the pick's resolution was known (`to`, 'ui.pick'), with the model it resolves to named
