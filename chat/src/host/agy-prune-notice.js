@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -42,7 +42,7 @@ const KEY = 'agentTower.chat.antigravityPruneNoticeVersions';
 /* How many versions told about are kept. */
 const KEEP = 20;
 const BUTTON = 'How to Update';
-const DOC = 'https://github.com/xnervwang/agent-tower/blob/main/docs/antigravity-setup.md#update-antigravity-cli';
+const DOC = require('../../../src/engines/registry').UPDATE_DOCS.antigravity;
 
 /* What is said of agy `version` ({ major, minor, patch, text }), which comes before FIXED. */
 function textOf(version) {
