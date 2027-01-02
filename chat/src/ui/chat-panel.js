@@ -1529,7 +1529,7 @@ ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
 <body data-agent="${agent}" data-look="${ENGINE_PAGES[engine].look}" data-caps="${attr(capWords)}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}${tipInfo ? ` data-tower-tip="${attr(JSON.stringify(tipInfo))}"` : ''}>
-${openingSplash.markup({ engine, title: splashTitle, pageLate: true })}${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
+${openingSplash.markup({ engine, title: splashTitle, pageLate: true })}${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div><div id="tempBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
 <div id="welcome"${heldWelcome ? ' hidden data-held=""' : ''}><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${engine === 'codex' ? AGENT_MARK_SET : ROW_MARK_SET}</template></div>
@@ -3951,6 +3951,7 @@ ${files.scripts}
         for (const requestId of this.planNotes.keys()) this.postPlanNotes(requestId);
         this.postRecent();
         this.postWorktree();
+        this.postTemporary();
         this.postReadOnly();
         this.postParent();
         this.postTrust();
@@ -5363,6 +5364,22 @@ ${files.scripts}
       this.worktree = null;
       this.post({ type: 'worktree' });
     });
+  }
+
+  /* The bar a temporary conversation has at the top of its page (media/chat.js 'temporary'): `minutes`, how long after
+     its close Agent Tower deletes it, 0 for a conversation that is not temporary. The editor (chat-editor.js retitle)
+     says so as the conversation's looks change; the page is told once it has loaded and whenever it changes. */
+  setTemporary(minutes) {
+    const n = Number(minutes) > 0 ? Math.floor(Number(minutes)) : 0;
+    if (n === (this.temporaryMinutes || 0)) return;
+    this.temporaryMinutes = n;
+    if (this.ready) this.postTemporary();
+  }
+  postTemporary() {
+    if (this.ready && !this.disposed && (this.temporaryMinutes || this.temporaryTold)) {
+      this.temporaryTold = true;
+      this.post({ type: 'temporary', minutes: this.temporaryMinutes || 0 });
+    }
   }
 
   /* The latest conversations under an empty page's mark. With `changed`, only when they differ from the ones last

@@ -1044,6 +1044,9 @@
     return (end > 0 ? first.slice(0, end + 1) : first).trim();
   }
   /* The words of the line a run of `n` of Agent Tower's notices folds to (paintRunHead), in `lang` (relayLanguage). */
+  /* The words of the bar at the top of a temporary conversation's page (paintTempBar): what it is, and how long after
+     its close Agent Tower deletes it, `n` minutes. */
+  const tempBarWords = (n) => ['Temporary conversation', `Deleted ${n} minute${n === 1 ? '' : 's'} after you close it`];
   const runWords = (n, lang = 'en') => (lang === 'zh' ? `${n} 条更新` : lang === 'zh-tw' ? `${n} 則更新` : `${n} update${n === 1 ? '' : 's'}`);
   /* The asides the page draws as Agent Tower's card (fillAside, paintTowerNotice): its notice to a supervisor
      (TOWER_NOTICE) and its notice to any conversation, of the work that conversation left running. */
@@ -3963,6 +3966,7 @@
     toolClock,
     touchedBy,
     towerSummary,
+    tempBarWords,
     turnMessage,
     turnWorked,
     upToArrivingItem,
@@ -13543,6 +13547,17 @@
   /* A Claude Code or OpenCode conversation's title is a button that renames it (claude-page-head.js), through the
      page's /rename, which the host runs with the agent's own rename. */
   const PH = pageHead && window.ClaudePageHead ? window.ClaudePageHead.create({ head: pageHead, rename: (title) => api.postMessage({ type: 'pageCommand', name: 'rename', text: title }) }) : null;
+  /* The bar at the top of a temporary conversation's page, under the worktree bar's and drawn as it is: the tab's
+     hourglass, what the conversation is and when it is deleted; hidden for `n` 0, one that is not temporary. */
+  function paintTempBar(n) {
+    const bar = $('tempBar');
+    if (!bar) return;
+    bar.replaceChildren();
+    bar.hidden = !(n > 0);
+    if (bar.hidden) return;
+    const [what, when] = P.tempBarWords(n);
+    bar.append(el('span', 'temp-sign', '\u23F3'), el('span', 'worktree-words', what), el('span', 'temp-when', when));
+  }
   function paintPageHead() {
     if (PH) { PH.paint((head && head.title) || ''); return; }
     if (!headTitle) return;
@@ -14914,13 +14929,15 @@
     /* A Codex conversation's dash has RING_CAPS off it, or the caps would close the gap
        of a nearly full window; even a dash of length 0 draws a cap as a dot, hence its hidden fill while nothing is
        used. Another's is drawn as the Claude Code panel's new look draws its ring: in hundredths of the circle, flat at
-       its ends, RING_LEAST of them at least, so that a conversation with nothing used yet, as a new one, shows them too. */
+       its ends, RING_LEAST of them at least once anything is used. With nothing used or known, as in a new
+       conversation, the panel draws no ring at all; this page keeps its track, which opens the box over it, and no
+       arc, which would read as a turn still running. */
     if (LOOK === 'codex') ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(0, (pct / 100) * RING - RING_CAPS) : 0} ${RING}`);
     else {
       ringFill.setAttribute('pathLength', '100');
-      ringFill.setAttribute('stroke-dasharray', `${Math.max(pct || 0, RING_LEAST)} 100`);
+      ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(pct, RING_LEAST) : 0} 100`);
     }
-    ringFill.style.visibility = pct || LOOK === 'panel' ? '' : 'hidden';
+    ringFill.style.visibility = pct ? '' : 'hidden';
     /* The panel's new look draws a full window's ring in its error red; a Codex conversation's ring keeps
        the text's colour however full it is. */
     ring.classList.toggle('full', LOOK === 'panel' && pct != null && Math.round(pct) >= 100);
@@ -22210,6 +22227,8 @@
         }
       }
       opened('worktree');
+    } else if (m.type === 'temporary') {
+      paintTempBar(Number(m.minutes) || 0);
     } else if (m.type === 'attachPicked') {
       addPicked(m);
     } else if (m.type === 'reviewBranches') {

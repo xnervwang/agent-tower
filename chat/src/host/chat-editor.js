@@ -623,6 +623,11 @@ class ChatEditorProvider {
       try { next = this.deps.iconFor ? this.deps.iconFor(s.activity, s) : undefined; } catch (_) { next = undefined; }
       if (next && next !== icon) { icon = next; panel.iconPath = next; }
       if (s.title && s.title !== NO_TITLE && view && typeof view.dispatch === 'function' && view.state && view.state.title !== s.title) view.dispatch({ type: 'title', title: s.title });
+      /* A temporary conversation's page says so at its top, in a tab and in the sidebar alike, where the tab's hourglass
+         is not to be seen (deps.temporaryMinutes: the minutes after its close it is deleted, 0 for one not temporary). */
+      let minutes = 0;
+      try { minutes = this.deps.temporaryMinutes ? Number(this.deps.temporaryMinutes(id)) || 0 : 0; } catch (_) { minutes = 0; }
+      if (view && typeof view.setTemporary === 'function') view.setTemporary(minutes);
     };
     retitle();
     subs.push(manager.onDidChange((e) => { if (e && e.sessionId === id) retitle(); }));

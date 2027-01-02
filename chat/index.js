@@ -3465,6 +3465,13 @@ function start(context, log, gate, channel, core) {
       return dressTitle(id, t);
     },
     iconFor,
+    /* How long after its close a temporary conversation is deleted, for the bar at the top of its page; 0 for one that
+       is not temporary. The minutes are the session list's (src/session-list-host.js tempMinutes). */
+    temporaryMinutes: (id) => {
+      if (!temporaries.is(id)) return 0;
+      const v = Number(vscode.workspace.getConfiguration('agentTower.temporaryConversations').get('deleteAfterMinutes', 10));
+      return Number.isFinite(v) ? Math.max(1, Math.min(1440, Math.floor(v))) : 10;
+    },
     /* While no turn runs, a change to the conversation's plan brings no event of the conversation; the plan bar's
        summary of it does, so the tab follows that too. */
     onDidChangeLook: (fn, id) => {
