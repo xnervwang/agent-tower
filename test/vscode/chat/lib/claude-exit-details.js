@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -97,6 +97,17 @@ async function run(t) {
     await c.f.click('#exitBox .exit-fold');
     const again = await until(async () => { const b = await c.f.evaluate(readBox).catch(() => null); return b && b.open && b.expanded === 'true' ? b : null; }, 5000, 100);
     check(!!again && JSON.stringify(again.lines) === JSON.stringify(EXIT.shown), 'and another opens it again to the same rows', again);
+    /* The reply the exit cut short ends in a grey line saying so, after it in the log, whole and not an error row. */
+    const CUT = 'The reply was cut off because Claude Code stopped unexpectedly.';
+    const cut = await until(() => c.f.evaluate((words) => {
+      const line = [...document.querySelectorAll('#log .notice')].filter((e) => e.offsetParent !== null && e.textContent.trim() === words).pop();
+      const reply = [...document.querySelectorAll('#log .msg.reply')].filter((e) => e.offsetParent !== null).pop();
+      if (!line || !reply) return null;
+      const lb = line.getBoundingClientRect(), rb = reply.getBoundingClientRect();
+      return { info: line.classList.contains('level-info'), error: line.classList.contains('level-error'), after: !!(reply.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING),
+        under: lb.top >= rb.bottom - 1, whole: line.scrollWidth <= line.clientWidth + 1 };
+    }, CUT).catch(() => null), 5000, 100);
+    check(!!cut && cut.info && !cut.error && cut.after && cut.under && cut.whole, `the reply it cut short ends in a grey line, "${CUT}", under it and whole, not an error row`, cut);
     const s = await c.state().catch(() => null);
     common.drewCleanly(check, s, 'the box of a program that stopped with words on its error output');
   } finally {

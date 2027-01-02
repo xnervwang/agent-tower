@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -17,7 +17,9 @@
  *           then shows whole where the time goes;
  *   room    the room it leaves that a thing left out could take: the blank before its end, the room kept for the
  *           columns of other rows' icons (a place no icon is drawn in, and the part of the place the time and Needs
- *           input share that what it shows leaves empty), and what its title can still give;
+ *           input share that what it shows leaves empty), and what its title can still give beyond the room it keeps;
+ *   keeps   the room its title keeps before the marks and the icons at the end give way: 6em of its size, or its whole
+ *           width when that is less; titleW the title's width as drawn;
  *   ends    the right edge of each kind of icon at its end and of that end, and endKind what the end shows;
  *   parts   the box of each part on its line, for parts that overlap or reach past the row.
  * faultsOf(rows, { narrow, strict, longTitle }) lists what is rough, each a line naming the row.
@@ -73,7 +75,13 @@ function rowsIn(sel) {
       if (getComputedStyle(c).visibility === 'hidden' || (c.matches('.sl-mail') && !c.firstElementChild)) kept += c.getBoundingClientRect().width + 4;
       else if (c.matches('.sl-end')) kept += c.getBoundingClientRect().width - Math.max(0, ...[...c.children].filter(shown).map((x) => x.getBoundingClientRect().width));
     }
-    const give = Math.max(0, title.getBoundingClientRect().width - parseFloat(getComputedStyle(title).minWidth));
+    /* The room the title keeps before the marks after it and the icons at the row's end give way: about six of its
+       letters (6em), or all of it when it is shorter. What it can give is what it has beyond that. */
+    const titleW = title.getBoundingClientRect().width;
+    const end = title.querySelector('.sl-title-end');
+    const natural = text === title ? title.scrollWidth : text.scrollWidth + (end ? end.getBoundingClientRect().width : 0);
+    const keeps = Math.min(6 * parseFloat(getComputedStyle(title).fontSize), natural);
+    const give = Math.max(0, titleW - keeps);
     /* Blank in the title's box after the title and the marks on its line, while the title is cut short. */
     const marksOn = [...r.querySelectorAll('.sl-marks > *')].filter((m) => shown(m) && on(m));
     const blank = line.right - Math.max(title.getBoundingClientRect().right, ...marksOn.map((m) => m.getBoundingClientRect().right));
@@ -86,7 +94,7 @@ function rowsIn(sel) {
     return {
       title: title.textContent, crowded: r.classList.contains('sl-crowded'), waits,
       waitShown: [needs, ask].some((e) => e && shown(e) && on(e) && !cut(e)),
-      items, room: { free: r1(free), kept: r1(kept), give: r1(give) }, titleCut: cut(text), blank: r1(blank),
+      items, room: { free: r1(free), kept: r1(kept), give: r1(give) }, titleCut: cut(text), blank: r1(blank), titleW: r1(titleW), keeps: r1(keeps),
       ends: { away: at(r.querySelector('.sl-away svg')), pin: at(r.querySelector('.sl-pinned svg')), mail: at(r.querySelector('.sl-mail svg')), end: at(endEl) },
       endKind: endEl ? `${endEl === time ? 'time' : endEl === needs ? 'Needs input' : 'short Needs input'} ${Math.round(endEl.getBoundingClientRect().width)}px` : '',
       row: box(r, 'row'), parts,
@@ -95,11 +103,16 @@ function rowsIn(sel) {
 }
 
 const ICONS = { away: 'window or terminal icon', pin: 'pin', mail: 'bell' };
+/* What a row leaves out before its title goes under the room it keeps (rowsIn `keeps`), by the names rowsIn gives:
+   the marks after the title, the history list's label and the icons at the end; not the alarm clock before the title,
+   the count of processes or the time. */
+const YIELDS = [/^badge /, /^question count /, /^count of waits /, /^supervisor icon$/, /^label /, /^window or terminal icon$/, /^pin$/, /^bell$/];
 
 /* What is rough in `rows` (rowsIn()) at one width: parts that overlap or reach past the row; a row that waits for you
    with neither Needs input nor its short form showing, or a time cut short or left out; a thing the row has left out
-   or cut short while the room it would take is there, or at all with `strict`, as a middle or wide width whose rows
-   fit everything they have is judged; a title cut short beside blank before the row's end or in its own box; an icon
+   or cut short while the room it would take is there, or at all with `strict`, as a wide width whose rows fit
+   everything they have is judged; a title narrower than the room it keeps while a mark after it or an icon at the end
+   still shows, since those give way first; a title cut short beside blank before the row's end or in its own box; an icon
    kind out of its column among the rows whose end shows the same thing, rows that keep no room for the columns
    (sl-crowded) apart; the ends not in one column; and at the narrowest the row titled `longTitle` not cut short. */
 function faultsOf(rows, { narrow = false, strict = !narrow, longTitle = '' } = {}) {
@@ -117,6 +130,12 @@ function faultsOf(rows, { narrow = false, strict = !narrow, longTitle = '' } = {
       if (it.name === 'time') out.push(`${x.title}: its time ${how}`);
       else if (strict) out.push(`${x.title}: its ${it.name} ${how} ${said}`);
       else if (it.width <= room + 0.5) out.push(`${x.title}: its ${it.name} ${how} though there is room for it, ${Math.round(it.width)} px ${said}`);
+    }
+    /* The title keeps about six letters before what gives way for it shows: a badge or another mark after it, a label,
+       the icon for where else the row is open, the pin and the bell. */
+    const yielding = x.items.filter((it) => it.state !== 'out' && YIELDS.some((re) => re.test(it.name)));
+    if (yielding.length && x.titleW < x.keeps - 1) {
+      out.push(`${x.title}: its title is ${Math.round(x.titleW)} px, under the ${Math.round(x.keeps)} px it keeps, while its ${yielding.map((it) => it.name).join(', ')} still show`);
     }
     if (x.titleCut && x.room.free > 1) out.push(`${x.title}: its title is cut short beside ${Math.round(x.room.free)} px left blank before its end`);
     if (x.titleCut && x.blank > 1) out.push(`${x.title}: its title is cut short beside ${Math.round(x.blank)} px of blank in its box`);
