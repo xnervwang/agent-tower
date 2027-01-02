@@ -7,7 +7,7 @@
  * The Supervisor panel, in VS Code's bottom panel, while Agent Tower keeps the supervisors.
  * It is about the conversation in front (the one the Work plan view shows), of any agent, or the
  * supervisor chosen in the Supervisor box at its top, which offers the others that can be one once there are any: a heading
- * "<title> manages N conversations" with the two switches, Select all and Clear, and Archive closed rows, which archives
+ * "<title> manages N conversations" with the two switches, Select all and Clear, and Archive closed plan rows, which archives
  * the closed rows of the plans of the conversations on the list (src/plan-archive.js), then the other conversations that
  * are open (a window shows them or their agent goes on in the conversation host), the Claude Code ones a VS Code window
  * shows grouped by that window, the one that shows the conversation in front first, the others by agent; each group with
@@ -88,7 +88,7 @@ const stampOf = (ms) => { const d = new Date(ms), p = (n) => String(n).padStart(
 /* The hover words of the panel's controls. */
 const quoted = (name, id) => (name && name !== id ? `"${name}"` : id);
 const LEAD_WHY = 'This supervisor leads it: only the lead acts on a conversation, and the other supervisors that manage it observe it';
-/* Archive closed rows: what it does, and why it is greyed out (src/plan-archive.js). */
+/* Archive closed plan rows: what it does, and why it is greyed out (src/plan-archive.js). */
 const ARCHIVE_WHY = 'Moves the closed rows of the plans of the conversations on this list, open or not, into the archive beside each '
   + 'plan now, rather than a day after they closed. The Work plan view still lists them.';
 const ARCHIVE_NONE = 'No conversation is on this list, so there is no plan to archive closed rows of';
@@ -399,11 +399,11 @@ function body(m) {
     + `${ACTIVE_WHAT}. Once the list has ${table.MAX_ACTIVE} active conversations, no conversation can join it; one already on it stays when it becomes active again, so this count can exceed ${table.MAX_ACTIVE} for a while. The others don't count toward the limit.`)}">${m.active} active</span>` : '';
   const steward = m.count || m.all || m.newer ? stewardIcon(m.front.key, m.front.runs !== false) : '';
   const sw = (which, on, label, why) => `<label class="every" ${locked ? `data-why="${esc(lockWhy)}"` : `title="${esc(why)}"`}><input type="checkbox" data-switch="${which}"${on ? ' checked' : ''}${locked ? ' disabled' : ''}> ${esc(label)}</label>`;
-  /* Archive closed rows changes the managed conversations' plans and nothing of this list, so a list this window cannot
+  /* Archive closed plan rows changes the managed conversations' plans and nothing of this list, so a list this window cannot
      save does not grey it out; one with no conversation on it does. */
   const managed = m.count > 0 || m.groups.some((g) => g.rows.some((r) => r.ticked));
   const archive = `<span class="acts"${managed ? '' : ` data-why="${esc(ARCHIVE_NONE)}"`}><button data-act="archivePlans"${managed ? ` title="${esc(ARCHIVE_WHY)}"` : ' disabled'}>`
-    + 'Archive closed rows</button></span>';
+    + 'Archive closed plan rows</button></span>';
   /* The heading says that the conversation named manages the list, and what each count counts: how many are on it,
      then, while it observes some, how many it leads and observes, the words of the rows' Lead and Observer. */
   const leading = m.count - m.observed;
@@ -761,7 +761,7 @@ function create({ vscode, host, front, service, say = () => {}, isOpen }) {
       paint();
       return;
     }
-    /* Archive closed rows: the core's agentTower.archiveClosedRows on the plans of every conversation on the list, those
+    /* Archive closed plan rows: the core's agentTower.archiveClosedRows on the plans of every conversation on the list, those
        it names and, with All on, those ticked here, and it says what came of them. Nothing of the list changes, so
        this goes on where the list cannot be saved. */
     if (msg.type === 'archivePlans') {

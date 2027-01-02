@@ -1699,15 +1699,14 @@
     return (Array.isArray(views) ? views : []).some((v) => !!v && v.status === 'running');
   }
 
-  /* The words on the filter's pill: "Agents · 2" with the number of subagents while it shows them all, so that the
-     pill alone says it filters subagents, in the Claude Code panel's word for them; "Main"; or the subagent's title.
-     The same on every agent's page. */
+  /* The words on the filter's pill: what it shows after "Show:", so that the pill alone reads as a choice of whose
+     messages show: "Show: All", "Show: Main" or "Show: " and the subagent's title. It leaves the word Agents to the
+     background pill beside it, the Claude Code panel's. The same on every agent's page. */
   function subagentViewLabel(view, views) {
     const list = Array.isArray(views) ? views : [];
-    if (view === 'main') return 'Main';
+    if (view === 'main') return 'Show: Main';
     const one = view && view !== 'all' ? list.find((v) => v.childId === view) : null;
-    if (one) return one.title;
-    return list.length ? `Agents · ${list.length}` : 'Agents';
+    return `Show: ${one ? one.title : 'All'}`;
   }
 
   /* What the box over the context ring shows, from the page's head `h` (src/ui/view-model.js head()). The counts are the

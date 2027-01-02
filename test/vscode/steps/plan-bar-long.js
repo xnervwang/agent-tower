@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 /* ── a long plan in the plan bar: a bubble's hover lists rows far down the plan ── */
@@ -54,8 +54,8 @@ module.exports = {
       check(!!ask && sameList(ask.rows, ['67 JSON or YAML?']), '"1 to decide" lists the question of row 67, the last row of the plan', ask);
       const rest = await listOf('> .apb-plan', /^67 rows not done$/);
       check(!!rest && rest.rows.length === 30 && rest.rows[29] === '30 Write part 30' && rest.more === 'and 37 more open',
-        'and the list icon and Plan still list the first 30 open rows, with the other 37 counted', rest && { ...rest, rows: rest.rows.slice(-1) });
-      /* Nowhere else on the bar opens that list, or any: moved from Plan onto the space between the parts the list goes,
+        'and the list icon and Work plan still list the first 30 open rows, with the other 37 counted', rest && { ...rest, rows: rest.rows.slice(-1) });
+      /* Nowhere else on the bar opens that list, or any: moved from Work plan onto the space between the parts the list goes,
          and the arrow and the bar's edge above a bubble open none. */
       const headNow = () => f.evaluate(() => { const h = document.querySelector('[data-agent-tower-plan-bar-list] .apb-head'); return h ? h.textContent : null; }).catch(() => null);
       const barAt = await f.locator('[data-agent-tower-plan-bar]').boundingBox().catch(() => null);
@@ -80,7 +80,7 @@ module.exports = {
       quiet.edge = barAt && bubbleAt ? await headNow() : 'no box';
       quiet.compact = await f.evaluate(() => document.querySelector('[data-agent-tower-plan-bar]').getAttribute('data-compact')).catch(() => null);
       check(quiet.room && !!quiet.gap && quiet.gapAfter === null && (quiet.hasArrow || quiet.compact === '1') && quiet.arrow === null && quiet.edge === null,
-        'moved off Plan onto the space between the bar\'s parts the list goes, and no list opens there, over the arrow or over the bar\'s edge above a bubble', quiet);
+        'moved off Work plan onto the space between the bar\'s parts the list goes, and no list opens there, over the arrow or over the bar\'s edge above a bubble', quiet);
     } finally {
       await page.mouse.move(5, 5);
       await src('return src.close(arg);', 'long');

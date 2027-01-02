@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -295,37 +295,29 @@ test('through extension.js: the OpenCode source opens and starts conversations i
   }
 });
 
-test('a narrow view: below NARROW_BELOW pixels, by the width its page reports, its title bar has only Session History and New Session, as in the Claude Code panel\'s side bar, leaving room for its name; the close button returns once it is wider', async () => {
+test("the view's title bar has Session History and New Session alone at any width, as the Claude Code panel's sidebar; Close the Sidebar's Conversation is in the Command Palette", async () => {
   const { s } = make();
-  const key = sidebarMod.NARROW;
-  assert.strictEqual(key, 'agentTower.chat.sidebarNarrow');
-  assert.strictEqual(sidebarMod.NARROW_BELOW, 400);
+  assert.strictEqual(sidebarMod.NARROW, undefined, 'no context key for a narrow view');
+  assert.strictEqual(sidebarMod.NARROW_BELOW, undefined);
+  const before = JSON.stringify(control.state.context);
   s.noteHistory({ type: 'sideWidth', width: 300 });
+  s.noteHistory({ type: 'sideWidth', width: 500 });
   await settle();
-  assert.strictEqual(control.state.context[key], true, '300 pixels is narrow');
-  const count = () => Object.keys(control.state.context).length;
-  const before = count();
-  s.noteHistory({ type: 'sideWidth', width: 399 });
-  s.noteHistory({ type: 'sideWidth', width: 'wide' });
-  s.noteHistory({ type: 'sideWidth', width: 0 });
-  await settle();
-  assert.strictEqual(control.state.context[key], true, 'still narrow at 399, and a width that is not a positive number changes nothing');
-  assert.strictEqual(count(), before);
-  s.noteHistory({ type: 'sideWidth', width: 400 });
-  await settle();
-  assert.strictEqual(control.state.context[key], false, '400 pixels is not narrow');
+  assert.strictEqual(JSON.stringify(control.state.context), before, 'a width from a page of an older build sets nothing');
   s.noteHistory({ type: 'historyOpen' });
   await settle();
   assert.strictEqual(control.state.context['agentTower.chat.sidebarHistory'], 'open', 'the history list is reported open');
-  /* The title bar's close button only while the view is not narrow: no … menu item, which VS Code would draw a button for
-     in its room. */
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
-  const close = pkg.contributes.menus['view/title'].filter((m) => m.command === 'agentTower.chat.closeSidebarConversation');
-  assert.deepStrictEqual(close.map((m) => [m.group, m.when.endsWith('&& agentTower.chat.sidebarShows && !agentTower.chat.sidebarNarrow')]), [['navigation@2', true]]);
-  assert.strictEqual(pkg.contributes.menus.commandPalette.find((m) => m.command === 'agentTower.chat.closeSidebarConversation').when, 'agentTower.chat.sidebarShows && agentTower.chat.sidebarNarrow && isWorkspaceTrusted', 'in the Command Palette only while the view is narrow, when its title bar has no close button');
-  /* The side bar's page reports its width once, and again on each change. */
+  const inTitleBar = pkg.contributes.menus['view/title'].filter((m) => /\bview == agentTower\.chat\.sidebar\b/.test(m.when)).map((m) => m.command);
+  assert.deepStrictEqual([...new Set(inTitleBar)], ['agentTower.chat.showHistory', 'agentTower.chat.hideHistory', 'agentTower.chat.sidebarNewSession'],
+    'Session History (or Hide Session History) and New Session, and no close button beside VS Code\'s own');
+  assert.strictEqual(pkg.contributes.menus.commandPalette.find((m) => m.command === 'agentTower.chat.closeSidebarConversation').when, 'agentTower.chat.sidebarShows && isWorkspaceTrusted',
+    'in the Command Palette whenever the view shows a conversation, at any width');
+  assert.ok(!JSON.stringify(pkg.contributes.menus).includes('agentTower.chat.sidebarNarrow'), 'no menu item depends on the view\'s width');
+  /* The side bar's page does not report its width: nothing reads it. */
   const page = chatText.script();
-  assert.match(page, /if \(document\.documentElement\.dataset\.place === 'sidebar'\) \{[\s\S]{0,400}api\.postMessage\(\{ type: 'sideWidth', width \}\);[\s\S]{0,120}sayWidth\(\);\n\s*window\.addEventListener\('resize', sayWidth\);/);
+  assert.doesNotMatch(page, /type: 'sideWidth'/);
   const handbook = fs.readFileSync(path.join(ROOT, '..', 'docs', 'chat.md'), 'utf8');
-  assert.match(handbook, /When the view is narrower than 400 pixels, the title bar shows only the history and \*\*\+\*\* buttons/, 'the handbook says so');
+  assert.match(handbook, /run \*\*Close the Sidebar's Conversation\*\* from the Command Palette/, 'the handbook says how to remove a conversation from the view');
+  assert.doesNotMatch(handbook, /narrower than 400 pixels, the title bar/, 'and no width changes the title bar');
 });

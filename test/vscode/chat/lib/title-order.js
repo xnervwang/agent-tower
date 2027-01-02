@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -46,7 +46,7 @@ async function run(t) {
     'in a text file\'s title bar the Claude Code and Codex buttons and this extension\'s Agent Tower: Open button come one after another, in that order, all before a button that sets its own sort order', list);
   await sleep(300);
   await shot('title-order', { features: ['editor title buttons'],
-    expect: 'The right end of a text file\'s tab row: side by side, the Claude Code button (the Claude mark), the Codex extension\'s own button (its logo, a knot of interlaced loops, in white), this extension\'s Agent Tower: Open button (the figure of Agent Tower\'s Marketplace icon in outline, a panel on top and two panels below it joined by short lines) and its New Codex Conversation in a Tab button (a knot of six interlaced loops in one grey), then a compare-changes icon, then the split editor and "..." buttons. The compare-changes icon is a button the test adds, which sets its own sort order.',
+    expect: 'The right end of a text file\'s tab row: side by side, the Claude Code button (the Claude mark), the Codex extension\'s own button (its logo, a knot of interlaced loops, in white), this extension\'s Agent Tower: Open button (the figure of Agent Tower\'s Marketplace icon in outline, a panel on top and two panels below it joined by short lines) and its New Codex Conversation in a Tab button (a knot of six interlaced loops in one grey, with a small plus in a round gap cut into its lower right corner), then a compare-changes icon, then the split editor and "..." buttons. The compare-changes icon is a button the test adds, which sets its own sort order.',
     part: '.editor-group-container.active .title .editor-actions' });
 
   /* The bar with the Agent Tower button opening the sidebar: each button's name, and whether it is drawn with this

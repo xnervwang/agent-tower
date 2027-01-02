@@ -219,7 +219,12 @@ chat/images/logos/codex.svg is resources/blossom-black.svg from OpenAI's Codex e
 (openai.chatgpt, version 26.1212.32238), and chat/images/logos/codex-white.svg is resources/blossom-white.svg from
 version 26.1215.41732 of it, both copied unchanged. Agent Tower shows the first image beside Codex conversations; when
 "Open a New Codex Session in Terminal" starts Codex, the terminal tab uses the first image in a light theme and the
-second in a dark theme, as the Codex extension does for its own commands. Copyright OpenAI.
+second in a dark theme, as the Codex extension does for its own commands. chat/images/editor-title-codex-light.svg and
+chat/images/editor-title-codex-dark.svg draw the path of chat/images/logos/codex.svg in one colour, #424242 for a light
+theme and #c5c5c5 for a dark theme, as the icon of "Agent Tower: Open Codex Sidebar" in an editor's title bar.
+chat/images/editor-title-codex-new-light.svg and chat/images/editor-title-codex-new-dark.svg draw the same path in the
+same colours with a circle cut out of its lower right corner and a plus drawn in the circle, as the icon of "New Codex
+Conversation in a Tab" there. Copyright OpenAI.
 
 Claude logo
 

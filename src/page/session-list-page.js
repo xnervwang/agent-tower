@@ -316,9 +316,11 @@ function noteParts(text) {
   const newAgentLogo = el('img', 'sl-logo-img');
   newAgent.append(newAgentLogo, icon('caret'));
   newAgent.dataset.tool = 'agent';
-  const newTab = button('sl-new-half', 'Start a conversation in a new editor tab', icon('plus'), el('span', '', 'New in tab'), icon('tab', 'sl-icon sl-place'));
+  /* Each half has the solid hourglass beside its plus, shown in the plus's place while the half starts a temporary
+     conversation (drawTop marks it sl-temp). */
+  const newTab = button('sl-new-half', 'Start a conversation in a new editor tab', icon('plus', 'sl-icon sl-add'), icon('hourglassSolid', 'sl-icon sl-temp-mark'), el('span', '', 'New in tab'), icon('tab', 'sl-icon sl-place'));
   newTab.dataset.where = 'tab';
-  const newSide = button('sl-new-half', 'Start a conversation in the sidebar', icon('plus'), el('span', '', 'New in sidebar'), icon('side', 'sl-icon sl-place'));
+  const newSide = button('sl-new-half', 'Start a conversation in the sidebar', icon('plus', 'sl-icon sl-add'), icon('hourglassSolid', 'sl-icon sl-temp-mark'), el('span', '', 'New in sidebar'), icon('side', 'sl-icon sl-place'));
   newSide.dataset.where = 'sidebar';
   /* While it is pressed, the next conversation started in this window is temporary, from either half of the bar or from
      any other New Conversation entry of the window; then it turns off. */
@@ -642,8 +644,10 @@ function noteParts(text) {
       newSide.disabled = !at.includes('sidebar');
       newTab.classList.toggle('sl-primary', model.newWhere !== 'sidebar' && !newTab.disabled);
       newSide.classList.toggle('sl-primary', model.newWhere === 'sidebar' && !newSide.disabled);
-      /* While the hourglass is on, a half that can start one says it starts a temporary conversation. */
+      /* While the hourglass is on, a half that can start one says it starts a temporary conversation, and shows the
+         hourglass in place of its plus. */
       for (const [b, w] of [[newTab, 'tab'], [newSide, 'sidebar']]) {
+        b.classList.toggle('sl-temp', tempOn && !b.disabled);
         if (tempOn && b.disabled && cur.create.includes(w)) nameButton(b, `${cur.label} starts temporary conversations only in ${w === 'tab' ? 'the sidebar' : 'a tab'}`);
         else if (tempOn && !b.disabled) nameButton(b, w === 'tab' ? 'Start a temporary conversation in a new editor tab' : 'Start a temporary conversation in the sidebar');
         else nameButton(b, w === 'tab' ? 'Start a conversation in a new editor tab' : 'Start a conversation in the sidebar');
