@@ -161,10 +161,13 @@ async function run(t) {
     await expect('Select All selects the box\'s words and nothing else', KEYS.selectAll, all(words));
     await page.keyboard.type(TYPED, { delay: 10 });
     await expect('words typed replace them', '', (r) => r.text === TYPED);
-    await expect('Undo takes them back', KEYS.undo, (r) => r.text === words);
+    /* The browser decides how much typing one Undo takes back: all of it, or a letter in a box whose page redraws as you
+       type (the list's search, the Find bar). */
+    const undone = (r) => r.text === words || (r.text.length < TYPED.length && TYPED.startsWith(r.text));
+    await expect('Undo takes them back', KEYS.undo, undone);
     await expect('Redo brings them back', KEYS.redo, (r) => r.text === TYPED);
     if (!KEYS.mac) {
-      await expect('Undo again', KEYS.undo, (r) => r.text === words);
+      await expect('Undo again', KEYS.undo, undone);
       await expect('and Ctrl+Y redoes too', KEYS.redoY, (r) => r.text === TYPED);
     }
     await expect('Select All', KEYS.selectAll, all(TYPED));
@@ -191,32 +194,44 @@ async function run(t) {
       }
       return page.locator(`${MENU} .actions-container > li`).evaluateAll(groupsOf).catch(() => []);
     };
-    /* Picks `item` from the open menu; whether it was there. */
-    const pick = (item) => page.locator(`${MENU} .action-label`).filter({ hasText: new RegExp(`^${item}$`) }).first().click({ timeout: 3000 }).then(() => true, () => false);
+    /* Picks `item` from the open menu with the keyboard: Down until the item is the one marked, then Enter. VS Code's
+       menu takes a mouse click only once it has been open 100 ms (base/browser/ui/menu/menu.ts, "Add mouse up listener
+       later"), which nothing on the page shows, and Enter from the start. Whether it was picked. */
+    const marked = () => page.evaluate((m) => {
+      const a = document.querySelector(`${m} .action-item.focused .action-label, ${m} .focused > .action-menu-item .action-label`);
+      return a ? (a.innerText || a.getAttribute('aria-label') || '').trim() : '';
+    }, MENU).catch(() => '');
+    const pick = async (item) => {
+      for (let i = 0; i < 16; i++) {
+        if ((await marked()) === item) { await page.keyboard.press('Enter'); return true; }
+        await page.keyboard.press('ArrowDown');
+      }
+      return false;
+    };
     const still = async (what) => { if (open) check(await open(), `${name}: ${what}, the box is still being edited`); };
     /* For a failure's evidence: the items the page was sent from the menu, and whether VS Code has the commands. */
     await f.evaluate(() => { window.__fekHeard = []; window.addEventListener('message', (e) => { if (e.data && e.data.type === 'agentTowerEditCommand') window.__fekHeard.push(e.data.command); }); }).catch(() => {});
     const heard = () => f.evaluate(() => window.__fekHeard || null).catch((e) => e.message);
     const known = await call('const c = await vscode.commands.getCommands(true); return ["agentTower.editUndo", "agentTower.editRedo", "agentTower.editSelectAll"].filter((x) => c.includes(x));').catch(() => null);
-    const byMenu = async (what, want) => {
+    const byMenu = async (what, want, picked) => {
       const { r, held } = await settle(want);
-      return check(held, `${name}: ${what}`, { box: r, heard: await heard(), known });
+      return check(held && picked, `${name}: ${what}`, { box: r, picked, heard: await heard(), known });
     };
     const groups = await menuOn('Select All');
     check(hasOwnMenu(groups), `${name}: a right click in the box opens a menu with VS Code's own boxes' items: Undo and Redo, Cut, Copy and Paste, Select All`, groups);
-    await viaUi('agentTower.editSelectAll', () => pick('Select All'));
-    await byMenu('Select All picked from the menu selects the box\'s words', all(twice));
+    const selectallPicked = await viaUi('agentTower.editSelectAll', () => pick('Select All'));
+    await byMenu('Select All picked from the menu selects the box\'s words', all(twice), selectallPicked);
     await still('with the menu closed');
     await call('await vscode.env.clipboard.writeText(arg); return true;', words);
     await menuOn('Paste');
-    await pick('Paste');
+    check(await pick('Paste'), `${name}: the menu has Paste to pick`);
     await expect('Paste picked from the menu puts the clipboard\'s words in place of the selection', '', (r) => r.text === words);
     await menuOn('Undo');
-    await viaUi('agentTower.editUndo', () => pick('Undo'));
-    await byMenu('Undo picked from the menu takes the paste back', (r) => r.text === twice);
+    const undoPicked = await viaUi('agentTower.editUndo', () => pick('Undo'));
+    await byMenu('Undo picked from the menu takes the paste back', (r) => r.text === twice, undoPicked);
     await menuOn('Redo');
-    await viaUi('agentTower.editRedo', () => pick('Redo'));
-    await byMenu('Redo picked from the menu brings it back', (r) => r.text === words);
+    const redoPicked = await viaUi('agentTower.editRedo', () => pick('Redo'));
+    await byMenu('Redo picked from the menu brings it back', (r) => r.text === words, redoPicked);
     await still('after Undo and Redo from the menu');
     /* For a picture, the menu open again. */
     if (leaveOpen) await menuOn('Select All');
