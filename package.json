@@ -3217,7 +3217,7 @@
           {
             "id": "agentTower.chatWalkthrough.conversations",
             "title": "Find your conversations",
-            "description": "The Conversations sidebar lists the conversations of every agent and marks the ones waiting for you. The history button under the message box, or /history, lists this folder's.\n[Show the Conversations sidebar](command:agentTower.sessions.focus)",
+            "description": "The Conversations sidebar lists the conversations of every agent and marks the ones waiting for you. To list this folder's conversations, type /history in a chat, or click Session History in the Agent Tower Chat view's title bar.\n[Show the Conversations sidebar](command:agentTower.sessions.focus)",
             "media": { "markdown": "images/walkthrough/conversations.md" },
             "completionEvents": ["onView:agentTower.sessions"]
           }

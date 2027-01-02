@@ -813,9 +813,9 @@
  * program gave it, on an `other` request whose `detail` is that input's JSON: its panel's new look shows it as a box of
  * the input's fields. A Read's `other` request names the file it reads in `path`. A Glob's or Grep's `read-outside`
  * request carries its `input` too, from which its card shows what it searches for.
- * `url`, from Codex, is the https page an MCP server asks the user to open (its Action required card): a page opens it
- * in the browser before it answers with the choice that opens it. Such a request names no tool (`tool` ''), and the
- * conversation waits for it with waitingKind 'choice'.
+ * `url`, from Codex, is the page an MCP server asks the user to open, asked as the Claude Code panel asks it: the
+ * choice that opens it opens an https page in the browser and answers nothing, and the other two answer the request.
+ * Such a request names no tool (`tool` ''), and the conversation waits for it with waitingKind 'choice'.
  * `plan`, from Claude Code, marks a request to accept a plan (an ExitPlanMode call): the plan's Markdown, '' when the
  * call brought none, with `path` the file the program keeps it in. `summary` is then the question Claude Code's plan
  * card asks ("Accept this plan?", "Exit plan mode?" without a plan), and `choices` its answers, also taken by

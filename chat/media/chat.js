@@ -13517,17 +13517,6 @@
   };
   focusBtn.append(foldGlyph(true), foldGlyph(false));
   infoBtn.after(focusBtn);
-  /* The conversations of this folder, from the host's /history, as the Claude Code panel has a history button; shown
-     while the host offers that command. */
-  const historyBtn = el('button', 'tool-btn');
-  historyBtn.id = 'historyBtn';
-  historyBtn.type = 'button';
-  historyBtn.hidden = true;
-  historyBtn.title = 'Open another conversation of this folder';
-  historyBtn.setAttribute('aria-label', historyBtn.title);
-  historyBtn.append(icon('history'));
-  infoBtn.before(historyBtn);
-  historyBtn.addEventListener('click', () => api.postMessage({ type: 'pageCommand', name: 'history' }));
   /* The conversation's title in the header, cut short with an ellipsis where it does not fit, whole in its hover; none
      before the conversation has one. */
   /* A Claude Code or OpenCode conversation's title is a button that renames it (claude-page-head.js), through the
@@ -22088,7 +22077,6 @@
       if (!ctxBox.hidden) fillCtxBox();
       /* Whether the dialog offers to compact follows the agent's commands. */
       if (usage) usage.refresh();
-      historyBtn.hidden = !hostCommands.some((c) => c.name === 'history');
       showReplyForks();
       placeholder();
       /* The menu the / button opened over the box's words (its own token at the start) takes the new rows, which

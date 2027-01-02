@@ -261,7 +261,8 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | `Switched to <model>` on top of the message box | The model refused a message and Claude Code answered on a fallback model, which the conversation uses from then on. Claude Code withdraws the model's refused answer and leaves its own warning in the turn. Select **Why?** for an explanation of the switch. The banner disappears when you send your next message, pick a model or select × |
 | A notification from Claude Code | Claude Code reverted your choice in the model list to the previous model, turned off fast mode and saved `fastMode: false` in your user settings when you ran out of usage credits, or its hybrid connection changed |
 | **Held message from another session** over the message box | A message from another session that Claude Code holds for your review. **Deliver** sends it and **Deny** drops it; the two **Always deliver** answers stop holding such messages, in this session or on this computer |
-| **Session paused**, or an MCP server's form or link | Cards Claude Code asks you to answer in the conversation: switch models or edit your message and try again; fill in what an MCP server asks for, or open its link and continue |
+| **Session paused**, or an MCP server's form | Cards Claude Code asks you to answer in the conversation: switch models or edit your message and try again, or fill in what an MCP server asks for |
+| `MCP server “<server>” asks you to open a link` | An MCP server asks you to open a page. The card shows the page's address with its host name in bold, then the server's message, and warns you when the host name may imitate another site's. **Open in browser** opens the page in your browser each time you click it. **I’m done, continue** tells Claude Code you are done; **Decline** declines. Once you answer, the card goes away and leaves no row in the log. A link that is not an http or https page, or that points to one of Claude's own sites, gets no card: the conversation shows `The MCP server “<server>” asked you to open a link that may be unsafe, so its request was canceled.` |
 | **Blocked** and `Auto mode: <reason>` on a call's row, and a card with **Continue** and **Stop** | Auto mode refused a call, or asks whether to go on: [Permission modes](#permission-modes) |
 | **Blocked** or **Not run** on a call's row, with `Deny rule:`, `Hook:`, `Don’t ask mode:`, `Safety check:` or `Claude Code:` in its box | A rule in your settings, a hook, Don't ask mode, Claude Code's safety check for deletes or Claude Code itself refused the call without asking. Click the line with an arrow to see Claude Code's own words |
 | **Declined** or **Not applied** on a call's row | **Declined**: you said no to the call. **Not applied**: Claude Code didn't record why a change didn't run, as in a conversation saved by an older version of Claude Code. The change on such a row is drawn without red and green, as on any row whose call didn't end normally; a declined change wasn't written to the file |
@@ -373,6 +374,22 @@ Type `/model` to open the same list, or `/effort` for the list with the effort o
 Use Up and Down to move between models. When you highlight the model in use, Left and Right change its effort. Press Tab to focus the effort slider. Left and Right move the slider one level at a time; Home takes you to the first level and End to the last.
 
 ![The model list of a Claude Code conversation with the effort under it](../images/shots/claude-model-menu.png)
+
+### Ultracode, Thinking and flagged messages
+
+You see `Ultracode` at the end of the `Model` list, below the effort row, only when Claude Code offers it for the model you're using. The row shows just the name and switch, as it does in Claude Code's own panel. Hover over the row to see Claude Code's description: `Run dynamic workflows on every task (this session only)`.
+
+The `Model` section of the `/` menu has the same switch, with `Run workflows` beside `Ultracode`. Type `/ultracode` to find it. Click either row to turn Ultracode on or off for this conversation. While it's on, the model pill ends in `· Ultracode`, as in `Default Medium · Ultracode`.
+
+Agent Tower keeps your Ultracode choice with the conversation without writing it to a settings file. It applies your choice again whenever the conversation's `claude` program restarts.
+
+Type `/thinking` to find the `Thinking` switch in the `Model` section of the `/` menu. The row shows only the name and a switch; hover over it to see Claude Code's description: `Toggle extended thinking mode`. The menu hides the row when your current model reports that you can't turn thinking off. Like Claude Code's own panel, Agent Tower leaves `Thinking` out of the `Model` list.
+
+Turn `Thinking` off to stop extended thinking in this conversation, or turn it on to start it again. New Claude Code conversations start with the `Thinking` setting you last chose in a Claude Code conversation, even if that was in another VS Code window.
+
+Type `/switch-models` to find `Switch models when a message is flagged` in the same section of the `/` menu. The row shows only the name and a switch; hover over it to see Claude Code's description: `When safeguards flag a message, automatically switch to a different model to keep chatting. When off, your session will pause instead.`
+
+Agent Tower saves your choice as `switchModelsOnFlag` in Claude Code's user `settings.json`. The file is in your conversation channel's Claude Code folder (`~/.claude` or the folder named by `CLAUDE_CONFIG_DIR`). The setting applies to all Claude Code conversations that use that folder, and the running `claude` program picks up the change right away.
 
 ### Remembered model and effort
 

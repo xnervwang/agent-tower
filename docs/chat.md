@@ -216,13 +216,13 @@ You can also press Alt+Enter (Option+Enter on macOS) for a new line in the page'
 
 #### Slash commands
 
-Type `/` to list commands. Enter takes the row you moved to with the arrow keys, or else the first row if it is highlighted; Tab puts that command in the message box. In Claude Code and OpenCode, you can press Ctrl+Enter (Cmd+Enter on macOS) to select the same command as Enter.
+Type `/` to list commands. Enter takes the row you moved to with the arrow keys, or else the first row if it is highlighted; Tab puts that command in the message box. In Claude Code, OpenCode and Antigravity, you can press Ctrl+Enter (Cmd+Enter on macOS) to select the same command as Enter.
 
-In Claude Code and OpenCode, the first row is highlighted by default only while the text you type matches the start of its name or of any word in it. With no row highlighted, Enter sends what you typed; with only `/` in the box, it does nothing.
+In Claude Code, OpenCode and Antigravity, the first row is highlighted by default only while the text you type matches the start of its name or of any word in it. With no row highlighted, Enter sends what you typed; with only `/` in the box, it does nothing.
 
 ![The menu that opens when you type / in the message box](../images/shots/chat-slash-menu.png)
 
-Use these commands from the message box. If OpenCode has a command with the same name, its `/` menu lists that command instead:
+Use these commands from the message box. If OpenCode or Antigravity has a command with the same name, its `/` menu lists that command instead:
 
 | Command | What it does |
 | --- | --- |
@@ -231,12 +231,12 @@ Use these commands from the message box. If OpenCode has a command with the same
 | `/docs` | Opens this handbook |
 | `/copy`, `/copy 2` | Copies the latest reply, or the one before it |
 | `/export <file name>` | In Codex, saves the conversation as Markdown, asking before it replaces a file; without a name, offers **Copy to clipboard** and **Save to file**. In OpenCode, saves it as Markdown in the conversation's folder, asking before it replaces a file; without a name, opens **Export session** (also under **Session** in the `/` menu), with **Copy to clipboard** and **Save to file**; saving asks where. The Markdown uses the same format as OpenCode's own session export. It includes the input and the output or error for each tool call, plus the attachments, permission requests and errors, for every turn of the conversation, including turns the page no longer shows. In Claude Code, opens the conversation as text in a new editor, as Claude Code's own panel does |
-| `/bookmarks` | In Claude Code and OpenCode, opens the list of your messages and bookmarked replies |
+| `/bookmarks` | In Claude Code, OpenCode and Antigravity, opens the list of your messages and bookmarked replies |
 | `/rewind` | In Claude Code and OpenCode, opens **Rewind to before…**: your messages, newest first, each with how long ago you sent it. Pick one with the arrow keys and Enter, or click it, and the conversation rewinds to before that message. When the log starts with **Show older messages**, the list ends with the same button; each click adds earlier messages you sent without changing the log. In OpenCode, this is the same as **Rewind to here** on the message. When no turn runs, pressing Esc twice in the empty message box also opens the list. In OpenCode, the list is also **Rewind** under **Session** in the `/` menu, where typing `/undo` or `/checkpoint` finds it |
-| `/mention` | In Claude Code and OpenCode, starts an `@` at the beginning of the message box to add a file from the project |
-| `/effort` | In OpenCode, opens the model list at its effort levels; the level you pick applies from the next turn. In Claude Code, see [Model and effort](claude.md#model-and-effort) |
-| `/help` | In Claude Code and OpenCode, opens the Slash commands dialog. In OpenCode, the dialog lists the page's commands and OpenCode's own commands, but not skills |
-| `/focus`, `/focus on`, `/focus off` | In Claude Code and OpenCode, switches [Focus view](#tool-calls-and-thinking) in this conversation, or sets it, even when `agentTower.chat.focusViewButton` hides its button |
+| `/mention` | In Claude Code, OpenCode and Antigravity, starts an `@` at the beginning of the message box to add a file from the project |
+| `/effort` | In OpenCode and Antigravity, opens the model list at its effort levels; the level you pick applies from the next turn. In Claude Code, see [Model and effort](claude.md#model-and-effort) |
+| `/help` | In Claude Code, OpenCode and Antigravity, opens the Slash commands dialog with the commands under **Slash Commands** in the `/` menu. The commands the menu lists under its other headings, such as `/new` and `/docs`, are not in the dialog. In OpenCode and Antigravity, the dialog lists no skills |
+| `/focus`, `/focus on`, `/focus off` | In Claude Code, OpenCode and Antigravity, switches [Focus view](#tool-calls-and-thinking) in this conversation, or sets it, even when `agentTower.chat.focusViewButton` hides its button |
 
 Type `@` to list files and folders. Select a folder or drop it on the page to insert `@<folder>/`. The list omits files that Git ignores while `agentTower.chat.respectGitIgnore` is on.
 
@@ -246,7 +246,9 @@ In Claude Code and OpenCode, pasting more than 50k characters adds a **Pasted te
 
 Each chip counts toward the limit of 8 PDF and text files per message. If the text in the box, the chips and the new paste together exceed 150 KB, the paste isn't added. A banner at the top of the message box shows how many KB over the limit the message would be. Models with a context window under 200k tokens have a lower limit.
 
-In Codex, pasted text goes straight into the message box, as it does in Codex's own panel.
+In a Codex conversation, pasting works as it does in Codex's own panel. If you paste fewer than 5k characters, the text goes into the message box. At 5k characters or more, Agent Tower writes the text to `Pasted text.txt` and attaches the file to your message. A card at the top of the box shows the first words of your paste (up to 80 characters, with runs of whitespace shown as single spaces). The card says `Adding pasted text…` while Agent Tower writes the file. If Agent Tower can't write the file, it shows a note on the page and puts the text in the box instead.
+
+Click the card to open the file in an editor. Select **Show in text field** to remove the card and insert the text at your cursor in the message box, as if you'd typed it. If your paste is over 25k characters, the card says `Pasted text` instead, and you can't put the text back in the box. To remove the paste from your message, hover over the card or move keyboard focus into it, then select the **x** that appears.
 
 #### Messages sent while a turn runs
 
@@ -433,8 +435,6 @@ In a Codex chat tab, the header has **Chat actions** and **Settings** before **B
 Under the message box, **+**, **/**, the [context ring](#context-and-background-work) and the model are on the left, and the information button, **Focus** button, note button, mode and send button are on the right. The ring shows how full the context window is. Use the note button to turn on or off the sound that plays when a turn finishes or stops to wait for you. In Codex, the approval mode takes the place of the permission mode.
 
 When the message box is narrow, the model moves to a line above the buttons, and the context ring follows it while that line has room. In Claude Code and OpenCode, the information, **Focus** and note buttons then follow one at a time. The **More actions** (**…**) menu lists buttons by name when they don't fit on either line. If the mode's name would still be cut short, the **/** button goes into that menu too.
-
-In a narrow sidebar, the menu also lists the history button and, if you're viewing a Claude Code page, the button for the session's changes.
 
 #### A new conversation's page
 

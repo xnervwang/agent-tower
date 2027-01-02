@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -237,9 +237,8 @@ test("the empty page shows the mark of the conversation's own agent, and on Clau
   assert.equal(mark(page('nobody')), mark(page('opencode')), 'an unknown agent gets OpenCode\'s, as its name');
 });
 
-test('a history button by the info button runs the host\'s /history, shown while the host offers it; a SendMessage sender without a name still reads well', () => {
-  assert.match(PAGE, /historyBtn\.addEventListener\('click', \(\) => api\.postMessage\(\{ type: 'pageCommand', name: 'history' \}\)\);/);
-  assert.match(PAGE, /historyBtn\.hidden = !hostCommands\.some\(\(c\) => c\.name === 'history'\);/);
+test('the row under the message box has no history button, as the Claude Code panel\'s has none; a SendMessage sender without a name still reads well', () => {
+  assert.doesNotMatch(PAGE, /historyBtn/);
   assert.match(PAGE, /\|\| \(s && !s\.sessionId \? 'another Claude Code session' : ''\);/);
   assert.equal(P.senderWords('en', 'another Claude Code session', false).full, 'Message from another Claude Code session');
 });
