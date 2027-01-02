@@ -342,6 +342,15 @@ async function run(t) {
       await shot('fek2-find-menu', { features: ['box edit menu', 'box edit keys'], part: EDITOR,
         expect: `An OpenCode conversation in a tab with its Find bar open under the tab's title, the bar's box holding "${WORDS}", and over it VS Code's right-click menu with Undo and Redo, then Cut, Copy and Paste, then Select All, among the page's own items.` });
       await closeMenu();
+      /* The count's words are a text node of its own (chat/media/claude-find.js); empty, it takes no room. */
+      await oc.f.evaluate(wordsIn, [FIND, '']).catch(() => {});
+      const bare = await until(() => oc.f.evaluate(() => {
+        const c = document.querySelector('#claudeFind .cf-count');
+        if (!c || c.textContent !== '') return null;
+        const s = getComputedStyle(c);
+        return { empty: c.matches(':empty'), pad: `${s.paddingLeft} ${s.paddingRight}` };
+      }).catch(() => null), 3000);
+      check(!!bare && bare.empty && bare.pad === '0px 0px', 'the Find bar: its field emptied, its count is empty and has no padding', bare);
       await page.keyboard.press('Escape');
     }
   } finally {
