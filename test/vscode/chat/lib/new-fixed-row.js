@@ -11,7 +11,8 @@
  * Set as default for new conversations, a row that names the model and the effort set (chat/media/composer.js
  * newFixedRow): Claude Code's with both set, Codex's with the model alone, Antigravity's with the effort alone and
  * OpenCode's with both. The row's words are not cut off and stay in the menu, its tooltip names the setting, and a
- * click on it opens the Settings editor at that setting, or at the two of the agent's when both are set
+ * click on it (on the OpenCode page, Up until the keys light it, then Enter) opens the Settings editor at that
+ * setting, or at the two of the agent's when both are set
  * (chat/src/host/new-settings.js openFixed). Once both of OpenCode's are taken out while its page is open, its menu has
  * no such row and ends at Set as default for new conversations. The settings, the channels and the tabs opened are put
  * back.
@@ -137,8 +138,17 @@ async function run(t) {
       await page.mouse.move(5, 5).catch(() => {});
       await shot(`new-fixed-0${n + 1}-${agent}`, { on: page, features: ['new fixed row'],
         expect: `A new ${label} conversation with its model menu open. Near the bottom of the menu, under a thin line, two rows: first "New conversations:" followed by ${[want.model ? `a model (${want.model} or its name in the list)` : '', want.effort ? `"effort" and a level (${want.effort})` : ''].filter(Boolean).join(' and ')}, with "Set in Settings" in grey at its right end, then "Set as default for new conversations" as the last row. Both rows are in the menu's type, their words whole, nothing cut off, overlapping or outside the menu.` });
-      /* The row opens the Settings editor at what it names. */
-      await f.click('#modelMenu .model-new-fixed').catch(() => {});
+      /* The row opens the Settings editor at what it names: clicked, or on the OpenCode page lit by the keys, as the
+         menu's other rows are, and taken with Enter. */
+      if (agent === 'opencode') {
+        let lit = false;
+        for (let i = 0; i < 40 && !lit; i++) {
+          await page.keyboard.press('ArrowUp');
+          lit = await f.evaluate(() => !!document.querySelector('#modelMenu .model-new-fixed.active')).catch(() => false);
+        }
+        check(lit, `new fixed row (${label}): Up in the model menu comes to the row, as it comes to the menu's other rows`);
+        await page.keyboard.press('Enter');
+      } else await f.click('#modelMenu .model-new-fixed').catch(() => {});
       const opened = await until(async () => { const s = await settingsShown(); return s && s.query ? s : null; }, 20000, 500);
       const query = keys.length === 1 ? keys[0] : `agentTower.chat.${agent === 'opencode' ? 'openCode' : agent}NewConversation`;
       check(!!opened && opened.query === query, `new fixed row (${label}): a click opens the Settings editor at ${query}`, opened || await settingsShown());
