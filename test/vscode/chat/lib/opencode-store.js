@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -82,7 +82,7 @@ async function run(t) {
     await typeCommand(f, '/permissions');
     const perms = await quick((q) => /Permission rules saved for/.test(q.title) && q.rows.length === 2);
     check(!!perms && [folder, folder.replace(require('os').homedir(), '~')].some((x) => perms.title.endsWith(x)) && perms.rows.some((r) => r.startsWith('shell: echo *')) && perms.rows.some((r) => r.startsWith('webfetch: https://opencode.ai/*')),
-      '/permissions lists the rules saved with Allow in this project, under the project\'s name', perms);
+      '/permissions lists the rules saved with Allow in this project, under the project\'s folder', perms);
     await shot('oc-store-2-permissions', { features: ['OpenCode saved data'], expect: 'A quick pick at the top of the window titled "Permission rules saved for the project at …" with the rows "shell: echo *" and "webfetch: https://opencode.ai/*", each "allowed", and a trash button on the row under the pointer.' });
     const row = page.locator(`${QUICK} .quick-input-list .monaco-list-row`, { hasText: 'shell: echo *' }).first();
     await row.hover().catch(() => {});
