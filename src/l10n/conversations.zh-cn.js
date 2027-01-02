@@ -43,7 +43,7 @@ module.exports = {
   prefillLost: (why, text) => `Agent Tower 没能放进对话的输入框${why ? '：' + why : ''}，也没能复制到剪贴板。这段字是：${text}`,
   attentionPick: '在等你或有未读回复的对话',
   problem: '列不出正在运行的对话',
-  answerEmpty: '点左边的一个问题，在这里回答。',
+  answerEmpty: '有对话问你问题时，点左边的问题，在这里回答。',
   answerRow: (row, title, ago) => `第 ${row} 行${title ? '：' + title : ''}${ago ? ` · ${ago}前问的` : ''}`,
   answerMore: '这一行的详情',
   answerPlaceholder: '你的回答。Ctrl+Enter 发给那个对话。',

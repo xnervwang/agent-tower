@@ -55,7 +55,7 @@ An orange warning icon and `Could not list the running conversations` appear in 
 
 ## Answer a question
 
-Before you choose a question, **Answer** says `Click a question on the left to answer it here.` Click a question in **Conversations** to open it in **Answer**, type your answer and click **Send**.
+Before you choose a question, **Answer** says `When a conversation asks you something, click its question on the left to answer it here.` Click a question in **Conversations** to open it in **Answer**, type your answer and click **Send**.
 
 You can also click a row with a yellow question mark in **Work plan** to open its question in **Answer**. On a [plan bar](plan-bar.md#read-the-bar), click `to decide` to open that plan's first question. Either way, the conversation's row in **Conversations** is selected too, if the list shows it.
 

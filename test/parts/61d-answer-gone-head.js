@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -45,6 +45,13 @@ module.exports = async ({ eq, root }) => {
   const at = (id) => html.indexOf(`id="${id}"`);
   eq([at('row') >= 0 && at('row') < at('gone'), at('gone') >= 0 && at('gone') < at('question')], [true, true],
     'the page has a line between the row line and the question for a question no longer asked');
+
+  /* With no question chosen, the view cannot tell whether any row asks one: its words hold either way, rather than
+     sending the reader to the list for a question it may not have. */
+  eq([textFor('en').answerEmpty, textFor('zh-cn').answerEmpty],
+    ['When a conversation asks you something, click its question on the left to answer it here.', '有对话问你问题时，点左边的问题，在这里回答。'],
+    'before a question is chosen, the Answer view says where questions come from, true also while no row asks one');
+  eq(html.includes(`<div id="empty">${textFor('en').answerEmpty}</div>`), true, 'and the page starts with those words');
 
   const page = runPage(html);
   const gone = () => page.els.gone || { textContent: '(no such line)', style: { display: '(no such line)' } };
