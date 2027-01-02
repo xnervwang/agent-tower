@@ -20,7 +20,8 @@
  *   - a timer alone (a Claude Code conversation's scheduled prompt, the others' wake-up), no links: the same;
  *   - one background command in a window whose Agent Tower gives no links: the view, Dependencies gone and the line that says links
  *     are not available in this window.
- * Each page's readings are those of the Claude Code page, case by case. The readings are written to
+ * Each page's readings are those of the Claude Code page, case by case. While the step gives a page its maps and links,
+ * the extension's own do not reach it, so that each picture is of the map the step gave. The readings are written to
  * agent-map-pages.json in the run's folder. The pages' tabs are closed and the channels put back.
  */
 const fs = require('fs');
@@ -33,6 +34,8 @@ const { ownTabsClosed } = require('./own-tabs');
 const EDITOR = '#workbench\\.parts\\.editor';
 const PILL = '#background > summary';
 const BACK = '#mapView .mv-side .mv-back';
+/* The mark on the maps and links the step gives, which the page then takes and none other (cases). */
+const MINE = 'agentMapPagesStep';
 
 /* The maps and links of the cases, as a host sends them (chat-panel.js postMap, postLinks). */
 function fullMap(engine) {
@@ -125,14 +128,23 @@ async function cases(t, { f, engine, label }) {
   const { page, check, shot, until } = t;
   const read = () => f.evaluate(readOpened).catch(() => null);
   const when = (ok, ms = 8000) => until(async () => { const r = await read(); return r && ok(r) ? r : null; }, ms, 150);
-  /* Gives the page a map and links as a host sends them. */
+  /* Gives the page a map and links as a host sends them, marked as the step's own. */
   const post = async (map, links, off) => {
-    await f.evaluate((m) => window.postMessage(m, '*'), { ...map, now: Date.now() }).catch(() => {});
-    await f.evaluate((m) => window.postMessage(m, '*'), { type: 'agentLinks', links, off, now: Date.now() }).catch(() => {});
+    await f.evaluate((m) => window.postMessage(m, '*'), { ...map, now: Date.now(), [MINE]: true }).catch(() => {});
+    await f.evaluate((m) => window.postMessage(m, '*'), { type: 'agentLinks', links, off, now: Date.now(), [MINE]: true }).catch(() => {});
   };
-  /* Waits up to 12 s for reading `ok`, the map and links given again every 1.5 s meanwhile: the extension sends the
-     page its own map and links as they change, which can come after those given here and replace them. Resolves to
-     the reading, or the last one. */
+  /* While the step runs on the page, the extension's own maps and links do not reach it: a window listener that comes
+     before the page's own (one that captures, which a target's listeners run first) stops each agentMap and
+     agentLinks message without the step's mark. The extension sends them as the conversation changes and again all at
+     once at times (chat-panel.js postLinks), and one that came between a reading and the picture after it would draw
+     another map than the one read. */
+  await f.evaluate((mark) => {
+    if (window.__agentMapPagesHold) return;
+    window.__agentMapPagesHold = (e) => { const m = e && e.data; if (m && (m.type === 'agentMap' || m.type === 'agentLinks') && m[mark] !== true) e.stopImmediatePropagation(); };
+    window.addEventListener('message', window.__agentMapPagesHold, true);
+  }, MINE).catch(() => {});
+  /* Waits up to 12 s for reading `ok`, the map and links given again every 1.5 s meanwhile, for a page that was still
+     drawing the one before as they came. Resolves to the reading, or the last one. */
   const held = async (map, links, off, ok) => {
     for (let i = 0; i < 8; i++) {
       const r = await when(ok, 1500);
@@ -190,9 +202,10 @@ async function cases(t, { f, engine, label }) {
      .cx-tip, claude-page-tip.js .cc-page-tip) go once neither the pointer nor the keyboard's focus is on the pill, as
      after a click elsewhere. Then the map and links again until the picture is the one read above: the extension's
      own links can come meanwhile. */
-  await page.mouse.move(2, 450);
+  await f.hover('#mapView .mv-title').catch(() => {});
   await f.evaluate(() => { const a = document.activeElement; if (a && a !== document.body && typeof a.blur === 'function') a.blur(); }).catch(() => {});
-  await until(() => f.evaluate(() => ([...document.querySelectorAll('.cx-tip, .cc-page-tip')].some((n) => n.getClientRects().length > 0) ? null : true)).catch(() => null), 5000, 100);
+  const tipGone = await until(() => f.evaluate(() => ([...document.querySelectorAll('.cx-tip, .cc-page-tip')].some((n) => n.getClientRects().length > 0) ? null : true)).catch(() => null), 5000, 100);
+  if (!tipGone) console.log(`  note  agent map pages, ${label}: the pill's tip still shows for the picture`);
   await post(full, LINKS, false);
   await held(full, LINKS, false, LINKED);
   await pictureOf(shot, engine, { on: page, part: EDITOR, features: ['agent-map-view'],
@@ -231,6 +244,7 @@ async function cases(t, { f, engine, label }) {
     `agent map pages, ${label}: in a window that gives no links, the view says so and has no Dependencies`, out.linksOff);
   await leave();
   await post(NONE, null, false);
+  await f.evaluate(() => { if (window.__agentMapPagesHold) window.removeEventListener('message', window.__agentMapPagesHold, true); delete window.__agentMapPagesHold; }).catch(() => {});
   return out;
 }
 
