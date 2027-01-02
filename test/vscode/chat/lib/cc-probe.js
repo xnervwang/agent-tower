@@ -189,6 +189,10 @@
  *                 one and with two queued, each page has the working line before the queued messages, and Agent
  *                 Tower's line ends over the first of them (lineOverQueue())
  *   queuedstatus-side  the same in the side bar, about 300px wide                                             —
+ *   queuededit    the long conversation, its turn thinking: a message you typed queued behind it, its row read  —
+ *                 and pictured with the pointer on it, a draft typed into the box and the row's Edit pressed
+ *                 where it has one: what the box holds, whether the row goes, and whether the message goes once
+ *                 the turn ends (queuedEditRun()); Agent Tower's page has the panel's buttons and does what it does
  *   drop          on a new conversation's page, the drags of lib/dragdrop-probe.js (casesFor()): a drag that   —
  *                 leaves at once without Shift, files from the Explorer dropped with Shift (a workspace file, a
  *                 vscode-remote: one, a folder, a path not on this machine, both in one list) and files from the
@@ -1527,6 +1531,114 @@ async function queuedStatusRun(P) {
     await read('q2-up200', 200, 2);
   } finally {
     P.gate(TURNS.THINKHOLD.gate);
+  }
+}
+
+/* The words queuededit queues behind the thinking turn, and the draft in the message box when its Edit is pressed. */
+const QUEUED_EDIT = 'Please also rename the parser module once this is done.';
+const EDIT_DRAFT = 'A draft typed while the message waits.';
+/* What Claude Code's panel showed and did in queuededit, for the check on Agent Tower's page, by probe folder. */
+const queuedEditSeen = new Map();
+/* In the page: the queued row that holds `words`, its word at its top right (Queued) and its buttons, each with what
+   it does (data-action), its name for a screen reader and its hover text. `mark` marks the row and its button of
+   action `mark` for a pointer to reach them. */
+function queuedEditRow({ words, tower, mark = '' }) {
+  let row = null;
+  if (tower) row = [...document.querySelectorAll('#queued .queued-msg')].find((r) => (r.innerText || r.textContent || '').includes(words)) || null;
+  else {
+    for (const line of document.querySelectorAll('[data-queued-line]')) {
+      let e = line;
+      for (let i = 0; i < 8 && e && !row; i++, e = e.parentElement) if ((e.innerText || e.textContent || '').includes(words)) row = e;
+      if (row) break;
+    }
+  }
+  for (const e of document.querySelectorAll('[data-qe-row], [data-qe-press]')) { e.removeAttribute('data-qe-row'); e.removeAttribute('data-qe-press'); }
+  if (!row) return { found: false, buttons: [] };
+  const acts = [...row.querySelectorAll(tower ? '.queued-actions .queued-act' : '[data-queued-actions] button')];
+  if (mark) {
+    row.setAttribute('data-qe-row', '');
+    const b = acts.find((x) => x.dataset.action === mark);
+    if (b) b.setAttribute('data-qe-press', '');
+  }
+  const state = row.querySelector(tower ? '.queued-state' : '[data-queued-line] > span');
+  return { found: true, state: state ? state.textContent.trim() : '',
+    buttons: acts.map((b) => ({ action: b.dataset.action || '', label: b.getAttribute('aria-label') || '', title: b.title || '', disabled: b.getAttribute('aria-disabled') === 'true' })) };
+}
+
+/* queuededit: the long conversation's turn thinks until the probe lets it end; a message typed in the message box and
+   sent waits behind it. Its row is read and pictured with the pointer on it, a draft is typed into the box, and the
+   row's Edit is pressed where it has one: what the box then holds, whether the row is still there, and, once the turn
+   is let go, whether the message went. Claude Code's panel is taken first; Agent Tower's page then has the same
+   buttons and, where the panel has Edit, does the same with it. Into <side>-queuededit.json. */
+async function queuedEditRun(P) {
+  if (!(await P.open('long'))) return;
+  const out = {};
+  const save = () => { fs.mkdirSync(P.dir, { recursive: true }); fs.writeFileSync(path.join(P.dir, `${P.side}-queuededit.json`), JSON.stringify(out, null, 1)); };
+  const tower = P.side === 'tower';
+  const read = (mark = '') => P.frame.evaluate(queuedEditRow, { words: QUEUED_EDIT, tower, mark }).catch((e) => ({ error: e.message, buttons: [] }));
+  let released = false;
+  try {
+    await P.send('[turn:cc-probe] thinkhold');
+    const shown = await until(() => P.frame.evaluate(queueStatus, {}).then((r) => (r && r.status ? r : null)).catch(() => null), 30000, 300);
+    if (!shown) { P.note('no working line', {}); return; }
+    await P.send(QUEUED_EDIT);
+    out.queued = await until(async () => { const r = await read(); return r.found && r.buttons.length ? r : null; }, 15000, 300) || await read();
+    save();
+    await P.frame.hover('[data-qe-row]').catch(() => {});
+    await read('edit');
+    await P.frame.hover('[data-qe-row]').catch(() => {});
+    await P.settle(1000);
+    await P.snap('queued-hover');
+    if (tower) await P.frame.fill('#input', EDIT_DRAFT).catch(() => {});
+    else {
+      await P.frame.evaluate(() => {
+        const all = [...document.querySelectorAll('[contenteditable]:not([contenteditable="false"]), textarea')].filter((e) => e.getClientRects().length);
+        all.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom);
+        for (const e of document.querySelectorAll('[data-qe-box]')) e.removeAttribute('data-qe-box');
+        if (all[0]) all[0].setAttribute('data-qe-box', '');
+      }).catch(() => {});
+      await P.frame.click('[data-qe-box]', { timeout: 5000 }).catch(() => {});
+      await P.t.page.keyboard.type(EDIT_DRAFT, { delay: 5 });
+    }
+    out.draft = await boxText(P);
+    const hasEdit = out.queued.buttons.some((b) => b.action === 'edit');
+    out.hasEdit = hasEdit;
+    if (hasEdit) {
+      await read('edit');
+      await P.frame.hover('[data-qe-row]').catch(() => {});
+      await P.frame.click('[data-qe-press]', { timeout: 5000 }).catch((e) => { out.clickError = e.message; });
+      const gone = await until(async () => ((await read()).found ? null : true), 10000, 200);
+      out.rowGone = !!gone;
+      await P.settle(1000);
+      out.box = await boxText(P);
+      await P.snap('edited');
+    }
+    save();
+    P.gate(TURNS.THINKHOLD.gate);
+    released = true;
+    await until(() => P.frame.evaluate(queueStatus, {}).then((r) => (r && !r.status ? true : null)).catch(() => null), 30000, 300);
+    await P.settle(3000);
+    /* The message went if the page shows its words anywhere but in the message box. */
+    out.sentAfter = await P.frame.evaluate((w) => {
+      const boxes = [...document.querySelectorAll('#input, [contenteditable]:not([contenteditable="false"]), textarea')];
+      const inBoxes = boxes.reduce((n, b) => n + ((b.value !== undefined ? b.value : b.innerText) || '').split(w).length - 1, 0);
+      return (document.body.innerText.split(w).length - 1) - inBoxes;
+    }, QUEUED_EDIT).catch((e) => e.message);
+    save();
+    P.note('queued edit', { buttons: out.queued.buttons.map((b) => b.action), hasEdit, rowGone: out.rowGone, box: out.box, sentAfter: out.sentAfter });
+    if (!tower) { queuedEditSeen.set(P.dir, out); return; }
+    const seen = queuedEditSeen.get(P.dir);
+    if (!P.t.check(!!seen, `cc-probe ${path.basename(P.dir)}: Claude Code's panel was read first`, null)) return;
+    P.t.check(JSON.stringify(out.queued.buttons.map((b) => b.action)) === JSON.stringify(seen.queued.buttons.map((b) => b.action)),
+      `cc-probe ${path.basename(P.dir)}: a queued message you typed has the buttons it has on Claude Code's panel`, { tower: out.queued.buttons, official: seen.queued.buttons });
+    if (seen.hasEdit) {
+      P.t.check(out.rowGone === seen.rowGone && out.box === seen.box && out.sentAfter === seen.sentAfter,
+        `cc-probe ${path.basename(P.dir)}: Edit on it does what it does on Claude Code's panel: the row goes, the message box holds its words before the draft, and it is not sent`,
+        { tower: { rowGone: out.rowGone, box: out.box, sentAfter: out.sentAfter }, official: { rowGone: seen.rowGone, box: seen.box, sentAfter: seen.sentAfter } });
+    }
+  } finally {
+    if (!released) P.gate(TURNS.THINKHOLD.gate);
+    if (tower) await P.frame.fill('#input', '').catch(() => {});
   }
 }
 
@@ -3521,6 +3633,7 @@ const PROBES = {
   } },
   queuedstatus: { place: 'mid', items: [], run: (P) => queuedStatusRun(P) },
   'queuedstatus-side': { place: 'side', items: [], run: (P) => queuedStatusRun(P) },
+  queuededit: { place: 'mid', items: [], run: (P) => queuedEditRun(P) },
   ownmark: { place: 'side', items: [], run: async (P) => {
     if (!(await P.open('empty'))) return;
     await P.send(OWN_MARK);
