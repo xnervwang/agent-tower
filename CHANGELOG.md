@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- On OpenCode chat pages, a command that failed in the background now shows `Failed` at the right end of its row, as on Claude Code pages. Previously, a failed command showed only a red dot, while a stopped command showed `Stopped`. See [**Work left running**](docs/claude.md#work-left-running).
+- On Codex and OpenCode chat pages, the background work pill under the message box now counts only running subagents, as the agent map and Claude Code pages do. When only finished subagents remain, the pill shows `Agents` on Codex pages and `Subagents` on OpenCode pages, with no number. Previously, the pill also counted finished subagents, so it could show `1 agent` while the agent map listed that agent under `1 ended`. See [**Context and background work**](docs/chat.md#context-and-background-work).
+
 ## 2.30.8 - 2027-01-01
 
 ### Fixes
