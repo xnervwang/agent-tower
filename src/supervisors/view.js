@@ -450,7 +450,8 @@ const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C
 /* The heading's words take their whole width on their line, at most the panel's. The two switches and the three buttons
    after them go together, beside the words where the line has room for all five and on the next line where it has not,
    where they wrap among themselves. In the words, what the counts say goes on the line under the title where the two do
-   not fit on one, and wraps there; so the title is cut only where the panel is narrower than the title alone.
+   not fit on one, and wraps there in lines of about one length, so that no count is left alone on a line of its own;
+   so the title is cut only where the panel is narrower than the title alone.
    A row's title is always on one line: one with no room is cut with an ellipsis, and its hover is then the whole title
    (fitNames() in the page). It keeps at least 8em, or a quarter of the panel's width where that is less, so that it is
    not squeezed to a few letters, and never more than its own width, so that a short title leaves no gap before what
@@ -484,7 +485,7 @@ p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:6px}
 .pick{margin-bottom:6px}.pick label{display:flex;align-items:center;gap:6px;opacity:.85}
 .pick select{flex:0 1 auto;min-width:0;max-width:100%;background:var(--vscode-dropdown-background);color:var(--vscode-dropdown-foreground);border:1px solid var(--vscode-dropdown-border,transparent)}
-.who{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.3em;flex:1 1 auto;min-width:0;max-width:100%;white-space:nowrap;opacity:.85}.who .said{white-space:normal}
+.who{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.3em;flex:1 1 auto;min-width:0;max-width:100%;white-space:nowrap;opacity:.85}.who .said{white-space:normal;text-wrap:balance}
 .who b{display:inline-flex;min-width:0}.who .t{overflow:hidden;text-overflow:ellipsis;min-width:0}.who .t.cut{text-overflow:clip}.who .steward{flex:0 0 auto;align-self:center}
 .steward{display:inline-flex;margin-left:6px;vertical-align:-.2em}.steward svg{width:16px;height:16px}
 .steward .lt,body.vscode-light .steward .dk,body.vscode-high-contrast-light .steward .dk{display:none}body.vscode-light .steward .lt,body.vscode-high-contrast-light .steward .lt{display:inline-flex}
