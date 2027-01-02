@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* The Claude Code panel's new look for the cards, menus and dialogs of a Claude Code or OpenCode page, worked out from
@@ -662,6 +662,11 @@ body.vscode-high-contrast[data-look="panel"] .permission:not(.settled) .perm-den
    request and leaves the box's words to the message box (chat.js escapeFromDeny), on a Claude Code or OpenCode page. */
 body[data-look="panel"] .permission:not(.settled) .perm-actions:has(> .perm-deny-row:focus-within) > button[data-esc="Esc"]::after {
   content: "Esc to cancel";
+}
+/* On a plan request with comments, Esc there sends them, as No does (chat.js paintPlanNotes marks it), and No says so,
+   as the panel's new look words it then. */
+body[data-look="panel"] .permission:not(.settled) .perm-actions:has(> .perm-deny-row:focus-within) > button[data-esc="Esc"][data-sends-comments]::after {
+  content: "Esc to send comments";
 }
 body[data-look="panel"] .permission:not(.settled) .perm-deny-row .perm-deny {
   padding: 0;

@@ -8608,6 +8608,9 @@
         b.classList.toggle('primary', i === 0);
       }
     });
+    /* With comments Esc sends them, as No does (answer()), and No says so (claude-look.css), as on the panel's card. */
+    const no = entry.decide.find((b) => b.dataset.decision === 'deny');
+    if (no) no.toggleAttribute('data-sends-comments', notes.length > 0);
     planDenyKey(entry, notes.length > 0);
     if (!decided) put(entry.hint, notes.length ? `Press 1 to answer${escHint()}` : `Press 1 to ${list.length || 3} to answer${escHint()}`);
   }
