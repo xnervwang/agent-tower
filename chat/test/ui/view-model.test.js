@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -710,6 +710,23 @@ test('a Codex reply\'s figures name its model with only the openai. taken off, a
   const other = figs('opencode', 'openai.gpt-oss-120b-1:0', 400);
   assert.deepEqual([other.model, other.text, other.showsDuration], ['gpt-oss-120b', 'gpt-oss-120b high', false], 'the others keep their names, and no 0s');
   assert.equal(figs('codex', 'gpt-6.1-sol', 0).showsDuration, false, 'no time at all says none');
+});
+
+test("a Codex reply's figures leave out the codex/ the engine puts before the model of a turn, as Claude Code's leave out claude/", () => {
+  const turnOf = (id) => {
+    let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
+    s = vm.reduce(s, { type: 'turnStart', turnId: 't', at: 1000, modelId: id, effort: 'medium' }, 1000);
+    s = vm.reduce(s, { type: 'toolCall', id: 'c1', name: 'shell', input: { command: 'ls' }, at: 1500 }, 1500);
+    s = vm.reduce(s, { type: 'usage', input: 10, output: 5, contextUsed: 2000, contextWindow: 100000 }, 1600);
+    return vm.reduce(s, { type: 'turnEnd', turnId: 't', reason: 'endTurn', at: 4000, durationMs: 3000 }, 4000);
+  };
+  const s = turnOf('codex/gpt-5.5');
+  const fig = s.items.find((i) => i.kind === 'figures');
+  assert.deepEqual([fig.model, fig.text], ['gpt-5.5', '3s · ctx 2% · gpt-5.5 medium']);
+  const call = s.items.find((i) => i.kind === 'tool');
+  assert.doesNotMatch(String(call.callFigures || ''), /codex\//, "a call's figures name the model the same way");
+  assert.equal(turnOf('codex/openai.gpt-oss-120b-1:0').items.find((i) => i.kind === 'figures').model, 'gpt-oss-120b-1:0', 'then the openai. in front');
+  assert.equal(vm.figureModel('codex/gpt-6.1-sol', 'codex'), 'gpt-6.1-sol');
 });
 
 test('a turn that failed with an error Codex offers to resume has resumable on its figures, for the page\'s Resume', () => {
