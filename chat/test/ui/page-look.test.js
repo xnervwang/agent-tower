@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -85,6 +85,15 @@ test('a file on a row is named by its name and then its folder', () => {
   assert.deepEqual(P.pathParts('/hosts'), { name: 'hosts', dir: '/' });
   assert.deepEqual(P.pathParts('C:\\work\\a\\b.txt'), { name: 'b.txt', dir: 'C:\\work\\a' });
   assert.match(PAGE, /put\(entry\.summary, \(ccShell \? commandShown : String\)\(parts \? parts\.name \+ parts\.rest : said\)\);/);
+});
+
+test("the folder a command's request runs in is written whole on its card, not as a file's name and then its folder", () => {
+  assert.equal(P.folderLine('/w'), 'in /w', 'a folder at the top of the disk reads as its path, not "in w /"');
+  assert.equal(P.folderLine('/home/u/budget/'), 'in /home/u/budget');
+  assert.equal(P.folderLine('C:\\work\\budget'), 'in C:\\work\\budget');
+  assert.equal(P.folderLine('/'), 'in /');
+  assert.match(PAGE, /if \(!req\.path && req\.cwd && req\.command && !decided\) \{\n\s*entry\.path\.replaceChildren\(document\.createTextNode\(P\.folderLine\(inFolder\(req\.cwd\)\)\)\);/,
+    'the card writes it so');
 });
 
 test("a call's input shows a command as typed and one-line arguments as name: value lines, anything else as its JSON", () => {
