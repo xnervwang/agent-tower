@@ -95,6 +95,8 @@ function page({ agent = 'Claude Code', lang = 'en' } = {}) {
     let agentQueueNow = null;
     let queuedNow = [];
     const stamp = (at) => 'at ' + at;
+    const KIT = null;
+    ${constLine('noticeClock')}
     function stampIn(target, item) { target.textContent = stamp(item.at); }
     const sentPastes = new WeakMap();
     const imageCache = new Map();
@@ -280,9 +282,25 @@ test("Agent Tower's notice to any conversation is the same card, opened without 
   assert.equal(rows.length, 2);
   const name = rows[0].querySelector('a.peer-name');
   assert.deepEqual([name.textContent, name.dataset.kind, name.dataset.job], ['Index the logs', 'job', '0a1b2c3d']);
-  assert.equal(rows[0].querySelector('.tn-status').textContent, 'finished at 2026-12-20 02:31 UTC. Its result: 12 files indexed');
+  assert.equal(rows[0].querySelector('.tn-status').textContent, `finished at at ${Date.UTC(2026, 11, 20, 2, 31)}. Its result: 12 files indexed`,
+    "its time in the page's own clock (the stand-in stamp), not in the UTC the agent was told");
+  assert.ok(!textOf(entry.el).includes(' UTC'), 'no time of the card is in UTC');
   assert.ok(!textOf(entry.el).includes('Agent Tower notice, not a message'));
   assert.ok(textOf(entry.el).includes('News of a `claude --bg` session this conversation started.'), 'its other words stay');
+});
+
+test("a notice's times, which Agent Tower gives the agent in UTC, are written in the page's own clock; a time with no day is the last one before the notice", () => {
+  const local = (ms) => `local ${ms}`;
+  const card = P.noticeCard(AGENT, { local, at: Date.UTC(2026, 11, 20, 3, 0) });
+  assert.deepEqual(card.rows.map((r) => r.status), [`finished at local ${Date.UTC(2026, 11, 20, 2, 31)}. Its result: 12 files indexed`, `was stopped at local ${Date.UTC(2026, 11, 20, 2, 40)}`]);
+  assert.ok(!card.summary.includes('UTC') && card.summary.includes(`local ${Date.UTC(2026, 11, 20, 2, 31)}`), 'the folded line too');
+  const sup = 'Supervisor notice from Agent Tower, not a message from the user:\nConversations you lead changed:\n'
+    + `- "Docs pass" (${K1}) has been idle for 40 minutes, since 23:50 UTC, with rows of its plan still in progress.\n`;
+  const idle = P.noticeCard(sup, { local, at: Date.UTC(2026, 11, 21, 0, 30) });
+  assert.equal(idle.rows[0].status, `has been idle for 40 minutes, since local ${Date.UTC(2026, 11, 20, 23, 50)}, with rows of its plan still in progress`,
+    'a time of the day before the notice came, as 23:50 is for a notice at 00:30');
+  assert.equal(P.noticeCard(sup, { local }).rows[0].status.includes('23:50 UTC'), true, 'one with no day and no time of its notice to place it by stays as it came');
+  assert.equal(P.noticeCard(AGENT).rows[0].status, 'finished at 2026-12-20 02:31 UTC. Its result: 12 files indexed', 'without the clock, as the agent was told');
 });
 
 /* ---------- messages and hand-offs ---------- */

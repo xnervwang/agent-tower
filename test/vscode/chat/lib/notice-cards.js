@@ -13,6 +13,7 @@
  * - Each notice, delivered or waiting, is Agent Tower's card: its mark, "Agent Tower notice" and the time over its one
  *   line, none of the notice's opening words, its [End …] line or a conversation's key; a waiting one says Queued at its
  *   top right, clear of its name and its line.
+ * - A time the notice gives the agent in UTC is in the page's own clock on its card, as the card's own time is.
  * - The delivered notice opened: a line for each conversation, a round letter mark and the title as a link, then what
  *   happened, the lines about it under it, indented, and none of the words meant for the supervisor's model.
  * - A waiting message and hand-off are that conversation's messages, its mark and its name as a link over the words,
@@ -169,6 +170,11 @@ async function run(t) {
         }, ms, 200);
         const r = await settle(20000) || await read();
         const cards = r ? r.cards : [];
+        /* The session's notice gives the agent its time in UTC; its card says it in the page's own clock. */
+        const clockWords = await chat.evaluate(() => (window.agentTowerKit ? window.agentTowerKit.stamp(Date.UTC(2026, 11, 20, 2, 40), false) : null));
+        const session = cards.find((c) => /Index the logs/.test(c.words));
+        check(!!session && !!clockWords && !/UTC/.test(session.all) && session.words.includes(`was stopped at ${clockWords}`),
+          `${p.agent}: the time of the session's notice, given to the agent in UTC, is in the page's own clock on its card`, { words: session && session.words, clockWords });
         if (codex) {
           check(cards.length === 2 && cards.every((c) => !c.queued && c.mark && c.name === 'Agent Tower notice' && !leaks(c.all)),
             `${p.agent}: the two notices delivered are Agent Tower's cards in the log, with none of a notice's opening words, its end line or a conversation's key`, r);
