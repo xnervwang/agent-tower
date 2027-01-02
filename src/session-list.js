@@ -1800,10 +1800,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* Whether Stop... stops row `r` now, which Delete... then does before deleting it: one rule for both. Its source says
      it can (`stoppable`, as for one open here whose turn, program or own background work runs), or it runs with nothing
      open on it while its agent runs it (rules.runsUnshown), as the conversation host does after its tab closed; and its
-     source stops conversations at all. */
-  function stopsNow(r) {
-    const e = r ? entryOf(r.sourceId) : null;
-    return !!e && !!capsOf(e.source).stop && (r.stoppable === true || rules.runsUnshown(r));
+     source stops conversations at all. `caps`, when given, are the capabilities of the row's source as building the
+     rows read them once for each source; looking the source up and reading them again for every row reads every
+     source's features that often. */
+  function stopsNow(r, caps) {
+    if (!r) return false;
+    if (!caps) { const e = entryOf(r.sourceId); if (!e) return false; caps = capsOf(e.source); }
+    return !!caps.stop && (r.stoppable === true || rules.runsUnshown(r));
   }
   /* How long Delete... waits for a conversation its source said it stopped to stop running in its row, and how often it
      reads that source again meanwhile. */
@@ -2378,7 +2381,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       ctx: { row: true, here: r.here, opened: r.here || r.elsewhere.some((x) => x.kind === 'vscode'), canOpen: caps.open.length > 0,
         archived: r.archived, pinned: r.pinned, unread, renamable: caps.rename, tempable: r.here && src.temp,
         grouped: !!r.group, canTab: caps.open.includes('tab'), canSidebar: caps.open.includes('sidebar'), chatOpen: CHAT_SOURCES.includes(r.sourceId),
-        stoppable: stopsNow(r),
+        stoppable: stopsNow(r, caps),
         ...Object.fromEntries(r.actions.map((a) => [`own_${a}`, true])) },
       copyable: true, archivable: !r.archived, pinnable: !r.pinned && !r.archived, groupable: !r.archived, tempable: r.here && src.temp,
       /* One that something has open keeps Delete..., which then says why it waits (remove()), as in the Claude Code panel. */
