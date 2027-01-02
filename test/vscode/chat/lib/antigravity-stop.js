@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -52,6 +52,9 @@ async function run(t) {
     await k.send(f, 'hold until stopped');
     const busy = await until(async () => { const r = await read(); return r && r.status === 'working' ? r : null; }, 20000, 200);
     if (!check(!!busy, 'antigravity stop: agy\'s turn runs', await read())) return;
+    /* agy takes a message sent now into this turn, so the box does not say it queues one. */
+    const joins = await f.evaluate(() => document.getElementById('input').placeholder).catch(() => null);
+    check(joins === 'Add to the running turn…', 'antigravity stop: while the turn runs the empty message box says a message joins it, not "Queue another message…"', joins);
     await f.click('#stop');
     const cancel = await until(() => (agy.read(log).some((m) => m.method === 'session/cancel') || null), 10000, 200);
     check(!!cancel, 'antigravity stop: the Stop button sends agy session/cancel', agy.read(log).map((m) => m.method || 'reply'));

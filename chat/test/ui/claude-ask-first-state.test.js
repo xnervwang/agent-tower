@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -105,7 +105,7 @@ test('Esc declines such a request, as the card has no turn to stop', () => {
 test('the page reads whether the conversation runs from the head on a Claude Code page, for its buttons, box, line and Esc', () => {
   assert.match(PAGE, /const running = \(\) => !!head && \(AGENT === 'Claude Code' && typeof head\.runs === 'boolean' \? head\.runs : head\.status !== 'idle'\);/);
   assert.match(PAGE, /function paintSend\(\) \{\n\s*const busy = running\(\);/);
-  assert.match(PAGE, /const busy = running\(\);\n\s*input\.placeholder = busy \? BUSY_PLACEHOLDER/);
+  assert.match(PAGE, /const busy = running\(\);\n\s*if \(!busy\) turnStopAsked = false;\n\s*input\.placeholder = busy \? P\.busyPlaceholder\(AGENT, turnStopAsked\)/);
   assert.match(PAGE, /function renderStatus\(\) \{[\s\S]{0,300}if \(!running\(\)\) \{/);
   assert.equal((PAGE.match(/status: head && head\.runs !== false \? head\.status : 'idle'/g) || []).length, 2, 'Esc on the card and on the page');
   assert.equal((PANEL.match(/vm\.runs\(this\.state\)/g) || []).length, 2, 'a message sent or delivered queues only while the conversation runs');

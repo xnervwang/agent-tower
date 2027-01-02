@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -238,6 +238,42 @@ test('the words of your held messages the agent drops go back to the page togeth
     panel.fromPage({ type: 'heldAction', action: 'remove', id: 'h9' });
     await settle(40);
     assert.equal(posted(panel, 'note').pop().text, 'OpenCode has already started on that message.', 'in the agent\'s name');
+  } finally { chat.dispose(); }
+});
+
+/* What Agent Tower passes on to a conversation in the words it uses (src/supervisors/relay.js handoffText, its notices'
+   first line); the titles and keys are made up. */
+const HANDOFF = 'Handoff from "Build helper" (opencode:ses_fake0000000001), passed on by Agent Tower. It is not a message from the user: '
+  + 'that conversation thinks what follows belongs elsewhere and hands it to you. What it wrote:\nShip the docs.';
+const NOTICE = 'Agent Tower notice, not a message from the user:\n"Plan review" has a question for the user in its plan.';
+
+test('a held hand-off or notice is not words the user typed: it offers no Edit, Edit takes nothing back, and dropped it does not go back to the page', async () => {
+  let s = running('opencode');
+  s = vm.reduce(s, { type: 'userMessage', messageId: 'h1', text: HANDOFF, at: T + 1, held: true });
+  s = vm.reduce(s, { type: 'userMessage', messageId: 'h2', text: NOTICE, at: T + 2, held: true });
+  s = vm.reduce(s, { type: 'userMessage', messageId: 'h3', text: 'mine', at: T + 3, held: true });
+  assert.deepEqual(vm.head(s).held.map((x) => [x.messageId, x.typed, !!x.sender, !!x.notice]), [['h1', false, true, false], ['h2', false, false, true], ['h3', true, false, false]],
+    'drawn as the hand-off and the notice they are, and neither typed');
+  assert.deepEqual(['h1', 'h2', 'h3'].map((id) => vm.withdrawnOf(s, { messageId: id, reason: 'discarded' }).typed), [false, false, true]);
+  const conversation = holding('opencode', { takeBack: async (id) => { conversation.calls.push(['takeBack', id]); return true; } });
+  const { panel, chat } = setup(conversation);
+  try {
+    await settle();
+    conversation.emit({ type: 'turnStart', turnId: 't1', at: 1 });
+    conversation.emit({ type: 'userMessage', messageId: 'h1', ownId: true, text: HANDOFF, at: 2, held: true });
+    conversation.emit({ type: 'userMessage', messageId: 'h2', ownId: true, text: NOTICE, at: 3, held: true });
+    conversation.emit({ type: 'queue', messageIds: ['h1', 'h2'] });
+    await settle(40);
+    panel.fromPage({ type: 'heldAction', action: 'edit', id: 'h1' });
+    await settle(40);
+    assert.deepEqual(conversation.calls, [], 'Edit on the hand-off asks the agent for nothing');
+    assert.equal(posted(panel, 'compose').length, 0, 'and puts none of its words in the message box');
+    assert.equal(posted(panel, 'heldSettled').pop().id, 'h1', 'the page hears the button is answered');
+    conversation.emit({ type: 'userMessage', messageId: 'h3', ownId: true, text: 'mine', at: 4, held: true });
+    await settle(40);
+    for (const id of ['h1', 'h2', 'h3']) conversation.emit({ type: 'userMessageWithdrawn', messageId: id, reason: 'discarded' });
+    await settle(100);
+    assert.deepEqual(posted(panel, 'unsent').map(({ texts }) => texts), [['mine']], 'only the user\'s own words go back to the page');
   } finally { chat.dispose(); }
 });
 

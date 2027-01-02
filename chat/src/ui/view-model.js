@@ -2578,10 +2578,13 @@ function holdMessage(s, ev, messageId, at) {
     at: known >= 0 ? held[known].at : (qi >= 0 && s.queued[qi].at) || (shown && shown.at) || at, full: text.slice(0, MAX_SHOWN * 10) };
   if (from) row.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
   if (peer) row.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
-  /* A notice, and a hand-off, which the row draws as they are drawn once taken up; `typed` stays as it was. */
+  /* A notice, and a hand-off, which the row draws as they are drawn once taken up. Neither is words the user typed:
+     it offers no Edit, and once withdrawn it does not come back to the message box, where sending it would make it
+     the user's. */
   const told = from ? null : relayOf(text);
   if (told && told.notice) { row.notice = told.notice; delete row.sender; }
   if (told && told.sender && !peer) { row.sender = told.sender; row.text = clip(told.body); }
+  if (told && (told.notice || told.sender)) row.typed = false;
   /* Not written to the agent yet (Claude Code's `waiting`): it can be taken back, but not sent at once. */
   if (ev.waiting === true) row.waiting = true;
   const attached = attachmentsOf(ev.attachments);

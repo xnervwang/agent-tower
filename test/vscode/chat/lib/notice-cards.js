@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -103,7 +103,8 @@ function readCards() {
     return { notice: r.classList.contains('queued-notice'), peer: r.classList.contains('peer'), from: said(r.querySelector('.cx-queued-from')), words: said(text),
       all: r.textContent, tower: !!lead && !!lead.querySelector(':scope > svg:not(.cx-queued-mark)'), mark: said(lead && lead.querySelector('.peer-mark')),
       inBar: !!r.closest('#dock') && !r.closest('#log'), oneLine: !!tr && tr.height > 0 && tr.height <= high * 1.5,
-      buttons: ar ? acts.querySelectorAll('button').length : 0, clear: !!tr && !!ar && tr.right <= ar.left + 0.5 && ar.right <= rr.right + 0.5 };
+      buttons: ar ? acts.querySelectorAll('button').length : 0, edit: !!acts && !!acts.querySelector('[data-action="edit"]'),
+      clear: !!tr && !!ar && tr.right <= ar.left + 0.5 && ar.right <= rr.right + 0.5 };
   });
   const running = shown(document.getElementById('stop'));
   const theme = (document.body.className.match(/vscode-(high-contrast|dark|light)/) || [])[1] || '';
@@ -179,6 +180,8 @@ async function run(t) {
           const peers = lines.filter((l) => l.peer);
           check(peers.length === 2 && peers.every((l) => !l.notice && /^[A-Z]$/.test(l.mark)) && peers.map((l) => l.from).sort().join() === 'Build helper,Release checks',
             `${p.agent}: the message and the hand-off waiting are lines of that queue, each with its conversation's round letter mark and name before its words, without their first line`, peers);
+          check(lines.length === 3 && lines.every((l) => !l.edit),
+            `${p.agent}: none of the notice, the message and the hand-off in the queue has Edit message, which would put words the user did not type in the message box`, lines.map((l) => ({ from: l.from, edit: l.edit })));
         } else {
           check(cards.length === 3 && cards.every((c) => c.mark && c.name === 'Agent Tower notice' && !leaks(c.all)),
             `${p.agent}: the two notices delivered and the one waiting are Agent Tower's cards, with none of a notice's opening words, its end line or a conversation's key`, r);
@@ -203,7 +206,7 @@ async function run(t) {
         await settle(6000);
         if (resent.length) console.log(`  note  notice cards, ${p.agent}: the step's view sent again ${resent.length} time(s), the page showing then ${JSON.stringify(resent)}`);
         const waits = codex
-          ? 'At the end, over "Work locally" and the message box, Codex\'s queue in a rounded panel, a line each: Agent Tower\'s mark, "Agent Tower notice" and \'"Plan review" has a question for the user in its plan\'; a round letter "B", "Build helper" and "The build of the upload client is green again."; a round letter "R", "Release checks" and "The docs need the new flag before the release."; each line\'s words on that one line, cut with an ellipsis where they do not fit, and its small buttons at its right.'
+          ? 'At the end, over "Work locally" and the message box, Codex\'s queue in a rounded panel, a line each: Agent Tower\'s mark, "Agent Tower notice" and \'"Plan review" has a question for the user in its plan\'; a round letter "B", "Build helper" and "The build of the upload client is green again."; a round letter "R", "Release checks" and "The docs need the new flag before the release."; each line\'s words on that one line, cut with an ellipsis where they do not fit, and its small buttons at its right: a bin, an up arrow and "…", with no pencil.'
           : 'At the end, waiting: Agent Tower\'s notice \'"Plan review" has a question for the user in its plan\' with a dashed edge and "Queued" at its top right, then "Build helper"\'s message and "Release checks"\'s hand-off, each with its round letter mark and name over its words, each with Queued.';
         await picture(p.engine, { features: ['notice-cards'], part: EDITOR,
           expect: `A ${p.agent} page in a dark theme. Near the top Agent Tower's notice opened: Agent Tower's mark (a dark rounded square with three coloured parts), "Agent Tower notice" and a time, then a grey bubble with two lines, a small round letter "R" and the link "Release notes" then "finished its turn", and under it, indented in smaller grey words, "Its plan says: …"; a round "D", the link "Docs pass", "is waiting for the user", and under it "Now: idle" and "Question for the user: Ship the guide today?". Then Agent Tower's notice of the session "Index the logs", folded to one line. ${waits} Not: "Supervisor notice from Agent Tower, not a message from the user", "[End of this Agent Tower notice", "Read one with …", "passed on by", "What it wrote:", an id like 00000000-…, or "Queued" over a name or a line.` });

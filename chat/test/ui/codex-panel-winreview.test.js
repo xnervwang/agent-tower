@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -77,7 +77,7 @@ global.window = { innerWidth: 1200, innerHeight: 800 };
 /* The page's inFolder (media/chat.js), made from its source for a page whose body names `cwd` as its folders. */
 function pageInFolder(document) {
   const a = PAGE.indexOf('  const CWDS = ');
-  const b = PAGE.indexOf('  const BUSY_PLACEHOLDER', a);
+  const b = PAGE.indexOf('  let turnStopAsked', a);
   assert.ok(a >= 0 && b > a, 'the page has its folders and inFolder');
   return new Function('document', `${PAGE.slice(a, b)}\nreturn inFolder;`)(document);
 }

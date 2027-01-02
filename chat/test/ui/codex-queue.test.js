@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -125,6 +125,32 @@ test('the panel takes the queue\'s buttons to the conversation, and Turn off que
   } finally { chat.dispose(); }
 });
 
+test('Edit message leaves a notice and another conversation\'s message in the queue: in the message box they would go as the user\'s', async () => {
+  const panel = createFakePanel();
+  const conv = codexConv();
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond: () => {} });
+  try {
+    panel.fromPage({ type: 'ready' });
+    await settle();
+    conv.emit({ type: 'turnStart', turnId: 't1', at: 1 });
+    /* In the words Agent Tower passes them on in; the titles and keys are made up. */
+    conv.emit({ type: 'queue', items: [
+      { id: 'q1', text: 'Agent Tower notice, not a message from the user:\n"Plan review" has a question for the user in its plan.', mine: true },
+      { id: 'q2', text: 'Message from "Build helper" (codex:0199a1b2-0000-7000-8000-00000000c0de), not from the user:\nThe build is green again.', mine: true },
+      { id: 'q3', text: 'then the docs', mine: true }] });
+    await settle();
+    assert.deepEqual(chat.state.agentQueue.items.map((q) => [q.id, !!q.notice, !!q.sender]), [['q1', true, false], ['q2', false, true], ['q3', false, false]]);
+    panel.fromPage({ type: 'queueAction', action: 'edit', id: 'q1' });
+    panel.fromPage({ type: 'queueAction', action: 'edit', id: 'q2' });
+    await settle(40);
+    assert.deepEqual(conv.calls, [], 'neither is taken out of the queue');
+    assert.equal(panel.posted.filter((m) => m.type === 'compose').length, 0, 'and nothing of them goes into the message box');
+    panel.fromPage({ type: 'queueAction', action: 'edit', id: 'q3' });
+    await until(() => panel.posted.some((m) => m.type === 'compose'));
+    assert.deepEqual(conv.calls, [['unqueue', 'q3']], 'words the user typed come out as before');
+  } finally { chat.dispose(); }
+});
+
 test('a message sent while the queue waits after a stop asks first: Clear queue, Send message, or keep it', async () => {
   const vscode = createFakeVscode();
   const picks = ['Clear queue', 'Send message', undefined];
@@ -152,8 +178,8 @@ test('a message sent while the queue waits after a stop asks first: Clear queue,
 
 test('a queued Codex message has Delete, Edit message and Steer among the box\'s buttons, only Turn off or on queueing under its …, and the send button says Queue or Steer while a turn runs', () => {
   const paint = /function paintAgentQueue\(q\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
-  assert.match(paint, /acts\.append\(act\('remove', 'trash', W\.remove, [^\n]*\n\s*act\('edit', 'edit', W\.edit, [^\n]*\n\s*act\('steer', 'arrow-up', W\.steer, [^\n]*\n\s*act\('more', 'ellipsis', W\.more, /,
-    'the buttons that show on hover, as on a queued message of the Claude Code panel');
+  assert.match(paint, /acts\.append\(act\('remove', 'trash', W\.remove, [^\n]*\n\s*\.\.\.\(it\.notice \|\| it\.sender \? \[\] : \[act\('edit', 'edit', W\.edit, [^\n]*\n\s*act\('steer', 'arrow-up', W\.steer, [^\n]*\n\s*act\('more', 'ellipsis', W\.more, /,
+    'the buttons that show on hover, as on a queued message of the Claude Code panel, Edit message on words the user typed');
   assert.ok(!PAGE.includes('queueButton('), 'no row of chips of its own');
   assert.ok(!PAGE.includes('queue-menu-edit'), 'Edit message is the box\'s own button, not a row of the … as well');
   assert.match(PAGE, /mode\.querySelector\('\.menu-name'\)\.textContent = steering \? T\.QUEUE_WORDS\.turnOn \|\| 'Turn on queueing' : T\.QUEUE_WORDS\.turnOff;/);

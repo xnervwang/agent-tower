@@ -2860,6 +2860,16 @@
     return { ...q, attachments: list.map((a) => (!a || a.kind !== 'image' ? a : a.url || a.path ? (n++, a) : { ...a, url: urls[n++] })) };
   }
 
+  /* The message box's placeholder while a turn runs on agent `agent`'s page, as the Claude Code panel's box says it:
+     the message waits for the turn to end. agy takes a message sent then into the running turn
+     (chat/src/antigravity/handle.js steer), so an Antigravity page's box says so until the page has asked agy to stop
+     that turn (`stopped`), after which a message waits for the next turn. */
+  const QUEUE_PLACEHOLDER = 'Queue another message…';
+  const JOIN_PLACEHOLDER = 'Add to the running turn…';
+  function busyPlaceholder(agent, stopped = false) {
+    return agent === 'Antigravity' && !stopped ? JOIN_PLACEHOLDER : QUEUE_PLACEHOLDER;
+  }
+
   /* The heading of an image's larger view on a Claude Code or OpenCode page, as the Claude Code panel names its
      preview: `name`, the file's name, except that a pasted picture's name (image.png, image or image <n>) or no name
      gives Image, or Image <at + 1> where the image is one of `count` that went together. */
@@ -3766,6 +3776,7 @@
     blockCuts,
     boundedCache,
     boxAfterTaken,
+    busyPlaceholder,
     callDialect,
     cardsBesideWords,
     changesSpot,
@@ -4372,7 +4383,9 @@
   const commandShown = (text) => (AGENT !== 'Claude Code' && window.CommandOdd && typeof text === 'string' ? window.CommandOdd.visible(text) : text);
   /* The words `text` of a subagent's step `step`, its command's written so when the step is a shell call. */
   const stepShown = (step, text) => (step && step.kind === 'tool' && P.isShell(step.name) ? commandShown(text) : text);
-  const BUSY_PLACEHOLDER = 'Queue another message…';
+  /* Whether the page asked to stop the turn that runs (stopTurn), which placeholder() forgets once no turn runs: on an
+     Antigravity page a message sent after that waits for the next turn instead of joining this one (P.busyPlaceholder). */
+  let turnStopAsked = false;
 
   const nodes = new Map();
   /* The rows of the calls whose commands run on in the background (head().background, renderBackground), whose dot
@@ -14309,9 +14322,9 @@
   }
 
   /* Codex's own queue (head.agentQueue). Each message has the queue's buttons: Delete (removes the message and leaves
-     the message box as it was), Edit message (as on Codex's own page, the message comes out of the queue into the
-     message box, to be sent again only by you), Steer (Codex's own: sent into the turn in progress) and a … with Turn
-     off queueing (Turn on queueing while messages join the turn in progress, so that only the other key queued this
+     the message box as it was), Edit message on one the user typed (as on Codex's own page, the message comes out of
+     the queue into the message box, to be sent again only by you), Steer (Codex's own: sent into the turn in
+     progress) and a … with Turn off queueing (Turn on queueing while messages join the turn in progress, so that only the other key queued this
      one); after a stop, the line saying the queue waits, with Resume, comes over them. On a Codex page each message is
      a line of the list over the message box (cxQueuedRow), as on Codex's own page; on a page in the Claude Code panel's
      look it is at the end of the log as the panel draws the messages its program holds for a turn (heldRows): your
@@ -14344,8 +14357,11 @@
         b.addEventListener('click', (e) => { e.stopPropagation(); run(b); });
         return b;
       };
+      /* Edit message only on words the user typed: a notice or another conversation's message put in the message box
+         would go as the user's once sent, as the Claude Code panel offers Edit on a queued prompt the user typed
+         alone. */
       acts.append(act('remove', 'trash', W.remove, () => api.postMessage({ type: 'queueAction', action: 'delete', id: it.id })),
-        act('edit', 'edit', W.edit, () => api.postMessage({ type: 'queueAction', action: 'edit', id: it.id })),
+        ...(it.notice || it.sender ? [] : [act('edit', 'edit', W.edit, () => api.postMessage({ type: 'queueAction', action: 'edit', id: it.id }))]),
         act('steer', 'arrow-up', W.steer, () => api.postMessage({ type: 'queueAction', action: 'steer', id: it.id })),
         act('more', 'ellipsis', W.more, (b) => openQueueMenu(b, it.id)));
       if (LOOK === 'codex') return cxQueuedRow(it, acts);
@@ -18827,7 +18843,8 @@
     if (anyCommand) hints.push('/ for commands');
     if (caps.files) hints.push('@ for files');
     const busy = running();
-    input.placeholder = busy ? BUSY_PLACEHOLDER : hints.length ? `Ask ${AGENT}. ${hints.join(', ')}` : BASE_PLACEHOLDER;
+    if (!busy) turnStopAsked = false;
+    input.placeholder = busy ? P.busyPlaceholder(AGENT, turnStopAsked) : hints.length ? `Ask ${AGENT}. ${hints.join(', ')}` : BASE_PLACEHOLDER;
     /* The idle box reads as Claude Code's panel has it, Ask and the agent's name, on every agent's page; the hints stay
        in the tooltip. */
     if (!busy) input.placeholder = AGENT === 'Claude Code' ? 'Ask Claude' : `Ask ${AGENT}`;
@@ -20804,6 +20821,7 @@
       input.setSelectionRange(input.value.length, input.value.length);
     }
     api.postMessage({ type: 'abort' });
+    if (running()) { turnStopAsked = true; placeholder(); }
   }
   /* The stop button puts the focus back in the message box, as a click on the Claude Code panel's Stop does, since the
      button hides once the turn has stopped (paintSend). Words selected in the log stay selected, as on the panel. */

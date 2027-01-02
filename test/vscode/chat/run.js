@@ -3980,7 +3980,7 @@ async function main() {
       if (!real) {
         let page7 = await gapCi.pageOf(reloadCtx, { id: sessionId, text: firstText });
         const kinds = [
-          { asks: 'Reply with only the word alpha.', head: 'Sent by the supervisor "Window test" for the user:\n', reply: 'alpha' },
+          { asks: 'Reply with only the word alpha.', head: 'Sent by the supervisor "Window test" (opencode:ses_windowtestlead000000001) for the user:\n', reply: 'alpha' },
           { asks: 'Reply with only the word bravo.', head: 'Message from "Window test peer" (opencode:ses_windowtestpeer0000000001), not from the user:\n', reply: 'bravo' },
           { asks: 'Reply with only the word charlie.', head: 'Handoff from "Window test peer" (opencode:ses_windowtestpeer0000000001), not a message from the user:\n', reply: 'Noted.' },
         ];
@@ -4030,6 +4030,11 @@ async function main() {
         check(!!running && queued.length === kinds.length && queued.every((q) => q && q.outcome === 'submitted')
           && Array.isArray(answered) && answered.length === want.length && want.every((x, i) => answered[i] === x || (!/^[>~] /.test(x) && answered[i].includes(x))),
         'messages delivered while a turn runs (a supervisor\'s, another conversation\'s, a hand-off) are each sent once after a reload stops that turn, in their order, the hand-off folded to a line naming who sent it, and each gets its answer', { running, queued, answered, want });
+        /* The reload withdrew them from the turn it stopped before they went again: none comes back to the message box,
+           where Enter would send it a second time as the user's. */
+        const boxHolds = page7 ? await page7.evaluate(() => document.getElementById('input').value).catch(() => null) : null;
+        check(typeof boxHolds === 'string' && kinds.every((k) => !boxHolds.includes(k.asks)),
+          'none of those messages is put back in the message box once the reload withdrew it, as they go again on their own', { boxHolds });
         if (behind7) {
           check(!!behindQueued && behindQueued.outcome === 'submitted' && !!behindDone && behindPaged === false,
             'a message queued in the conversation of a tab behind another is sent after a reload and answered, while that tab has no page',

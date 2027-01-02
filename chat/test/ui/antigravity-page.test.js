@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -153,4 +153,15 @@ test('the branches on an OpenCode page left in chat.js are those an Antigravity 
   assert.deepEqual(left.filter((l) => !OPENCODE_ALONE.some((s) => l.includes(s))), [], 'each line left is one of those');
   assert.deepEqual(OPENCODE_ALONE.filter((s) => !left.some((l) => l.includes(s))), [], 'and each of those is still there');
   assert.doesNotMatch(PAGE, /AGENT === 'Antigravity' && window\./, 'no module is made for an Antigravity page by its name');
+});
+
+test("while a turn runs an Antigravity page's box says a message joins it, as agy takes one then, until the page asks agy to stop the turn", () => {
+  const P = require('../../media/chat.js');
+  assert.equal(P.busyPlaceholder('Antigravity'), 'Add to the running turn…', 'agy takes a message sent while its turn runs into that turn');
+  assert.equal(P.busyPlaceholder('Antigravity', true), 'Queue another message…', 'once the page asked to stop it, a message waits for the next turn');
+  for (const agent of ['Claude Code', 'OpenCode', 'Codex']) assert.equal(P.busyPlaceholder(agent), 'Queue another message…', `${agent} holds it for the next turn, as the Claude Code panel's box says`);
+  const PAGE = require('./page-text').script();
+  assert.match(PAGE, /const busy = running\(\);\n\s*if \(!busy\) turnStopAsked = false;\n\s*input\.placeholder = busy \? P\.busyPlaceholder\(AGENT, turnStopAsked\)/,
+    'the box reads it while a turn runs, and the page forgets the stop once no turn runs');
+  assert.match(PAGE, /api\.postMessage\(\{ type: 'abort' \}\);\n\s*if \(running\(\)\) \{ turnStopAsked = true; placeholder\(\); \}/, 'the page\'s Stop, its button and Esc alike, marks the turn stopped');
 });
