@@ -93,6 +93,12 @@ async function run(t) {
       await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
     }
   };
+  const SHOTS = {
+    claude: (o) => shot('new-fixed-01-claude', o),
+    codex: (o) => shot('new-fixed-02-codex', o),
+    antigravity: (o) => shot('new-fixed-03-antigravity', o),
+    opencode: (o) => shot('new-fixed-04-opencode', o),
+  };
   const standDir = fs.mkdtempSync(path.join(os.tmpdir(), 'new-fixed-row-'));
   const codexHome = path.join(standDir, 'codex-home');
   fs.mkdirSync(codexHome);
@@ -113,7 +119,7 @@ async function run(t) {
     await k.setting('agentTower.chat.openCodeNewConversationModel', FIXED.opencode.model);
     await k.setting('agentTower.chat.openCodeNewConversationEffort', FIXED.opencode.effort);
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
-    for (const [n, agent] of AGENTS.entries()) {
+    for (const agent of AGENTS) {
       const label = NAMES[agent];
       const known = ((await tabs()) || []).map((x) => x.id);
       await openNew[agent]();
@@ -136,7 +142,7 @@ async function run(t) {
         `new fixed row (${label}): the row is over Set as default for new conversations, which stays the menu's last row`, got);
       check(!!r && r.inMenu && r.nameIn && !r.cut, `new fixed row (${label}): its words are in the row and the row in the menu, nothing cut off`, r);
       await page.mouse.move(5, 5).catch(() => {});
-      await shot(`new-fixed-0${n + 1}-${agent}`, { on: page, features: ['new fixed row'],
+      await SHOTS[agent]({ on: page, features: ['new fixed row'],
         expect: `A new ${label} conversation with its model menu open. Near the bottom of the menu, under a thin line, two rows: first "New conversations:" followed by ${[want.model ? `a model (${want.model} or its name in the list)` : '', want.effort ? `"effort" and a level (${want.effort})` : ''].filter(Boolean).join(' and ')}, with "Set in Settings" in grey at its right end, then "Set as default for new conversations" as the last row. Both rows are in the menu's type, their words whole, nothing cut off, overlapping or outside the menu.` });
       /* The row opens the Settings editor at what it names: clicked, or on the OpenCode page lit by the keys, as the
          menu's other rows are, and taken with Enter. */

@@ -166,7 +166,7 @@ test('the row\'s words: the model by its name in the list, else as the setting n
 });
 
 test('the page draws the row over Set as default for new conversations while its agent\'s settings fix either, and a click opens them', () => {
-  for (const words of ['newFixed: fixedOf(m.newFixed),', "const fixedRow = C.newFixedRow(caps.newFixed, { list: models.list, efforts: effortValues(), agent: AGENT });",
+  for (const words of ["newFixed: m.newFixed && typeof m.newFixed === 'object' ? m.newFixed : null,", "const fixedRow = C.newFixedRow(caps.newFixed, { list: models.list, efforts: effortValues(), agent: AGENT });",
     "modelRow('model-new-fixed', fixedRow.name, fixedRow.desc, { action: 'newFixed' }, false)",
     "} else if (row.dataset.action === 'newFixed') {\n      api.postMessage({ type: 'openNewFixed' });"]) {
     assert.ok(PAGE.includes(words), words);
