@@ -390,7 +390,7 @@ async function run(t) {
     await h.click('#background .map-close').catch(() => {});
     await h.fill('#input', '[turn:claude-stopped-timers] more');
     await h.press('#input', 'Enter');
-    const added = await until(async () => { const s = await scheduled(copyId); return same(ofAll(s), [[TIMERS.extra.id, true], [TIMERS.listed.id, true]]) ? s : null; }, 30000, 250);
+    const added = await until(async () => { const s = await scheduled(copyId); return same(ofAll(s), [[TIMERS.extra.id, true], [TIMERS.listed.id, true]].sort()) ? s : null; }, 30000, 250);
     check(!!added, 'when a turn of that claude schedules one more prompt, the map adds it beside the listed one, both to be delivered', { got: await scheduled(copyId) });
   } finally {
     if (copyId) await closeTab(copyId);
