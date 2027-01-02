@@ -15,15 +15,16 @@
  * stand-in extension uninstalled, the start after the reload asks once more, and the start after that does not.
  * Answered Move to Agent Tower, the move closes the tab and waits for its process, which the stand-in's does not end;
  * the window reloaded then, as a user does who follows the notice to reload after an uninstall, the next start opens
- * the conversation in Agent Tower's chat page. The stand-in's process outlives the reload, so the page shows the
- * conversation's history under the banner of one open in another VS Code window, and once that process has ended the
- * tab opens the conversation by itself. The stand-in's conversation has a transcript made up for the test, as one a
+ * the conversation in Agent Tower's chat page. A process of the test's own, recorded as the panel's, has the
+ * conversation open across the reload, so the page shows the conversation's history under the banner of one open in
+ * another VS Code window, and once that process has ended the tab opens the conversation by itself. The stand-in's conversation has a transcript made up for the test, as one a
  * message was sent in has. A stand-in tab in the second editor group whose conversation has none, as a Claude Code
  * tab with no message sent, is moved too: the question says it has no message yet, and a new Claude Code conversation
  * opens in that group, its chat page and not one that says the conversation could not be opened; Claude Code's channel
  * is the stand-in claude program for that move (lib/claude-program.js). With no such tab the command says there is
  * nothing to move, in a notification shown whole, with an OK button.
  */
+const childProcess = require('child_process');
 const { withClaudeProgram } = require('./claude-program');
 
 const OLD_ID = 'xnervwang.claude-code-plus';
@@ -100,6 +101,15 @@ const STAND_UP = `
   panel.webview.html = '<!DOCTYPE html><html><body><p>Stand-in of a Claude Code panel tab</p></body></html>';
   globalThis.__officialMoveStandIn = { child, file, panel };
   return child.pid;`;
+/* Run in the extension host: a session record of Claude Code's panel that names process `arg.pid`, which the test
+   started, as having conversation `arg.session` open in the workspace's folder. */
+const HOLD = `
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const dir = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'sessions');
+  fs.mkdirSync(dir, { recursive: true });
+  const cwd = (vscode.workspace.workspaceFolders || [])[0] ? vscode.workspace.workspaceFolders[0].uri.fsPath : os.homedir();
+  fs.writeFileSync(path.join(dir, arg.pid + '.json'), JSON.stringify({ pid: arg.pid, sessionId: arg.session, entrypoint: 'claude-vscode', status: 'idle', cwd }));
+  return true;`;
 /* Run in the extension host: the stand-in tab closed, its process ended and its record removed. */
 const STAND_DOWN = `
   const s = globalThis.__officialMoveStandIn;
@@ -195,6 +205,8 @@ async function run(t) {
   /* Moved, and the window reloaded while the move waits for the tab's process to end. */
   await quiet();
   const standIn = await w.call(STAND_UP, { session: SESSION, title: TITLE, record: true }).catch(() => 0);
+  /* The process of the test's own that has the conversation open across the reload. */
+  let keeper = null;
   await sleep(1000);
   await w.call(RUN_MOVE);
   const toMove = await asked(30000);
@@ -206,6 +218,12 @@ async function run(t) {
     const openEarly = await w.call(CHAT_TAB, SESSION).catch(() => null);
     check(!!written && tabGone === true && openEarly === false,
       'Move to Agent Tower closes the tab and writes the move down, and the conversation does not open here while the tab\'s process has not ended', { state: written || await stateOf(), tabGone, openEarly });
+    /* A process the reload leaves running still has the conversation open, as a panel process that has not ended yet
+       would. The stand-in's own process is the extension host's child, which the reload ends on some systems (on
+       Windows it goes with the extension host), so the test starts one of its own and records it as the panel's. */
+    keeper = childProcess.spawn(process.execPath, ['-e', 'setTimeout(() => {}, 900000)'], { stdio: 'ignore', windowsHide: true });
+    const kept = await w.call(HOLD, { pid: keeper.pid, session: SESSION }).catch((e) => String(e));
+    check(kept === true, 'a process the test started is recorded as Claude Code\'s panel that has the conversation open', kept);
     await w.reload();
     await towerUp();
     const done = await until(async () => { const st = await stateOf(); return (await w.call(CHAT_TAB, SESSION).catch(() => false)) && st && Array.isArray(st.pending) && !st.pending.length ? st : null; }, 90000, 500);
@@ -227,7 +245,10 @@ async function run(t) {
     /* Once that process has ended, the tab opens the conversation by itself. */
     if (held) {
       await withClaudeProgram({ call: w.call }, async () => {
-        if (standIn) { try { process.kill(standIn); } catch (_) { /* ended */ } await w.call(DROP_RECORD, standIn).catch(() => {}); }
+        for (const pid of [standIn, keeper && keeper.pid].filter(Boolean)) {
+          try { process.kill(pid); } catch (_) { /* ended */ }
+          await w.call(DROP_RECORD, pid).catch(() => {});
+        }
         const opened = await until(async () => {
           const t = await chatText(SESSION);
           return t && !HELD_BANNER.test(t) && t.includes('Done.') && !/could not be opened/.test(t) ? t : null;
@@ -238,7 +259,10 @@ async function run(t) {
     }
     await w.call(CLOSE_CHAT_TAB, SESSION).catch(() => {});
   }
-  if (standIn) { try { process.kill(standIn); } catch (_) { /* ended */ } await w.call(DROP_RECORD, standIn).catch(() => {}); }
+  for (const pid of [standIn, keeper && keeper.pid].filter(Boolean)) {
+    try { process.kill(pid); } catch (_) { /* ended */ }
+    await w.call(DROP_RECORD, pid).catch(() => {});
+  }
 
   /* A new Claude Code conversation opens in the moved tab's place, which it does not while no claude program is found:
      Claude Code's channel is the stand-in claude program for it (lib/claude-program.js). */
