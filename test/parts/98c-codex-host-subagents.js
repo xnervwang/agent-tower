@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -43,8 +43,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const sub = engine.onDidChangeSubagents((e) => heard.push(e && e.sessionId));
     await parent.send('spawn');
     const cards = await until(async () => { const l = await parent.subagents(); return Array.isArray(l) && l.length ? l : null; }, 8000, 100);
-    eq(Array.isArray(cards) ? cards.map((c) => [c.title, typeof c.dot, c.createdMs > 0]) : cards, [['Boyle', 'string', true]],
-      'the host answers with the sub-agent Codex lists, by its nickname');
+    eq(Array.isArray(cards) ? cards.map((c) => [c.title, typeof c.dot, c.createdMs > 0]) : cards, [['Verify totals', 'string', true]],
+      'the host answers with the sub-agent Codex lists, by the name Codex\'s background agents panel makes of its agent path');
     eq(await until(() => heard.includes(parent.id), 3000), true, 'and the window hears that its sub-agents changed');
     if (sub && typeof sub.dispose === 'function') sub.dispose();
     parent.dispose();

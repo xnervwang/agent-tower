@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -49,7 +49,9 @@ const ASK_WORDS = 'Do you want Sleep task to run this command?';
    follow-up's (codex-chrome.js placeholderOf). */
 const TAG_WORDS = 'Ask for follow up changes or @ to tag an agent';
 const IDLE_WORDS = 'Ask for follow-up changes';
-const agents = (active) => ({ type: 'codexAgents', canStop: true, agents: [{ id: CHILD, name: 'Hume', status: active ? 'active' : 'done' }] });
+/* The panel names the sub-agent as its request card does: by the name Codex's panel makes of its agent path
+   (/root/sleep_task), which its nickname Hume gives way to (src/engines/codex/subagents.js shownNameOf). */
+const agents = (active) => ({ type: 'codexAgents', canStop: true, agents: [{ id: CHILD, name: 'Sleep task', status: active ? 'active' : 'done' }] });
 
 function readPage() {
   const vis = (n) => !!n && !n.hidden && n.getClientRects().length > 0 && n.getBoundingClientRect().height > 0;
@@ -97,13 +99,13 @@ async function run(t) {
     check(back.panel && back.line === '1 background agent' && back.stopAll, 'answered, the panel is back: 1 background agent, with Stop all', back);
     await chat.click('.cx-agents-toggle', { timeout: 5000 }).catch(() => {});
     const open = await until(() => chat.evaluate(readPage).then((r) => (r.open && r.rows.length ? r : null)), 5000) || await chat.evaluate(readPage);
-    check(open.open && open.rows.length === 1 && /^Hume is working/.test(open.rows[0]) && open.line === '1 background agent (@ to tag agents)',
-      'opened, it lists the sub-agent: Hume is working', open);
+    check(open.open && open.rows.length === 1 && /^Sleep task is working/.test(open.rows[0]) && open.line === '1 background agent (@ to tag agents)',
+      'opened, it lists the sub-agent by the name its request card gives it: Sleep task is working', open);
     check(!open.working && open.send && !open.stop, 'and the parent shows no turn at work: no Working line, the send button, not the stop button', open);
     check(open.placeholder === TAG_WORDS, `while the panel shows the sub-agent the message box says "${TAG_WORDS}"`, open.placeholder);
     await CTR.pointerAway(chat);
     await shot('cx-bgstop-1-answered', { features: ['codex-subagent-ask-panel'], part: editor, settle: 300,
-      expect: 'A Codex conversation: the message "Start a sub-agent that sleeps for 40 seconds, then says done.", the sub-agent\'s row and the reply "A sub-agent is sleeping."; over the message box the panel opened, "1 background agent (@ to tag agents)" with a square stop button at its right, and one row under it: a mark, Hume and "is working". No Working line in the log, and the empty message box reads "Ask for follow up changes or @ to tag an agent" and shows the send arrow, not a stop button.' });
+      expect: 'A Codex conversation: the message "Start a sub-agent that sleeps for 40 seconds, then says done.", the sub-agent\'s row and the reply "A sub-agent is sleeping."; over the message box the panel opened, "1 background agent (@ to tag agents)" with a square stop button at its right, and one row under it: a mark, Sleep task and "is working". No Working line in the log, and the empty message box reads "Ask for follow up changes or @ to tag an agent" and shows the send arrow, not a stop button.' });
 
     /* ── Stop all ── */
     await chat.click('.cx-agents-stop', { timeout: 5000 }).catch(() => {});

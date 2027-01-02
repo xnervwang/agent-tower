@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -12,7 +12,7 @@
  *   (thread/name/set); one with nothing in it yet, one that has a name, a fork, one open here and one Codex reports
  *   renamed first are not;
  * - a sub-agent a turn spawns with a call that gives its prompt is named from that prompt, and the agent map still shows
- *   it by the nickname Codex gave it; one Codex reports only by its activity, as its multi-agent v2 sub-agents come, has
+ *   it by the name Codex's background agents panel gives it, made from its agent path; one Codex reports only by its activity, as its multi-agent v2 sub-agents come, has
  *   no prompt to be named by and is not read for one;
  * - a sub-agent a call names that Codex never reports started is read and named the same way.
  */
@@ -83,7 +83,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const kid = (pev.find((e) => e.type === 'subagent') || {}).childId;
     eq(await until(() => named().some(([id]) => id === kid)), true, 'the sub-agent gets a name');
     eq(named().filter(([id]) => id !== parent.id), [[kid, 'Check that the October totals add up.']], 'from the prompt of the call that spawned it');
-    eq((await parent.subagents()).map((c) => c.title), ['Boyle'], 'and the agent map shows it by its nickname all the same');
+    eq((await parent.subagents()).map((c) => c.title), ['Verify totals'], 'and the agent map shows it by the name Codex\'s background agents panel makes of its agent path all the same');
     const { sessionInfoOf } = require(path.join(dir, 'mapper.js'));
     const row = sessionInfoOf(thread(kid, { name: 'Check that the October totals add up.', agentNickname: 'Boyle', parentThreadId: parent.id,
       source: { subAgent: { thread_spawn: { parent_thread_id: parent.id, agent_nickname: 'Boyle' } } } }));

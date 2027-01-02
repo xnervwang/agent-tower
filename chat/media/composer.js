@@ -693,8 +693,8 @@
   /* The permission modes the mode pill offers, from OpenCode's mode option ({ value, values }) or none, and whether
      edits are allowed without asking: { entries: [{ value, name, description }], value }. Build is offered twice, as
      Ask before edits (its own value) and Edit automatically (AUTO); plan and any other mode once each, with OpenCode's
-     value. With `bypass`, OpenCode runs without this extension's permission rules, so build is offered once, as Bypass
-     permissions (BYPASS). */
+     value. With `bypass`, OpenCode runs without this extension's permission rules, so build is offered once (BYPASS),
+     by the name OpenCode gives its build agent: its own rules may still ask, so it takes no Claude Code name. */
   const ASK = 'build';
   const AUTO = 'build:auto';
   const BYPASS = 'build:bypass';
@@ -703,7 +703,7 @@
     const current = modeOption && typeof modeOption.value === 'string' ? modeOption.value : '';
     const build = values.find((v) => v.value === 'build');
     const entries = bypass
-      ? [{ value: BYPASS, name: 'Bypass permissions', description: 'OpenCode\'s own permission rules apply; by default, its build agent runs tools without asking' }]
+      ? [{ value: BYPASS, name: 'Build', description: 'OpenCode\'s own permission rules apply; by default, its build agent runs tools without asking' }]
       : [
         { value: ASK, name: 'Ask before edits', description: 'Each file edit waits for your answer' },
         { value: AUTO, name: 'Edit automatically', description: 'Edits of files in this folder are allowed without asking; commands still ask' },
@@ -1297,9 +1297,10 @@
   }
 
   /* A Codex goal's status in words: on the background pill, and on the second line of its card. */
-  const GOAL_SHORT = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal blocked', usageLimited: 'goal: usage limit',
+  /* A goal Codex marks blocked is stalled, as the goal bar and Codex's own panel name it (goal-bar.js LABELS). */
+  const GOAL_SHORT = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal stalled', usageLimited: 'goal: usage limit',
     budgetLimited: 'goal: budget spent', complete: 'goal done' });
-  const GOAL_STATE = Object.freeze({ active: 'in progress', paused: 'paused', blocked: 'blocked', usageLimited: 'stopped at the usage limit',
+  const GOAL_STATE = Object.freeze({ active: 'in progress', paused: 'paused', blocked: 'stalled', usageLimited: 'stopped at the usage limit',
     budgetLimited: 'budget spent', complete: 'done' });
 
   /* An entry of the map that still runs: an ended subagent or claude --bg session does not, nor a Codex subagent whose

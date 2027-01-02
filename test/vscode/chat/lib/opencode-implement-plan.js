@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -17,7 +17,7 @@ const oc = require('./opencode-turns');
 
 const ASK = '#implementAsk';
 const SENT = 'Please implement the plan.';
-/* Build in the mode picker: Ask before edits ('build'), or Bypass permissions ('build:bypass') while
+/* Build in the mode picker: Ask before edits ('build'), or Build itself ('build:bypass') while
    agentTower.chat.opencode.askPermissions is off, as it is by default (composer.js permissionModes). */
 const isBuild = (mode) => mode === 'build' || mode === 'build:bypass';
 

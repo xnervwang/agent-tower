@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -26,8 +26,9 @@
  *   parent()    { id, title } of the conversation that started this one, null when it is no sub-agent; `title` is that
  *               conversation's as this window last knew it, '' when it never did. With `agentName` for a sub-agent
  *               Codex gave an agent path: the name Codex's page heads the sub-agent's own page with, made from that
- *               path ('Verify totals' for /root/verify_totals). Codex's lists and agent map name it by its nickname,
- *               which stays the conversation's title. With `nickname`, that nickname (Codex's page heads a sub-agent
+ *               path ('Verify totals' for /root/verify_totals), and its background agents panel names it the same
+ *               (subagents.js shownNameOf); Codex's conversation lists name it by its nickname, which stays the
+ *               conversation's title. With `nickname`, that nickname (Codex's page heads a sub-agent
  *               with no agent path by it, and puts it after `ownTitle` once the conversation that started it no longer
  *               lists the sub-agent); with `ownTitle`, the title Codex's page gives the sub-agent's own: Codex keeps
  *               no name and no first message for a sub-agent, so its page takes the first message of the conversation

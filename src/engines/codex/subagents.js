@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -28,10 +28,11 @@
  *                              { dispose }
  * Conversation method:
  *   subagents()                Promise of [{ id, title, name, dot, lastActiveMs, createdMs }], oldest first; [] when Codex
- *                              cannot list them. `title` is what the card shows, its nickname first; `name` is Codex's
+ *                              cannot list them. `title` is what the card shows, the name Codex's background agents
+ *                              panel gives the sub-agent (shownNameOf); `name` is Codex's
  *                              own name of the sub-agent's thread, '' when it has none, which a card shows apart
  */
-const { sessionInfoOf } = require('./mapper');
+const { sessionInfoOf, agentNameOf } = require('./mapper');
 const { DESCENDANT_SOURCES } = require('./session-list');
 
 const READ_MS = 30000;
@@ -46,12 +47,24 @@ function parentOf(t) {
   return String(t.parentThreadId || (spawn && spawn.parent_thread_id) || '');
 }
 
+/* The name Codex's background agents panel gives sub-agent thread `t`: for one Codex gave an agent path, the name it
+   makes of that path ('Verify totals' for /root/verify_totals); else its nickname; '' for neither. Its approvals name it
+   the same (subagentName). */
+function shownNameOf(t) {
+  if (!t || typeof t !== 'object') return '';
+  const src = t.source && typeof t.source === 'object' ? t.source : null;
+  const spawn = src && src.subAgent && typeof src.subAgent === 'object' ? src.subAgent.thread_spawn : null;
+  const nickname = String(t.agentNickname || (spawn && spawn.agent_nickname) || '').replace(/\s+/g, ' ').trim().replace(/^@/, '');
+  const fromPath = spawn && spawn.agent_path ? agentNameOf(spawn.agent_path) : '';
+  return fromPath || nickname;
+}
+
 /* What a sub-agent's card shows of `info` (a session list row of it, with `threadName`, Codex's name of the thread),
    `live` (the status this window last saw, with when) and `left` (whether work it started still runs outside Codex). */
 function cardOf(info, live, left) {
   const status = live ? live.status : info.status;
   const dot = status === 'waiting' ? 'waiting' : status === 'working' ? 'working' : left ? 'background' : 'stopped';
-  return { id: info.id, title: info.title, name: String(info.threadName || ''), dot, lastActiveMs: Math.max(Number(info.lastActiveAt) || 0, live ? live.at : 0),
+  return { id: info.id, title: info.shown || info.title, name: String(info.threadName || ''), dot, lastActiveMs: Math.max(Number(info.lastActiveAt) || 0, live ? live.at : 0),
     createdMs: Number(info.createdAt) || 0 };
 }
 
@@ -70,8 +83,10 @@ function create(api) {
   const now = typeof (api.ctx || {}).now === 'function' ? api.ctx.now : Date.now;
   /* Per open conversation: { at, rows: [session list rows of its sub-agents], stale }. */
   const readings = new Map();
-  /* Per sub-agent: its parent, and { status, at } as this window last saw it. */
+  /* Per sub-agent: its parent, the name its card shows (shownNameOf), and { status, at } as this window last saw it. */
   const parents = new Map();
+  const names = new Map();
+  const noteName = (id, t) => { const n = shownNameOf(t); if (id && n) names.set(String(id), n); };
   const live = new Map();
   const listeners = new Set();
 
@@ -102,7 +117,8 @@ function create(api) {
         if (!info || info.kind !== 'subagent' || info.parentId !== id || info.id === id) continue;
         if (cardsPart()) cardsPart().noteListed(info.id, t);
         parents.set(info.id, id);
-        rows.push({ ...info, threadName: threadNameOf(t) });
+        noteName(info.id, t);
+        rows.push({ ...info, threadName: threadNameOf(t), shown: shownNameOf(t) });
       }
       cursor = r && r.nextCursor;
       if (!cursor) break;
@@ -148,7 +164,7 @@ function create(api) {
         const parent = parentOf(p.thread);
         if (!parent || !api.open.has(parent)) return;
         const child = String(p.thread.id || '');
-        if (child) { parents.set(child, parent); live.set(child, { status: statusOf(p.thread.status), at: now() }); }
+        if (child) { parents.set(child, parent); noteName(child, p.thread); live.set(child, { status: statusOf(p.thread.status), at: now() }); }
         fire(parent);
         return;
       }
@@ -162,8 +178,10 @@ function create(api) {
       if (method === 'thread/status/changed') live.set(child, { status: statusOf(p.status), at: now() });
       if (['thread/status/changed', 'thread/name/updated', 'thread/archived', 'thread/unarchived', 'thread/deleted'].includes(method)) fire(parent);
     },
-    dispose() { listeners.clear(); readings.clear(); parents.clear(); live.clear(); },
+    /* The name the card of sub-agent `childId` shows, as this window last read or heard it; '' before it has. */
+    subagentName: (childId) => names.get(String(childId || '')) || '',
+    dispose() { listeners.clear(); readings.clear(); parents.clear(); names.clear(); live.clear(); },
   };
 }
 
-module.exports = { create, cardOf, statusOf, parentOf, READ_MS };
+module.exports = { create, cardOf, statusOf, parentOf, shownNameOf, READ_MS };
