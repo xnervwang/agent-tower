@@ -97,8 +97,6 @@ function codexQueue(look) {
     const T = { QUEUE_WORDS };
     const LOOK = ${JSON.stringify(look)};
     const stamp = (at) => 'at ' + at;
-    const KIT = null;
-    ${constLine('noticeClock')}
     const imageCache = new Map();
     function askImage(src) { asked.push(src); }
     function drawAttImage() {}

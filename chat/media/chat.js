@@ -1068,35 +1068,15 @@
   const CARD_JOB = /^[0-9a-f]{8}$/i;
   const CARD_KEYS = /\s*\((?:[a-z][a-z0-9-]*:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/gi;
   const noKeys = (t) => String(t || '').replace(CARD_KEYS, '');
-  /* A time a notice gives in UTC, as Agent Tower writes it for the agent (src/engines/claude/notices.js when,
-     src/supervisors/table.js clockOf): "YYYY-MM-DD HH:MM UTC", or "HH:MM UTC" alone. */
-  const CARD_UTC = /\b(?:(\d{4})-(\d{2})-(\d{2}) )?(\d{2}):(\d{2}) UTC\b/g;
-  /* Text `t` with each time CARD_UTC finds written by `local` (ms -> the page's own clock), as the rest of the page
-     writes its times; one with no day is the last such time at or before `at`, when the notice came. Without `local`,
-     or for a time it cannot place, the words stay as they are. */
-  function localTimes(t, local, at) {
-    if (typeof local !== 'function') return t;
-    const ref = Number(at) > 0 ? new Date(Number(at)) : null;
-    return t.replace(CARD_UTC, (all, y, mo, d, h, mi) => {
-      let ms;
-      if (y) ms = Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi));
-      else if (ref) {
-        ms = Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth(), ref.getUTCDate(), Number(h), Number(mi));
-        if (ms > ref.getTime() + 60000) ms -= 86400000;
-      } else return all;
-      return (Number.isFinite(ms) && local(ms)) || all;
-    });
-  }
   /*
    * Agent Tower's notice `raw`, as it came, for its card: `blocks`, in their order, each a `row` about a conversation
    * ({ kind: 'row', title, sourceId, sessionId } of a conversation, with a key that is none of those a `job`, the id of
    * a `claude --bg` session; `status`, what happened to it, without the stop at its end; `more`, the lines under it)
    * or `text`, words of the notice's own; `rows`, the rows alone; and `summary`, its one line. The keys in brackets go,
-   * as do the parts not for the reader (CARD_HEAD and the rest). With o.local, the times in UTC are written in the
-   * page's clock (localTimes, o.at the notice's own time).
+   * as do the parts not for the reader (CARD_HEAD and the rest).
    */
-  function noticeCard(raw, o = {}) {
-    let t = localTimes(String(raw || ''), o.local, o.at);
+  function noticeCard(raw) {
+    let t = String(raw || '');
     const end = t.indexOf(CARD_END);
     if (end >= 0) t = t.slice(0, end);
     t = t.replace(CARD_HEAD, '');
@@ -5257,8 +5237,6 @@
     const d = new Date(ms);
     return `${p2(d.getMonth() + 1)}/${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
   }
-  /* A time of Agent Tower's notice, which gives it to the minute: as stamp writes it, without the seconds. */
-  const noticeClock = (ms) => (KIT ? KIT.stamp(ms, false) : stamp(ms).replace(/:\d{2}$/, ''));
   function clock(ms) {
     const d = new Date(ms);
     return `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
@@ -8856,7 +8834,7 @@
     const lang = relayLang();
     entry.tn.name.lang = LANG_TAGS[lang] || 'en';
     put(entry.tn.name, P.noticeTitle(lang));
-    const card = P.noticeCard(item.raw || item.text || '', { local: noticeClock, at: item.at });
+    const card = P.noticeCard(item.raw || item.text || '');
     const said = card.summary || P.towerSummary(item.text);
     put(entry.tn.words, said);
     if (entry.tn.words.title !== said) entry.tn.words.title = said;
@@ -14545,7 +14523,7 @@
       const tpl = $('towerMark');
       lead.append(tpl && tpl.content ? tpl.content.cloneNode(true) : icon('bell'));
       from = el('span', 'cx-queued-from', P.noticeTitle(relayLang()));
-      words = P.noticeCard(it.notice.raw || it.notice.text || '', { local: noticeClock, at: it.at || Date.now() }).summary || P.towerSummary(it.notice.text);
+      words = P.noticeCard(it.notice.raw || it.notice.text || '').summary || P.towerSummary(it.notice.text);
     } else if (it.sender) {
       row.classList.add('peer');
       markSender(row, it.sender);

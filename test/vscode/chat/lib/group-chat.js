@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026-2027, Xnerv Wang
+// Copyright (c) 2026, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -205,7 +205,7 @@ async function run(t) {
   check(!!end.pin && !!end.own && end.pin.id === end.own && /^Count the files with a subagent/.test(end.pin.words),
     "at the log's end the user's message is pinned over the turn it began, not Release desk's or the subagent's message after it", { pin: end.pin, own: end.own });
   await picture('gc2b-group-claude-end', { features: ['group chat', 'background job message', 'pinned prompt'],
-    expect: 'Pinned over the top of the log, a copy of the user\'s message "Count the files with a subagent while you read the logs." with its time, not "Ship it once the soak is green." or "Halfway: 9 files so far.". Under it, the end of the same conversation: "Will do."; a round "N" mark with "Nightly soak" and "background job" in grey after it over a grey bubble "All 40 runs passed; the slowest took 12 minutes."; then Agent Tower\'s notice of the sessions: Agent Tower\'s mark (a dark rounded square with three coloured parts) at its left, "Agent Tower notice" in the link colour and a time over a grey bubble of one line, "\\"Nightly soak\\" finished at <month>/<day> <hh>:<mm> · \\"Deploy check\\" is waiting for an answer", the time 2026-12-14 20:00 UTC in the window\'s own clock and without "UTC", with a chevron; the last reply "The soak passed; the deploy check waits for a permission.".' });
+    expect: 'Pinned over the top of the log, a copy of the user\'s message "Count the files with a subagent while you read the logs." with its time, not "Ship it once the soak is green." or "Halfway: 9 files so far.". Under it, the end of the same conversation: "Will do."; a round "N" mark with "Nightly soak" and "background job" in grey after it over a grey bubble "All 40 runs passed; the slowest took 12 minutes."; then Agent Tower\'s notice of the sessions: Agent Tower\'s mark (a dark rounded square with three coloured parts) at its left, "Agent Tower notice" in the link colour and a time over a grey bubble of one line, "\\"Nightly soak\\" finished at 2026-12-14 20:00 UTC · \\"Deploy check\\" is waiting for an answer", with a chevron; the last reply "The soak passed; the deploy check waits for a permission.".' });
   await chat.evaluate(() => { const a = [...document.querySelectorAll('#log a.peer-name')].find((x) => x.dataset.kind === 'subagent'); if (a) a.click(); });
   const lit = await until(async () => { const x = await chat.evaluate(readPage); return x.flash ? x : null; }, 3000);
   check(!!lit, "a click on the subagent's name shows its card, lit for a moment", lit || await chat.evaluate(readPage));
