@@ -120,10 +120,9 @@ const BYPASS_REFUSED = 'Cannot set permission mode to bypassPermissions because 
    Code's panel gives what the program's requests name ("Yes, allow ls * for this project (just you)"). A request for
    one of the tools in UNSUGGESTED goes without them instead, as the program asks its questions with none, so that a
    question card has no second answer (media/claude-ask-always.js) unless its turn gives a list of its own; one for
-   ExitPlanMode goes with UNNAMED, an update that names nothing, whose answer the plan's card words as the panel words
-   an update it cannot name. A turn that wants such an update on another card gives UNNAMED itself. A request a turn
-   sends with `permission_suggestions: null` goes without them, as the program sends one for a long chain of commands,
-   and its card has no second answer. */
+   ExitPlanMode goes with UNNAMED, an update that names nothing. A turn that wants such an update on another card
+   gives UNNAMED itself. A request a turn sends with `permission_suggestions: null` goes without them, as the program
+   sends one for a long chain of commands, and its card has no second answer. */
 const UNNAMED = Object.freeze([Object.freeze({ type: 'addRules', rules: Object.freeze([]), behavior: 'allow', destination: 'session' })]);
 const UNSUGGESTED = Object.freeze(['AskUserQuestion']);
 const EDITS = Object.freeze(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
