@@ -104,6 +104,7 @@ const { createResets } = require('./src/host/reset-history');
 const { ChatEditorProvider, tabTitle } = require('./src/host/chat-editor');
 const { createHeldPage } = require('./src/host/held-page');
 const chatSidebar = require('./src/host/chat-sidebar');
+const homeStarts = require('./src/host/home-starts');
 const historyList = require('./src/host/history-list');
 const { createInterrupted } = require('./src/host/interrupted');
 const { logoFiles, tabIconSets, missingIconSets, stewardOf } = require('./src/host/logo');
@@ -3669,6 +3670,44 @@ function start(context, log, gate, channel, core) {
     keepHeirs();
     return took;
   }
+  /* What a conversation started from the sidebar's home page of `engine` begins with, for its box's mode and model
+     buttons (src/host/home-starts.js): the mode its new conversation page starts in, OpenCode's by
+     agentTower.chat.opencode.askPermissions (runsUnasked) and Claude Code's by its settings, and the model the router
+     would start it on (src/engines/start-choice.js pick, with the settings of its new conversations and what was used
+     last), among the models the agent lists, OpenCode's as its pages show them (visibleModels). */
+  async function homeStartsOf(engine) {
+    let bypass = false;
+    try { bypass = engine === 'opencode' && runsUnasked(); } catch (_) { bypass = false; }
+    let claudeMode = 'default';
+    try { if (engine === 'claude') claudeMode = claudeLaunch.startingMode(claudeSettings(vscode, context.globalState)) || 'default'; } catch (_) { claudeMode = 'default'; }
+    const mode = homeStarts.modesOf(engine, { claudeMode, bypass });
+    let listed = [];
+    try { listed = await backend.listModels(); } catch (_) { listed = []; }
+    let mine = (Array.isArray(listed) ? listed : []).filter((m) => engineOfModel(m) === engine);
+    const fixed = newOf(engine);
+    let kept = { model: '', efforts: {} };
+    try { kept = startKept.read(engine); } catch (_) { /* nothing kept */ }
+    let chosen = '';
+    try { chosen = startChoice.pick({ engine, asked: { model: '', effort: '' }, fixed: { model: fixed.newModel, effort: fixed.newEffort }, kept, models: mine }).model || ''; } catch (_) { chosen = ''; }
+    if (engine === 'opencode') mine = visibleModels(mine, String(vscode.workspace.getConfiguration(brand.prefix).get('openCodeModels') || 'auto'), chosen);
+    return { mode, model: homeStarts.modelsOf(engine, mine, chosen) };
+  }
+  /* The mode the home page's box picked for the conversation `id` it started, set before its first message goes: an
+     OpenCode conversation's permission mode as its page sets it (ChatPanel setPermissionMode: Edit automatically is
+     this window's choice, the rest OpenCode's modes), any other conversation's mode option. It waits a little for the
+     conversation to offer its modes. */
+  async function homeStartMode(id, mode) {
+    const e = manager.get(id);
+    const conv = e ? e.conversation : null;
+    if (!conv || typeof conv.setOption !== 'function' || typeof conv.options !== 'function') return;
+    const modeNow = () => { try { return (conv.options() || []).find((o) => o && o.id === 'mode') || null; } catch (_) { return null; } };
+    for (let i = 0; i < 50 && !modeNow(); i++) await new Promise((r) => setTimeout(r, 100));
+    const o = modeNow();
+    let want = mode;
+    if (conv.engine === 'opencode' && /^build(:auto|:bypass)?$/.test(mode)) { autoEdit.set(id, mode === 'build:auto'); want = 'build'; }
+    if (!o || !Array.isArray(o.values) || !o.values.some((v) => v && v.value === want) || o.value === want) return;
+    await Promise.resolve(conv.setOption('mode', want)).catch((err) => log(`the home page's mode for ${id}: ${(err && err.message) || err}`));
+  }
   /* The chat page in the side bar opens its conversations through the same editor. Its page without a conversation has
      the history list too. */
   const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id), keys: pageKeys,
@@ -3682,6 +3721,7 @@ function start(context, log, gate, channel, core) {
     chatUri: context.extensionUri,
     /* The day's Agent Tower tip over the home page's message box, as on a chat page's empty page. */
     towerTip,
+    starts: (engine) => homeStartsOf(engine),
     history: { parts: (webview) => historyList.pageParts(vscode, webview, context.extensionUri), attach: (webview, o) => history.attach(webview, { where: () => 'sidebar', always: !!(o && o.always) }) } });
   subs.push(sidebar);
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
@@ -3701,6 +3741,7 @@ function start(context, log, gate, channel, core) {
        take (startInSidebar). */
     tellPage: (id, msg) => readyPageOf(id, 15000).then((c) => { if (c) c.post(msg); return !!c; }),
     newEngine: () => newEngine(), codexEngine: () => backend.engine('codex'), conversationOf: (id) => { const e = manager.get(id); return e ? e.conversation : null; },
+    startMode: (id, mode) => homeStartMode(id, mode),
     refsOfFiles: (paths) => mentions.refsOfFiles(paths, { folders: folderPaths() }), isChatTab: (t) => ap.isChatTab(t), sessionOfUri: (u) => ap.sessionOfUri(u),
     engineOf: engineOfId, codexFound: () => codexFoundNow, lookProgram, lensReady: renamedSettings, newModel: () => { const f = newOf('codex'); return { model: f.newModel ? `codex/${f.newModel}` : '', effort: f.newEffort, efforts: startKept.read('codex').efforts }; }, findFiles: (q) => files.search(q), ideContext, sound, memo });
   subs.push(codexCmds);

@@ -110,6 +110,8 @@ For all four agents, a dot on the top right corner of the square shows the conve
 
 A [supervisor](supervisor.md)'s tab shows a gold crown in place of the letter. The square's fill or outline and the status dots work as they do on other chat tabs. An unread reply leaves the icon unchanged. A bell appears after the tab's title.
 
+If a title is longer than 25 characters, the tab shows its first 24 characters followed by `…`, as Claude Code's panel does. For a fork, the tab keeps the title's ending (` (fork)`, ` (fork #2)` and so on) after the ellipsis, as in `Renamed by the wi… (fork)`.
+
 As long as at least one scheduled task will send its prompt to a conversation, you see an alarm clock (⏰) before its title in the **Conversations** sidebar. The clock also appears at the start of the chat tab's title and at the end of the conversation's row in the **Conversations** view of the bottom panel. An hourglass (⏳) at the start of a chat tab's title marks a [temporary conversation](temporary-conversations.md). The clock follows it, as in `⏳ ⏰ Fix the parser`, and the bell (🔔) for an unread reply stays after the title. See [Conversations with an alarm clock](scheduled-tasks-manage.md#conversations-with-an-alarm-clock).
 
 ### While a conversation opens
@@ -148,7 +150,7 @@ Older replies can contain links in the form that the extensions Agent Tower repl
 
 ## Open a conversation in the sidebar
 
-You can open a conversation from any of the four agents in the **Agent Tower Chat** view. The view shows one conversation at a time and uses the same chat page as a chat tab. The conversation's title follows the view's name in the title bar. In VS Code 1.106 and later, the view is in the secondary side bar; in earlier versions, and in Cursor, it has its own activity bar container named **Agent Tower Chat**.
+You can open a conversation from any of the four agents in the **Agent Tower Chat** view. The view shows one conversation at a time and uses the same chat page as a chat tab. In VS Code 1.106 and later, the view is in the secondary side bar; in earlier versions, and in Cursor, it has its own activity bar container named **Agent Tower Chat**.
 
 ![An OpenCode conversation in the Agent Tower Chat view in the sidebar, beside a chat tab](../images/shots/chat-sidebar.png)
 
@@ -177,7 +179,7 @@ When **New Conversation** would start OpenCode, or when Codex can't start, the e
 
 With Codex, **Chats** lists only Codex conversations. Conversations that are running, waiting for you or have an unread reply appear first, followed by the most recently started ones, at least three in all. Each row shows how long ago the conversation started unless a turning ring marks it as running or waiting, or a dot marks an unread reply.
 
-When **New Conversation** starts OpenCode, **Chats** shows the three most recently active conversations across all agents, each with how long ago it was active. If they include another agent's conversation, each row starts with the agent's coloured letter icon from the session list. For either agent, click **View all** to open the whole list. Send a message in the box under **Chats** to start a conversation in the view. For OpenCode, the empty box says `Ask OpenCode`.
+When **New Conversation** starts OpenCode, **Chats** shows the three most recently active conversations across all agents, each with how long ago it was active. If they include another agent's conversation, each row starts with the agent's coloured letter icon from the session list. For either agent, click **View all** to open the whole list. On the **Chats** page for an agent other than Codex, the message box shows the model just after the `+` at the bottom left. For OpenCode and Claude Code, it also shows the mode just before the send button. The box starts with the same selections as that agent's new conversation page. If neither the setting for new conversations nor the one used last names a model, the box shows `Default`, the agent's own default model. OpenCode's starting mode is `Build` when `agentTower.chat.opencode.askPermissions` is off and `Ask before edits` when it's on. Its mode menu also has `Edit automatically` and `Plan`. Click the model or mode to open its menu and pick another. Send a message in the box under **Chats** to start a conversation in the view with the model and mode shown. For OpenCode, the empty box says `Ask OpenCode`.
 
 #### Pictures, files and sketches under Chats
 
@@ -622,9 +624,9 @@ Click **Table** to show tables in place of the drawing. Only sections with items
 
 Each card in the drawing except the conversation's own, and each work plan row, has a row in a table. The row shows the item's name and the details from the second line of its card: what the item is and where it is. The row also shows the item's state, its badges, and the count on its connecting line.
 
-**Under way** also shows what each row waits on. Subagent and background task rows show how long the item has run. Subagent rows also show the token count. In **Background tasks**, **PID** shows the task's process ID and **Started** shows its start time (for example, 14:05), with the date before the time if it started on another day. A column appears only if at least one row has a value for it.
+**Under way** also shows what each row waits on. Subagent and background task rows show how long the item has run. Subagent rows also show the token count. Subagents with the same title share a row in **Subagents**. The row's state ends with the number of subagents in it, for example `×2`. Hover over the state to see what that number counts. Each subagent counts toward the total next to the **Subagents** heading and the total in the background pill under the message box. In **Background tasks**, **PID** shows the task's process ID and **Started** shows its start time (for example, 14:05), with the date before the time if it started on another day. A column appears only if at least one row has a value for it.
 
-To go to another conversation, click **Open** at the right end of its row. To stop running work, use **Stop agent** for a subagent or **Stop** for background work.
+To go to another conversation, click **Open** at the right end of its row. To stop running work, use **Stop agent** for a subagent or **Stop** for background work. If you can't stop the work from here, the button is greyed out. Hover over it to see why.
 
 In **Timers**, use **Remove** to delete a wake-up. For scheduled tasks, use **Pause** or **Resume**. If you can't pause a task yet (for example, if it needs your approval), **Pause** is greyed out. Hover over it to see why.
 

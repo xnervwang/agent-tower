@@ -24,7 +24,7 @@ A Claude Code, Codex, Antigravity or OpenCode conversation from another project 
 
 The list keeps groups, archive marks, pins, title colours and read marks for each project. These work the same way for conversations from any agent. The saved workspace file identifies the project; without one, the project is the first workspace folder. VS Code windows on this machine that have the same project open share these records. Changes you make in one window show up in the others at once.
 
-[Temporary conversations](temporary-conversations.md) stay out of the list, but one you closed has [a line at the top](temporary-conversations.md#at-the-top-of-the-conversations-list) until it is deleted. By default, the list also hides [background runs, sub-agents and empty conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations). A conversation you've started and not yet sent a message in is listed as `New conversation` while a tab or the sidebar in this window shows it. A new Codex conversation appears once you send its first message.
+[Temporary conversations](temporary-conversations.md) stay out of the list, but one you closed has [a line at the top](temporary-conversations.md#at-the-top-of-the-conversations-list) until it is deleted. By default, the list also hides [background runs, sub-agents and empty conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations). If a conversation has no title, the list shows `(untitled)`. A conversation you've started and not yet sent a message in is listed as `New conversation` while a tab or the sidebar in this window shows it. A new Codex conversation appears once you send its first message.
 
 An empty list shows `No conversations yet`.
 
@@ -87,7 +87,7 @@ Click the icon to choose from the agents that can start conversations, except th
 
 Your choice applies in every VS Code window, including windows already open, and stays selected after a reload. Until you choose, the **New** bar uses `agentTower.chat.engine`. If you set it to `claude`, `codex`, `antigravity` or `opencode`, the bar shows that agent; setting it back to `auto` leaves the current selection unchanged. When you use **New Conversation** or otherwise start a conversation without naming an agent, you use the agent shown on the **New** bar. See [Start a conversation](chat.md#start-a-conversation) in the Chat pages chapter.
 
-At first, **New in tab** uses your theme's primary button colour. Once you use the split button, the half you used last has the primary colour and the other has the secondary colour.
+At first, **New in tab** uses your theme's primary button colour. Once you use the split button, the half you used last has the primary colour and the other has the secondary colour. In a narrow sidebar, the half with the secondary colour shows only its icon. Like the other buttons on the **New** bar, it shows its name when you hover over it.
 
 A half is disabled if the agent can't start a conversation there. The tooltips of **New in tab** and **New in sidebar** read `Start a conversation in a new editor tab` and `Start a conversation in the sidebar`. When the [hourglass](temporary-conversations.md#start-a-temporary-conversation) beside the bar is on, they read `Start a temporary conversation in a new editor tab` and `Start a temporary conversation in the sidebar`.
 
@@ -370,7 +370,7 @@ You see one block in `Account & usage` for each agent that reports account and u
 
 ![The Account & usage section of the Conversations sidebar, with the account details of Claude Code, Codex, Antigravity and OpenCode](../images/shots/account-usage.png)
 
-Each block starts with the agent's outlined letter icon, as on the **New** bar, its name and up to three links. Next come labels and their values, then up to four usage bars, each with its percentage. Bars turn orange at 80%. Claude Code's bars instead turn amber at the warning level Claude Code reports and red at the limit. Codex's `Monthly spend` bar turns amber at 70% of the limit and red once the model provider reports it reached. Antigravity's bars show the percentage of the limit remaining, using amber for the last 20% and red when none remains. Once they turn amber or red, they stay visible under the folded section header.
+Each block starts with the agent's outlined letter icon from the **New** bar, followed by the agent's name and up to three links. If Agent Tower can't find that agent's program, the letter is white on a grey square. Next come labels and their values, then up to four usage bars, each with its percentage. Bars turn orange at 80%. Claude Code's bars instead turn amber at the warning level Claude Code reports and red at the limit. Codex's `Monthly spend` bar turns amber at 70% of the limit and red once the model provider reports it reached. Antigravity's bars show the percentage of the limit remaining, using amber for the last 20% and red when none remains. Once they turn amber or red, they stay visible under the folded section header.
 
 A bar shows the time until its reset as a duration, such as `resets 45m` or `resets 2h 15m`. For a reset a day or more away, you see a date and time, such as `resets 03/14 09:00`. A reset time that has passed says `resets now`.
 
