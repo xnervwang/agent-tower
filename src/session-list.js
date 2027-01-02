@@ -1784,25 +1784,33 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
      reads that source again meanwhile. */
   const stopWait = Math.max(1, Math.ceil(stopWaitMs / Math.max(1, stopPollMs)));
   /* Stops `go`, each through its source's 'stop' with its waiting messages discarded, as Stop and Discard Messages
-     does, then waits for each to stop running in its row. Resolves to [[row, why]] of those that did not stop. */
+     does, then waits for each to stop running in its row. One whose stop was refused or failed is read again once, as
+     a turn can end by itself while the confirmation was up, and then no source has anything to stop: no longer running,
+     it is deleted; still running, it did not stop, for the reason its source gave. Resolves to [[row, why]] of those
+     that did not stop. */
   async function stopFirst(go) {
     const failed = [];
-    const asked = [];
+    /* [{ r, said }]: `said` is why its source did not stop it, '' for a stop its source answered done. */
+    let left = [];
     for (const r of go) {
       const e = entryOf(r.sourceId);
       if (!e) { failed.push([r, 'its agent is not registered in this window']); continue; }
       const [res] = await runAction(e, 'stop', [r.sessionId], { discardHeld: true });
-      if (res.outcome === 'done') asked.push(r);
-      else failed.push([r, `it did not stop: ${String(res.reason || res.outcome).replace(/^Not stopped:\s*/, '')}`]);
+      left.push({ r, said: res.outcome === 'done' ? '' : String(res.reason || res.outcome).replace(/^Not stopped:\s*/, '') });
     }
-    let left = asked;
     for (let i = 0; left.length && i <= stopWait; i++) {
       if (i) await new Promise((resolve) => setTimeout(resolve, stopPollMs));
-      for (const id of new Set(left.map((r) => r.sourceId))) { const st = lists.get(id); if (st) st.dirty = true; }
+      for (const id of new Set(left.map((w) => w.r.sourceId))) { const st = lists.get(id); if (st) st.dirty = true; }
       await refresh();
-      left = left.filter((r) => { const cur = rows.get(r.key); return !!cur && rules.busy(cur); });
+      const still = [];
+      for (const w of left) {
+        const cur = rows.get(w.r.key);
+        if (!cur || !rules.busy(cur)) continue;
+        if (w.said) failed.push([w.r, `it did not stop: ${w.said}`]); else still.push(w);
+      }
+      left = still;
     }
-    for (const r of left) failed.push([r, 'it was still running after it was stopped']);
+    for (const w of left) failed.push([w.r, 'it was still running after it was stopped']);
     return failed;
   }
 

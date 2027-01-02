@@ -60,8 +60,9 @@ module.exports = async ({ eq, tmp, root }) => {
     return { vscode, control, entries, host, asked, errors };
   }
   /* A source whose stop ends what runs in a conversation (its row then lists it stopped), unless `stops` says otherwise
-     for it: 'refused' or 'failed' with `reason`, or 'stays' for a stop its agent reports done while the conversation goes
-     on running. `stop` false for an agent that stops nothing. */
+     for it: 'refused' or 'failed' with `reason`, 'stays' for a stop its agent reports done while the conversation goes
+     on running, or 'ended' for a stop refused with `reason` of one whose turn ended by itself meanwhile, which the next
+     listing lists stopped. `stop` false for an agent that stops nothing. */
   function source(id, label, list, { stop = true, stops = {}, reason = '' } = {}) {
     const s = { protocol: 1, id, label, features: ['sessions'], sessions: list, calls: [],
       listSessions: async () => ({ sessions: s.sessions.map((x) => ({ ...x })), cursor: null }),
@@ -73,6 +74,10 @@ module.exports = async ({ eq, tmp, root }) => {
           return { results: ids.map((x) => {
             const how = stops[x];
             if (how === 'refused' || how === 'failed') return { sessionId: x, outcome: how, reason };
+            if (how === 'ended') {
+              s.sessions = s.sessions.map((c) => (c.sessionId === x ? { ...c, activity: 'stopped', running: false, waitingFor: null } : c));
+              return { sessionId: x, outcome: 'refused', reason };
+            }
             if (how !== 'stays') s.sessions = s.sessions.map((c) => (c.sessionId === x ? { ...c, activity: 'stopped', running: false, waitingFor: null } : c));
             return { sessionId: x, outcome: 'done' };
           }) };
@@ -214,6 +219,23 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([t2.errors(), stays.calls.map((c) => c[0])], [['Couldn’t delete “Runs on”: it was still running after it was stopped'], ['stop']],
       'one its agent said it stopped, whose row still runs, is not deleted');
     l2.dispose();
+  }
+
+  /* ── A stop refused because the turn ended by itself while the confirmation was up: its row no longer runs, so it is
+     deleted; one refused that still runs is not, with the stop's reason ── */
+  {
+    const t = setup();
+    const oc = source('opencode', 'OpenCode', [conv('ses_end', { title: 'Ended meanwhile', activity: 'working', running: true, stoppable: true }),
+      conv('ses_runs', { title: 'Runs on', activity: 'working', running: true, stoppable: true })],
+    { stops: { ses_end: 'ended', ses_runs: 'refused' }, reason: 'Not stopped: it is not open in this window.' });
+    t.entries.push({ id: 'opencode', source: oc });
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY, stopWaitMs: 60, stopPollMs: 10 });
+    await list.refresh();
+    t.control.answer('Delete 2 conversations?', 'Stop and Delete');
+    await list.act('delete', [key('opencode', 'ses_end'), key('opencode', 'ses_runs')]);
+    eq([oc.calls.filter((c) => c[0] === 'delete'), t.errors()], [[['delete', ['ses_end']]], ['Couldn’t delete “Runs on”: it did not stop: it is not open in this window.']],
+      'its row read again after the refused stop no longer runs: it is deleted; the one still running is not, and said so with its agent\'s reason');
+    list.dispose();
   }
 
   /* ── A turn OpenCode's background service runs, no tab of it anywhere: not `live`, its source marks it stoppable ── */
