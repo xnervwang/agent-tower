@@ -137,10 +137,9 @@ If the task's new conversations would run every tool without asking, **Approveâ€
 | **Sends to** | The destination. For another conversation, its title and agent, such as `"Release notes" (Codex)`. For new conversations, the folder and agent, such as `A new conversation in /work/project each time (Claude Code)` or `A new temporary conversation in /work/project each time (Claude Code)` |
 | **Runs with** | Only for tasks that start new conversations, for example `Claude Code's own default model, effort and permission mode` |
 | **Allowed without asking** | Only for tasks that start new conversations. The warning dialog says `Every tool`. An information dialog can say `No more than acceptEdits allows; a run whose new conversation would allow more pauses the task` |
-| **When** | The run times and time zone |
-| **Ends** | The end date and time in UTC, or `never` |
+| **When** | The run times and time zone, in the words the card uses, such as `Weekdays at 09:03 (America/New_York)` |
+| **Expires** | The end date and time in the task's time zone, as on the card, or `Never` |
 | **Asked for by** | The conversation that asked, such as `the model of "Supervisor" (Claude Code)`, followed by `, the conversation it sends to` if the task sends to the conversation that asked |
-| **Revision** | The version number |
 | **Prompt** | The prompt |
 
 If the dialog text is longer than about 18 lines, you see the opening lines followed by a line such as `â€¦ and 296 more lines`. Choose **Show Details** next to **Approve** to open a read-only editor tab with the full text of every field and the full prompt; for a command task, the tab also shows the command, its files and what changed. The same dialog then reappears, and **Approve**, **Cancel** and the Escape key work as before.

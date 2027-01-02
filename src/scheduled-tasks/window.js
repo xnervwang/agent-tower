@@ -866,21 +866,23 @@ function create(deps) {
   }
 
   /* What the approval dialog says a task does: where it sends (view.js targetText), and for a task that starts a new
-     conversation each time what those run with and may run without asking (newRunText), its times, its end, the
-     conversation that asked for it (askerText), its revision and its prompt; first, apart from the rest, that its new
-     conversations run every tool without asking, where they do (unaskedWarning). */
+     conversation each time what those run with and may run without asking (newRunText), its times, when it expires,
+     the conversation that asked for it (askerText) and its prompt; first, apart from the rest, that its new
+     conversations run every tool without asking, where they do (unaskedWarning). Its times and its end are in the
+     words, the time zone and the field names of the card over a chat page's message box (page.js askOf). */
   function approvalText(item, facts) {
-    const t = item.task || {}, s = t.schedule || {};
-    const when = s.type === 'every' ? `every ${s.minutes} minutes` : s.type === 'cron' ? `cron "${s.cron}"` : s.type === 'at' ? `once, at ${s.at}` : String(s.type || '');
+    const t = item.task || {};
+    const tz = String(t.tz || '') || 'UTC';
+    const when = `${pagePart.scheduleText(t.schedule, tz, now())} (${tz})`;
     const k = t.createdBy && typeof t.createdBy.key === 'string' ? t.createdBy.key : '', i = k.indexOf(':');
     const by = viewPart.askerText(t, i > 0 ? titleOf({ engine: k.slice(0, i), sessionId: k.slice(i + 1) }).title : '');
-    const ends = t.expiresAt ? new Date(Number(t.expiresAt)).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'never';
+    const expires = Number(t.expiresAt) > 0 ? require('./words').timeText(Number(t.expiresAt), tz, now()) : 'Never';
     const fresh = !!t.target && t.target.kind === 'new';
     const run = fresh ? viewPart.newRunText(t) : null;
     const warning = viewPart.unaskedWarning(t);
     const to = [`${facts ? 'Its result goes to' : 'Sends to'}: ${t.target ? targetName(t.target) : 'a conversation'}`, ...(run ? [`Runs with: ${run.runsWith}`, `Allowed without asking: ${run.allowed}`] : []),
-      `When: ${when}, in ${t.tz || 'UTC'}`];
-    const rest = [`Ends: ${ends}`, `Asked for by: ${by}`, `Revision: ${t.revision}`];
+      `When: ${when}`];
+    const rest = [`Expires: ${expires}`, `Asked for by: ${by}`];
     const message = ['', facts ? 'Message before the result:' : 'Prompt:', String(t.prompt || '')];
     if (!facts) return [...(warning ? [warning, ''] : []), ...to, ...rest, ...message].join('\n');
     /* A command task, in the order its approval is decided on, as the dialog keeps only its first lines

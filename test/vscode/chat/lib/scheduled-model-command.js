@@ -21,7 +21,7 @@
  * - Approve… in the view shows a warning's dialog naming the task, with the warning first, what runs and where its result
  *   goes, its words kept to a few lines (src/long-dialog.js) that end in no heading left over nothing, and the buttons
  *   Approve, Show Script and Show Details; Show Details opens the
- *   whole of it (its folder and files, the notes and `Ends: never`) in an editor and the dialog comes back; Show Script
+ *   whole of it (its folder and files, the notes and `Expires: Never`) in an editor and the dialog comes back; Show Script
  *   opens the script whole in an editor, and the dialog comes back; Approve makes the task active, the host keeping the program by its real path, the files'
  *   fingerprint (the script by its SHA-256, the program as a file of the system) and the command's hash, and a copy of
  *   the script beside the task.
@@ -172,7 +172,7 @@ async function run(t) {
     const whole = await until(async () => { const e = await editor(); return e && e.uri.startsWith('agent-tower-content:') ? e : null; }, 15000, 300);
     const all = whole ? whole.text.split('\n') : [];
     check(!!whole && all.includes(`  4. ${JSON.stringify(WIN ? '/c' : '1d')}`) && all.includes(`  ${WIN ? 5 : 2}. "${real}"`) && all.includes(`In: ${task.command.cwd}`) && all.includes('Its files:') && all.some((l) => l.startsWith(`  ${real}: `))
-      && all.includes(NOTES.limits) && all.includes('Message before the result:') && all.includes(NOTE) && all.includes('Ends: never'),
+      && all.includes(NOTES.limits) && all.includes('Message before the result:') && all.includes(NOTE) && all.includes('Expires: Never'),
     `${NAME}: Show Details opens the whole of it in an editor: each part as given, its folder, files and notes, that it never ends, and the message`, whole);
     const d1b = await until(async () => { const d = await k.dialog(); return d && d.message === `Approve the scheduled task ${label}?` ? d : null; }, 15000);
     check(!!d1b && !!d1 && d1b.detail === d1.detail, `${NAME}: and the same dialog comes back`, d1b);

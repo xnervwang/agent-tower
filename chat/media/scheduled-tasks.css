@@ -113,6 +113,13 @@ body.vscode-high-contrast .task-ask-warn {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* The prompt's name over it, where the prompt's own room over it was, the prompt close under it. */
+.task-ask-prompt-key {
+  margin-top: 8px;
+}
+.task-ask-prompt-key + .task-ask-prompt {
+  margin-top: 3px;
+}
 .task-ask-facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -87,9 +87,9 @@ async function run(t) {
     await k.act(f, yes, 'approve');
     const shown = await until(() => k.dialog(), 10000);
     const detail = shown ? shown.detail : '';
-    check(!!shown && shown.message === `Approve the scheduled task ${label(yes, 'Review watch')}?` && shown.buttons.includes('Approve') && detail.includes('When: cron "3 9 1 1 *", in UTC')
-      && /^Sends to: ".+" \(OpenCode\)$/m.test(detail) && /^Asked for by: the model of ".+" \(OpenCode\), the conversation it sends to$/m.test(detail) && detail.includes('Revision: 1') && detail.includes(PROMPT) && /Ends: \d{4}-\d\d-\d\d \d\d:\d\d UTC/.test(detail),
-    `${NAME}: Approve… shows the whole task in a modal dialog, named by its number and name: its conversation by title and agent, its times and zone, when it ends, the conversation that asked for it, its revision and its prompt`, shown);
+    check(!!shown && shown.message === `Approve the scheduled task ${label(yes, 'Review watch')}?` && shown.buttons.includes('Approve') && detail.includes('When: cron 3 9 1 1 * (UTC)')
+      && /^Sends to: ".+" \(OpenCode\)$/m.test(detail) && /^Asked for by: the model of ".+" \(OpenCode\), the conversation it sends to$/m.test(detail) && !/^Revision: /m.test(detail) && detail.includes(PROMPT) && /^Expires: [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, (\d{4}, )?\d\d:\d\d UTC$/m.test(detail),
+    `${NAME}: Approve… shows the whole task in a modal dialog, named by its number and name: its conversation by title and agent, its times and zone, when it expires, in the card's words, the conversation that asked for it and its prompt`, shown);
     if (shown) await k.pressDialog('Approve');
     const approved = await k.until(f, (r) => { const x = k.row(r, yes); return !!x && !x.status && !x.decide.length && !!x.next && x.acts.every((b) => !b.disabled); }, 30000);
     const kept = store.task(yes) || {};

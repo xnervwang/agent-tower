@@ -77,9 +77,22 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(made, { id: 'a7a7a7a7a7a7', revision: 1, name: 'From the model', prompt: 'Read the build log\nand say what broke', made: 'made', by: { title: 'Budget desk', self: true },
     schedule: 'Weekdays at 09:03', zone: NY, next: ['Mon, Dec 21, 09:03 EST', 'Tue, Dec 22, 09:03 EST', 'Wed, Dec 23, 09:03 EST'],
     local: ['Mon, Dec 21, 06:03 PST', 'Tue, Dec 22, 06:03 PST', 'Wed, Dec 23, 06:03 PST'], localZone: LA, target: 'Budget desk', catchUp: true, whenClosed: true,
-    expires: 'Sat, Dec 26, 15:00 EST', permission: 'default', mode: { value: 'default', skip: false }, runsWith: '', allowed: '', warning: '' },
+    expires: 'Sat, Dec 26, 15:00 EST', permission: 'Manual', mode: { value: 'default', skip: false }, runsWith: '', allowed: '', warning: '' },
   'a card: the whole prompt, the schedule with its next three times in both zones, the conversation, catch-up, running while closed, when it expires, '
-    + 'and the permission mode kept, with the value of the mode menu it stands for');
+    + 'and the permission mode kept, in the words its agent\'s page names it by, with the value of the mode menu it stands for');
+  /* A task this page's conversation asked for that sends to another conversation: the page's own mode menu names none
+     of that conversation's modes, so the card names the kept mode in the words of that conversation's agent. */
+  const otherAsk = (engine, recorded) => {
+    const x = list().tasks[6];
+    const t = { ...x.task, target: { kind: 'conversation', key: `${engine}:conv-far`, engine, sessionId: 'conv-far', cwd: '/w/budget', title: 'Far' }, permission: { recorded } };
+    const a = P.pageOf({ machine: 'm-here', tasks: [{ ...x, task: t }] }, KEY, ctx()).asks[0];
+    return a ? [a.permission, a.mode.value] : null;
+  };
+  eq([otherAsk('claude', 'bypassPermissions'), otherAsk('opencode', 'unasked'), otherAsk('opencode', 'asks'), otherAsk('antigravity', 'mode=auto skip=1'),
+    otherAsk('codex', 'approval=never sandbox=dangerFullAccess reviewer=user'), otherAsk('codex', 'approval=untrusted sandbox=readOnly reviewer=user'), otherAsk('claude', 'odd')],
+  [['Bypass permissions', ''], ["OpenCode's permission prompts off", ''], ["OpenCode's permission prompts on", ''], ['Auto, agy started with --dangerously-skip-permissions', ''],
+    ['Full access', ''], ['approval untrusted, sandbox readOnly', ''], ['odd', '']],
+  'another conversation\'s kept mode in its agent\'s words, not the words Agent Tower keeps it in; words that name no mode as they are');
   eq([changed.made, changed.by, changed.revision, changed.schedule, changed.catchUp, changed.whenClosed, changed.expires, changed.permission, changed.mode, changed.next.length],
     ['changed', { title: 'Release notes', self: false }, 3, 'Every 2 hours', false, false, '', '', { value: '', skip: false }, 3], 'a task a model changed, approved for the revision it is at now');
   /* What a kept permission mode stands for in each agent's mode menu (src/schedules/permission.js optionOf). */

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -186,8 +186,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       control.state.webviews['agentTower.scheduledTasks'].resolveWebviewView(view);
       await wait(30);
       for (const id of [never, ends]) { await view.got({ type: 'act', act: 'approve', id }); await wait(40); }
-      const endOf = (name) => { const d = dialogs.find((x) => x[0].includes(`"${name}"`)); return d ? String(d[1]).split('\n').find((l) => l.startsWith('Ends: ')) : ''; };
-      eq([endOf('Never ends'), endOf('Ends later')], ['Ends: never', 'Ends: 2027-01-15 00:00 UTC'], 'the approval dialog says the task never ends, or when it ends');
+      const endOf = (name) => { const d = dialogs.find((x) => x[0].includes(`"${name}"`)); return d ? String(d[1]).split('\n').find((l) => l.startsWith('Expires: ')) : ''; };
+      eq([endOf('Never ends'), endOf('Ends later')], ['Expires: Never', 'Expires: Fri, Jan 15, 2027, 00:00 UTC'], 'the approval dialog says the task never expires, or when it does, as the card says it');
       w.dispose();
     } finally { undo(); }
   }
