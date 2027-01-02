@@ -2594,14 +2594,18 @@
     return EW ? EW.shown(it.result || '', it.forClaudeParts) : '';
   }
   /* What a call's OUT box shows of its result: endedOut for one that `o` (outcomeOf) says how it ended; on a Claude
-     Code page a failed shell call's output without the parts the program marks as written for the model alone (the
-     engine's `forClaudeParts`), as the panel shows it; else the result as it is. */
+     Code page a failed call's result as the panel reads any failed call's: nothing for one of the program's own
+     sentences for a call that did not end on its own and the user's words alone for a refusal given with words, as
+     for a subagent's call, which has no outcome of its own, and a failed shell call's output without the parts the
+     program marks as written for the model alone (the engine's `forClaudeParts`); else the result as it is. */
   function resultShown(agent, item, o) {
     if (o) return endedOut(agent, item, o);
     const it = item && typeof item === 'object' ? item : {};
     const text = it.result || '';
-    const EW = agent === 'Claude Code' && it.state === 'error' && Array.isArray(it.forClaudeParts) ? endedWorder() : null;
-    return EW ? EW.withoutForClaude(text, it.forClaudeParts) : text;
+    const EW = agent === 'Claude Code' && it.state === 'error' ? endedWorder() : null;
+    if (!EW) return text;
+    if (EW.OWN.has(EW.withoutNote(EW.withoutForClaude(text, it.forClaudeParts))) || EW.reasonOf(text)) return EW.shown(text, it.forClaudeParts);
+    return Array.isArray(it.forClaudeParts) ? EW.withoutForClaude(text, it.forClaudeParts) : text;
   }
   function exitCode(name, text) {
     /* A PowerShell call's output keeps its exit line, which its failed box draws first (claude-failed-out.js). */
@@ -6394,7 +6398,10 @@
     const s = el('summary');
     s.append(el('span', 'tool-name', e.name), el('span', 'tool-summary', stepShown(e, e.summary || '')), el('span', 'tool-state', TOOL_STATE_WORDS[e.state] || ''));
     d.append(s);
-    if (e.result) d.append(el('pre', null, e.result));
+    /* Its result as the call's own box shows it (resultShown): on a Claude Code page none of the program's sentences
+       for a call the user turned down. */
+    const out = P.resultShown(AGENT, e, null);
+    if (out) d.append(el('pre', null, out));
     d.dataset.step = e.id || '';
     d.open = open.has(d.dataset.step);
     return d;
