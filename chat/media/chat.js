@@ -17553,7 +17553,9 @@
     return (AGENT === 'Claude Code' ? C.claudeCurrent(models.list, given, models.selection) : C.listedCurrent(models.list, given)) || given;
   };
 
-  /* The thinking effort the conversation offers, as { values, value, name } of its 'effort' option, or null. */
+  /* The thinking effort the conversation offers, as { values, value, name } of its 'effort' option, or null. On an
+     OpenCode page `unset` names OpenCode's 'default' among the values, which is no level (composer.js unsetEffort); the
+     values stay OpenCode's, so that a pick sends OpenCode's own. */
   function effortNow() {
     const o = (lastOptions || []).find((x) => x && x.id === 'effort');
     const values = o && Array.isArray(o.values) ? o.values.filter((v) => v && typeof v.value === 'string') : [];
@@ -17561,7 +17563,8 @@
     if (!values.length) return CH && models.list.length ? CH.givenEffort(models.list.find((x) => x.id === (modelSel.dataset.current || ''))) : null;
     const value = values.some((v) => v.value === o.value) ? o.value : values[0].value;
     const at = values.find((v) => v.value === value);
-    return { values, value, name: (at && (at.name || at.value)) || value, fixed: O.effortFixedNote(o.fixedBy) };
+    const unset = C.unsetEffort(AGENT, values);
+    return { values, value, name: (at && (at.name || at.value)) || value, fixed: O.effortFixedNote(o.fixedBy), ...(unset ? { unset } : {}) };
   }
   /* The pill names the model and, after a space, the effort, as the Claude Code panel's pill does, then "· Ultracode"
      while Ultracode is on; the effort is picked in the model list's popup, under the models. */
@@ -17727,8 +17730,9 @@
      marks of the slider, which takes the presses, the drags and the keys; on a Codex page a button each. */
   function effortSteps(e, pick = pickEffort) {
     const steps = el('div', 'model-effort-steps');
-    /* The levels up to the one in use are filled, which a Claude Code or OpenCode page draws as a slider. */
-    const at = e.values.findIndex((v) => v.value === e.value);
+    /* The levels up to the one in use are filled, which a Claude Code or OpenCode page draws as a slider; none while the
+       effort is the one that is no level (`unset`). */
+    const at = e.unset && e.value === e.unset ? -1 : e.values.findIndex((v) => v.value === e.value);
     steps.append(...e.values.map((v, i) => {
       const cls = `effort-step${v.value === e.value ? ' current' : ''}${i <= at ? ' filled' : ''}`;
       if (ES) {
@@ -18285,7 +18289,7 @@
      screen reader as the panel says it; a key the slider leaves alone is left to the page. */
   function stepEffortByKey(e, pick) {
     const now = effortShown();
-    const to = now ? ES.keyLevel(e, now.values.map((v) => v.value), now.value) : undefined;
+    const to = now ? ES.keyLevel(e, ES.levels(now), now.value) : undefined;
     if (to === undefined) return;
     e.preventDefault();
     if (!to) return;

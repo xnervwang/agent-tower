@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.30.8 - 2027-01-01
+
+### Fixes
+
+- Agent Tower now asks a model for a short title after the first message in a new Codex conversation, as Codex's own extension does. This works with any Codex model provider; Agent Tower shows up to 60 characters from the start of the message while it waits and keeps any title set in the meantime. Previously, Agent Tower never asked for a title, so the start of the first message stayed as the title.
+- Agent Tower now picks up OpenCode's title for a new conversation shortly after the first reply. If the title is missing when the reply ends, it checks again after about 3 seconds, then around the 8-second mark if needed. Previously, the title appeared only on the next Conversations list refresh, up to about 30 seconds later.
+- On OpenCode chat pages, the effort slider in the model list now shows only the levels OpenCode offers for the model. Its label reads `Effort (Default)` when the conversation uses the model's default effort; clicking the label selects the next level or returns to Default after the highest level. Previously, Default appeared one step to the right of the highest level and looked like a level above it. See [**Start an OpenCode conversation**](docs/opencode.md#start-an-opencode-conversation).
+
 ## 2.30.7 - 2027-01-01
 
 ### Fixes

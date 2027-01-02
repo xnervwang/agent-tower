@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -38,6 +38,7 @@ const { NO_ANSWER } = require('./rpc');
 const checkpoint = require('./checkpoint');
 const programCheck = require('./program-check');
 const { createConversation, MODE_SETTINGS } = require('./conversation');
+const { createTitles } = require('./model-title');
 const documents = require('./documents');
 const { readWhole } = require('./history-read');
 const { forkOf, markFork } = require('./forked');
@@ -479,6 +480,9 @@ function createEngine(ctx = {}) {
   const open = new Map();
   const sessionListeners = new Set();
   const unsent = createUnsentIds({ dir: dataDir, log });
+  /* The short titles a model gives new conversations (model-title.js), in temporary threads whose notifications are
+     its own (route()). */
+  const titles = createTitles({ log: (line) => log(`codex title: ${line}`) });
   /* The conversations the user stopped with follow-ups still queued; their queues stay paused when they are opened
      again (paused-queues.js). */
   const pausedQueues = createPausedQueues({ dir: dataDir, log });
@@ -746,6 +750,8 @@ function createEngine(ctx = {}) {
   function route(method, p, channel, h = null) {
     const threadId = String(p.threadId || (p.thread && p.thread.id) || '');
     if (readBefore(h, threadId)) return;
+    /* A temporary thread that names a conversation is no conversation: nothing else sees what it sends. */
+    if (titles.take(method, p)) return;
     const held = heldFor(h, threadId);
     if (held) { held.push(() => route(method, p, channel, h)); return; }
     const conv = threadId && open.get(threadId);
@@ -1190,6 +1196,12 @@ function createEngine(ctx = {}) {
       listModels: async () => (await modelList(await server(channelNow()))).map(withWindow),
       noFolder: extra.noFolder || '',
       standby: extra.standby === true,
+      /* A short title from a model, on app-server `h`, for the conversation its first message named (model-title.js):
+         asked of the channel's catalog, with the folder's MCP servers turned off. */
+      askTitle: async (h, { cwd, words, model }) => {
+        const [models, config] = await Promise.all([modelList(h).catch(() => []), folderConfig(h, cwd).catch(() => null)]);
+        return titles.ask(h, { cwd, words, models, model, config });
+      },
       /* The picks Codex had not applied when the conversation was last closed, and where its picks are kept until
          Codex applies them (held-settings.js); not for one made for a page that waits, or with no folder, which keep their
          picks themselves. */
@@ -2150,6 +2162,9 @@ function createEngine(ctx = {}) {
       /* Codex renames a conversation another process holds, so the name is set whoever has it open, and only Codex's
          own refusal is passed on. */
       const params = { threadId: id, name: String(title || '') };
+      /* A short title a model is still working out for it does not replace this name. */
+      const c = open.get(id);
+      if (c && typeof c._renameAsked === 'function') c._renameAsked();
       try {
         await s.request('thread/name/set', params);
       } catch (e) {

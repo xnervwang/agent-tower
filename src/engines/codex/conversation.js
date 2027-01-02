@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -1884,6 +1884,7 @@ function createConversation(opts) {
     firstNamed = true;
     const text = (input.find((c) => c && c.type === 'text') || {}).text || '';
     const excerpts = (Array.isArray(extra) ? [] : (extra && extra.files) || []).filter((f) => f && pasted.isPaste(f.path)).map((f) => pasted.excerptOf(f.path)).filter(Boolean);
+    const words = firstTitle.wordsFor(text, excerpts);
     const name = given || firstTitle.titleOf(text, excerpts);
     if (!name) return;
     const request = async (method, params, o) => (await live()).request(method, params, o);
@@ -1891,6 +1892,26 @@ function createConversation(opts) {
     /* Codex says it renamed the thread (thread/name/updated), which gives the page the title. */
     thread.name = name;
     title = name;
+    /* Then, as Codex's page does, a shorter title from a model for a name made of the message's words; not for a name
+       the conversation was given. */
+    if (!given && typeof opts.askTitle === 'function') shorten(name, words).catch((e) => log(`the short title of ${id}: ${(e && e.message) || e}`));
+  }
+
+  /* Renames asked of the engine for this conversation (index.js renameSession): the user's, its own, a supervisor's. */
+  let renamesAsked = 0;
+  /* Names the conversation with the title a model gives for `words` (model-title.js) while its name is still `name`, the
+     one its first message gave: not after a rename asked here, nor once Codex has another name for it, a rename made
+     elsewhere. */
+  async function shorten(name, words) {
+    const asked = renamesAsked;
+    const s = await live();
+    const got = await opts.askTitle(s, { cwd: String(thread.cwd || ''), words, model });
+    if (!got || got === name || renamesAsked !== asked || title !== name) return;
+    const now = await s.request('thread/read', { threadId: id, includeTurns: false });
+    if (!now || !now.thread || String(now.thread.name || '') !== name || renamesAsked !== asked || title !== name) return;
+    await s.request('thread/name/set', { threadId: id, name: got });
+    thread.name = got;
+    title = got;
   }
 
   /* The send() calls under way, each { resolve, clientId }: a host that hands over ends those whose message reached the
@@ -3005,6 +3026,8 @@ function createConversation(opts) {
     id,
     get cwd() { return String(thread.cwd || ''); },
     get title() { return title; },
+    /* The engine is about to rename the conversation (index.js renameSession). */
+    _renameAsked() { renamesAsked += 1; },
     get status() { return turnStatus === 'idle' && asksOpen ? 'waiting' : turnStatus; },
     get waitingTool() { return turnStatus === 'idle' && asksOpen ? 'question' : waitingTool; },
     get waitingKind() { return turnStatus === 'idle' && asksOpen ? 'question' : waitingKind; },

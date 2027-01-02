@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -31,7 +31,7 @@ test('the Claude Code engine\'s Effort option, fixed by the variable, carries th
 });
 
 test('the page puts it on the model pill\'s hover and on the efforts in the model list', () => {
-  assert.match(PAGE, /name: \(at && \(at\.name \|\| at\.value\)\) \|\| value, fixed: O\.effortFixedNote\(o\.fixedBy\) \};/);
+  assert.match(PAGE, /name: \(at && \(at\.name \|\| at\.value\)\) \|\| value, fixed: O\.effortFixedNote\(o\.fixedBy\)(?: \}|, )/);
   assert.match(PAGE, /\$\{effort && effort\.fixed \? `\\n\$\{effort\.fixed\}` : ''\}/);
   assert.match(PAGE, /if \(e\.fixed\) b\.title = e\.fixed;/);
   assert.match(PAGE, /effortBox\.title = e\.fixed \|\| \(AGENT === 'Claude Code' \? 'Set how hard the model tries' : ''\);/);

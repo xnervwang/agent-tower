@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -15,16 +15,18 @@
  * the marks of the levels under the one in use carry data-passed.
  *
  * A value '' among the effort's values is no level of the slider: it is the effort while none is set, which a Claude
- * Code page names Auto until the program says the level it applies. As on the panel, the slider then has the levels
- * alone, its knob on the first of them and none passed, and the first is what it reads out; the label beside it names
- * the effort as the page has it.
+ * Code page names Auto until the program says the level it applies. Nor is the value the effort names `unset`, which an
+ * OpenCode page gives for OpenCode's 'default', listed with the levels (composer.js unsetEffort). As on the panel, the
+ * slider then has the levels alone, its knob on the first of them and none passed, and the first is what it reads out;
+ * the label beside it names the effort as the page has it.
  *
  * keyLevel(e, values, value)  the level a key moves to: a value, null for a key taken with no level to move to (past
  *                             either end), undefined for a key the slider leaves alone
  * levelAt(x, left, width, n)  the level nearest a pointer at x across a row `width` wide of n levels, the first at its
  *                             left end and the last at its right
  * shareOf(i, n)               where the `i`th of n levels is along the knob's travel: 0 to 1
- * attach(box, e, how)         makes `box` the slider of the effort `e` ({ values, value, name, fixed })
+ * levels(e)                   the values of the effort `e` that are levels of the slider, in order
+ * attach(box, e, how)         makes `box` the slider of the effort `e` ({ values, value, name, fixed, unset })
  * drawnFor(box, e)            whether `box` is a slider drawn for the effort `e`, which the page then keeps
  */
 (function (root, factory) {
@@ -35,9 +37,13 @@
   /* The slider's tooltip, as the panel's. */
   const TITLE = 'Click or drag to set effort level';
 
-  /* The effort's values that are levels of the slider: all but '', the effort while none is set. */
+  /* The effort's values that are levels of the slider: all but '', the effort while none is set, and the effort's own
+     value for that, `unset`. */
   const UNSET = '';
-  const levelsOf = (values) => (Array.isArray(values) ? values : []).filter((v) => v !== UNSET);
+  const levelsOf = (values, unset = UNSET) => (Array.isArray(values) ? values : []).filter((v) => v !== UNSET && v !== unset);
+  const valuesOf = (e) => (Array.isArray(e && e.values) ? e.values : []).map((v) => v.value);
+  const unsetOf = (e) => (e && typeof e.unset === 'string' ? e.unset : UNSET);
+  const levels = (e) => levelsOf(valuesOf(e), unsetOf(e));
 
   /* As the panel's slider takes keys: with Alt, Ctrl, Meta or Shift held none; from no level in use, such as while none
      is set, either arrow goes to the first. */
@@ -104,9 +110,10 @@
      place of: the model list's, and the command menu's Effort row's. */
   const lastFor = new Map();
   /* What each slider was drawn for, so that the page can keep one drawn for the effort it would draw it for again, and
-     its knob go on sliding: the levels by their values and names, the level in use, its name and what fixes it. */
+     its knob go on sliding: the levels by their values and names, the level in use, its name, what fixes it and the
+     value that is no level. */
   const drawn = new WeakMap();
-  const keyOf = (e) => JSON.stringify([(Array.isArray(e && e.values) ? e.values : []).map((v) => [v.value, v.name]), e && e.value, e && e.name, e && e.fixed]);
+  const keyOf = (e) => JSON.stringify([(Array.isArray(e && e.values) ? e.values : []).map((v) => [v.value, v.name]), e && e.value, e && e.name, e && e.fixed, unsetOf(e)]);
   /* Whether `box` is a slider drawn for the effort `e`. */
   const drawnFor = (box, e) => !!box && !!e && drawn.get(box) === keyOf(e);
   const onPage = (box) => !!box && box.isConnected && typeof box.getClientRects === 'function' && box.getClientRects().length > 0;
@@ -119,10 +126,11 @@
    * page until the button is let go, the row it started on being drawn anew as it goes.
    */
   function attach(box, e, how = {}) {
-    const all = (Array.isArray(e && e.values) ? e.values : []).map((v) => v.value);
-    /* The mark the page made for the effort while none is set goes: it is no level (above). */
-    Array.from(box.children).forEach((mark, i) => { if (all[i] === UNSET) mark.remove(); });
-    const values = levelsOf(all);
+    const all = valuesOf(e);
+    const unset = unsetOf(e);
+    /* The marks the page made for the effort while none is set go: they are no levels (above). */
+    Array.from(box.children).forEach((mark, i) => { if (all[i] === UNSET || all[i] === unset) mark.remove(); });
+    const values = levelsOf(all, unset);
     const at = values.indexOf(e.value);
     const doc = how.doc || (typeof document !== 'undefined' ? document : null);
     let from = how.from || null;
@@ -178,5 +186,5 @@
     return box;
   }
 
-  return { TITLE, keyLevel, levelAt, shareOf, nameAt, attach, drawnFor };
+  return { TITLE, keyLevel, levelAt, shareOf, nameAt, levels, attach, drawnFor };
 }));

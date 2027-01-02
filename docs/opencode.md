@@ -20,6 +20,8 @@ On an OpenCode chat page, use the model button under the message box to open the
 
 Pick a row to use its model and effort in this conversation. If you're already using that model, only the effort changes. When you choose a model from the list below **Recent models**, you keep the conversation's current effort unless the model offers the effort you last chose for it. In that case, the conversation uses that last choice. If a model disappears from the page's model list, for example after you disconnect a provider, its row stays hidden until the model is listed again.
 
+In the model list, the effort slider shows only the levels OpenCode offers for that model. Click the **Effort** label or press Enter on that row to select the next level, or return to **Default** if you're on the highest level. The model's default effort appears as **Effort (Default)** on the slider's label and as a blank effort value on a **Recent models** row.
+
 ## Install OpenCode
 
 To install OpenCode 2, see [Install OpenCode](install-agents.md#install-opencode). If Agent Tower can't find OpenCode when you start a conversation, its dialog offers **Download OpenCode** if there's a download for your machine. To chat with OpenCode 1, install it with `curl -fsSL https://opencode.ai/install | bash` or `npm install -g opencode-ai`.
