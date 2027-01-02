@@ -210,8 +210,21 @@ async function run(t) {
     };
     const still = async (what) => { if (open) check(await open(), `${name}: ${what}, the box is still being edited`); };
     /* For a failure's evidence: the items the page was sent from the menu, and whether VS Code has the commands. */
-    await f.evaluate(() => { window.__fekHeard = []; window.addEventListener('message', (e) => { if (e.data && e.data.type === 'agentTowerEditCommand') window.__fekHeard.push(e.data.command); }); }).catch(() => {});
-    const heard = () => f.evaluate(() => window.__fekHeard || null).catch((e) => e.message);
+    await f.evaluate(() => {
+      window.__fekHeard = [];
+      window.__fekTrace = [];
+      if (window.__fekTraced) return;
+      window.__fekTraced = true;
+      const t0 = performance.now();
+      const at = () => Math.round(performance.now() - t0);
+      const who = (x) => (!x ? '' : x === window ? 'window' : x === document.body ? 'body' : `${x.tagName}.${String(x.className || '').split(' ')[0]}`);
+      const note = (what, x) => { if (window.__fekTrace.length < 80) window.__fekTrace.push(`${at()} ${what} ${who(x)} active=${who(document.activeElement)} hasFocus=${document.hasFocus()}`); };
+      window.addEventListener('message', (e) => { if (e.data && e.data.type === 'agentTowerEditCommand') { window.__fekHeard.push(e.data.command); note(`command:${e.data.command}`, null); } });
+      for (const ev of ['focus', 'blur']) window.addEventListener(ev, (e) => note(`${ev}${e.target === window ? ':window' : ''}`, e.target), true);
+      document.addEventListener('contextmenu', (e) => note('contextmenu', e.target), true);
+      new MutationObserver(() => note(`bodyClass:${document.body.classList.contains('vscode-context-menu-visible') ? 'menu' : 'none'}`, null)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }).catch(() => {});
+    const heard = () => f.evaluate(() => ({ heard: window.__fekHeard || null, trace: (window.__fekTrace || []).slice(-24) })).catch((e) => e.message);
     const known = await call('const c = await vscode.commands.getCommands(true); return ["agentTower.editUndo", "agentTower.editRedo", "agentTower.editSelectAll"].filter((x) => c.includes(x));').catch(() => null);
     const byMenu = async (what, want, picked) => {
       const { r, held } = await settle(want);
@@ -225,7 +238,7 @@ async function run(t) {
     await call('await vscode.env.clipboard.writeText(arg); return true;', words);
     await menuOn('Paste');
     check(await pick('Paste'), `${name}: the menu has Paste to pick`);
-    await expect('Paste picked from the menu puts the clipboard\'s words in place of the selection', '', (r) => r.text === words);
+    await byMenu('Paste picked from the menu puts the clipboard\'s words in place of the selection', (r) => r.text === words, true);
     await menuOn('Undo');
     const undoPicked = await viaUi('agentTower.editUndo', () => pick('Undo'));
     await byMenu('Undo picked from the menu takes the paste back', (r) => r.text === twice, undoPicked);
