@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -71,6 +71,7 @@ function page() {
   const states = S.create({
     doc, box, bar, listOpen: () => list,
     first: () => cards.find((c) => !c.item.decision && !c.sent) || null,
+    cardAt: (t) => cards.find((c) => !c.item.decision && !c.sent && c.el.contains(t)) || null,
     holds: () => box.value !== '' || files > 0,
     isFolded: (id) => folded.includes(id),
     setFolded: (id, on) => { const i = folded.indexOf(id); if (on && i < 0) folded.push(id); if (!on && i >= 0) folded.splice(i, 1); },
@@ -253,6 +254,34 @@ function answers(p, card) {
   card.el.querySelectorAll = (sel) => (sel === '.perm-actions button[data-decision]' ? buttons : []);
   return [...buttons, card.denyBox];
 }
+
+test('of two requests waiting, Up and Down on the second one\'s answers go round its own, as the keys answer the card with the focus in it', () => {
+  const p = page();
+  const a = p.ask('req-a');
+  const b = p.ask('req-b');
+  const first = answers(p, a);
+  const second = answers(p, b);
+  assert.equal(a.el.getAttribute(S.STATE), S.OVER, 'the first is the one over the box');
+  second[0].focus();
+  assert.equal(p.key(second[0], 'ArrowDown'), true, 'Down on the second card\'s first answer is its own');
+  assert.equal(p.doc.activeElement, second[1], 'to its second answer, not the first card\'s');
+  assert.equal(p.key(second[1], 'ArrowUp'), true);
+  assert.equal(p.doc.activeElement, second[0]);
+  assert.equal(p.key(second[0], 'ArrowUp'), true, 'and round them');
+  assert.equal(p.doc.activeElement, second[3]);
+  /* From the second card itself, Down goes to the one after its lit one. */
+  assert.equal(p.key(b.el, 'ArrowDown'), true);
+  assert.equal(p.doc.activeElement, second[1]);
+  /* The first card's keep going round the first's. */
+  first[0].focus();
+  assert.equal(p.key(first[0], 'ArrowDown'), true);
+  assert.equal(p.doc.activeElement, first[1]);
+  /* Folded, the second card takes no arrows, as the first does not. */
+  p.folded.push('req-b');
+  second[0].focus();
+  assert.equal(p.key(second[0], 'ArrowDown'), false);
+  assert.equal(p.doc.activeElement, second[0]);
+});
 
 test('over the box, Up and Down in the empty box go into the card\'s answers from the lit one and round them, as the panel\'s', () => {
   const p = page();
