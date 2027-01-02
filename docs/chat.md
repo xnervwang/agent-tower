@@ -574,7 +574,7 @@ In Claude Code and OpenCode, click the ring or focus it and press Enter to open 
 
 The background pill under the message box counts the subagents and background work the conversation started that are still running. Commands the current turn is running count too.
 
-The pill's dot is red while the conversation waits for you and green while anything it started is still running. If all that's left is a pending Codex [wake-up](codex.md#wake-ups) or a Claude Code scheduled prompt that's due to be sent, the dot is orange. A grey dot means only a paused wake-up, a Codex [goal](codex.md#goals) or ended work remains.
+The pill's dot is red while the conversation waits for you and green while anything it started is still running. In a Claude Code conversation, the dot is also red when a subagent failed after your last message and no subagent is still running; the pill then reads `1 agent failed`, with no request waiting for you. If all that's left is a pending Codex [wake-up](codex.md#wake-ups) or a Claude Code scheduled prompt that's due to be sent, the dot is orange. A grey dot means only a paused wake-up, a Codex [goal](codex.md#goals) or ended work remains.
 
 #### Agent map
 

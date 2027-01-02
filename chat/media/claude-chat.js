@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -314,7 +314,8 @@
   function backgroundStopped(item) {
     return P.isShell(item.name) && item.state === 'done' && item.backgroundOutcome === 'stopped';
   }
-  /* Whether one that failed there says Failed in a failed call's pill, as the panel marks it (fill's bgFailed). */
+  /* Whether one that failed there says Failed in a failed call's pill, as the panel marks it (fill's bgFailed), on an
+     OpenCode page as on a Claude Code page, beside the Stopped of one that was stopped. */
   function backgroundFailed(item) {
     return P.isShell(item.name) && item.state === 'done' && item.backgroundOutcome === 'failed';
   }
@@ -470,6 +471,7 @@
   const LOOK_HOOKS = {
     artifactLineIn,
     askLines: fileAskLines,
+    backgroundFailed,
     backgroundStopped,
     blockActions,
     declinedReason,
@@ -500,7 +502,6 @@
     askLines,
     askTabs,
     askedCount,
-    backgroundFailed,
     cardBoxes,
     cardQuestion,
     changeOpensItself,
