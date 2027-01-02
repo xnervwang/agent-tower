@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -53,9 +53,19 @@ test('package.json: the button sits right after Open, shows where Open or Open t
     'trusted workspaces only, and no button while agentTower.chat.tabBarButton is off');
   const order = (id) => Number(title.find((m) => m.command === id).group.split('@')[1]);
   assert.ok(order(OPEN) < order(COMMAND) && order('agentTower.chat.openSidebar') < order(COMMAND), 'after either Open button');
-  for (const id of ['agentTower.chat.newCodexConversation', 'agentTower.chat.tabBarOpenCodexSidebar', 'agentTower.openDependencyGraph']) {
+  for (const id of ['agentTower.chat.newCodexConversation', 'agentTower.chat.tabBarOpenCodexSidebar']) {
     assert.ok(order(COMMAND) < order(id), `before ${id}`);
   }
+  /* Every editor's title bar has these buttons, so only Open, the hourglass and Codex's are buttons there, as the
+     Claude Code and Codex extensions put one button each; the dependency graph and Global Conversations are in the bar's
+     "..." menu, under the same setting. */
+  const more = title.filter((m) => m.command === 'agentTower.openDependencyGraph' || m.command === 'agentTower.openGlobalConversations');
+  assert.deepStrictEqual(more.map((m) => [m.command, m.group, m.when]), [
+    ['agentTower.openDependencyGraph', '7_agentTower@0', `isWorkspaceTrusted && config.${BUTTON} != 'off'`],
+    ['agentTower.openGlobalConversations', '7_agentTower@1', `isWorkspaceTrusted && config.${BUTTON} != 'off'`]], 'in the "..." menu, not buttons');
+  const buttons = title.filter((m) => /^navigation@/.test(m.group || '') && /^agentTower\.(chat\.(openLastConversation|openSidebar|openTemporaryConversation|newCodexConversation|tabBarOpenCodexSidebar)|open)/.test(m.command)).map((m) => m.command);
+  assert.deepStrictEqual(buttons, ['agentTower.chat.openLastConversation', 'agentTower.chat.openSidebar', 'agentTower.chat.openTemporaryConversation',
+    'agentTower.chat.newCodexConversation', 'agentTower.chat.tabBarOpenCodexSidebar'], 'Agent Tower\'s buttons in every editor\'s title bar');
   const names = title.filter((m) => /^navigation@/.test(m.group || '')).map((m) => c.commands.find((x) => x.command === m.command).title);
   assert.strictEqual(names.filter((n) => n === cmd.title).length, 1, 'no other button of the bar has its name');
   assert.deepStrictEqual(c.menus.commandPalette.filter((m) => m.command === COMMAND), [{ command: COMMAND, when: 'isWorkspaceTrusted' }],
