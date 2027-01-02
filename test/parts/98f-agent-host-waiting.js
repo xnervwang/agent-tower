@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -65,6 +65,22 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'takes one back once, and sends one now, through the host');
     eq([asked2, (await q.queued()).map((x) => x.messageId)], [[['takeBack', 'u1'], ['takeBack', 'u1'], ['sendNow', 'u2'], ['sendNow', 'u9']], ['u2']], 'each reaching the engine with its message');
     q.dispose();
+
+    /* One whose program also sends one queued message alone, as OpenCode's does: the window is told so, and it reaches
+       the engine. An engine that does not say so (the one above) gives the window no sendOne at all. */
+    const asked3 = [];
+    fake.engine.createSession = async (...a) => Object.assign(await createSession(...a), {
+      queued: async () => held.slice(),
+      queueActions: () => ({ takeBack: true, sendNow: true, sendOne: true }),
+      takeBack: async () => false,
+      sendNow: async () => false,
+      sendOne: async (id) => { asked3.push(['sendOne', id]); return id === 'u2'; },
+    });
+    const o = await w.createSession(base, {});
+    await o.history();
+    eq([o.queueActions(), await o.sendOne('u2'), asked3], [{ takeBack: true, sendNow: true, sendOne: true }, true, [['sendOne', 'u2']]],
+      'an engine that sends one queued message alone says so to the window, and sending one reaches it');
+    o.dispose();
   } finally {
     await w.dispose();
     await host.close();

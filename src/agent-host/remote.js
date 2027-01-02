@@ -1047,7 +1047,8 @@ function connectHost(options = {}) {
         },
         queueActions() {
           const a = p.snap.queueActions && typeof p.snap.queueActions === 'object' ? p.snap.queueActions : {};
-          return { takeBack: a.takeBack === true, sendNow: a.sendNow === true, sendOne: a.sendOne === true };
+          /* sendOne only where the engine says so (OpenCode's): the page offers Send now on each queued message then. */
+          return { takeBack: a.takeBack === true, sendNow: a.sendNow === true, ...(a.sendOne === true ? { sendOne: true } : {}) };
         },
         async takeBack(messageId) {
           await p.live();
