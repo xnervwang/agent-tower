@@ -38,6 +38,14 @@ test('a late request of an earlier pass is answered with its own ids, whatever p
   assert.deepEqual(said(L.answerOf(body([user(L.ASK_MESSAGE), searchCall(1), askCall(1), askOut(1, 'Production')]), 2)), ['Changing the Production config.']);
 });
 
+test("Agent Tower's request for a title, which holds the message's words, gets a title and not the question", () => {
+  const prompt = ['Give this conversation a title for the list of conversations it will be found in later.', '', '<message>', L.ASK_MESSAGE, '</message>'].join('\n');
+  const r = L.answerOf(body([user(prompt)], { text: { format: { type: 'json_schema' } } }), 1);
+  assert.equal(r.why, 'title');
+  assert.deepEqual(JSON.parse(said(r)[0]), { title: 'Which config to change' });
+  assert.equal(L.answerOf(JSON.stringify({ input: [user(prompt)] }), 1).why, 'title', 'with no tools too');
+});
+
 test('a request with no tools, one of another conversation and one with the question but no answer get Done', () => {
   assert.deepEqual(said(L.answerOf(JSON.stringify({ input: [user(L.ASK_MESSAGE)] }), 1)), ['Done.'], 'a title or summary request');
   assert.deepEqual(said(L.answerOf(body([user('Say hi.')]), 1)), ['Done.']);

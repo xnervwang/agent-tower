@@ -54,6 +54,11 @@ const REPLY = `Changing the ${PICK} config.`;
 /* Text that chat.js's error boundary puts where it could not draw a part. */
 const BROKEN = /Something went wrong|Couldn.t show this part|Error rendering content/;
 
+/* The first words of the prompt Agent Tower asks a title with (src/engines/codex/model-title.js promptOf), and the title
+   the stand-in gives. */
+const TITLE_ASK = 'Give this conversation a title';
+const TITLE = 'Which config to change';
+
 /* The conversation a request is for, from the metadata Codex sends with it, '' when it names none. */
 function threadOf(b) {
   try {
@@ -80,9 +85,12 @@ const passOf = (x, kind) => {
  * Codex sends late for an earlier conversation (as once a question nobody answered is answered by Codex itself), or one
  * more than the step expects, is answered as its own conversation stands and takes nothing from another: with the
  * user's answer to the question in it, the reply to that answer; with the tool search done (the search call of the pass,
- * ts_ask_<n>, among its items), the question itself (call_ask_<n>); with only ASK_MESSAGE, the tool search. A request
- * that gives the model no tools (a title, a summary), has no ASK_MESSAGE, or has the question and no answer to it gets
- * the message Done. `pass` is the pass whose ids a conversation seen the first time gets. { items, why }.
+ * ts_ask_<n>, among its items), the question itself (call_ask_<n>); with only ASK_MESSAGE, the tool search. The request
+ * for a title that Agent Tower sends in a temporary thread of its own with the first message's words
+ * (src/engines/codex/model-title.js) gets a title, as JSON of its schema: answered as the question's conversation, it
+ * would ask the question too, in a thread nobody answers. A request that gives the model no tools, has no ASK_MESSAGE,
+ * or has the question and no answer to it gets the message Done. `pass` is the pass whose ids a conversation seen the
+ * first time gets. { items, why }.
  */
 function answerOf(body, pass) {
   let b;
@@ -91,6 +99,7 @@ function answerOf(body, pass) {
   const turn = (Array.isArray(b.tools) && b.tools.length > 0) || input.some((x) => x && x.type === 'additional_tools');
   let at = -1;
   input.forEach((x, i) => { if (x && x.role === 'user' && wordsOf(x).includes(ASK_MESSAGE)) at = i; });
+  if (input.some((x) => x && x.role === 'user' && wordsOf(x).includes(TITLE_ASK))) return { items: [message(JSON.stringify({ title: TITLE }))], why: 'title' };
   if (!turn) return { items: [message('Done.')], why: 'no tools' };
   if (at < 0) return { items: [message('Done.')], why: 'not the question\'s conversation' };
   const after = input.slice(at + 1);
@@ -376,7 +385,9 @@ async function ask(t, model, chat, where, n) {
     await shot('cx-ask-live-side', { features: ['codex-question-live'],
       expect: `The side bar in the light theme, with the question card at its foot instead of the message box and only the Work locally strip under it: "${QUESTION}", Staging and Production, Submit answer. Neither "Something went wrong" nor "Couldn't show this part" appears.` });
   }
-  const answered = () => model.seen.some((s) => s.turn && outputOf(s.body, callId));
+  /* The requests of this pass's conversation that carry the answer: another thread's (a title's) never does. */
+  const withAnswer = () => model.seen.filter((s) => s.why === `answer to ${callId}`);
+  const answered = () => withAnswer().some((s) => outputOf(s.body, callId));
   await chat.click(`#dock .question .q-option:has-text("${PICK}")`, { timeout: 8000 }).catch(() => {});
   const sent = await until(async () => {
     if (answered()) return true;
@@ -384,8 +395,8 @@ async function ask(t, model, chat, where, n) {
     if (r && r.card && r.card.submit && !r.card.submit.disabled) await chat.click('#dock .question button.q-submit', { timeout: 3000 }).catch(() => {});
     return answered() || null;
   }, 15000, 500);
-  check(!!sent, `${where}: once ${PICK} is picked and submitted, Codex sends the answer to the model`, model.seen.filter((s) => s.turn).map((s) => outputOf(s.body, callId)).filter(Boolean));
-  const said = model.seen.map((s) => outputOf(s.body, callId)).find(Boolean) || '';
+  check(!!sent, `${where}: once ${PICK} is picked and submitted, Codex sends the answer to the model`, model.seen.map((s) => [s.thread, s.why]));
+  const said = withAnswer().map((s) => outputOf(s.body, callId)).find(Boolean) || '';
   check(said.includes(PICK) && !said.includes(OPTIONS[1].label), `${where}: the answer Codex sends is the picked option`, said);
   const after = await until(async () => {
     const r = await read();
