@@ -97,6 +97,11 @@ test('the boxes that keep the page\'s keys let the editing keys go on, and those
   const list = read('src/page/session-list-page.js');
   const edit = list.slice(list.indexOf('  function editText('), list.indexOf('  function rowFor(k) {'));
   assert.match(edit, /span\.contentEditable = 'plaintext-only';/, 'a name takes plain text');
+  assert.ok(edit.indexOf("if (EK && typeof EK.fresh === 'function') EK.fresh(span);") > 0 && edit.indexOf('EK.fresh(span)') < edit.indexOf('span.focus()'),
+    'a name edited again drops the steps it left the time before, before it takes the keyboard (EditKeys.fresh)');
+  const find = read('chat/media/claude-find.js');
+  assert.ok(find.indexOf("if (keys && typeof keys.fresh === 'function') keys.fresh(field);") > 0
+    && find.indexOf('keys.fresh(field)') < find.indexOf('field.focus();', find.indexOf('keys.fresh(field)')), 'and so does the Find bar as it opens');
   assert.match(edit, /if \(!\(EK && EK\.goesOn\(e, MAC\)\)\) e\.stopPropagation\(\);/, 'a name being edited lets the editing keys go on');
   assert.match(edit, /const onBlur = \(\) => \{ if \(!\(EK && EK\.menuHolds\(span\)\)\) finish\(true\); \};/);
   const menu = list.slice(list.indexOf("  root.addEventListener('contextmenu', (e) => {"));
