@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -29,6 +29,7 @@ const { KINDS: WAIT_KINDS } = require('../../../src/wait-reason');
 const { receive } = require('../../../src/delivery-receipt');
 const { requestsOutliveTurns, requestOutlivesTurn } = require('../../../src/agent-host/journal');
 const { unreachedNotice } = require('./background');
+const { standInTitle } = require('./title-record');
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 /* The kinds of `background` event the agent map draws in sections of their own (src/engines/claude/background.js and
@@ -175,6 +176,18 @@ function detailsOf(kind, ev) {
 /* Whether the conversation of entry `e` keeps each subagent that ended, with a report or not (keepEnded()): a Claude
    Code conversation's, whose agent map lists them as Claude Code's panel does. */
 const keepsEveryEnd = (e) => { try { return !!e.conversation && e.conversation.engine === 'claude'; } catch (_) { return false; } };
+
+/*
+ * The title conversation `e` shows from the words of its first message until its agent names it. An OpenCode
+ * conversation's is those words cut to a title's width (title-record.js standInTitle): OpenCode names a conversation
+ * with a short title of its own and shows no message in its place. The other agents' panels show the first message
+ * until then, so theirs is its first line.
+ */
+function standsIn(e, words) {
+  let engine = '';
+  try { engine = String((e.conversation && e.conversation.engine) || ''); } catch (_) { engine = ''; }
+  return engine === 'opencode' ? standInTitle(words) : words.split('\n')[0].slice(0, 80);
+}
 
 /* Keeps `b` among the ended entries of `e` under `key`, newest last, dropping the oldest past MAX_ENDED. */
 function keepEnded(e, key, b) {
@@ -364,7 +377,7 @@ function createSessionManager(deps) {
              from another conversation; a notice gives none. */
           const from = supervisorOf(ev.text);
           const words = (from ? from.body : peer ? peer.body : ev.text).trim();
-          if (words) e.title = words.split('\n')[0].slice(0, 80);
+          if (words) e.title = standsIn(e, words);
         }
         break;
       }

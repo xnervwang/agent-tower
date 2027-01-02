@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -100,6 +100,30 @@ function cleanTitle(title) {
 }
 
 const placeholder = (title) => { const t = String(title || '').trim(); return !t || t === PLACEHOLDER || OPENCODE_DEFAULT.test(t); };
+
+/* A line that only opens or closes a code block (``` or ~~~, with or without a language). */
+const FENCE = /^(`{3,}|~{3,})[^`]*$/;
+const ELLIPSIS = '\u2026';
+
+/*
+ * What a conversation shows in place of a title until its agent names it, from the words of its first message: the
+ * first line that has words and is no code fence, its white space collapsed, cut to at most MAX_WIDTH wide (width()),
+ * the last of it an ellipsis, which counts 1. '' when no line has words. It is shown only: nothing records it.
+ */
+function standInTitle(text) {
+  const line = String(text == null ? '' : text).split('\n').map((l) => l.replace(/\s+/g, ' ').trim())
+    .find((l) => /[\p{L}\p{N}]/u.test(l) && !FENCE.test(l)) || '';
+  if (width(line) <= MAX_WIDTH) return line;
+  let out = '';
+  let w = 0;
+  for (const ch of line) {
+    const cw = width(ch);
+    if (w + cw > MAX_WIDTH - width(ELLIPSIS)) break;
+    out += ch;
+    w += cw;
+  }
+  return `${out.trimEnd()}${ELLIPSIS}`;
+}
 
 /* This refusal and the ones below are word for word the shared scripts' (plan_common.title_fault and title_rule). */
 function checkWidth(title) {
@@ -259,6 +283,6 @@ function createTitleRecords(deps) {
 }
 
 module.exports = {
-  createTitleRecords, cleanTitle, checkWidth, checkWords, checkTitle, checkSource, placeholder, stamp,
+  createTitleRecords, cleanTitle, checkWidth, checkWords, checkTitle, checkSource, placeholder, standInTitle, stamp,
   TITLE_SUFFIX, TITLING_SUFFIX, BY, MAX_WIDTH, DAY_MS, SETTLE_MS, PLACEHOLDER, STALE,
 };
