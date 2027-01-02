@@ -142,7 +142,7 @@ function faultsOf(rows, { narrow = false, strict = !narrow, longTitle = '' } = {
        the icon for where else the row is open, the pin and the bell. */
     const yielding = x.items.filter((it) => it.state !== 'out' && YIELDS.some((re) => re.test(it.name)));
     if (yielding.length && x.titleW < x.keeps - 1) {
-      out.push(`${x.title}: its title is ${Math.round(x.titleW)} px, under the ${Math.round(x.keeps)} px it keeps, while its ${yielding.map((it) => it.name).join(', ')} still show`);
+      out.push(`${x.title}: its title is ${Math.round(x.titleW)} px, under the ${Math.round(x.keeps)} px it keeps, while it still shows its ${yielding.map((it) => it.name).join(', ')}`);
     }
     if (x.titleCut && x.room.free > 1) out.push(`${x.title}: its title is cut short beside ${Math.round(x.room.free)} px left blank before its end`);
     if (x.titleCut && x.blank > 1) out.push(`${x.title}: its title is cut short beside ${Math.round(x.blank)} px of blank in its box`);
