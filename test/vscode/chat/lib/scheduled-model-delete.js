@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -117,7 +117,7 @@ async function run(t) {
     check(!(await k.dialog()), `${NAME}: with no dialog after it`, await k.dialog());
     await k.toastsAway();
     await shot('scheduled-model-delete-01-gone', { on: w.page, features: ['scheduled-tasks'], part: PANEL,
-      expect: 'The bottom panel on its Scheduled tasks tab, the view across it: New Task (filled), a greyed Pause All and the Run While Closed button on the top row, then '
+      expect: 'The bottom panel on its Scheduled tasks tab, the view across it: New Task (filled), a greyed Pause All, Resume All and the Run While Closed button on the top row, then '
         + '"No scheduled tasks yet. ..." in grey, with no task left. Nothing is cut off or overlaps.' });
     await c.close();
   } finally {

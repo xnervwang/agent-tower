@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -70,6 +70,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq((await w.module('schedules.resume', { id: made.id })).state.status, 'active', 'schedules.resume');
   eq(await w.module('schedules.pauseAll', {}), { paused: 1 }, 'schedules.pauseAll');
   eq((await w.module('schedules.approve', { id: made.id, revision: 1 })).state.status, 'paused', 'schedules.approve leaves a paused task paused');
+  eq((await w.module('schedules.list', {})).pausedAll, 1, 'schedules.list says how many tasks the last Pause All paused are still paused');
+  eq(await w.module('schedules.resumeAll', {}), { resumed: 1 }, 'schedules.resumeAll resumes them');
+  eq([(await w.module('schedules.list', {})).tasks.find((x) => x.task.id === made.id).state.status, (await w.module('schedules.list', {})).pausedAll], ['active', 0], 'and the task is active again');
   eq(await w.module('schedules.delete', { id: made.id }), { deleted: true }, 'schedules.delete');
   eq([(await w.module('schedules.list', {})).tasks.length, part.holdsHost()], [0, false], 'and then there is nothing to list or hold');
 

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -28,6 +28,7 @@
  *                                 chat page's card for a task a model made or changed (chat/src/host/scheduled-page.js);
  *                                 `revision` a whole number from 1, else { failed }
  *   pauseAll()                    { paused: n }
+ *   resumeAll()                   { resumed: n }: the tasks the last pauseAll() paused that are still paused so
  *   markSeen(id, runIds)          {}
  *   history(id, page, anchor)     page `page` (from 1) of the task's whole history, newest first, the page numbers
  *                                 standing on `anchor` runs (0 for all there are): { task, running, rows, total,
@@ -79,6 +80,7 @@ function createClient({ link, log = () => {} }) {
     commandView: byId('commandView'),
     reject: (id, revision) => decide('reject', id, revision),
     pauseAll: () => ask('pauseAll', {}),
+    resumeAll: () => ask('resumeAll', {}),
     entry: () => ask('entry', {}),
     newChoices: (engine) => (typeof engine === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(engine) ? ask('newChoices', { engine }) : Promise.resolve({ failed: 'no agent was named' })),
     markSeen: (id, runIds) => (idOk(id) && Array.isArray(runIds) && runIds.length

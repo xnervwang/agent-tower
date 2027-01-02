@@ -4188,6 +4188,12 @@ function start(context, log, gate, channel, core) {
     vscode.commands.registerCommand(`${brand.prefix}.restartBackgroundHost`, () => background.restartBackground({
       confirm: background.confirmer(vscode, background.RESTART, (text) => { told.push(String(text)); if (told.length > 50) told.shift(); }),
       tell, log, askHost: (method, params) => require('../src/agent-host/remote').askHost(method, { log, params }),
+      /* With none running, as after Stop Background Conversations, a host is started as opening a conversation starts
+         one: an engine's view of the host connects, which lets the user's stop go (src/agent-host/remote.js connect). */
+      start: backend && backend.usesHost ? () => {
+        const e = backend.engines().map((x) => backend.engine(x.id)).find((x) => x && typeof x.connect === 'function');
+        return e ? e.connect() : false;
+      } : null,
     })),
     /* Go to Next and Previous Prompt (Ctrl+Alt+Down and Up, Cmd+Alt on macOS), as the Claude Code panel's: the page goes
        to your next or previous message, as its rail's arrows do. */
