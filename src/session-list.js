@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -88,6 +88,11 @@ const MAX_SESSIONS = 20000;
 const PAGE_MS = 10000;
 const ACTION_MS = 60000;
 const RELIST_MS = 60000;
+/* How long Delete... waits for a conversation it stopped first to stop running in its row, and how often it reads its
+   source again meanwhile: a stop that its agent answered is in the row within a reading or two, the conversation host's
+   state file being read every two seconds (chat/src/host/host-states.js). */
+const STOP_WAIT_MS = 15000;
+const STOP_POLL_MS = 500;
 /* How many readings of a source in a row may miss PAGE_MS, and how long ago the rows its list shows may have been read,
    before the list says above them that the source did not list its conversations in time (listOne). One miss is
    common and says nothing about the source: a conversation host that has just started reads the list of every window
@@ -150,6 +155,10 @@ const BAR_LEVELS = Object.freeze(['normal', 'high', 'full']);
    figures (chat/src/host/claude-account.js). */
 const IN_PLACE = Object.freeze({ 'agentTower.chat.openClaudeAccountUsage': 'agentTower.chat.claudeAccountUsageView' });
 const KINDS = ['user', 'background', 'subagent', 'empty'];
+/* Whether the list hides row `r` for its kind, under settings `s`: a background run, a sub-agent or an empty
+   conversation while agentTower.sessions.hideBackground is on. The notification of a pass counts such rows rather than
+   naming them (sweep). */
+const hidesKind = (s, r) => !!s.hideBackground && r.kind !== 'user';
 /* The theme colour of each title colour: VS Code has no chart colour for pink or cyan. */
 const THEME_COLOR = { red: 'charts.red', blue: 'charts.blue', green: 'charts.green', yellow: 'charts.yellow', purple: 'charts.purple',
   orange: 'charts.orange', pink: 'terminal.ansiBrightMagenta', cyan: 'terminal.ansiCyan' };
@@ -319,7 +328,7 @@ function resultsOf(answer, ids, why) {
  * pass of the automatic archiving and deleting that archived or deleted any conversation (sweep).
  */
 function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = ACTION_MS, relistMs = RELIST_MS, since = 0, pid = process.pid,
-  domain = ownDomain() } = {}) {
+  domain = ownDomain(), stopWaitMs = STOP_WAIT_MS, stopPollMs = STOP_POLL_MS } = {}) {
   const { vscode, registry, say = () => {} } = host;
   const shared = host.shared || ((name) => path.join(sharedHome(), name));
   const folders = () => (vscode.workspace.workspaceFolders || []).map((f) => { try { return fs.realpathSync(f.uri.fsPath); } catch (_) { return f.uri.fsPath; } });
@@ -713,7 +722,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
           group: rec.group, archived: rec.archived, archivedAt: rec.archivedAt, archiveSetAt: rec.archiveSetAt, pinned: rec.pinned, color: rec.color,
           seenAt: Math.max(rec.seenAt, store.since()), unreadMark: rec.unreadMark, closedAt: look.here.has(k) || others.length || (own.live && rules.busy(own)) ? 0 : closedAt.get(k) || 0,
           temp: rec.temp || (away ? away.temp : null), tempIn: away ? away.project : '',
-          hidden: !!(rec.temp || away) || (s.hideBackground && x.kind !== 'user') }));
+          hidden: !!(rec.temp || away) || hidesKind(s, x) }));
       }
     }
     /* Of the rows closed lately, the CLOSED_KEEP newest count as closed. */
@@ -1013,7 +1022,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
           if (gone.length && cannot) for (const r of gone) held.push({ title: r.title || r.sessionId, sessionId: r.sessionId, outcome: 'refused', reason: cannot });
           else if (gone.length && capsOf(e.source).delete) {
             const results = await deleteWithResources(e, gone.map((r) => r.sessionId), {});
-            for (const r of results) (r.outcome === 'done' ? deleted : refused).push(Object.assign({ title: (rows.get(keyOf(e.id, r.sessionId)) || {}).title || r.sessionId }, r));
+            for (const r of results) {
+              const row = rows.get(keyOf(e.id, r.sessionId)) || {};
+              (r.outcome === 'done' ? deleted : refused).push(Object.assign({ title: row.title || r.sessionId, sourceId: e.id, kind: row.kind || 'user' }, r));
+            }
             dropDeleted(e, results);
           }
         }
@@ -1024,13 +1036,31 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         if (refused.length || held.length) say(`session list: left alone ${[...refused, ...held].map((d) => `"${d.title}" (${d.reason || d.outcome})`).join(', ')}`);
         /* What the pass did, for the notification of it (src/sweep-words.js), when it archived or deleted any: how many of
            each, the first titles of each as the Delete dialog quotes them, and the one conversation its agent did not
-           delete with the reason, as a deletion by hand tells it (notDeleted). */
+           delete with the reason, as a deletion by hand tells it (notDeleted). A row the list hides for its kind
+           (hidesKind) is not named, as the user finds it nowhere in the list: `background` counts those rows by agent
+           and kind, [{ agent, kind, n }], and `refusedBackground` gives the agent, kind and reason of the one not
+           deleted when it is such a row. Both are left out when the pass had no such row. */
         if ((archived.length || deleted.length) && typeof host.swept === 'function') {
           const why = (d) => String(d.reason || d.outcome).replace(/^Not deleted:\s*/, '');
+          const agentOf = (sourceId) => { const en = entryOf(sourceId); return en ? sources.labelOf(en.source).slice(0, 40) : String(sourceId).slice(0, 40); };
+          const shown = (list) => list.filter((r) => !hidesKind(s, r));
+          const counted = (list) => {
+            const out = [];
+            for (const r of list.filter((x) => hidesKind(s, x))) {
+              const agent = agentOf(r.sourceId);
+              const had = out.find((c) => c.agent === agent && c.kind === r.kind);
+              if (had) had.n += 1; else out.push({ agent, kind: r.kind, n: 1 });
+            }
+            return out;
+          };
+          const background = { archived: counted(archived), deleted: counted(deleted) };
+          const one = refused.length === 1 ? refused[0] : null;
           try {
-            host.swept({ days: +s.archiveAfterDays, archived: archived.length, deleted: deleted.length, refused: refused.length,
-              titles: { archived: archived.slice(0, SWEEP_TITLES).map(quoted), deleted: deleted.slice(0, SWEEP_TITLES).map(quoted) },
-              refusedLine: refused.length === 1 ? `${quoted(refused[0])}: ${why(refused[0])}` : '' });
+            host.swept(Object.assign({ days: +s.archiveAfterDays, archived: archived.length, deleted: deleted.length, refused: refused.length,
+              titles: { archived: shown(archived).slice(0, SWEEP_TITLES).map(quoted), deleted: shown(deleted).slice(0, SWEEP_TITLES).map(quoted) },
+              refusedLine: one && !hidesKind(s, one) ? `${quoted(one)}: ${why(one)}` : '' },
+            background.archived.length || background.deleted.length ? { background } : {},
+            one && hidesKind(s, one) ? { refusedBackground: { agent: agentOf(one.sourceId), kind: one.kind, why: why(one).slice(0, 300) } } : {}));
           } catch (e) { say(`session list: telling of the pass: ${(e && e.message) || e}`); }
         }
         return { ran: true, archived: archived.length, deleted: deleted.length, refused: refused.length };
@@ -1742,25 +1772,75 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
      others, as the chat pages' "Ask Claude" and "Ask Codex". */
   const agentWord = (sourceId) => { const e = entryOf(sourceId); return sourceId === 'claude-code' ? 'Claude' : e ? sources.labelOf(e.source) : sourceId; };
   const listed = (words) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}` : words[0] || '');
-  /* Why Delete waits for this conversation, in the words of the Claude Code panel's, or '' when nothing has it open. */
+  /* Why Delete waits for this conversation, in the words of the Claude Code panel's, or '' when nothing has it open. One
+     that runs with nothing open on it, which Stop... stops (stopsNow), is asked about in the confirmation instead; work
+     it left running outside its agent's program, which Stop... leaves running, has it wait. */
   function heldWords(r) {
     if (r.here) return 'A chat has it open. Close that chat, or start a new session there.';
     const x = r.elsewhere[0];
     if (x && x.kind === 'terminal') return 'It’s open in a terminal. Close it there first.';
     if (x && x.kind === 'desktop') return `It’s open in ${x.label}. Archive it there first.`;
     if (x) return `It’s open in ${x.label || 'another program'}. Close it there first.`;
-    if (rules.busy(r)) return 'It’s still running. Delete it once it stops.';
+    if (rules.busy(r) && !stopsNow(r)) {
+      if (rules.leftRunning(r)) { const e = entryOf(r.sourceId); return `Work it started outside ${e ? sources.labelOf(e.source) : 'its agent'} is still running. Its Agent map stops that work.`; }
+      return 'It’s still running. Delete it once it stops.';
+    }
     return '';
   }
 
   /* Why row `r` cannot be deleted now: its own blocker (rules.deleteBlocker), else its source's (capsOf deleteWhy), as
-     of an agent whose program is too old to delete; '' when it can. */
-  const blockerOf = (r) => {
-    const own = rules.deleteBlocker(r);
+     of an agent whose program is too old to delete; '' when it can. Its running is none with `stopping`, for one
+     Delete... stops first. */
+  const blockerOf = (r, stopping = false) => {
+    const own = stopping && r && rules.busy(r) && !r.pinned && !r.here && !(r.elsewhere && r.elsewhere.length) ? '' : rules.deleteBlocker(r);
     if (own) return own;
     const e = r ? entryOf(r.sourceId) : null;
     return e ? capsOf(e.source).deleteWhy : '';
   };
+  /* Whether Stop... stops row `r` now, which Delete... then does before deleting it: one rule for both. Its source says
+     it can (`stoppable`, as for one open here whose turn, program or own background work runs), or it runs with nothing
+     open on it while its agent runs it (rules.runsUnshown), as the conversation host does after its tab closed; and its
+     source stops conversations at all. `caps`, when given, are the capabilities of the row's source as building the
+     rows read them once for each source; looking the source up and reading them again for every row reads every
+     source's features that often. */
+  function stopsNow(r, caps) {
+    if (!r) return false;
+    if (!caps) { const e = entryOf(r.sourceId); if (!e) return false; caps = capsOf(e.source); }
+    return !!caps.stop && (r.stoppable === true || rules.runsUnshown(r));
+  }
+  /* How long Delete... waits for a conversation its source said it stopped to stop running in its row, and how often it
+     reads that source again meanwhile. */
+  const stopWait = Math.max(1, Math.ceil(stopWaitMs / Math.max(1, stopPollMs)));
+  /* Stops `go`, each through its source's 'stop' with its waiting messages discarded, as Stop and Discard Messages
+     does, then waits for each to stop running in its row. One whose stop was refused or failed is read again once, as
+     a turn can end by itself while the confirmation was up, and then no source has anything to stop: no longer running,
+     it is deleted; still running, it did not stop, for the reason its source gave. Resolves to [[row, why]] of those
+     that did not stop. */
+  async function stopFirst(go) {
+    const failed = [];
+    /* [{ r, said }]: `said` is why its source did not stop it, '' for a stop its source answered done. */
+    let left = [];
+    for (const r of go) {
+      const e = entryOf(r.sourceId);
+      if (!e) { failed.push([r, 'its agent is not registered in this window']); continue; }
+      const [res] = await runAction(e, 'stop', [r.sessionId], { discardHeld: true });
+      left.push({ r, said: res.outcome === 'done' ? '' : String(res.reason || res.outcome).replace(/^Not stopped:\s*/, '') });
+    }
+    for (let i = 0; left.length && i <= stopWait; i++) {
+      if (i) await new Promise((resolve) => setTimeout(resolve, stopPollMs));
+      for (const id of new Set(left.map((w) => w.r.sourceId))) { const st = lists.get(id); if (st) st.dirty = true; }
+      await refresh();
+      const still = [];
+      for (const w of left) {
+        const cur = rows.get(w.r.key);
+        if (!cur || !rules.busy(cur)) continue;
+        if (w.said) failed.push([w.r, `it did not stop: ${w.said}`]); else still.push(w);
+      }
+      left = still;
+    }
+    for (const w of left) failed.push([w.r, 'it was still running after it was stopped']);
+    return failed;
+  }
 
   async function remove(keys) {
     const want = keys.map((k) => rows.get(k)).filter(Boolean);
@@ -1770,12 +1850,20 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       try { await vscode.window.showWarningMessage(`Can’t delete ${quoted(held)} yet`, { modal: true, detail: heldWords(held) }); } catch (_) { /* dismissed */ }
       return 'held';
     }
-    const blocked = want.map((r) => [r, blockerOf(r)]).filter(([, why]) => why);
-    const go = want.filter((r) => !blockerOf(r));
+    /* The ones that still run, which Stop... stops (stopsNow): the confirmation names them, and each is stopped before
+       it is deleted. */
+    const stopping = new Set(want.filter((r) => rules.busy(r) && stopsNow(r)).map((r) => r.key));
+    const blocked = want.map((r) => [r, blockerOf(r, stopping.has(r.key))]).filter(([, why]) => why);
+    const go = want.filter((r) => !blockerOf(r, stopping.has(r.key)));
     if (!go.length) { if (blocked.length) notDeleted([[blocked[0][0], blocked[0][1]]]); return 'nothing'; }
     const one = go.length === 1;
     const lines2 = [`This removes ${one ? 'it' : 'them'} from this computer. You can’t undo this. `
       + `Files that ${listed([...new Set(go.map((r) => agentWord(r.sourceId)))])} changed stay as they are.`];
+    const running = go.filter((r) => stopping.has(r.key));
+    const runLine = !running.length ? '' : one ? 'It’s still running. Stop and Delete stops it first, and discards any messages waiting to go in.'
+      : `Still running: ${listed(running.map(quoted))}. Stop and Delete stops ${running.length === 1 ? 'it' : 'them'} first, and discards any messages waiting to go in.`;
+    const button = running.length ? 'Stop and Delete' : 'Delete';
+    if (runLine) lines2.push('', runLine);
     /* What each agent says deleting removes: for one conversation after its agent's name, for several after each title.
        A source that answered for each of its conversations is sent keepScratch, as its answer names the scratch
        folders, which the confirmation then lists. */
@@ -1803,8 +1891,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       const sizes = await sizesOf(planned.flatMap((p) => p.items));
       const groups = go.map((r, i) => ({ heading: heading.get(r.key) || '', items: (planned[i] || { items: [] }).items.map((it) => ({ it, description: itemWords(it, sizes) })) }));
       if (blocked.length) groups.push({ heading: blocked.map(([r, why]) => `Left alone: ${quoted(r)}: ${why}`).join('; '), items: [] });
+      if (runLine) groups.unshift({ heading: runLine, items: [] });
       chosen = await pickResources({ title: one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`,
-        placeholder: `You can’t undo this. Checked items go with ${one ? 'it' : 'them'}.`, groups });
+        placeholder: `You can’t undo this. Checked items go with ${one ? 'it' : 'them'}.`, groups, button });
       if (!chosen) return 'cancelled';
     } else {
       if (whatLines.length) lines2.push('', ...whatLines);
@@ -1812,16 +1901,21 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       let pick;
       try {
         /* A line for each conversation: the dialog keeps what fits on the screen (src/long-dialog.js). */
-        pick = await longDialog.ask(vscode, { message: one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`, detail: lines2.join('\n'), buttons: ['Delete'] });
+        pick = await longDialog.ask(vscode, { message: one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`, detail: lines2.join('\n'), buttons: [button] });
       } catch (_) { pick = undefined; }
-      if (pick !== 'Delete') return 'cancelled';
+      if (pick !== button) return 'cancelled';
     }
     const failed = [];
     const kept = [];
-    /* A row that came to be held, pinned or running while the confirmation was up is left alone, and said so. */
-    for (const r of go) { const why = blockerOf(rows.get(r.key) || r); if (why) failed.push([r, why]); }
+    /* A row that came to be held, pinned or running while the confirmation was up is left alone, and said so; one named
+       as running is not left alone for running. */
+    for (const r of go) { const why = blockerOf(rows.get(r.key) || r, stopping.has(r.key)); if (why) failed.push([r, why]); }
+    /* Those that run are stopped first; one that does not stop is not deleted. */
+    const out = new Set(failed.map(([r]) => r.key));
+    failed.push(...(await stopFirst(running.filter((r) => !out.has(r.key)))));
+    const skip = new Set(failed.map(([r]) => r.key));
     for (const e of entries()) {
-      const mine = go.filter((r) => r.sourceId === e.id && !blockerOf(rows.get(r.key) || r));
+      const mine = go.filter((r) => r.sourceId === e.id && !skip.has(r.key));
       if (!mine.length) continue;
       const results = await runAction(e, 'delete', mine.map((r) => r.sessionId), keeps.has(e.id) ? { keepScratch: true } : {});
       /* An agent's own refusal may already begin with the words the message begins with. */
@@ -1877,7 +1971,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   async function stopRow(key) {
     const r = rows.get(key);
     const e = r ? entryOf(r.sourceId) : null;
-    if (!r || !e || !capsOf(e.source).stop || r.stoppable !== true) return 'nothing';
+    if (!r || !e || !stopsNow(r)) return 'nothing';
     const plan = await stopPlanOf(e, r.sessionId);
     if (!plan) { warn(`Not stopped: ${sources.labelOf(e.source)} did not say in time what stopping ${quoted(r)} would stop.`); return 'nothing'; }
     const bullet = (x) => `• ${x}`;
@@ -1981,9 +2075,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /*
    * The confirmation of a deletion that has resources to remove: a QuickPick that ticks many, its groups' headings as
    * separators. An item resources.js locked cannot be ticked. Resolves to the items ticked when the user confirms, with
-   * Enter, OK or the Delete button, and null when the box is closed.
+   * Enter, OK or the button (`button` its tooltip, Delete by default), and null when the box is closed.
    */
-  function pickResources({ title, placeholder, groups }) {
+  function pickResources({ title, placeholder, groups, button: tooltip = 'Delete' }) {
     const qp = vscode.window.createQuickPick();
     const SEPARATOR = vscode.QuickPickItemKind ? vscode.QuickPickItemKind.Separator : -1;
     /* canSelectMany is the QuickPick's own name for it (canPickMany is showQuickPick's): a QuickPick that picks one
@@ -1999,7 +2093,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     }
     qp.items = items;
     qp.selectedItems = items.filter((i) => i.picked);
-    const button = { iconPath: vscode.ThemeIcon ? new vscode.ThemeIcon('trash') : undefined, tooltip: 'Delete' };
+    const button = { iconPath: vscode.ThemeIcon ? new vscode.ThemeIcon('trash') : undefined, tooltip };
     qp.buttons = [button];
     return new Promise((resolve) => {
       let over = false;
@@ -2186,7 +2280,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       { name: 'markRead', title: 'Mark as Read', group: '5_read', when: 'row && unread' },
       { name: 'copyId', title: 'Copy Session ID', group: '6_copy', when: 'row && single', rows: 'copyable' },
       ...own,
-      /* For one conversation whose source can stop it now (stopRow()). */
+      /* For one conversation that Stop... stops now (stopsNow(), which Delete... reads too; stopRow()). */
       { name: 'stop', title: 'Stop...', group: '7_stop', when: 'row && single && stoppable' },
       { name: 'makeTemp', title: 'Make Temporary...', group: '8_archive', when: 'row && tempable', rows: 'tempable' },
       { name: 'archive', title: 'Archive', group: '8_archive', when: 'row && !archived', rows: 'archivable' },
@@ -2287,7 +2381,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       ctx: { row: true, here: r.here, opened: r.here || r.elsewhere.some((x) => x.kind === 'vscode'), canOpen: caps.open.length > 0,
         archived: r.archived, pinned: r.pinned, unread, renamable: caps.rename, tempable: r.here && src.temp,
         grouped: !!r.group, canTab: caps.open.includes('tab'), canSidebar: caps.open.includes('sidebar'), chatOpen: CHAT_SOURCES.includes(r.sourceId),
-        stoppable: !!caps.stop && r.stoppable === true,
+        stoppable: stopsNow(r, caps),
         ...Object.fromEntries(r.actions.map((a) => [`own_${a}`, true])) },
       copyable: true, archivable: !r.archived, pinnable: !r.pinned && !r.archived, groupable: !r.archived, tempable: r.here && src.temp,
       /* One that something has open keeps Delete..., which then says why it waits (remove()), as in the Claude Code panel. */

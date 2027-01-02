@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.30.7 - 2027-01-01
+
+### Fixes
+
+- When a running conversation isn't open anywhere, **Delete...** now offers **Stop and Delete** in one dialog; if stopping fails, the conversation stays listed and the error says why. OpenCode also shows **Stop...** on the conversation's row, even when its turn runs in OpenCode's own background service. Previously, Agent Tower blocked deletion with `It’s still running. Delete it once it stops.`, and the OpenCode row had no **Stop...**. See [**Delete a conversation**](docs/archive-and-delete.md#delete-a-conversation).
+- A new OpenCode conversation now uses the first nonblank line of your first message as its temporary title, skipping lines that open code blocks. Until OpenCode supplies its title, the page header and Conversations list show that line cut to 32 characters with an ellipsis if needed. Previously, the page header and Conversations list showed the full temporary title, up to 80 characters from the first line.
+- With `agentTower.sessions.hideBackground` on (the default), the Conversations list hides background runs, sub-agents and empty conversations. When Agent Tower's checks automatically archive or delete conversations, the notification still lists visible conversations by title and now counts hidden ones by agent and kind (for example, "4 Codex background runs"). Previously, the notification included titles from hidden conversations, so when a check archived several threads Codex had started to review approval requests, their shared title appeared several times. See [**Get notified when the list archives or deletes**](docs/archive-and-delete.md#get-notified-when-the-list-archives-or-deletes).
+
 ## 2.30.6 - 2027-01-01
 
 ### Fixes

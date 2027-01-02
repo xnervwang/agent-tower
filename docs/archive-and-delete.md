@@ -49,25 +49,37 @@ When a check archives or deletes at least one conversation, you get one notifica
 
 If none of the project's windows has focus, the next one to become active shows the notification. If several notifications are waiting, that window shows one notification that totals each of these separately across the checks whose notifications are waiting: conversations archived, conversations deleted and deletions an agent refused. Within each action, it lists the titles from the earliest check first. A waiting notification expires 24 hours after its check. Agent Tower also drops it if the window that ran that check closes or reloads before the notification is shown.
 
-What the notification says depends on what the checks did. If it reports both archiving and deleting, archiving comes first. Each action lists at most three titles. `<days>` is the value of `agentTower.sessions.archiveAfterDays` that the checks used; if they used different values, the notification leaves out `inactive for <days> days or more`:
+When [`agentTower.sessions.hideBackground`](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) is on (the default), the **Conversations** list hides background runs, sub-agents and empty conversations. Background runs include `claude --bg` sessions and runs started with `claude -p`, `codex exec` or `opencode run`. They also include threads Codex starts on its own to check a pending approval request, compact a conversation or run a code review. The checks archive and delete hidden conversations by the same rules as conversations the list shows. With the setting off, the list shows these conversations and the notification names them by title like any other conversation.
+
+What the notification says depends on what the checks did. If it reports both archiving and deleting, archiving comes first. Each action lists at most three titles. The sentence with the titles names and counts only conversations the list shows.
+
+For hidden conversations, the notification gives counts by agent and kind, such as `2 OpenCode sub-agents` or `1 empty OpenCode conversation`. For each action, the counts appear in one sentence after any titles. If only hidden conversations were archived, there's no sentence about unarchiving them.
+
+`<days>` is the value of `agentTower.sessions.archiveAfterDays` that the checks used; if they used different values, the notification leaves out `inactive for <days> days or more`:
 
 | What the check did | The notification says, for example |
 | --- | --- |
-| Archived one conversation | `Archived “<title>”, inactive for <days> days or more. You can unarchive it in Archived sessions.` |
-| Archived several conversations | `Archived <N> conversations inactive for <days> days or more: “<title>”, “<title>” and “<title>”. You can unarchive them in Archived sessions.` |
-| Deleted one archived conversation | `Deleted the archived conversation “<title>”. This can’t be undone.` |
-| Deleted several archived conversations | `Deleted <N> archived conversations: “<title>” and “<title>”. This can’t be undone.` |
-| Archived more than three or deleted more than three | The first three titles are followed by `and <M> more`, as in `“<title>”, “<title>”, “<title>” and 2 more`. |
-| Also had one deletion refused | `Couldn’t delete “<title>”: <reason>` |
+| Archived one conversation the list shows | `Archived “<title>”, inactive for <days> days or more. You can unarchive it in Archived sessions.` |
+| Archived several conversations the list shows | `Archived <N> conversations inactive for <days> days or more: “<title>”, “<title>” and “<title>”. You can unarchive them in Archived sessions.` |
+| Archived only hidden Codex background runs | `Archived 4 Codex background runs inactive for <days> days or more.` |
+| Archived only hidden background runs and sub-agents | `Archived 1 Claude Code background run, 2 Codex background runs and 1 Codex sub-agent inactive for <days> days or more.` |
+| Archived a conversation the list shows and several hidden ones | `Archived “<title>”, inactive for <days> days or more. You can unarchive it in Archived sessions. Also archived 4 Codex background runs.` |
+| Deleted one archived conversation the list shows | `Deleted the archived conversation “<title>”. This can’t be undone.` |
+| Deleted several archived conversations the list shows | `Deleted <N> archived conversations: “<title>” and “<title>”. This can’t be undone.` |
+| Deleted only hidden conversations | `Deleted 2 archived Codex background runs. This can’t be undone.` |
+| Deleted a conversation the list shows and several hidden ones | `Deleted the archived conversation “<title>”. Also deleted 2 archived Codex background runs. This can’t be undone.` |
+| Archived more than three or deleted more than three conversations the list shows | The first three titles are followed by `and <M> more`, as in `“<title>”, “<title>”, “<title>” and 2 more`. |
+| Also had one deletion refused for a hidden conversation | `Couldn’t delete 1 Codex background run: <reason>` |
+| Also had one deletion refused for a conversation the list shows | `Couldn’t delete “<title>”: <reason>` |
 | Also had several deletions refused | `Couldn’t delete <N> conversations. The Agent Tower output channel lists them with the reasons.` |
 
 Titles are cut to 60 characters, as in the [**Delete** dialog](#delete-a-conversation). The refusal messages in the last two rows also appear when an agent refuses a deletion you request with **Delete...**.
 
-If any conversations were archived, **Show Archived** is the only button. When you choose it, the **Conversations** sidebar comes into view with **Archived sessions** expanded. The [filter menu](conversations.md#narrow-the-list) choices and the search are cleared, and the list scrolls to that section. Agents you hid with the [agent filter](conversations.md#show-only-some-agents) stay hidden. To restore a conversation, choose **Unarchive** on its row. If no conversations were archived, the notification has no button.
+If any conversations were archived, **Show Archived** is the only button. You get it even if all the archived conversations are hidden. When you choose it, the **Conversations** sidebar comes into view with **Archived sessions** expanded. The [filter menu](conversations.md#narrow-the-list) choices and the search are cleared, and the list scrolls to that section. Agents you hid with the [agent filter](conversations.md#show-only-some-agents) stay hidden. Turn off `agentTower.sessions.hideBackground` to see archived background runs, sub-agents and empty conversations in that section. To restore a conversation, choose **Unarchive** on its row. If no conversations were archived, the notification has no button.
 
 Turning off `agentTower.notifications.enabled` drops these notifications too (see [Notifications](notifications.md#turn-notifications-off)). `agentTower.notifications.waiting` and `agentTower.notifications.finished`, which control the notifications for conversations that wait for you or stop with a reply you haven't read, don't affect the notifications about archiving and deleting. Even when `agentTower.systemNotifications` is on, you don't get operating system notifications for these checks.
 
-The **Agent Tower** channel of the **Output** panel still logs each check with entries like `session list: archived 3 conversations inactive for 14 days or more` and `session list: deleted 2 archived conversations: "<title>", "<title>"`.
+The **Agent Tower** channel of the **Output** panel still logs each check with entries like `session list: archived 3 conversations inactive for 14 days or more` and `session list: deleted 2 archived conversations: "<title>", "<title>"`. The archive entry counts visible and hidden conversations together without listing titles. Entries for deleted conversations and for deletions an agent refused give the title of each one.
 
 ### See when a conversation is deleted
 
@@ -121,7 +133,12 @@ If any selected conversation is open somewhere, or is still running or waiting f
 - **Terminal**: `It’s open in a terminal. Close it there first.`
 - **Claude Desktop**: `It’s open in <place>. Archive it there first.`
 - **Another VS Code window or program**: `It’s open in <place>. Close it there first.`
-- **Running or waiting for you**: `It’s still running. Delete it once it stops.`
+- **Running, where its agent can't stop it from this window**: `It’s still running. Delete it once it stops.`
+- **Running only work it started outside its agent's program**, such as a detached command, which **Stop...** leaves running: `Work it started outside <agent> is still running. Its Agent map stops that work.`
+
+You can delete a running conversation if no window or program has a tab open for it and its agent can stop it from this window. Its turn can continue in Agent Tower's background process after you close its tab. The conversation also counts as running while it waits for you to answer a question or respond to a permission request, or while its own background work runs. Its row's right-click menu offers both **Stop...** and **Delete...**. When you choose **Delete...**, the dialog names the running conversations. For one conversation, it says `It’s still running. Stop and Delete stops it first, and discards any messages waiting to go in.` If two conversations in your selection are running, it says `Still running: “<title>” and “<title>”. Stop and Delete stops them first, and discards any messages waiting to go in.`
+
+**Stop and Delete** replaces **Delete**. When you confirm, Agent Tower stops each running conversation as it would if you chose **Stop...** and then **Stop and Discard Messages**. It deletes each one once its row shows it has stopped. If its agent refuses or fails to stop it, the conversation stays in the list and you see `Couldn’t delete “<title>”: it did not stop: <reason>`. If the conversation is still running 15 seconds after its agent said it stopped, it stays in the list with the error `Couldn’t delete “<title>”: it was still running after it was stopped`. Agent Tower deletes the other conversations in your selection. If you choose **Cancel**, Agent Tower stops and deletes nothing.
 
 In either `Delete …?` dialog, choose **Delete** to confirm. Each conversation leaves the list once its agent reports it deleted. An agent can refuse or fail to delete a conversation. A conversation that became pinned, open or running while the dialog was open also stays in the list.
 

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -522,4 +522,16 @@ test('a session started in a folder opened through a symbolic link is listed whe
   assert.deepEqual(got.map((r) => r.id), ['ses_link', 'ses_real'], 'listed by the real path of its folder; a session whose folder is gone is not');
   assert.equal(got[0].cwd, path.join(base, 'link', 'p'), 'the record keeps the path OpenCode has');
   assert.deepEqual((await index.list({ folders: [path.join(base, 'link', 'p')] })).map((r) => r.id), ['ses_link'], 'asking with the link path lists only the session started there');
+});
+
+test('a turn the background service runs is interrupted there, as its terminal interface does; with no service nothing is', async (t) => {
+  const svc = setup(t, { service: { url: 'http://127.0.0.1:4321', pid: process.pid, password: 'pw' }, answers: { '/api/session/ses_a/interrupt': { interrupted: true } } });
+  assert.equal(await svc.index.interrupt('ses_a'), true);
+  assert.deepEqual([svc.requests[0].opts.method, new URL(svc.requests[0].url).pathname, svc.requests[0].opts.headers.authorization],
+    ['POST', '/api/session/ses_a/interrupt', `Basic ${Buffer.from('opencode:pw').toString('base64')}`], 'its session.interrupt, with the service\'s password');
+  const idle = setup(t, { service: { url: 'http://127.0.0.1:4321', pid: process.pid, password: 'pw' }, answers: { '/api/session/ses_b/interrupt': { interrupted: false } } });
+  assert.equal(await idle.index.interrupt('ses_b'), false, 'one the service runs no turn of: nothing was interrupted');
+  const priv = setup(t);
+  assert.equal(await priv.index.interrupt('ses_c'), false);
+  assert.deepEqual([priv.calls, priv.requests], [[], []], 'a private server runs no turns, so none is started');
 });
