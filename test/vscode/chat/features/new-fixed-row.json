@@ -1,0 +1,30 @@
+{
+  "id": "new-fixed-row",
+  "what": "While agentTower.chat.<agent>NewConversationModel or ...Effort names a model or an effort, the model menu of that agent's pages has a row over Set as default for new conversations that says what new conversations start with and that a pick on the page is for that conversation alone; a click on it opens the Settings editor at that setting, or at the two of the agent's when both are set; with neither set there is no such row",
+  "steps": [
+    "new-fixed-row"
+  ],
+  "looks": [
+    "new-fixed-01-claude",
+    "new-fixed-02-codex",
+    "new-fixed-03-antigravity",
+    "new-fixed-04-opencode"
+  ],
+  "settings": [
+    "agentTower.chat.claudeNewConversationModel",
+    "agentTower.chat.claudeNewConversationEffort",
+    "agentTower.chat.codexNewConversationModel",
+    "agentTower.chat.codexNewConversationEffort",
+    "agentTower.chat.antigravityNewConversationModel",
+    "agentTower.chat.antigravityNewConversationEffort",
+    "agentTower.chat.openCodeNewConversationModel",
+    "agentTower.chat.openCodeNewConversationEffort"
+  ],
+  "commands": [
+    "agentTower.chat.newClaudeConversation",
+    "agentTower.chat.newCodexConversation",
+    "agentTower.chat.newAntigravityConversation",
+    "agentTower.chat.newOpenCodeConversation"
+  ],
+  "views": []
+}
