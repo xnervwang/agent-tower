@@ -180,7 +180,7 @@ test("a message from another conversation and a notice in Codex's queue each fit
     { id: 'q5', text: 'then the docs', mine: true }] });
   const [passed, own] = page.queuedEl.children;
   assert.deepEqual(actsOf(passed), ['remove', 'steer', 'more'], 'a supervisor\'s message for the user has no Edit message either');
-  assert.deepEqual(parts(passed), ['cx-queued-lead', 'cx-queued-from', 'cx-queued-text', 'queued-actions'], "it names who passed it on before its words");
+  assert.deepEqual(parts(passed), ['cx-queued-lead', 'cx-queued-from cx-queued-relay', 'cx-queued-text', 'queued-actions'], "it names who passed it on before its words");
   assert.deepEqual([passed.querySelector('.cx-queued-from').textContent, passed.querySelector('.cx-queued-from').classList.contains('cx-queued-relay'),
     passed.querySelector('.cx-queued-text').textContent, !!child(child(passed, 'cx-queued-lead'), 'cx-queued-mark')],
   ['Sent by Night desk', true, 'Run the tests again.', true], 'as under such a message once it comes: Sent by and the supervisor, then the words alone, with the queue\'s mark');

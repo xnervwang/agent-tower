@@ -230,9 +230,11 @@ var agentTowerPlanBar = (function () {
     /* On a Claude Code, OpenCode or Antigravity page the bar is the Claude Code panel's: on the theme's menu background,
        as its secondary input background is, with 8px corners. Any other page keeps the input's look. */
     + 'body[data-agent="Claude Code"] [' + MARK + '],body[data-agent="OpenCode"] [' + MARK + '],body[data-agent="Antigravity"] [' + MARK + ']{background:var(--vscode-menu-background, var(--vscode-input-background, #252526));border-radius:8px}'
-    + '[' + MARK + ']:not([data-plan=none]):hover{border-color:var(--vscode-focusBorder, #007fd4)}'
-    /* A bar with no plan is only the supervisor label, which is a button of its own. */
-    + '[' + MARK + '][data-plan=none]{cursor:default}[' + MARK + '][data-plan=none] .apb-sup[role=button]{cursor:pointer}'
+    + '[' + MARK + ']:hover{border-color:var(--vscode-focusBorder, #007fd4)}'
+    /* A bar with no plan is only the supervisor label, which is a button of its own: the bar keeps its border and arrow
+       pointer. */
+    + '[' + MARK + '][data-plan=none],[' + MARK + '][data-plan=none]:hover{cursor:default;border-color:var(--vscode-input-border, var(--vscode-widget-border, rgba(128,128,128,.35)))}'
+    + '[' + MARK + '][data-plan=none] .apb-sup[role=button]{cursor:pointer}'
     + '[' + MARK + ']:focus-visible{outline:1px solid var(--vscode-focusBorder, #007fd4);outline-offset:-1px}'
     + '[' + MARK + '] svg{display:block;flex:none}'
     + '.apb-icon{display:flex;flex:none;color:' + MUTED + '}'

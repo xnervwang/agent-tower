@@ -69,17 +69,20 @@ module.exports = {
       await look('supervisor-panel', { expect: 'The bottom panel shows the Supervisor tab. Its first line reads Supervisor followed by a drop-down box that shows The conversation in front. The next line reads Release supervisor manages no conversations, the title in full, followed on the same line, or together on the line under it where the line has no room for them, by two switches, All, including new ones and New conversations, both off, the buttons Select all and Clear, and the button Archive closed rows, greyed out. Under it a group headed Codex, the agent of the stand-in conversations, with an unticked box before the name and 0/2 after it, holds two rows, Docs pass and Port the parser, each with an unticked checkbox, its title in the link colour and, at the right end of the row in grey, how long ago it was active (such as just now); Port the parser has a green dot before its title.' },
         page.locator('#workbench\\.parts\\.panel'));
       /* Where the heading's line has no room for the whole title, the panel cuts it to the letters that fit: its box hides
-         no letter, the colon comes right after the ellipsis, and the whole title is its hover. */
+         no letter, the words after it come one gap (the heading's column gap) after the ellipsis where they are on its
+         line, and the whole title is its hover. */
       const head = await f.evaluate(() => {
-        const t = document.querySelector('#body .who .t'), colon = document.querySelector('#body .who > span:last-child');
+        const who = document.querySelector('#body .who'), t = who.querySelector('.t'), said = who.querySelector('.said');
         const r = document.createRange();
         r.selectNodeContents(t);
-        return { text: t.textContent, full: t.dataset.full || t.textContent, hover: t.title, hidden: t.scrollWidth > t.clientWidth,
-          gap: Math.round((colon.getBoundingClientRect().left - r.getBoundingClientRect().right) * 10) / 10 };
+        const words = r.getBoundingClientRect(), after = said.getBoundingClientRect(), box = t.getBoundingClientRect();
+        const oneLine = Math.abs(after.top - words.top) < words.height / 2;
+        return { text: t.textContent, full: t.dataset.full || t.textContent, hover: t.title, hidden: t.scrollWidth > t.clientWidth, oneLine,
+          gap: Math.round(((oneLine ? after.left : box.right) - words.right) * 10) / 10, want: oneLine ? Math.round(parseFloat(getComputedStyle(who).columnGap) * 10) / 10 : 0 };
       });
-      check(head.full === 'Release supervisor' && !head.hidden && Math.abs(head.gap) <= 0.5
+      check(head.full === 'Release supervisor' && !head.hidden && Math.abs(head.gap - head.want) <= 0.5
         && (head.text === head.full ? !head.hover : head.text.endsWith('…') && head.full.startsWith(head.text.slice(0, -1)) && head.hover === head.full),
-      'the heading\'s title hides no letter in its box: whole, or cut to its first letters and an ellipsis with the colon right after it and the whole title as its hover', head);
+      'the heading\'s title hides no letter in its box: whole, or cut to its first letters and an ellipsis with the words after it one gap away and the whole title as its hover', head);
       await f.click('input[data-key="codex:svp-a"]');
       const after = await until(async () => { const r = await rows(); const a = r.find((x) => x.title === 'Port the parser'); return a && a.ticked && a.role === 'Lead' && r; }, 15000, 300);
       const stewards = await call(`${API} return api.stewardsOf('codex', 'svp-a');`);
