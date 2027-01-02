@@ -14351,7 +14351,11 @@
       if (it.waiting === true) meta.append(el('b', 'recent-needs', 'Needs input'));
       const mark = mixed && marks && marks.content ? [...marks.content.children].find((s) => s.getAttribute('data-agent') === it.agent) : null;
       if (mark) b.append(mark.cloneNode(true));
-      const titleSpan = el('span', 'recent-title', title);
+      /* A fork's title ends in " (fork)", as the panel names a fork; that end stays in sight when the row cuts the
+         title short, so that a narrow list tells the fork from the conversation it came from (chat-box.css). */
+      const fork = /^([\s\S]*\S)( \(fork\))$/.exec(title);
+      const titleSpan = el('span', fork ? 'recent-title forked' : 'recent-title', fork ? null : title);
+      if (fork) titleSpan.append(el('span', 'recent-base', fork[1]), el('span', 'recent-fork', fork[2]));
       if (it.title) titleSpan.title = String(it.title);
       b.append(titleSpan, meta);
       const label = (w) => [title, it.agent === AGENT ? '' : it.agent, w].filter(Boolean).join(', ');
