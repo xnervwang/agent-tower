@@ -25,6 +25,6 @@ test('an opened line message\'s well holds the whole message, with no height cap
   const well = rulesOf('chat-box.css', '#log .msg.user.line-msg .user-box').join(';');
   assert.match(well, /max-height:\s*none/, 'the line\'s well takes no height cap');
   assert.match(well, /overflow:\s*visible/, 'and no scroll of its own');
-  const paint = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+  const paint = require('./page-text').script();
   assert.match(paint, /LM\.paint\(entry, item,[^\n]*\)\) entry\.unfolded = true;/, 'the row a line is drawn for is unfolded, which is why its well undoes the cap');
 });
