@@ -18256,7 +18256,7 @@
 
   /* On a Claude Code or OpenCode page the keys go on from the models to the Effort row and the switches, as the panel's
      go on to its Effort and Ultracode rows. */
-  const ROWS = MF ? '.model-action, .model-recent-row, .model-row, .model-more, .model-variant, .model-effort-label, .model-switch' : '.model-action, .model-recent-row, .model-row, .model-more, .model-variant';
+  const ROWS = MF ? '.model-action, .model-new-fixed, .model-recent-row, .model-row, .model-more, .model-variant, .model-effort-label, .model-switch' : '.model-action, .model-new-fixed, .model-recent-row, .model-row, .model-more, .model-variant';
   const modelRows = () => [...modelMenu.querySelectorAll(ROWS)].filter((r) => !r.closest('[hidden]'));
   /* The holder of the keys names the lit row `rows[modelIndex]` while the menu is open, whether the keys or the pointer
      lit it, as the panel's model button names its lit row (media/model-menu-focus.js mark). */

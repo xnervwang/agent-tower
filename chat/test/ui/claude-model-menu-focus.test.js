@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -248,7 +248,7 @@ test('on a Claude Code page the model button keeps the keys as a combobox named 
 });
 
 test('the keys go on from the models to the Effort row and the switches, which are rows of the list and no stops of Tab', () => {
-  assert.match(PAGE, /const ROWS = MF \? '\.model-action, \.model-recent-row, \.model-row, \.model-more, \.model-variant, \.model-effort-label, \.model-switch' : '\.model-action, \.model-recent-row, \.model-row, \.model-more, \.model-variant';/);
+  assert.match(PAGE, /const ROWS = MF \? '\.model-action, \.model-new-fixed, \.model-recent-row, \.model-row, \.model-more, \.model-variant, \.model-effort-label, \.model-switch' : '\.model-action, \.model-new-fixed, \.model-recent-row, \.model-row, \.model-more, \.model-variant';/);
   const mark = partOf('  function markModel() {', '    const a = rows[modelIndex];');
   assert.match(mark, /\n\s*nameLit\(rows\);/);
   assert.match(PAGE, /const nameLit = \(rows = modelRows\(\)\) => \{ if \(MF\) MF\.mark\(\{ rows, index: modelIndex, holder: keyHolder\(\), list: modelList, open: !modelMenu\.hidden \}\); \};/);

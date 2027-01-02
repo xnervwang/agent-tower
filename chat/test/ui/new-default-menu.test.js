@@ -175,6 +175,7 @@ test('the page draws the row over Set as default for new conversations while its
   const body = PAGE.slice(at, PAGE.indexOf('\n  }\n', at));
   assert.ok(body.indexOf("'model-new-fixed'") >= 0 && body.indexOf("'model-new-fixed'") < body.indexOf("'Set as default for new conversations'"), 'over the row that sets them');
   assert.match(STYLE, /\.menu-item\.model-new-fixed \.menu-name \{[^}]*white-space: normal;/, 'a long model name wraps, not out of the menu');
+  assert.match(PAGE, /const ROWS = MF \? '[^']*\.model-new-fixed[^']*' : '[^']*\.model-new-fixed[^']*';/, 'a row the keys stop on, as Set as default for new conversations is');
 });
 
 test('the window gives every agent\'s page what its settings fix, opens them from the row, and tells the pages once they change', () => {
