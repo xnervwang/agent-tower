@@ -43,7 +43,7 @@ module.exports = async ({ eq, root }) => {
   const INDENT = '18px + 6px + 4.6em * .85 + 6px + 8px + 6px';
   const narrow = (/@container \(max-width:30em\)\{([\s\S]*?\})\}/.exec(style) || ['', ''])[1];
   eq([style.lastIndexOf('@container') === style.indexOf('@container (max-width:30em){'),
-    narrow.includes(`.row .doing:has(~ .questions,~ .take),.row .twice:has(~ .stop-old){flex:1 0 calc(100% - (${INDENT}));max-width:calc(100% - (${INDENT}))}`),
+    narrow.includes(`.row:has(.doing) .doing:has(~ .questions,~ .take),.row:has(.twice) .twice:has(~ .stop-old){flex:1 0 calc(100% - (${INDENT}));max-width:calc(100% - (${INDENT}))}`),
     narrow.includes(`.row .doing ~ :is(.questions,.take),.row .twice ~ .stop-old{margin-left:calc(${INDENT})}`), narrow.includes('.row .questions ~ .take{margin-left:0}')],
   [true, true, true, true],
   'up to 30em the state and the count each take their indented line, and the questions, Lead it from here and Stop the old process go on the line under it at the same indent, after the rules it overrides');

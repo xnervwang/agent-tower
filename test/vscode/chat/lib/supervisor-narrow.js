@@ -26,7 +26,7 @@
  * edge. The two observed rows and the one in two processes, drawn alone at 300 pixels, run past nothing, and so do the
  * three rows in two processes (FIXTURE's "c", ticked and led from here, "d", ticked and observed, and 9); in every sweep
  * Lead it from here is on its state's line and Stop the old process on its count's, or on the line under it at its left
- * edge, and the state or count beside it keeps 8em or its own words. Last, in the panel's own page at its own size, a list that fits only without a
+ * edge, and the state or count beside it keeps 8em or its own words on its own line, 4em on the title's. Last, in the panel's own page at its own size, a list that fits only without a
  * scroll bar, drawn after one that needed the bar, shows no scroll bar (the bar's width would wrap the probe's two
  * boxes onto two lines, which no longer fit then). What was read is written to
  * <out>/supervisor-narrow.json; the page then shows its own list again.
@@ -205,7 +205,8 @@ function sweep({ html, from, to, step }) {
         const same = Math.abs(mid(x) - mid(y)) <= 6;
         const under = ry.top >= rx.bottom - 1 && ry.top - rx.bottom < em * 1.5 && Math.abs(first.getBoundingClientRect().left - rx.left) <= 1;
         if (!same && !under) bad.push({ width, title, what: `${what} is neither on the line of ${x.textContent} nor under it at its left edge` });
-        const keep = Math.min(8 * em, words(li, x));
+        /* On the title's line it keeps its 4em, as above; on a line of its own under the title, 8em. */
+        const keep = Math.min((Math.abs(mid(x) - (n.top + n.bottom) / 2) <= 4 ? 4 : 8) * em, words(li, x));
         if (rx.width + 0.5 < keep) bad.push({ width, title, what: `"${x.textContent}" is cut to ${rx.width.toFixed(2)}px beside ${what}, under the ${keep.toFixed(2)}px it keeps` });
       }
       if ([...li.children].some((c) => c.getBoundingClientRect().width > 0 && c.getBoundingClientRect().right > edge + 0.5)) bad.push({ width, title, what: 'runs past the right edge' });
