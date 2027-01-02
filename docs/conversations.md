@@ -283,7 +283,7 @@ Click the × button (**Clear search**) or press Escape to empty the box. Press E
 
 ### Show only some agents
 
-To choose which agents' conversations you see, click the funnel in the view's title bar. Clear an agent's checkbox to hide its rows. The agents you hide stay hidden after a reload. The menu lists Claude Code, Codex, Antigravity and OpenCode in that order.
+To choose which agents' conversations you see, click the robot head in the view's title bar. Clear an agent's checkbox to hide its rows. The agents you hide stay hidden after a reload. The menu lists Claude Code, Codex, Antigravity and OpenCode in that order.
 
 When the search or agent filter leaves no rows, you see `No conversations match`.
 
@@ -346,7 +346,7 @@ Look in `Recently closed` for conversations you closed in this window, either in
 
 `Recently closed` shows up to 10 conversations by default. Set `agentTower.sessions.recentlyClosed` to change the number, or set it to 0 to hide the section. The most recently closed conversation comes first, and each row shows `closed <age>`.
 
-Agent Tower records a conversation as closed when its chat tab closes. To close the conversation the **Agent Tower Chat** view shows, click the close button in its title bar, or run **Close the Sidebar's Conversation** while the view is too narrow to show it. Agent Tower also records it as closed if you open another conversation in its place or remove the view from the side bar. If you hide the side bar, its conversation stays open in this window. Its row keeps the same solid blue stripe you see for a conversation whose tab is behind another tab.
+Agent Tower records a conversation as closed when its chat tab closes. To close the conversation the **Agent Tower Chat** view shows, run **Close the Sidebar's Conversation** from the Command Palette. Agent Tower also records it as closed if you open another conversation in its place or remove the view from the side bar. If you hide the side bar, its conversation stays open in this window. Its row keeps the same solid blue stripe you see for a conversation whose tab is behind another tab.
 
 `Recently closed` includes conversations in this window's list that you closed in any VS Code window on this machine. For example, if you close a conversation in a window on one Git worktree, it also appears in `Recently closed` in a window on another worktree of the same repository (see [What the list shows](#what-the-list-shows)).
 

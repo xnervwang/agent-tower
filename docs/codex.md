@@ -91,7 +91,7 @@ Whichever way you log out, you see `Log out?` with the message `You’ll need to
 
 Opening a new conversation page in the sidebar does not start a Codex thread, so no MCP servers run for it yet. Your first message starts the conversation with the model, effort, [approval mode](#permissions-and-approvals) and [plan mode](#plan-mode) you choose on the page.
 
-Once Agent Tower finds the Codex program, the `agentTower.chat.tabBarButton` setting controls the button with Codex's logo in an editor's title bar. With the default value (`tab`), click the button to start a Codex conversation in a chat tab. The button is hidden in this mode if the **New** bar already shows Codex. With `sidebar`, click the button to show the current Codex conversation in the sidebar or open a new conversation page there if none is open.
+Once Agent Tower finds the Codex program, the `agentTower.chat.tabBarButton` setting controls the button with Codex's logo in an editor's title bar. With the default value (`tab`), the logo has a small plus at its lower right; click the button to start a Codex conversation in a chat tab. The button is hidden in this mode if the **New** bar already shows Codex. With `sidebar`, click the button to show the current Codex conversation in the sidebar or open a new conversation page there if none is open.
 
 To open a new Codex conversation page in the sidebar from a Codex chat tab, press Ctrl+N (Cmd+N on macOS) in the message box. If Codex needs you to sign in, the sidebar shows its sign-in page instead ([Sign in](#sign-in)).
 

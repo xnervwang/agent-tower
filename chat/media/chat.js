@@ -14101,8 +14101,8 @@
   let subViews = [];
   let subOut = false;
   let subIndex = 0;
-  /* What the pill's hover and name say the filter does, whatever it shows; paintSubFilter puts before it the whole
-     title of a subagent it shows, which the pill may cut. */
+  /* What the pill's hover and name say the filter does, whatever it shows; paintSubFilter puts before it the pill's
+     whole words while it shows a subagent, whose title the pill may cut. */
   const SUB_FILTER_NAME = 'Whose messages to show: the main conversation, or one of the subagents it ran';
   function markSubOut(e) {
     if (!e.item) return;
@@ -22313,17 +22313,6 @@
   /* It says each view it is sent in answer is told taken (P.viewTaken), so that the extension builds the page again
      when that does not come. */
   api.postMessage({ type: 'ready', tz, bookmarks: [...marked], tellsTaken: true });
-  /* In the sidebar the page says its width, once and whenever it changes, so that a narrow view's title bar can leave
-     out its Close button (src/host/chat-sidebar.js NARROW). */
-  if (document.documentElement.dataset.place === 'sidebar') {
-    let saidWidth = -1;
-    const sayWidth = () => {
-      const width = Math.round(window.innerWidth || document.documentElement.clientWidth || 0);
-      if (width > 0 && width !== saidWidth) { saidWidth = width; api.postMessage({ type: 'sideWidth', width }); }
-    };
-    sayWidth();
-    window.addEventListener('resize', sayWidth);
-  }
   /* Tells the host that this window still shows the page. A hidden tab keeps its page, so it reports too. */
   setInterval(() => api.postMessage({ type: 'alive' }), 30000);
   /* Tells the host that the page took the focus: the chat page in front, a tab's or the sidebar's, is the one Next and
