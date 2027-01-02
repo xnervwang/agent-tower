@@ -592,6 +592,7 @@ const HELD_NOTES = Object.freeze({
   remove: (agent) => `${agent} has already started on that message.`,
   edit: (agent) => `${agent} has already started on that message.`,
   send: (agent) => `${agent} could not send it now.`,
+  sendAll: (agent) => `${agent} could not send them now.`,
 });
 /* How long the page waits for more of the messages withdrawn together before it gives their words back. */
 const UNSENT_MS = 50;
@@ -1430,7 +1431,10 @@ class ChatPanel {
        mode's button where the mode is (codex-chrome.js). */
     const ring = '<button id="ring" class="ring tool-btn" type="button" aria-label="Context usage" aria-haspopup="dialog" aria-expanded="false" aria-controls="ctxBox"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle class="track" cx="8" cy="8" r="6" fill="none"></circle><circle class="fill" cx="8" cy="8" r="6" fill="none"></circle></svg></button>';
     const modelPill = '<span class="pill model-pill"><button id="model" type="button" title="Model" aria-haspopup="listbox" aria-expanded="false">Loading models…</button><select id="effort" class="option" hidden></select></span>';
-    const infoSound = '<button id="infoBtn" class="tool-btn" type="button" title="' + attr(pageLogic.INFO_TITLE) + '" hidden>&#8505;</button><button id="sound" class="tool-btn" type="button" hidden></button>';
+    /* Each shows a sign alone, so each has a name of its own for a screen reader, as Focus view beside them has; whether
+       the chime is on is its pressed state (media/chat.js paintSound). */
+    const infoSound = '<button id="infoBtn" class="tool-btn" type="button" title="' + attr(pageLogic.INFO_TITLE) + '" aria-label="About this conversation" hidden>&#8505;</button>'
+      + '<button id="sound" class="tool-btn" type="button" aria-label="Turn-end chime" hidden></button>';
     const ideCtx = `<button id="ideCtx" class="pill turn-toggle" type="button" aria-pressed="true" hidden>${icon('code')}<span>IDE context</span></button>`;
     const place = this.panel && this.panel.inSidebar === true ? 'sidebar' : 'tab';
     /* The header over the conversation of a page in a tab, as the Claude Code panel's new look has one: the
@@ -1513,7 +1517,7 @@ ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
 <body data-agent="${agent}" data-look="${ENGINE_PAGES[engine].look}" data-caps="${attr(capWords)}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}${tipInfo ? ` data-tower-tip="${attr(JSON.stringify(tipInfo))}"` : ''}>
-${openingSplash.markup({ engine, title: splashTitle, pageLate: true })}${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
+${openingSplash.markup({ engine, title: splashTitle, pageLate: true })}${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div><div id="tempBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
 <div id="welcome"${heldWelcome ? ' hidden data-held=""' : ''}><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${engine === 'codex' ? AGENT_MARK_SET : ROW_MARK_SET}</template></div>
@@ -1765,7 +1769,7 @@ ${files.scripts}
       try { this.claudeExtras.onEvent(ev); } catch (_) { /* the page's extras only */ }
     }
     /* The held messages the agent can now take back or send at once, which the page offers the buttons of. */
-    if (ev && ev.type === 'queue' && Array.isArray(ev.messageIds)) { this.dispatch({ type: 'ui.heldActions', messageIds: ev.messageIds, sendNow: this.canSendNow() }); return; }
+    if (ev && ev.type === 'queue' && Array.isArray(ev.messageIds)) { this.dispatch({ type: 'ui.heldActions', messageIds: ev.messageIds, sendNow: this.canSendNow(), sendOne: this.canSendOne() }); return; }
     /* A message of yours that the agent dropped (OpenCode's, behind a turn the user stopped) or did not send (the
        conversation let go before it went, its program did not start): the page gives its words back (giveBack). */
     if (ev && ev.type === 'userMessageWithdrawn' && (ev.reason === 'discarded' || ev.reason === 'unsent')) {
@@ -3953,6 +3957,7 @@ ${files.scripts}
         for (const requestId of this.planNotes.keys()) this.postPlanNotes(requestId);
         this.postRecent();
         this.postWorktree();
+        this.postTemporary();
         this.postReadOnly();
         this.postParent();
         this.postTrust();
@@ -4140,7 +4145,7 @@ ${files.scripts}
       /* A button of a message in Codex's queue: Steer, Delete (its words come back to the message box), Edit message,
          Resume after a stop, and Turn off queueing, which sets agentTower.chat.codex.followUpQueueMode to steer. */
       case 'queueAction':
-        this.queueAction(String(msg.action || ''), String(msg.id || '').slice(0, 200)).catch((err) => this.showError(err));
+        this.queueAction(String(msg.action || ''), String(msg.id || '').slice(0, 200), Number(msg.to)).catch((err) => this.showError(err));
         break;
       case 'setIdeContext':
         if (this.ideContext && typeof this.ideContext.set === 'function') Promise.resolve().then(() => this.ideContext.set(msg.on === true)).catch(() => {});
@@ -4917,6 +4922,14 @@ ${files.scripts}
     try { const can = typeof c.queueActions === 'function' ? c.queueActions() : null; return !!(can && can.sendNow); } catch (_) { return false; }
   }
 
+  /* Whether sendOne() works now, which sends one held message alone: OpenCode's. Claude Code's program sends every
+     message it keeps queued once it is asked to send one now, so a Claude Code conversation has none. */
+  canSendOne() {
+    const c = this.conversation;
+    if (!this.takesBack() || typeof c.sendOne !== 'function') return false;
+    try { const can = typeof c.queueActions === 'function' ? c.queueActions() : null; return !!(can && can.sendOne); } catch (_) { return false; }
+  }
+
   /* Saves the edited files before message `op` goes (beforeSend), for SAVE_MS at most, each step a line of the
      window's log. Never rejects. */
   saveFirst(op) {
@@ -4933,9 +4946,12 @@ ${files.scripts}
     });
   }
 
-  /* `remove` takes held message `id` back; `edit` takes it back and puts its words into the message box, after what
-     the box holds; `send` has the agent stop what it does and start on it. The page is told when the agent would
-     not. The row goes with the agent's userMessageWithdrawn, or turns into the message once a turn takes it up. */
+  /* `remove` takes held message `id` back; `edit` takes it back and puts its words into the message box: on a Claude
+     Code page before what the box holds, on the next line, as Claude Code's panel puts them back (the page's 'compose'
+     putBack), on an OpenCode page after it; `send` has the agent stop what it does and start on it alone, where the
+     agent can (sendOne()), and on all of them where it cannot, which is then the last of them; `sendAll` has it start
+     on all of them, in the order sent (sendNow()). The page is told when the agent would not. The row goes with the
+     agent's userMessageWithdrawn, or turns into the message once a turn takes it up. */
   async heldAction(action, id) {
     const c = this.conversation;
     if (!this.takesBack() || !id || !HELD_NOTES[action]) return;
@@ -4944,9 +4960,12 @@ ${files.scripts}
        conversation's, a hand-off or a notice in the message box would go as the user's once sent. */
     if (action === 'edit' && row && !row.typed) { this.post({ type: 'heldSettled', id }); return; }
     let done = false;
-    try { done = action === 'send' ? typeof c.sendNow === 'function' && await c.sendNow(id) : await c.takeBack(id); } finally { this.post({ type: 'heldSettled', id }); }
+    const one = action === 'send' && this.canSendOne();
+    try {
+      done = one ? await c.sendOne(id) : action === 'send' || action === 'sendAll' ? typeof c.sendNow === 'function' && await c.sendNow(id) : await c.takeBack(id);
+    } finally { this.post({ type: 'heldSettled', id }); }
     if (!done) this.post({ type: 'note', text: HELD_NOTES[action](this.agentName()) });
-    if (done && action === 'edit' && row && row.full) this.post({ type: 'compose', refs: [], draft: row.full });
+    if (done && action === 'edit' && row && row.full) this.post({ type: 'compose', refs: [], draft: row.full, ...(c.engine === 'claude' ? { putBack: true } : {}) });
   }
 
   /* Whether the conversation keeps its follow-ups in its agent's own queue (Codex's queued()). */
@@ -4966,13 +4985,31 @@ ${files.scripts}
       .then((pick) => (pick === PAUSED_ASK.clear ? 'clear' : pick === PAUSED_ASK.send ? 'send' : ''), () => '');
   }
 
-  async queueAction(action, id) {
+  /* A button of Codex's queue on message `id`; `to`, for `move`, is the place in the queue it goes to, 0 the first. */
+  async queueAction(action, id, to) {
     const c = this.conversation;
     if (!this.takesQueue()) return;
     if (action === 'steer' && typeof c.steerQueued === 'function') {
       const first = this.state.agentQueue && this.state.agentQueue.items[0];
       const target = id || (first ? first.id : '');
       if (target) await c.steerQueued(target);
+    } else if (action === 'steerAll' && typeof c.steerQueued === 'function') {
+      /* Send all now: every queued message, in the queue's order, into the running turn, as Steer sends one; with no
+         turn running, the queue goes on in that order, as Resume has it and as Codex goes on with it after a turn. */
+      const ids = this.state.agentQueue ? this.state.agentQueue.items.map((q) => q.id) : [];
+      if (this.state.status === 'idle') {
+        if (typeof c.resumeQueue === 'function') await c.resumeQueue();
+        return;
+      }
+      for (const q of ids) if (!(await c.steerQueued(q))) break;
+    } else if (action === 'move' && typeof c.reorderQueued === 'function') {
+      /* Move up, Move down and dragging a message, as on Codex's own page: the others keep their order around it. */
+      const ids = this.state.agentQueue ? this.state.agentQueue.items.map((q) => q.id) : [];
+      const from = ids.indexOf(id);
+      const at = Number.isInteger(to) ? Math.max(0, Math.min(ids.length - 1, to)) : -1;
+      if (from < 0 || at < 0 || at === from) return;
+      ids.splice(at, 0, ...ids.splice(from, 1));
+      await c.reorderQueued(ids);
     } else if (action === 'delete') {
       /* Delete, as on Codex's own page: removes the message and leaves the message box as it is. */
       await c.unqueue(id);
@@ -5368,6 +5405,22 @@ ${files.scripts}
       this.worktree = null;
       this.post({ type: 'worktree' });
     });
+  }
+
+  /* The bar a temporary conversation has at the top of its page (media/chat.js 'temporary'): `minutes`, how long after
+     its close Agent Tower deletes it, 0 for a conversation that is not temporary. The editor (chat-editor.js retitle)
+     says so as the conversation's looks change; the page is told once it has loaded and whenever it changes. */
+  setTemporary(minutes) {
+    const n = Number(minutes) > 0 ? Math.floor(Number(minutes)) : 0;
+    if (n === (this.temporaryMinutes || 0)) return;
+    this.temporaryMinutes = n;
+    if (this.ready) this.postTemporary();
+  }
+  postTemporary() {
+    if (this.ready && !this.disposed && (this.temporaryMinutes || this.temporaryTold)) {
+      this.temporaryTold = true;
+      this.post({ type: 'temporary', minutes: this.temporaryMinutes || 0 });
+    }
   }
 
   /* The latest conversations under an empty page's mark. With `changed`, only when they differ from the ones last

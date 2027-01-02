@@ -124,7 +124,7 @@ When a command the subagent runs fails, you see its exit code, such as `Exit cod
 
 #### When a subagent finishes
 
-When the turn finishes waiting for a subagent, the right end of its row is empty unless the call fails (`Failed`) or you stop it (`Stopped`). Click the row to open it. You see only the subagent's prompt and what it returned.
+When the turn finishes waiting for a subagent, the right end of its row is empty unless the call fails (`Failed`) or you stop it (`Stopped`). Click the row to open it. You see only the prompt the subagent was given, after the label `Prompt`. What it returned appears there only if the call fails.
 
 When a background subagent finishes, you see the run time Claude Code reports at the right of its row. The run time also appears when you reopen the conversation. Only then do you see a line saying the subagent finished.
 
@@ -286,6 +286,8 @@ To change a Bash or PowerShell command before you allow it, click in the command
 
 With the message box empty, press Enter to choose the highlighted answer. The highlight starts on **Yes**. You can still type in the message box while the card is open. Any message you send waits until the current turn ends. To decline the request with instructions, type what Claude Code should do instead in the box under **No**, then press Enter or select **No**. With the focus on one of the card's answers, Esc declines the request. Clicking the card's text leaves the focus in the message box. From there, Esc stops a running turn while `agentTower.chat.escapeStops` is on (the default), and otherwise declines the request.
 
+If Claude Code asks for permission while you have text or an attached file in the message box, the card appears above the box, folded to its title. The card arrives open instead if you've answered a request since you last changed what's in the box. Claude Code's own panel folds cards the same way. A blue dot before the title marks a folded card. While the card is folded, Enter in the message box sends your message and the number keys type digits there. Neither answers the request. To open the card, select the arrow at its top right. From the message box, you can also press Shift+Tab to focus the arrow, then press Enter. Once opened, the card takes the place of the message box until you answer the request or Claude Code withdraws it. The box then returns with your text and attachments.
+
 A background subagent can send you a permission request after its starting turn ends, even several turns later. When you stop a turn with a pending permission request, its card closes as soon as Claude Code withdraws the request. A request Claude Code still needs, such as a background subagent's, stays open.
 
 If a call can move to the background, **Run in background** appears at the right end of a command card's header, or as a button under a subagent card's header. See [Background work](#background-work).
@@ -299,6 +301,8 @@ For an edit, you see `Make this edit to <file>?`, the folder and a diff that sho
 If the request's diff has no tab yet, it opens in the editor group that Claude Code's own panel would use (see [Where a request's diff opens](chat.md#where-a-requests-diff-opens)). The tab is named for the file and Claude Code, such as `pyproject.toml · Claude Code`. If several requests are waiting, only the first diff opens automatically, and the next one opens after you answer the previous request. Diffs open this way only while the conversation's page is visible. If you can see the page but another tab is active, the diff opens behind the front tab in its editor group without taking focus. When you bring the conversation to the front, the diff becomes the active tab. Select **View diff** on a card to open that request's diff or bring it to the front.
 
 Opening a conversation's history in a tab leaves the diffs of its requests closed. On a request you have already answered, **View diff** shows the change without the answer buttons.
+
+If you fold a waiting request's card, you can still open its change: click the change under the call's row, or press Enter on it, and it opens in a dialog over the page, as in Claude Code's panel. Press Esc, choose **Close** or click outside the dialog to close it.
 
 In the diff's title bar, **Accept Proposed Changes** and **Reject Proposed Changes** do the same as **Yes** and **No** on the card, respectively. On each change's bar, select the check (**Accept this change**) or the discard icon (**Reject this change**). You can also use **Accept Change at Cursor** or **Reject Change at Cursor** in the editor's context menu.
 
@@ -441,7 +445,7 @@ Choose **Add server** and enter a command or the server's URL. You can share the
 
 ### MCP calls and the editor's diagnostics
 
-When Claude Code calls an MCP tool, the row shows the server name, `MCP ·` and the tool name split into words. For example, `getDiagnostics` on `claude-vscode` appears as `Claude-vscode MCP · get diagnostics`. After the name, you see the target of the call, such as a file. When the call ends, the row opens to show the result. If it's JSON, you see one field per line. Choose **Request** on the right of the row to see the input Claude Code sent to the tool.
+When Claude Code calls an MCP tool, the row shows the server name, `MCP ·` and the tool name split into words. For example, `getDiagnostics` on `claude-vscode` appears as `Claude-vscode MCP · get diagnostics`. After the name, you see the target of the call, such as a file. When the call ends, the row opens to show the result. If it's JSON, you see one field per line. Choose **Request** on the right of a finished call's row to see the input Claude Code sent to the tool. As in Claude Code's panel, a call to the editor's own server, `claude-vscode`, has no **Request**.
 
 Claude Code can use the editor's `getDiagnostics` tool to read the problems VS Code shows for your files. The model sees the tool as `mcp__claude-vscode__getDiagnostics`, the same name it has in Claude Code's panel. As with other MCP tools, Claude Code asks for permission first in Manual mode: `Allow MCP tool getDiagnostics from claude-vscode?`. The editor's own server, `claude-vscode`, does not appear in the MCP servers dialog.
 
@@ -573,7 +577,7 @@ Agent Tower reads the variables from VS Code's environment, the channel's `env` 
 
 ### The sign-in page
 
-If Agent Tower can't detect how Claude Code signs in, you see its sign-in page. When the page asks `How do you want to sign in?`, choose **Claude.ai subscription**, **Anthropic Console** or **Bedrock, Foundry, or Vertex**. To see the conversation without signing in, choose **Cancel**.
+If Agent Tower can't detect how Claude Code signs in, you see its sign-in page. When the page asks `How do you want to sign in?`, choose **Claude.ai subscription**, **Anthropic Console** or **Bedrock, Foundry, or Vertex**. To see the conversation without signing in, choose **Cancel**. If you have more than one channel, **Cancel** also lets you pick another channel in the message box.
 
 If you choose **Claude.ai subscription** or **Anthropic Console**, Agent Tower runs `claude auth login` in a VS Code terminal, adding `--console` for a Console account. You can choose **Back** while the page shows `Signing in…`. With the terminal open, it says `Complete the sign-in in the terminal.` Closing the terminal prompts Agent Tower to check again. You return to your conversation if you're signed in, or to the sign-in choices if you aren't.
 

@@ -432,8 +432,9 @@ body[data-look="panel"] #tools .channel-pick {
   color: var(--muted);
 }
 
-/* The bar of a conversation in another working tree of the window folder's repository (chat.js 'worktree'). */
-#worktreeBar {
+/* The bar of a conversation in another working tree of the window folder's repository (chat.js 'worktree'), and the
+   bar of a temporary conversation under it (chat.js 'temporary'), drawn alike. */
+#worktreeBar, #tempBar {
   flex: none;
   display: flex;
   align-items: center;
@@ -443,7 +444,7 @@ body[data-look="panel"] #tools .channel-pick {
   font-size: var(--small);
   color: var(--muted);
 }
-#worktreeBar[hidden] {
+#worktreeBar[hidden], #tempBar[hidden] {
   display: none;
 }
 #worktreeBar .worktree-name {
@@ -453,6 +454,19 @@ body[data-look="panel"] #tools .channel-pick {
   white-space: nowrap;
   color: var(--vscode-foreground);
   font-weight: 600;
+}
+#tempBar .temp-sign {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#tempBar .temp-when {
+  min-width: 0;
 }
 #worktreeBar .worktree-open {
   margin-left: auto;
@@ -596,6 +610,21 @@ body[data-look="panel"] #tools .channel-pick {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+/* A fork's title (chat.js paintRecent): the words before its " (fork)" are cut with an ellipsis, and " (fork)" stays
+   whole. */
+#recent .recent-title.forked {
+  display: flex;
+}
+#recent .recent-title.forked > .recent-base {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#recent .recent-title.forked > .recent-fork {
+  flex: none;
+  white-space: pre;
 }
 #recent .recent-meta {
   flex: none;
@@ -1111,6 +1140,31 @@ body.vscode-high-contrast #log .msg.user.line-msg .user-box, body.vscode-high-co
 }
 .held-retry {
   flex: none;
+}
+/* The line over the log while the conversation is open in more than one process at once (chat.js applyProcesses):
+   the banner's colours and spacing, a warning mark and the words, which wrap; no button. */
+.twice-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 16px 0;
+  padding: 4px 8px;
+  color: var(--vscode-inputValidation-warningForeground, var(--vscode-foreground));
+  background: var(--vscode-inputValidation-warningBackground, var(--pill));
+  border-left: 3px solid var(--vscode-inputValidation-warningBorder, var(--vscode-editorWarning-foreground));
+  border-radius: 6px;
+}
+.twice-bar[hidden] {
+  display: none;
+}
+.twice-bar > .codicon {
+  flex: none;
+  color: var(--vscode-editorWarning-foreground);
+}
+.twice-text {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 /* A Codex conversation that did not open: Codex's own page's red row, its title over Codex's words. */
 .held-bar.held-error {

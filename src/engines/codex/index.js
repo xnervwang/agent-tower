@@ -70,7 +70,7 @@ const brand = require('../../../chat/src/brand');
 /* Of a conversation, what a window reads at once through the conversation host, and the calls of its own (besides
    the parts' methods) a window may make there. */
 const REMOTE_FIELDS = Object.freeze(['runsNow', 'runsUnasked', 'policy', 'backgroundWork', 'goal', 'wakeup', 'parent', 'readOnly', 'queued', 'sendBlocked', 'standsBy', 'holdsFirstMessage', 'resumable', 'memories']);
-const REMOTE_CALLS = Object.freeze(['stopBackground', 'stopAllBackground', 'implementPlan', 'unqueue', 'editQueued', 'steerQueued', 'resumeQueue', 'clearQueue', 'editMessage',
+const REMOTE_CALLS = Object.freeze(['stopBackground', 'stopAllBackground', 'implementPlan', 'unqueue', 'editQueued', 'steerQueued', 'reorderQueued', 'resumeQueue', 'clearQueue', 'editMessage',
   'resumeInterrupted', 'resumeTurn', 'setMemories', 'setMemoryMode', 'dismissNudge', 'retrySafetyBuffered', 'stopSubagents', 'listModels']);
 /* Of the engine's parts' methods, the ones a window does not call through the host: answered at once from what the
    window keeps (Account & usage), told by the host's meta (canTemporary), or used only inside the engine. */

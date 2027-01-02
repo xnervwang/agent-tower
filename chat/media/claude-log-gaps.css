@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* Rows of the log on a Claude Code or OpenCode page, spaced as on the Claude Code panel's new look. These rules come
@@ -92,8 +92,8 @@ body[data-look="panel"] .notice.prompt-blocked .blocked-source {
 /* The bar of a conversation in another working tree, as the panel's new look draws its banner: a card on the page's own
    ground, its words at 12/13 of the chat's size in a mix of three parts quiet ink to one part strong ink; the tree's
    name in code type on a faint fill with 4px corners; Open a bordered button on the controls' faint fill in the reading
-   ink. */
-body[data-look="panel"] #worktreeBar {
+   ink. The bar of a temporary conversation is the same card. */
+body[data-look="panel"] #worktreeBar, body[data-look="panel"] #tempBar {
   box-sizing: border-box;
   min-height: 36px;
   margin: 8px 16px 4px;
@@ -122,12 +122,12 @@ body[data-look="panel"] #worktreeBar > .codicon-git-branch::before {
   content: none;
 }
 /* In a high contrast theme the card's words are a little closer to the strong ink, as the panel's are there. */
-body.vscode-high-contrast[data-look="panel"] #worktreeBar {
+body.vscode-high-contrast[data-look="panel"] #worktreeBar, body.vscode-high-contrast[data-look="panel"] #tempBar {
   color: color-mix(in oklab, var(--at-ink-quiet) 65%, var(--at-ink-strong));
 }
 /* The name wraps where it is long, all of it shown, as the panel's new look draws it; "In worktree" before it keeps its
    one line. */
-body[data-look="panel"] #worktreeBar .worktree-words {
+body[data-look="panel"] #worktreeBar .worktree-words, body[data-look="panel"] #tempBar .worktree-words {
   flex: none;
   white-space: nowrap;
 }

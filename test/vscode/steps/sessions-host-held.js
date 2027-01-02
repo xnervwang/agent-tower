@@ -4,7 +4,7 @@
 
 /* Conversations Agent Tower's background process holds with no tab open and nothing running in them, in a window that
    runs its conversations there (src/session-list.js rowView `held`): a Codex, a Claude Code and an OpenCode one, each
-   `live` with its place marked `background`. Each row ends in the terminal drawing named for the background process, is
+   `live` with its place marked `background`. Each row ends in the server-process codicon named for the background process, is
    neither dimmed nor striped as open somewhere else, and its hover box says it is open there with no tab, when it stops
    and what starts it again. A Claude Code conversation held there that runs a turn, the one open in another window and
    the one open in a tab here have no such icon. Looked at in a dark and a light theme, with the hover box up. The rows
@@ -30,20 +30,20 @@ module.exports = {
       await slAway();
       const HELD = [SLT.month, SLT.ccStop, SLT.oc];
       const read = () => sl.evaluate((titles) => {
-        const terminal = (window.agentTowerSessionRow && window.agentTowerSessionRow.ICONS.terminal) || [];
+        const gears = (window.agentTowerSessionRow && window.agentTowerSessionRow.ICONS['server-process']) || ['(none)'];
         const rows = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')];
         return Object.fromEntries(titles.map((t) => {
           const r = rows.find((x) => x.querySelector('.sl-title').textContent === t);
           const a = r && r.querySelector('.sl-away');
           const svg = a && a.querySelector('svg');
           return [t, r ? { away: r.dataset.away, stripe: r.dataset.stripe, dim: r.classList.contains('sl-elsewhere'), shown: !!a && !a.classList.contains('sl-hidden') && !!svg,
-            tip: a ? a.title : '', drawing: !!svg && JSON.stringify([...svg.querySelectorAll('path')].map((x) => x.getAttribute('d'))) === JSON.stringify(terminal) } : null];
+            tip: a ? a.title : '', drawing: !!svg && JSON.stringify([...svg.querySelectorAll('path')].map((x) => x.getAttribute('d'))) === JSON.stringify(gears) } : null];
         }));
       }, [...HELD, SLT.cc, SLT.other, SLT.run]);
       const drawn = await until(async () => { const d = await read().catch(() => null); return d && HELD.every((t) => d[t] && d[t].away === 'background') ? d : null; }, 15000, 250)
         || await read().catch(() => null);
       check(!!drawn && HELD.every((t) => drawn[t] && drawn[t].shown && drawn[t].drawing && drawn[t].tip === `Open in ${BG}` && !drawn[t].dim && drawn[t].stripe !== 'elsewhere'),
-        'a Codex, a Claude Code and an OpenCode conversation the background process holds with no tab end in the terminal drawing named for that process, not dimmed nor striped as open somewhere else', drawn);
+        'a Codex, a Claude Code and an OpenCode conversation the background process holds with no tab end in the server-process codicon\'s drawing named for that process, not dimmed nor striped as open somewhere else', drawn);
       check(!!drawn && !!drawn[SLT.cc] && drawn[SLT.cc].away === '' && !!drawn[SLT.other] && drawn[SLT.other].away === 'window' && !!drawn[SLT.run] && drawn[SLT.run].away === '',
         'one held there that runs a turn and the one open in a tab here have no icon at their end, and the one open in another window keeps the window icon', drawn);
       const section = async () => {
@@ -51,7 +51,7 @@ module.exports = {
         const side = await sidebarBox().boundingBox().catch(() => null);
         return b && side ? { x: b.x, y: b.y, width: b.width, height: Math.min(b.height, side.y + side.height - b.y) } : sidebarBox();
       };
-      const rowsSaid = `Quiet for a month (Codex), Claude Code, stopped and An OpenCode conversation each end in a small terminal icon (a box with a prompt and a line) just before their time, their titles not dimmed and no stripe at their start. Open in another window has the hollow blue stripe, a dimmed title and a window icon at its end; Fix the sessions page filter, open here, has the solid blue stripe; A Claude Code conversation, whose turn runs, has a green dot and no icon at its end.`;
+      const rowsSaid = `Quiet for a month (Codex), Claude Code, stopped and An OpenCode conversation each end in a small solid icon of a window with two gears just before their time, their titles not dimmed and no stripe at their start. Open in another window has the hollow blue stripe, a dimmed title and a window icon at its end; Fix the sessions page filter, open here, has the solid blue stripe; A Claude Code conversation, whose turn runs, has a green dot and no icon at its end.`;
       await look('sessions-host-held', { expect: `A close view of the UNGROUPED band and its rows in a dark theme. ${rowsSaid} Nothing covers the rows and no row is cut.` }, await section());
       /* Its hover box says where it is and when it stops: Claude Code's after its program's 5 minutes, the others' after
          the background process's 30. */
@@ -74,7 +74,7 @@ module.exports = {
       await slTheme(THEMES.light);
       const light = await read().catch(() => null);
       check(!!light && HELD.every((t) => light[t] && light[t].shown && light[t].drawing), 'in a light theme the three keep the icon', light);
-      await look('sessions-host-held-light', { expect: `The same close view in a light theme. ${rowsSaid} The terminal icons are dark on the light list and easy to see.` }, await section());
+      await look('sessions-host-held-light', { expect: `The same close view in a light theme. ${rowsSaid} The gears icons are dark on the light list and easy to see.` }, await section());
       await slTheme(THEMES.dark);
     } finally {
       await patch('sl-month', { live: false, elsewhere: [] });

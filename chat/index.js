@@ -294,7 +294,9 @@ const quietClose = new Set();
 /* Started by Agent Tower's activation, with `core` its agentTower interface (src/host.js). */
 function activate(context, { core = null } = {}) {
   const channel = vscode.window.createOutputChannel(`${brand.displayName} Chat`, { log: true });
-  const log = (line) => channel.info(String(line));
+  /* An agent's program not found is said whole once, then in a short line (src/host/install-said.js). */
+  const installSaid = require('./src/host/install-said').createInstallSaid();
+  const log = (line) => channel.info(installSaid(String(line)));
   context.subscriptions.push(channel);
   const gate = createTrustGate({ vscode, viewType: ap.VIEW_TYPE, views: chatSidebar.VIEWS, commands: COMMANDS, log });
   context.subscriptions.push(gate);
@@ -1406,7 +1408,7 @@ function start(context, log, gate, channel, core) {
         if (!how) return false;
         if (how.id === 'copy') {
           await vscode.env.clipboard.writeText(md);
-          chat.post({ type: 'note', text: 'Copied this conversation to the clipboard.' });
+          chat.post({ type: 'note', text: 'Copied this conversation to the clipboard.', level: 'success' });
           return true;
         }
         const name = `${title.replace(/[\\/:*?"<>|\n\r]+/g, ' ').trim().slice(0, 80) || 'conversation'}.md`;
@@ -1417,7 +1419,7 @@ function start(context, log, gate, channel, core) {
       try {
         await vscode.workspace.fs.writeFile(vscode.Uri.file(target), Buffer.from(md, 'utf8'));
       } catch (e) { fail('The conversation could not be saved', e); return false; }
-      chat.post({ type: 'note', text: `Saved this conversation to ${target}.` });
+      chat.post({ type: 'note', text: `Saved this conversation to ${target}.`, level: 'success' });
       return true;
     };
     /* /instructions: the folder the conversation works in, else the window's first. */
@@ -1426,7 +1428,7 @@ function start(context, log, gate, channel, core) {
        page's do, with the text written from every turn (src/host/session-export.js). */
     const ocExport = conv.engine === 'opencode' ? require('./src/host/session-export').createSessionExport({ vscode,
       post: (m) => chat.post(m), folder: instructionsFolder, title: () => String(chat.state.title || '').trim(), wholeItems: () => chat.wholeItems(),
-      note: (text) => chat.post({ type: 'note', text }), log }) : null;
+      note: (text, level) => chat.post({ type: 'note', text, ...(level ? { level } : {}) }), log }) : null;
     const openInstructions = (file) => openInstructionsFile(vscode, file).catch((e) => fail('The instructions file could not be opened', e));
     /* Its model pill names the model /persistent puts it on at once (onModel), as after a pick in its model menu. */
     const cxComposer = conv.engine === 'codex' ? createCodexComposer({ conversation: conv, engine: () => backend.engine('codex'), post: (m) => chat.post(m), vscode, log,
@@ -1462,7 +1464,7 @@ function start(context, log, gate, channel, core) {
     /* An OpenCode page's /permissions, /mcp, /skills and /instructions, read from what OpenCode keeps on disk when one
        runs (src/host/opencode-store.js); the first three on OpenCode 2, which reads them in a private server. */
     const ocStore = conv.engine === 'opencode' ? require('./src/host/opencode-store').createOpenCodeStore({ vscode, backend, cwd: () => instructionsFolder(),
-      twoHere: () => backend.canRename(entry.id) === true, log, fail, note: (text) => chat.post({ type: 'note', text }) }) : null;
+      twoHere: () => backend.canRename(entry.id) === true, log, fail, note: (text, level) => chat.post({ type: 'note', text, ...(level ? { level } : {}) }) }) : null;
     /* An OpenCode page's Review changes, read only when the user opens them (src/host/opencode-changes.js). */
     const ocChanges = conv.engine === 'opencode' ? require('./src/host/opencode-changes').createOpenCodeChanges({ vscode, conversation: conv, id: entry.id,
       post: (m) => chat.post(m), title: () => chat.state.title, hasTurns: () => chat.hasRows(), log }) : null;
@@ -1752,6 +1754,10 @@ function start(context, log, gate, channel, core) {
     /* Every chat page shows the scheduled tasks that send their prompt to its conversation: whether its agent map has
        their section, and a card over the message box for each a model made or changed (src/host/scheduled-page.js). */
     panel.onDidDispose(scheduledPage.page(core && core.scheduledTasks, { key: taskKey, post: (m) => chat.post(m), webview: panel.webview }));
+    /* Every chat page says at its top while its conversation is open in more than one process at once, as its row in
+       the session list counts them (src/host/processes-line.js). */
+    panel.onDidDispose(require('./src/host/processes-line').page(core, { sourceId: engineRegistry.sourceIdOf(conv.engine), sessionId: entry.id,
+      post: (m) => chat.post(m), webview: panel.webview }));
     /* The menus' Undo and Redo are carried out on the page the focus is in (src/host/menu-undo.js). */
     panel.onDidDispose(menuUndo.page({ post: (m) => chat.post(m), panel }));
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
@@ -3474,6 +3480,13 @@ function start(context, log, gate, channel, core) {
       return dressTitle(id, t);
     },
     iconFor,
+    /* How long after its close a temporary conversation is deleted, for the bar at the top of its page; 0 for one that
+       is not temporary. The minutes are the session list's (src/session-list-host.js tempMinutes). */
+    temporaryMinutes: (id) => {
+      if (!temporaries.is(id)) return 0;
+      const v = Number(vscode.workspace.getConfiguration('agentTower.temporaryConversations').get('deleteAfterMinutes', 10));
+      return Number.isFinite(v) ? Math.max(1, Math.min(1440, Math.floor(v))) : 10;
+    },
     /* While no turn runs, a change to the conversation's plan brings no event of the conversation; the plan bar's
        summary of it does, so the tab follows that too. */
     onDidChangeLook: (fn, id) => {
@@ -4512,13 +4525,14 @@ function start(context, log, gate, channel, core) {
 
   /* What the conversation host and its engines logged since Show Logs last showed it, the programs' standard error among
      it, goes into this log before it is shown (src/host/host-log.js). */
-  const hostLog = require('./src/host/host-log').createHostLog({ file: () => path.join(require('../src/agent-host/dirs').dirs().run, 'host.log') });
+  const hostLog = Object.assign(require('./src/host/host-log').createHostLog({ file: () => path.join(require('../src/agent-host/dirs').dirs().run, 'host.log') }),
+    { shownLine: require('./src/host/host-log').shownLine });
   function showHostLog() {
     if (!backend || !backend.usesHost) return;
     const lines = hostLog.newLines();
     if (!lines.length) return;
-    channel.appendLine(`The conversation host's log (${hostLog.file()}), since it was last shown here:`);
-    for (const l of lines) channel.appendLine(`  ${l}`);
+    channel.appendLine(`The conversation host's log (${hostLog.file()}), since it was last shown here, each line with the time the host wrote it:`);
+    for (const l of lines) channel.appendLine(hostLog.shownLine(l));
   }
 
   /* The Allow and Deny buttons in the title bar of a permission request's diff answer the request and close the

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -130,4 +130,15 @@ test("the page keeps the message box in use under the banner of a `live` one, an
   assert.match(live[2], /form\.inert = true;/);
   assert.match(live[2], /classList\.add\('read-only'\)/);
   assert.ok(fn.indexOf('heldBar.querySelector(\'.held-text\').textContent') < fn.indexOf('m.live === true'), 'the banner is drawn either way');
+});
+
+test("the banner's icon is the background process's while that process has the conversation and the box is in use, the one the session list's row held there ends in; the lock for any other, the info mark for one that did not open", () => {
+  const P = require('../../media/chat.js');
+  const Row = require('../../../src/page/session-row.js');
+  assert.equal(typeof P.heldIconOf, 'function', 'the page names the icon by what the banner says');
+  assert.deepEqual([P.heldIconOf({ live: true }), P.heldIconOf({ live: true, child: true }), P.heldIconOf({}), P.heldIconOf({ live: false }), P.heldIconOf({ error: true, live: true })],
+    ['server-process', 'lock', 'lock', 'lock', 'info']);
+  assert.equal(P.heldIconOf({ live: true }), Row.AWAY_ICONS.background, 'the same codicon as the row of a conversation the background process has');
+  const fn = PAGE.slice(PAGE.indexOf('function applyReadOnly(m)'), PAGE.indexOf('/* ---------- messages from the extension ---------- */'));
+  assert.match(fn, /heldBar\.firstElementChild\.replaceWith\(icon\(P\.heldIconOf\(m\)\)\);/, 'drawn each time the banner changes');
 });

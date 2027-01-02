@@ -5,7 +5,8 @@
 'use strict';
 /*
  * Tests for how a Claude Code or OpenCode page tells of a turn that failed, as the Claude Code panel's new look does:
- * the agent's program quitting is a red box over the log with Details and Show logs, gone with the next message; any
+ * the agent's program quitting is a red box over the log with Details and Show logs, gone with the next message, and a
+ * grey line after the reply it cut short, which stays (a Tower mark Claude Code's panel does not have); any
  * other error is a row with a red dot, its time, its first words in red, Copy and the way on (Switch model, Try again);
  * neither turn has figures. A click on the log's empty room gives the log the focus, as the panel's list of messages
  * takes it. A Codex page keeps its own.
@@ -160,6 +161,54 @@ test("a turn stopped at a limit of the account's is a row with a dot in the warn
   assert.match(CSS, /\n\.turn-error\.limit \.error-head \{\n\s*color: inherit;\n\}/);
   const ink = fs.readFileSync(path.join(ROOT, 'media', 'claude-error-ink.css'), 'utf8');
   assert.match(ink, /\nbody\[data-look="panel"\] \.turn-error\.limit \.error-head \{\n\s*color: inherit;\n\}/, 'not in the panel\'s error colour either');
+});
+
+/* A turn of `engine` that wrote `reply` (none when empty) and then ended as `end` says: its reason and error. */
+function cutTurn(engine, reply, end) {
+  let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine }, 1);
+  s = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: 1 }, 1);
+  s = vm.reduce(s, { type: 'userMessage', text: 'Tell me about lighthouses.', at: 1 }, 1);
+  if (reply) s = vm.reduce(s, { type: 'text', delta: reply, at: 2 }, 2);
+  return vm.reduce(s, { type: 'turnEnd', turnId: 't1', at: 3, ...end }, 3);
+}
+/* The grey line under a reply a program's exit cut short: the turn's info notices that say so. */
+const cutLines = (s) => s.items.filter((it) => it.kind === 'notice' && it.cut === true);
+
+test("a turn whose program quit while it ran ends in a grey line after the reply it cut short, saying so, on a Claude Code, OpenCode or Antigravity page; the box over the log stays", () => {
+  const cases = [
+    ['claude', { reason: 'error', error: { kind: 'exited', message: 'Claude Code exited on SIGKILL.', signal: 'SIGKILL' } }, 'Claude Code'],
+    ['opencode', { reason: 'error', error: { message: 'OpenCode exited (SIGKILL)' } }, 'OpenCode'],
+    ['antigravity', { reason: 'error', error: { message: 'Antigravity exited (code 9)' } }, 'Antigravity'],
+  ];
+  for (const [engine, end, agent] of cases) {
+    const s = cutTurn(engine, 'Lighthouses guide ships with', end);
+    const lines = cutLines(s);
+    assert.equal(lines.length, 1, `${engine}: one line`);
+    assert.deepEqual([lines[0].level, lines[0].text, lines[0].turn], ['info', `The reply was cut off because ${agent} stopped unexpectedly.`, 't1'], `${engine}: grey, in the words of the box`);
+    const at = s.items.indexOf(lines[0]);
+    const reply = s.items.findIndex((it) => it.kind === 'text' && it.turn === 't1');
+    assert.ok(reply >= 0 && at > reply, `${engine}: after the reply`);
+    assert.ok(!!s.exited, `${engine}: the box over the log is there as before`);
+    assert.equal(s.items.filter((it) => it.kind === 'notice' && it.level === 'error').length, 0, `${engine}: no error row`);
+  }
+  /* A program that ended with exit code 1 having written words of its own: the box's words for it. */
+  const failed = cutTurn('claude', 'Half', { reason: 'error', error: { kind: 'exited', message: 'Error: bad flag', exitCode: 1, stderr: 'Error: bad flag' } });
+  assert.deepEqual(cutLines(failed).map((l) => l.text), ['The reply was cut off because the Claude Code process exited with code 1.']);
+  /* One that quit before it wrote anything: there is no reply to cut. */
+  assert.deepEqual(cutLines(cutTurn('opencode', '', { reason: 'error', error: { message: 'OpenCode exited (SIGKILL)' } })).map((l) => l.text), ['OpenCode stopped unexpectedly before it replied.']);
+});
+
+test('a turn you stopped, a turn that failed another way and a Codex turn whose program quit have no such line; the line stays once the next message takes the box away', () => {
+  assert.deepEqual(cutLines(cutTurn('claude', 'Lighthouses guide', { reason: 'aborted' })), [], 'stopped with Stop');
+  assert.deepEqual(cutLines(cutTurn('opencode', 'Lighthouses guide', { reason: 'aborted' })), [], 'stopped with Stop, as Restart now stops it');
+  assert.deepEqual(cutLines(cutTurn('claude', 'Lighthouses guide', { reason: 'error', error: { kind: 'badRequest', message: 'API Error (m): 400 bad' } })), [], 'another error');
+  assert.deepEqual(cutLines(cutTurn('codex', 'Lighthouses guide', { reason: 'error', error: { message: 'Codex stopped (codex app-server exited)' } })), [],
+    "a Codex page keeps the notice Codex's own page has");
+  let s = cutTurn('opencode', 'Lighthouses guide ships with', { reason: 'error', error: { message: 'OpenCode exited (SIGKILL)' } });
+  s = vm.reduce(s, { type: 'turnStart', turnId: 't2', at: 4 }, 4);
+  s = vm.reduce(s, { type: 'userMessage', text: 'Say: back again', at: 4 }, 4);
+  assert.equal(s.exited, null, 'the next message takes the box away');
+  assert.equal(cutLines(s).length, 1, 'and the line under the reply stays');
 });
 
 test('a turn that failed has no figures on any agent\'s page, nor one that was stopped on a Claude Code or OpenCode page, and no line under a reply it cut short', () => {

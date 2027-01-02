@@ -18,11 +18,11 @@ Choose **Allow** to add the entry, or **Only While VS Code Is Open** to leave it
 
 ### The Run While Closed button
 
-The top row of the **Scheduled tasks** view has four buttons: **New Task**, **Pause All**, **Resume All** and **Run While Closed** (**关闭时也运行** when VS Code's display language is Simplified Chinese). In a narrow view, the row can wrap onto a second line.
+The top row of the **Scheduled tasks** view has **New Task**, **Pause All**, **Resume All** and **Run While Closed** (**关闭时也运行** when VS Code's display language is Simplified Chinese). In a narrow view, the row can wrap onto a second line.
 
 **Run While Closed** is pressed when you allow your system to start Agent Tower's background process. If you dismiss the question, the button is not pressed. Turn the button on to add the entry, as **Allow** does, or off to remove it, as **Only While VS Code Is Open** does. The pressed button has highlighted colours and a check mark before its label.
 
-Point at **Run While Closed** to see whether it is on and how your system starts the background process, as listed in [When each system runs tasks](#when-each-system-runs-tasks). In a narrow view, the button shows an icon of a window with gears in place of its label. The check mark stays before the icon while the button is pressed. Point at the icon to see the same hover text.
+Point at **Run While Closed** to see whether it is on and how your system starts the background process, as listed in [When each system runs tasks](#when-each-system-runs-tasks). In a narrow view, a window-with-gears icon replaces the button's label, with the check mark before the icon while the button is pressed. Point at the icon to see the same hover text.
 
 A red line with **Try Again** appears under the top row only when a task needs the entry and the entry is not working. While you see that line, **Run While Closed** stays pressed to show your choice, and its hover text ends with `Allowed, but not working now: tasks run only while VS Code is open, for the reason on the line under this row.`
 

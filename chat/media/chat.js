@@ -1046,6 +1046,9 @@
     return (end > 0 ? first.slice(0, end + 1) : first).trim();
   }
   /* The words of the line a run of `n` of Agent Tower's notices folds to (paintRunHead), in `lang` (relayLanguage). */
+  /* The words of the bar at the top of a temporary conversation's page (paintTempBar): what it is, and how long after
+     its close Agent Tower deletes it, `n` minutes. */
+  const tempBarWords = (n) => ['Temporary conversation', `Deleted ${n} minute${n === 1 ? '' : 's'} after you close it`];
   const runWords = (n, lang = 'en') => (lang === 'zh' ? `${n} 条更新` : lang === 'zh-tw' ? `${n} 則更新` : `${n} update${n === 1 ? '' : 's'}`);
   /* The asides the page draws as Agent Tower's card (fillAside, paintTowerNotice): its notice to a supervisor
      (TOWER_NOTICE) and its notice to any conversation, of the work that conversation left running. */
@@ -1069,6 +1072,9 @@
   const CARD_ROW = /^- (?:"([^"\n]*)" |a conversation )?\(([^)\s]+)\)([:,]?)\s*(.*)$/;
   const CARD_KEY = /^(?:([a-z][a-z0-9-]*):)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)$/i;
   const CARD_JOB = /^[0-9a-f]{8}$/i;
+  /* A line of a notice about a detached command that ended: "- `<command>` (pid <n>, …)" (Claude Code's and OpenCode's,
+     src/engines/claude/notices.js detachedLine) or "- <command> (pid <n>, …)" (Codex's, src/engines/codex/background.js). */
+  const CARD_COMMAND = /^- (?:`([^`\n]+)`|(\S.*?)) \(pid \d+[,)]/;
   const CARD_KEYS = /\s*\((?:[a-z][a-z0-9-]*:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/gi;
   const noKeys = (t) => String(t || '').replace(CARD_KEYS, '');
   /*
@@ -1110,8 +1116,14 @@
     flush();
     const shortOf = (status) => status.split(/[.,;](?:\s|$)|:\s/)[0].trim();
     /* The title and what happened, with the colon the line had between them where that starts a sentence of its own. */
-    const summary = rows.length ? rows.map((r) => `${r.title ? `"${r.title}"` : r.job ? `(${r.job})` : 'a conversation'}${r.colon ? ':' : ''} ${shortOf(r.status)}`.trim()).join(' · ')
+    let summary = rows.length ? rows.map((r) => `${r.title ? `"${r.title}"` : r.job ? `(${r.job})` : 'a conversation'}${r.colon ? ':' : ''} ${shortOf(r.status)}`.trim()).join(' · ')
       : towerSummary(blocks.map((b) => b.text).join('\n'));
+    /* A notice of detached commands that ended names them after its first sentence, as the Claude Code panel's line of
+       a background command that ended names the command. */
+    const cmds = blocks.filter((b) => b.kind === 'text').flatMap((b) => b.text.split('\n'))
+      .map((l) => CARD_COMMAND.exec(l)).filter(Boolean).map((m) => (m[1] || m[2]).replace(/\s+/g, ' ').trim());
+    if (cmds.length && !rows.length) summary = `${summary.replace(/[.!?]$/, '')}: ${cmds.join(', ')}`;
+    else if (cmds.length) summary += ` · ${cmds.join(', ')} ${cmds.length === 1 ? 'is' : 'are'} no longer running`;
     return { blocks, rows, summary };
   }
   /* Whether notice `card` (noticeCard) opens to the line of each conversation alone, the rest behind Show all: one with
@@ -2646,14 +2658,18 @@
     return EW ? EW.shown(it.result || '', it.forClaudeParts) : '';
   }
   /* What a call's OUT box shows of its result: endedOut for one that `o` (outcomeOf) says how it ended; on a Claude
-     Code page a failed shell call's output without the parts the program marks as written for the model alone (the
-     engine's `forClaudeParts`), as the panel shows it; else the result as it is. */
+     Code page a failed call's result as the panel reads any failed call's: nothing for one of the program's own
+     sentences for a call that did not end on its own and the user's words alone for a refusal given with words, as
+     for a subagent's call, which has no outcome of its own, and a failed shell call's output without the parts the
+     program marks as written for the model alone (the engine's `forClaudeParts`); else the result as it is. */
   function resultShown(agent, item, o) {
     if (o) return endedOut(agent, item, o);
     const it = item && typeof item === 'object' ? item : {};
     const text = it.result || '';
-    const EW = agent === 'Claude Code' && it.state === 'error' && Array.isArray(it.forClaudeParts) ? endedWorder() : null;
-    return EW ? EW.withoutForClaude(text, it.forClaudeParts) : text;
+    const EW = agent === 'Claude Code' && it.state === 'error' ? endedWorder() : null;
+    if (!EW) return text;
+    if (EW.OWN.has(EW.withoutNote(EW.withoutForClaude(text, it.forClaudeParts))) || EW.reasonOf(text)) return EW.shown(text, it.forClaudeParts);
+    return Array.isArray(it.forClaudeParts) ? EW.withoutForClaude(text, it.forClaudeParts) : text;
   }
   function exitCode(name, text) {
     /* A PowerShell call's output keeps its exit line, which its failed box draws first (claude-failed-out.js). */
@@ -3789,6 +3805,22 @@
     return { title: `${agent || 'The agent'} stopped unexpectedly.`, next: 'Send a message to continue this session.', fold: by ? `Details · ${by}` : 'Details', help };
   }
 
+  /* The codicon at the left of the banner of a conversation open elsewhere ('readOnly' m, applyReadOnly): the info mark
+     for one that did not open (`error`); for one Agent Tower's background process has whose turn takes what the page
+     sends (`live`, not a sub-agent's), that process's icon, the one the session list's row of a conversation held
+     there ends in (src/page/session-row.js AWAY_ICONS background); the lock for any other, whose box sends nothing. */
+  function heldIconOf(m) {
+    const x = m && typeof m === 'object' ? m : {};
+    if (x.error === true) return 'info';
+    return x.live === true && x.child !== true ? 'server-process' : 'lock';
+  }
+
+  /* The words of the line at the top of a page whose conversation `count` processes have open at once, in the words of
+     its row's hover in the session list (src/process-lines.js); '' for one process or none. */
+  function processesWords(count) {
+    return Number.isInteger(count) && count > 1 ? `This conversation is open in ${count} processes at once, and what is sent to it can reach any of them.` : '';
+  }
+
   /* The hover text of Stop on a claude -p worker's card, by `os`, the system of the extension host that stops it
      (caps.hostOs, its process.platform): on Windows the worker's process is ended with what it started by taskkill once
      its creation time matches the start its session record gives (src/engines/claude/win-stop.js); elsewhere it gets
@@ -3897,6 +3929,7 @@
     gluesLanguage,
     grantPlaces,
     headFold,
+    heldIconOf,
     highlightCode,
     imageFileName,
     imageLink,
@@ -3960,6 +3993,7 @@
     planLanguage,
     planRowTitle,
     pressKeepsFocus,
+    processesWords,
     questionAsking,
     queuedCards,
     queuedPictures,
@@ -3995,6 +4029,7 @@
     supervisorParts,
     takeConversationLinks,
     takesSuggestion,
+    tempBarWords,
     thinkingWords,
     thoughtLabel,
     thoughtSaid,
@@ -4735,6 +4770,11 @@
     WO = null,
     WS = null,
   } = CLK ? CLK.names : {};
+  /* The lines a read of another page of the panel look got, at its row's right, in a Claude Code Read's words
+     (claude-read-lines.js endWords): an OpenCode read's, which view-model.js counts from its result; an Antigravity
+     read's result is not counted, so its row says nothing there. Nothing goes after the file's name, which RL writes
+     from a Claude Code Read's input. */
+  const OCRL = LOOK === 'panel' && AGENT !== 'Claude Code' && window.ClaudeReadLines ? window.ClaudeReadLines : null;
   /* Sketch on every page (media/sketch.js): the editor that its "+", "@" and "/" rows open, offered while the page takes
      images, no request or question waits for its answer and a Codex page is not in goal mode. What is drawn is attached
      as an image pasted is (addImageFile). A Codex page holds the editor's keys as its own dialogs (codex-chrome.js). */
@@ -6450,7 +6490,10 @@
     const s = el('summary');
     s.append(el('span', 'tool-name', e.name), el('span', 'tool-summary', stepShown(e, e.summary || '')), el('span', 'tool-state', TOOL_STATE_WORDS[e.state] || ''));
     d.append(s);
-    if (e.result) d.append(el('pre', null, e.result));
+    /* Its result as the call's own box shows it (resultShown): on a Claude Code page none of the program's sentences
+       for a call the user turned down. */
+    const out = P.resultShown(AGENT, e, null);
+    if (out) d.append(el('pre', null, out));
     d.dataset.step = e.id || '';
     d.open = open.has(d.dataset.step);
     return d;
@@ -11282,8 +11325,8 @@
            failed (CEW.doneWord), drawn as a failed call's. */
         const ranFailed = CEW && !declined ? CEW.doneWord(item) : '';
         if (ranFailed) entry.state.classList.add('ef-word');
-        /* A Read's lines at its row's right (claude-read-lines.js). */
-        entry.readLines = RL ? RL.endWords(item) : '';
+        /* A Read's lines at its row's right (claude-read-lines.js), and those of another panel page's read. */
+        entry.readLines = RL ? RL.endWords(item) : OCRL ? OCRL.endWords(item) : '';
         entry.state.classList.toggle('read-lines', !!entry.readLines);
         /* What a Grep or a Glob found, at its row's right (SCT). */
         entry.countEnd = SCT && !declined ? SCT.endOf(item) : null;
@@ -13601,6 +13644,32 @@
   /* A Claude Code or OpenCode conversation's title is a button that renames it (claude-page-head.js), through the
      page's /rename, which the host runs with the agent's own rename. */
   const PH = pageHead && window.ClaudePageHead ? window.ClaudePageHead.create({ head: pageHead, rename: (title) => api.postMessage({ type: 'pageCommand', name: 'rename', text: title }) }) : null;
+  /* The bar's hourglass, drawn with the strokes of the Conversations list's (src/page/session-list-page.js ICONS):
+     the emoji the tab's title has shows as a box on a machine without a colour emoji font. */
+  const TEMP_SIGN = ['M4 2.5h8', 'M4 13.5h8', 'M5 2.5c0 3 3 3.5 3 5.5s-3 2.5-3 5.5', 'M11 2.5c0 3-3 3.5-3 5.5s3 2.5 3 5.5'];
+  function tempSign() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'temp-sign');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const d of TEMP_SIGN) {
+      const line = document.createElementNS(SVG_NS, 'path');
+      line.setAttribute('d', d);
+      svg.append(line);
+    }
+    return svg;
+  }
+  /* The bar at the top of a temporary conversation's page, under the worktree bar's and drawn as it is: an hourglass,
+     what the conversation is and when it is deleted; hidden for `n` 0, one that is not temporary. */
+  function paintTempBar(n) {
+    const bar = $('tempBar');
+    if (!bar) return;
+    bar.replaceChildren();
+    bar.hidden = !(n > 0);
+    if (bar.hidden) return;
+    const [what, when] = P.tempBarWords(n);
+    bar.append(tempSign(), el('span', 'worktree-words', what), el('span', 'temp-when', when));
+  }
   function paintPageHead() {
     if (PH) { PH.paint((head && head.title) || ''); return; }
     if (!headTitle) return;
@@ -14411,7 +14480,11 @@
       if (it.waiting === true) meta.append(el('b', 'recent-needs', 'Needs input'));
       const mark = mixed && marks && marks.content ? [...marks.content.children].find((s) => s.getAttribute('data-agent') === it.agent) : null;
       if (mark) b.append(mark.cloneNode(true));
-      const titleSpan = el('span', 'recent-title', title);
+      /* A fork's title ends in " (fork)", as the panel names a fork; that end stays in sight when the row cuts the
+         title short, so that a narrow list tells the fork from the conversation it came from (chat-box.css). */
+      const fork = /^([\s\S]*\S)( \(fork\))$/.exec(title);
+      const titleSpan = el('span', fork ? 'recent-title forked' : 'recent-title', fork ? null : title);
+      if (fork) titleSpan.append(el('span', 'recent-base', fork[1]), el('span', 'recent-fork', fork[2]));
       if (it.title) titleSpan.title = String(it.title);
       b.append(titleSpan, meta);
       const label = (w) => [title, it.agent === AGENT ? '' : it.agent, w].filter(Boolean).join(', ');
@@ -14494,6 +14567,34 @@
       return row;
     } });
     showQueue(rows);
+    nameQueueHandles();
+    placeSendAll();
+  }
+  /* Send all now on the last of two or more messages in Codex's queue, beside its Steer: every queued message, in the
+     queue's order, into the turn in progress, as Steer sends one; with no turn running the queue goes on in that
+     order, as Resume has it. Put on the row as it is, so that a message joining the queue leaves the rows as they
+     were. */
+  function placeSendAll() {
+    const W = T.QUEUE_WORDS;
+    const lines = queuedShown.map((r) => r.el).filter((e) => e && e.dataset && e.dataset.queue);
+    lines.forEach((line, i) => {
+      const acts = line.querySelector('.queued-actions');
+      if (!acts) return;
+      const of = (action) => [...acts.children].find((x) => x.dataset && x.dataset.action === action) || null;
+      const had = of('steerAll');
+      const wants = i === lines.length - 1 && lines.length > 1 && !!W.sendAll;
+      if (had && !wants) had.remove();
+      if (!wants || had) return;
+      const more = of('more');
+      const b = el('button', 'queued-act');
+      b.type = 'button';
+      b.dataset.action = 'steerAll';
+      b.title = W.sendAllTitle;
+      b.setAttribute('aria-label', W.sendAll);
+      b.append(sendAllGlyph());
+      b.addEventListener('click', (e) => { e.stopPropagation(); api.postMessage({ type: 'queueAction', action: 'steerAll' }); });
+      if (more) acts.insertBefore(b, more); else acts.append(b);
+    });
   }
   /* How many of a message's pictures its line in a Codex page's queue shows; the others are counted after them. */
   const CX_QUEUED_PICTURES = 3;
@@ -14507,8 +14608,13 @@
     const row = el('div', 'queued-msg cx-queued');
     row.dataset.queue = it.id;
     row.dataset.canChange = '';
-    const lead = el('span', 'cx-queued-lead');
-    lead.setAttribute('aria-hidden', 'true');
+    /* The mark is the handle that moves the message up or down the queue, as on Codex's own page (queueDrag). */
+    const lead = el('button', 'cx-queued-lead');
+    lead.type = 'button';
+    const grip = icon('gripper');
+    grip.classList.add('cx-queued-grip');
+    lead.append(grip);
+    queueDrag(row, lead, it.id);
     let from = null;
     let words = it.text || CXP.codexQueueWords(it.attachments);
     if (it.notice) {
@@ -14550,6 +14656,49 @@
     row.append(text, acts);
     return row;
   }
+  /* Dragging `lead`, the mark of the line `row` of message `id` in a Codex page's queue, moves the message, as on
+     Codex's own page: the line follows the pointer up and down, faded, and once let go where another message's line
+     is, the message goes to that place in the queue (queueAction 'move'), the others keeping their order. */
+  function queueDrag(row, lead, id) {
+    lead.addEventListener('pointerdown', (e) => {
+      const lines = [...queuedEl.children].filter((r) => r.classList.contains('cx-queued'));
+      const from = lines.indexOf(row);
+      if (e.button !== 0 || from < 0 || lines.length < 2) return;
+      e.preventDefault();
+      if (lead.setPointerCapture) lead.setPointerCapture(e.pointerId);
+      const top = e.clientY;
+      const mids = lines.map((r) => { const b = r.getBoundingClientRect(); return b.top + b.height / 2; });
+      let to = from;
+      row.dataset.dragging = '';
+      const move = (ev) => {
+        const dy = ev.clientY - top;
+        row.style.transform = `translateY(${dy}px)`;
+        to = mids.filter((m, i) => i !== from && m < mids[from] + dy).length;
+      };
+      const end = () => {
+        for (const [type, fn] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) lead.removeEventListener(type, fn);
+        row.style.transform = '';
+        delete row.dataset.dragging;
+        if (to !== from) api.postMessage({ type: 'queueAction', action: 'move', id, to });
+      };
+      for (const [type, fn] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) lead.addEventListener(type, fn);
+    });
+  }
+  /* The handles of the lines of a Codex page's queue (queueDrag) as Codex's own page names them, by each message's place
+     and its words; with one message there is nothing to move it past. */
+  function nameQueueHandles() {
+    const lines = queuedShown.map((r) => r.el).filter((e) => e && e.classList.contains('cx-queued'));
+    const W = T.QUEUE_WORDS;
+    lines.forEach((line, i) => {
+      const lead = line.querySelector('.cx-queued-lead');
+      if (!lead) return;
+      const text = line.querySelector('.cx-queued-text');
+      const words = text ? String(text.getAttribute('title') || text.textContent || '') : '';
+      const preview = words.length > 80 ? `${words.slice(0, 79)}…` : words;
+      if (typeof W.reorder === 'function') lead.setAttribute('aria-label', W.reorder(i + 1, preview));
+      lead.disabled = lines.length < 2;
+    });
+  }
   /* The mark at the left of a message in a Codex page's queue: a line down that turns into an arrow under two lines of
      words, the shape of the mark Codex's own page gives a message that waits for its turn. */
   function queueGlyph() {
@@ -14562,23 +14711,42 @@
     svg.append(stroke);
     return svg;
   }
-  /* The … of a queued message: Turn off queueing, so that later messages join the turn in progress, or Turn on queueing
-     while they do. Edit message is a button of the message's own. */
+  /* The … of a queued message, as on Codex's own page: Move up and Move down where the message has a place to go, then
+     Turn off queueing, so that later messages join the turn in progress, or Turn on queueing while they do. Edit
+     message is a button of the message's own. */
   let queueMenu = null;
   function openQueueMenu(btn, id) {
     if (!queueMenu) {
       queueMenu = el('div', 'copy-menu queue-menu');
       queueMenu.setAttribute('role', 'menu');
+      /* Move up, Move down: the message `queueMenu.dataset.id` one place earlier or later. */
+      const mover = (cls, name, words, by) => {
+        const b = el('button', `menu-item ${cls}`, '');
+        b.type = 'button';
+        b.setAttribute('role', 'menuitem');
+        b.append(icon(name), el('span', 'menu-name', words));
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          queueMenu.hidden = true;
+          const at = agentQueueNow ? agentQueueNow.items.findIndex((q) => q.id === queueMenu.dataset.id) : -1;
+          if (at >= 0) api.postMessage({ type: 'queueAction', action: 'move', id: queueMenu.dataset.id, to: at + by });
+        });
+        return b;
+      };
       const off = el('button', 'menu-item queue-menu-mode', '');
       off.type = 'button';
       off.setAttribute('role', 'menuitem');
       off.append(icon('debug-step-over'), el('span', 'menu-name', T.QUEUE_WORDS.turnOff));
       off.addEventListener('click', (e) => { e.stopPropagation(); queueMenu.hidden = true; api.postMessage({ type: 'queueAction', action: composerSet.followUp === 'steer' ? 'turnOn' : 'turnOff' }); });
-      queueMenu.append(off);
+      queueMenu.append(mover('queue-menu-up', 'arrow-up', T.QUEUE_WORDS.moveUp, -1), mover('queue-menu-down', 'arrow-down', T.QUEUE_WORDS.moveDown, 1), off);
       document.body.append(queueMenu);
       document.addEventListener('mousedown', (e) => { if (!queueMenu.hidden && !queueMenu.contains(e.target)) queueMenu.hidden = true; }, true);
       window.addEventListener('keydown', (e) => { if (!queueMenu.hidden && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); queueMenu.hidden = true; } }, true);
     }
+    const place = agentQueueNow ? agentQueueNow.items.findIndex((q) => q.id === id) : -1;
+    queueMenu.dataset.id = id;
+    queueMenu.querySelector('.queue-menu-up').hidden = place <= 0;
+    queueMenu.querySelector('.queue-menu-down').hidden = place < 0 || place >= agentQueueNow.items.length - 1;
     const steering = composerSet.followUp === 'steer';
     const mode = queueMenu.querySelector('.queue-menu-mode');
     mode.querySelector('.menu-name').textContent = steering ? T.QUEUE_WORDS.turnOn || 'Turn on queueing' : T.QUEUE_WORDS.turnOff;
@@ -14591,27 +14759,53 @@
   }
   /* The messages the agent holds for a turn to take up (head.held), as Claude Code's own page draws them at the end of
      its transcript: each the box queuedBox draws, with Queued at its top right. On one the agent can now take back
-     (head.heldActions) hover gives Queued's place to Remove from queue, Edit (for words you typed) and, on the last of
-     them, Send now (Send all now for more than one). A button pressed says what it does until the agent has
-     answered. */
-  const HELD_BUSY = Object.freeze({ remove: 'Removing…', edit: 'Moving…', send: 'Sending…' });
+     (head.heldActions) hover gives Queued's place to Remove from queue, Edit (for words you typed), Send now, which
+     sends that message alone, on each where the agent can (heldActions.sendOne, OpenCode's) and otherwise on the only
+     one, and, on the last of two or more, Send all now, which sends them all in the order queued, as the Claude Code
+     panel's Send all now on the last of them. A button pressed says what it does until the agent has answered: Send
+     all now on every message it sends, as the Claude Code panel marks them. */
+  const HELD_BUSY = Object.freeze({ remove: 'Removing…', edit: 'Moving…', send: 'Sending…', sendAll: 'Sending…' });
+  /* What a Claude Code page says once Edit put a queued message's words back in the message box ('compose' putBack),
+     as the panel says it: to a screen reader, or, while a request's card is open in the box's place, as a note. */
+  const PUT_BACK = Object.freeze({ moved: 'Message moved to the message box.', behindCard: 'Moved to the message box. Answer first, then edit it.' });
   const heldBusy = new Map();
+  /* The ids of the held messages Send all now sends, as heldRows last drew them. */
+  let heldSendable = [];
   function heldRows(h) {
     const held = Array.isArray(h.held) ? h.held : [];
     for (const id of [...heldBusy.keys()]) if (!held.some((it) => it.messageId === id)) heldBusy.delete(id);
     const ids = h.heldActions && Array.isArray(h.heldActions.ids) ? h.heldActions.ids : [];
     /* One that waits to be written at all (`waiting`) can be removed, but not sent now: no program has it. */
     const changeable = held.filter((it) => ids.includes(it.messageId) && !it.waiting);
+    heldSendable = changeable.map((it) => it.messageId);
     const answering = h.status === 'waiting';
+    const sends = !!(h.heldActions && h.heldActions.sendNow);
+    const alone = sends && h.heldActions.sendOne === true;
     return held.map((it) => {
       const acts = ids.includes(it.messageId);
-      const last = acts && !!h.heldActions.sendNow && it === changeable[changeable.length - 1];
-      /* Its buttons by what they read besides the message: the one pressed, and Send now's words and whether it waits
-         for an answer, on the last of them. */
-      const buttons = acts ? [heldBusy.get(it.messageId) || '', last ? changeable.length > 1 : null, last && answering] : null;
+      const can = acts && sends && changeable.includes(it);
+      /* Send now on one of several says it sends only that one ('this'), on the only one as the Claude Code panel says it ('only'). */
+      const one = can && (alone || changeable.length === 1) ? (changeable.length > 1 ? 'this' : 'only') : false;
+      const all = can && changeable.length > 1 && it === changeable[changeable.length - 1];
+      /* Its buttons by what they read besides the message: the one pressed, Send now, Send all now, and whether they
+         wait for an answer. */
+      const buttons = acts ? [heldBusy.get(it.messageId) || '', one, all, (one || all) && answering] : null;
       const draw = () => { const row = queuedBox(it); row.dataset.queued = it.messageId; heldButtons(row, it, buttons); return row; };
       return { key: queuedRowKey('held', it, it.at ? stamp(it.at) : ''), part: JSON.stringify(buttons), said: true, draw, redo: (row) => heldButtons(row, it, buttons) };
     });
+  }
+  /* The mark of Send all now: two triangles pointing up, one over the other, in the lines of 1.25 of the page's other
+     marks (the queue's, queueGlyph; Send now's arrow on a page in the panel's look), so that it reads as more than the
+     one arrow of Send now. */
+  function sendAllGlyph() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'send-all-mark');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', 'M8 2.75 11.75 6.75H4.25Z M8 8.75 11.75 12.75H4.25Z');
+    svg.append(p);
+    return svg;
   }
   /* The buttons of the row of held message `it` (heldRows) as `buttons` has them, or none, in place of those it has. */
   function heldButtons(row, it, buttons) {
@@ -14622,35 +14816,37 @@
     delete row.dataset.canChange;
     if (state) state.textContent = 'Queued';
     if (!state || !buttons) return;
-    const [busy, many, answering] = buttons;
+    const [busy, one, all, answering] = buttons;
     if (busy) { row.dataset.busy = busy; state.textContent = HELD_BUSY[busy]; } else row.dataset.canChange = '';
     const acts = el('div', 'queued-actions');
     acts.setAttribute('role', 'group');
     acts.setAttribute('aria-label', 'Queued message');
-    const act = (action, name, label, title, disabled = false) => {
+    /* `mark` is a codicon's name, or a function that draws the mark. */
+    const act = (action, mark, label, title, disabled = false) => {
       const b = el('button', 'queued-act');
       b.type = 'button';
       b.dataset.action = action;
       b.setAttribute('aria-label', label);
       b.title = title;
       if (disabled) b.setAttribute('aria-disabled', 'true');
-      b.append(icon(name));
+      b.append(typeof mark === 'function' ? mark() : icon(mark));
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         if (disabled || heldBusy.has(it.messageId)) return;
+        for (const id of action === 'sendAll' ? heldSendable.filter((x) => !heldBusy.has(x)) : [it.messageId]) heldBusy.set(id, action);
         heldBusy.set(it.messageId, action);
         api.postMessage({ type: 'heldAction', action, id: it.messageId });
         paintQueued(paintQueued.head);
       });
       return b;
     };
+    const who = AGENT === 'Claude Code' ? 'Claude' : AGENT;
     acts.append(act('remove', 'trash', 'Remove from queue', 'Remove from queue'));
-    /* On a Claude Code page a queued row has only Remove from queue and Send now, as in the Claude Code panel. */
-    if (it.typed && AGENT !== 'Claude Code') acts.append(act('edit', 'edit', 'Edit', 'Edit'));
-    if (many !== null) {
-      const label = many ? 'Send all now' : 'Send now';
-      acts.append(act('send', 'arrow-up', label, answering ? 'Answer first, then send.' : `${label}. ${AGENT === 'Claude Code' ? 'Claude' : AGENT} may stop what it’s doing.`, answering));
-    }
+    /* A message you typed has Edit between them, as in the Claude Code panel; a supervisor's, another conversation's or
+       a notice has none. */
+    if (it.typed) acts.append(act('edit', 'edit', 'Edit', 'Edit'));
+    if (one) acts.append(act('send', 'arrow-up', 'Send now', answering ? 'Answer first, then send.' : `${one === 'this' ? 'Send now, only this message' : 'Send now'}. ${who} may stop what it’s doing.`, answering));
+    if (all) acts.append(act('sendAll', sendAllGlyph, 'Send all now', answering ? 'Answer first, then send.' : `Send all now, in the order queued. ${who} may stop what it’s doing.`, answering));
     state.after(acts);
   }
   /* The line over the messages the agent holds before it writes them anywhere (head.sendWait). It says why they wait,
@@ -14733,6 +14929,10 @@
   }
   /* The rows the queue shows (showQueue): each its key, its element, the folds and the cards drawn in it. */
   let queuedShown = [];
+  /* Whether a queued row whose button says `busy` ('' for none) leaves its word to the row under it, whose button says
+     `below` (null under the last): Queued, and Sending… after Send all now, are said once, under the last of the rows
+     that say it, as the Claude Code panel says them; any other word is said on its own row. */
+  const saidBelow = (busy, below) => below !== null && below === busy && (busy === '' || busy === 'sendAll');
   /* Shows `rows` ({ key, draw, said, part, redo }) as the queue at the end of the log (keepQueuedLast). A row shown
      before under the same key stays where it is, the same element with its buttons, whether it is open and the watch on
      its size, so that a head that changes nothing in the queue, which comes about every 16 ms while the agent streams,
@@ -14770,7 +14970,7 @@
     while (at) { const n = at.nextElementSibling; at.remove(); at = n; }
     queuedShown = next;
     const said = next.filter((r) => r.said).map((r) => r.el);
-    said.forEach((row, i) => { if (i < said.length - 1 && !said[i + 1].dataset.busy) row.dataset.saidBelow = ''; else delete row.dataset.saidBelow; });
+    said.forEach((row, i) => { if (saidBelow(row.dataset.busy || '', i < said.length - 1 ? said[i + 1].dataset.busy || '' : null)) row.dataset.saidBelow = ''; else delete row.dataset.saidBelow; });
     keepQueuedLast();
     queuedFolds.shown = next.flatMap((r) => r.folds);
     const ids = new Set(queuedFolds.shown.map((e) => e.key));
@@ -14981,13 +15181,15 @@
     /* A Codex conversation's dash has RING_CAPS off it, or the caps would close the gap
        of a nearly full window; even a dash of length 0 draws a cap as a dot, hence its hidden fill while nothing is
        used. Another's is drawn as the Claude Code panel's new look draws its ring: in hundredths of the circle, flat at
-       its ends, RING_LEAST of them at least, so that a conversation with nothing used yet, as a new one, shows them too. */
+       its ends, RING_LEAST of them at least once anything is used. With nothing used or known, as in a new
+       conversation, the panel draws no ring at all; this page keeps its track, which opens the box over it, and no
+       arc, which would read as a turn still running. */
     if (LOOK === 'codex') ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(0, (pct / 100) * RING - RING_CAPS) : 0} ${RING}`);
     else {
       ringFill.setAttribute('pathLength', '100');
-      ringFill.setAttribute('stroke-dasharray', `${Math.max(pct || 0, RING_LEAST)} 100`);
+      ringFill.setAttribute('stroke-dasharray', `${pct ? Math.max(pct, RING_LEAST) : 0} 100`);
     }
-    ringFill.style.visibility = pct || LOOK === 'panel' ? '' : 'hidden';
+    ringFill.style.visibility = pct ? '' : 'hidden';
     /* The panel's new look draws a full window's ring in its error red; a Codex conversation's ring keeps
        the text's colour however full it is. */
     ring.classList.toggle('full', LOOK === 'panel' && pct != null && Math.round(pct) >= 100);
@@ -19039,10 +19241,15 @@
   }
 
   /* Codex's page says these in its notifications at the top of the page, where its prompts are, each at a level
-     (`level`, or else the one its words take) as Codex's page draws its toasts (codex-mcp-reauth.js notify). */
+     (`level`, or else the one its words take) as Codex's page draws its toasts (codex-mcp-reauth.js notify). Another
+     page says them in the line over the message box, in the warning colour unless `level` says it tells of something
+     done ('success') or of nothing there ('info') (chat-composer.css #note). */
+  const QUIET_NOTES = ['info', 'success'];
   function showNote(text, level) {
     if (AGENT === 'Codex' && window.CodexMcpReauth) { window.CodexMcpReauth.notify({ el, icon }, text, level); return; }
     noteEl.textContent = text;
+    if (QUIET_NOTES.includes(level)) noteEl.dataset.level = level;
+    else delete noteEl.dataset.level;
     noteEl.hidden = !text;
     clearTimeout(noteTimer);
     if (text) noteTimer = setTimeout(() => { noteEl.hidden = true; }, 8000);
@@ -21585,7 +21792,9 @@
     heldBar.querySelector('.held-text').textContent = typeof m.text === 'string' ? m.text : '';
     const failed = m.error === true;
     heldBar.classList.toggle('held-error', failed);
-    heldBar.firstElementChild.replaceWith(icon(failed ? 'info' : 'lock'));
+    /* Its icon: the lock, or, while the background process has the conversation and its box is in use, that
+       process's icon, as the session list's row held there ends in (P.heldIconOf). */
+    heldBar.firstElementChild.replaceWith(icon(P.heldIconOf(m)));
     const retry = heldBar.querySelector('.held-retry');
     retry.textContent = LOOK === 'codex' || failed ? 'Retry' : 'Try again';
     retry.hidden = m.retry !== true;
@@ -21755,6 +21964,26 @@
     back.title = `Open the conversation that started this sub-agent${p.title ? `: ${p.title}` : ''}`;
     parentBar.querySelector('.parent-title').textContent = p.title || '';
     if (CT) CT.paintParent(parentBar, p);
+  }
+
+  /* 'processes' { count } (src/host/processes-line.js): the conversation is open in `count` processes at once, as
+     its row in the session list counts them. A line over the log says so, with no button, right over the banner of a
+     conversation open elsewhere when that banner is over the log, so that neither moves the other; at 0, once one
+     process has it again, the line goes. */
+  let twiceBar = null;
+  function applyProcesses(count) {
+    const words = P.processesWords(count);
+    if (!words) { if (twiceBar) twiceBar.hidden = true; return; }
+    if (!twiceBar) {
+      twiceBar = el('div', 'twice-bar');
+      twiceBar.id = 'twiceBar';
+      twiceBar.setAttribute('role', 'status');
+      twiceBar.append(icon('warning'), el('span', 'twice-text'));
+    }
+    twiceBar.querySelector('.twice-text').textContent = words;
+    twiceBar.hidden = false;
+    const before = heldBar && heldBar.nextElementSibling === $('middle') ? heldBar : $('middle');
+    if (twiceBar.nextElementSibling !== before) document.body.insertBefore(twiceBar, before);
   }
 
   /* ---------- messages from the extension ---------- */
@@ -22071,11 +22300,18 @@
     } else if (m.type === 'sendWaitSettled') {
       sendWaitAnswered();
     } else if (m.type === 'heldSettled') {
-      /* The agent has answered a held message's button: the message shows as it is now. */
-      if (heldBusy.delete(String(m.id || '')) && head) paintQueued(head);
+      /* The agent has answered a held message's button: the message shows as it is now, and after Send all now each
+         message it marked (heldButtons). */
+      const id = String(m.id || '');
+      const all = heldBusy.get(id) === 'sendAll';
+      let was = heldBusy.delete(id);
+      if (all) for (const [other, busy] of [...heldBusy]) if (busy === 'sendAll') was = heldBusy.delete(other) || was;
+      if (was && head) paintQueued(head);
     } else if (m.type === 'readOnly') {
       applyReadOnly(m);
       opened('held');
+    } else if (m.type === 'processes') {
+      applyProcesses(m.count);
     } else if (m.type === 'historyFailed') {
       applyHistoryFailed(m);
     } else if (m.type === 'parent') {
@@ -22098,8 +22334,13 @@
         const r = C.insertRefs(text, at, inline);
         text = r.text;
       }
-      if (typeof m.draft === 'string' && m.draft) text = C.appendDraft(text, m.draft);
+      /* Edit's words on a Claude Code page go before what the box holds, as the panel puts them back (C.putBack). */
+      if (typeof m.draft === 'string' && m.draft) text = m.putBack ? C.putBack(text, m.draft) : C.appendDraft(text, m.draft);
       input.value = text;
+      if (m.putBack && m.draft) {
+        if (window.ClaudeCardStates && bottom.hasAttribute(window.ClaudeCardStates.COVERED)) showNote(PUT_BACK.behindCard);
+        else sayToReader(PUT_BACK.moved);
+      }
       /* The Pasted text cards a restored tab's draft held, for the page of the tab that replaced it. */
       if (Array.isArray(m.pastes) && m.pastes.length) restorePastes(m.pastes);
       saveDraft();
@@ -22302,6 +22543,8 @@
         }
       }
       opened('worktree');
+    } else if (m.type === 'temporary') {
+      paintTempBar(Number(m.minutes) || 0);
     } else if (m.type === 'attachPicked') {
       addPicked(m);
     } else if (m.type === 'reviewBranches') {

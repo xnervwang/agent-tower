@@ -119,9 +119,10 @@ function endedPending(ev, cwd, held) {
 }
 
 /* The status bar lines of a hand-over to this window's version. The status bar cuts a line with no ellipsis where the
-   window has no room for it, so each says what happens in a few words, short enough for a window about 800px wide. */
+   window has no room for it, so each says what happens in a few words, short enough for a window about 800px wide.
+   `done` is given whether or not the earlier host had conversations, so it names the process rather than them. */
 const HANDOVER_NOTICE = Object.freeze({
-  done: 'Agent Tower: conversations moved to this version',
+  done: 'Agent Tower: background process updated',
   restarting: 'Agent Tower: restarting background conversations',
   whenIdle: 'Agent Tower: moving conversations once idle',
   noneBusy: 'Agent Tower: moving once no conversation is busy',
@@ -1047,7 +1048,8 @@ function connectHost(options = {}) {
         },
         queueActions() {
           const a = p.snap.queueActions && typeof p.snap.queueActions === 'object' ? p.snap.queueActions : {};
-          return { takeBack: a.takeBack === true, sendNow: a.sendNow === true };
+          /* sendOne only where the engine says so (OpenCode's): the page offers Send now on each queued message then. */
+          return { takeBack: a.takeBack === true, sendNow: a.sendNow === true, ...(a.sendOne === true ? { sendOne: true } : {}) };
         },
         async takeBack(messageId) {
           await p.live();
@@ -1056,6 +1058,10 @@ function connectHost(options = {}) {
         async sendNow(messageId) {
           await p.live();
           return (await p.ask('sendNow', { messageId: String(messageId || '') }).catch(() => false)) === true;
+        },
+        async sendOne(messageId) {
+          await p.live();
+          return (await p.ask('sendOne', { messageId: String(messageId || '') }).catch(() => false)) === true;
         },
       } : {}),
       respondQuestion(requestId, given) {

@@ -672,6 +672,15 @@
     return `${t.replace(/\s+$/, '')}\n\n${d}`;
   }
 
+  /* The box's text once Edit on a Claude Code page's queued message puts back `words`, as the Claude Code panel puts
+     them back: the words, then on the next line what the box held; only the words while the box holds nothing but
+     spaces or the same words. */
+  function putBack(text, words) {
+    const t = String(text || '');
+    const w = String(words || '');
+    return !t.trim() || t.trim() === w.trim() ? w : [w, t].filter(Boolean).join('\n');
+  }
+
   /* The action for a key in the message box: 'accept' the list's item, 'send', or null for the default (such as a new line).
      With `ctrlEnter`, Enter makes a new line and Ctrl or Cmd with Enter sends. With `modsPick` (the lists of Claude
      Code's panel work this way), Ctrl or Cmd with Enter takes the open list's item as Enter does; without it, the key
@@ -1310,8 +1319,8 @@
    * `agent` is the page's agent. On every page the subagents counted are those still running (runsNow), as the agent
    * map folds the others into its card of ended work: a Codex sub-agent whose dot is stopped has finished, and counts
    * no more than an OpenCode subagent that ended. A Claude Code conversation's work is counted with the
-   * subagents that run first: "1 agent · 2 detached · 1 scheduled · 3 tasks · 1 worker · 1 bg (1 waiting)". Its ended
-   * claude --bg sessions are named only when nothing else is: "2 bg done". With nothing running and only subagents that
+   * subagents that run first: "1 agent · 2 detached · 1 scheduled · 3 tasks · 1 claude -p · 1 claude --bg (1 waiting)". Its
+   * ended claude --bg sessions are named only when nothing else is: "2 claude --bg done". With nothing running and only subagents that
    * ended, finished or stopped, the pill says "Agents", as Claude Code's own does, and on the other pages their own word
    * for them without a count: "Agents" on a Codex page, "Subagents" on the others. `inTurn` is how many commands the
    * running turn runs now (inTurnOf): they count with the map's background commands, the terminals of a Codex
@@ -1327,10 +1336,12 @@
       if (failures > 0) return `${failures} ${failures === 1 ? 'agent' : 'agents'} failed`;
       const subs = listOf(map, 'subagents'), sessions = listOf(map, 'sessions');
       const live = sessions.filter(runsNow), waiting = live.filter((x) => x.state === 'blocked' || x.needs).length;
+      /* The claude -p workers and claude --bg sessions are named by their commands, as the agent map's sections and a
+         Codex conversation's pill name them. */
       const parts = [part(subs.filter(runsNow).length, 'agent', 'agents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled') + n('schedules'), 'scheduled', 'scheduled'),
-        part(commands, 'task', 'tasks'), part(n('workers'), 'worker', 'workers'), live.length ? `${live.length} bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
+        part(commands, 'task', 'tasks'), part(n('workers'), 'claude -p', 'claude -p'), live.length ? `${live.length} claude --bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
       if (parts.length) return parts.join(' · ');
-      return sessions.length ? part(sessions.length, 'bg done', 'bg done') : subs.length ? 'Agents' : '';
+      return sessions.length ? part(sessions.length, 'claude --bg done', 'claude --bg done') : subs.length ? 'Agents' : '';
     }
     /* A Codex conversation's claude -p workers and claude --bg sessions come after its codex exec runs. */
     const subs = listOf(map, 'subagents'), running = subs.filter(runsNow).length;
@@ -1902,5 +1913,5 @@
   /* Where the rows of the / and @ lists mark the words typed (slash-match.js matchIn). */
   const matchIn = (text, typed, apart = false) => matchOf().matchIn(text, typed, apart);
 
-  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, MAX_IMAGE_BYTES, IMAGE_READ_MAX, IMAGE_FITS, imageFit, FIT_LEAST_SIDE, fitImage, imageTools, IMAGE_WORDS, shiftHint, shiftHintWords, SHIFT_HINT_MS, SHIFT_HINT_EVERY_MS, attachedWords, attachRefusal, overMessageNote, tooLargeNote, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, unsetEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, newFixedRow, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
+  return { matchIn, addMenu, attachKind, readsAsText, SNIFF_BYTES, MAX_IMAGE_BYTES, IMAGE_READ_MAX, IMAGE_FITS, imageFit, FIT_LEAST_SIDE, fitImage, imageTools, IMAGE_WORDS, shiftHint, shiftHintWords, SHIFT_HINT_MS, SHIFT_HINT_EVERY_MS, attachedWords, attachRefusal, overMessageNote, tooLargeNote, leftOutBanner, noticeHead, documentFits, editorDocument, namesShown, MAX_DOCUMENTS, MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_BYTES, ATTACH_IMAGE_TYPES, TEXT_TYPES, TEXT_EXTENSIONS, TEXT_NAMES, mapFailures, runSpan, backgroundAgentLine, slashToken, slashAround, codexDraft, CODEX_EMPTY_ONLY, filterCommands, slashItems, goalTitle, CODEX_SHARED, CODEX_SECTION, slashEnter, historyStep, nextMode, atToken, insertToken, filesInText, imageOfDataUrl, escapeAction, escTwice, chimeKind, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoCopyAll, infoPlace, ringLow, imageKind, driveSlashes, mapSummary, inTurnOf, pillMap, nextEffort, unsetEffort, mapDot, firstLine, goalMeta, wakeupMeta, GOAL_SHORT, GOAL_STATE, commandTitle, outlineRows, subagentShare, mentionRanges, onlyFreeModels, modelVariant, modelFamilies, filterModelFamilies, claudeCurrent, queuedText, prefillText, hasToken, insertRefs, appendDraft, putBack, enterAction, permissionModes, contextPill, autoContext, ASK, AUTO, BYPASS, subagentOwner, subagentViews, subagentShown, savedSubagentView, subagentViewLabel, contextBox, cronText, scheduledMeta, sessionDot, sessionMeta, SESSION_WORDS, activeText, COMMANDS_SHOWN, selectAllKey, undoPasteKey, historyKey, pasteMarks, boxEdit, belowThreshold, claudeModes, offModes, modelWords, spanText, endedSubagentMeta, listedCurrent, newFixedRow, runningSubagentMeta, claudePillTip, tokenText, holdsWork, slashLit, CODEX_RAIL_WORDS, RAIL_TIP_CHARS, railRowTip, contextTip, mentionKeys, focusHint, suggestionShows, pasteAttaches, pasteTooLarge, PASTE_NAME, soloMap, modelPillTip, nameParts, commandRange, subagentsRun };
 }));

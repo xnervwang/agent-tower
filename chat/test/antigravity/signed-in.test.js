@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -30,16 +30,17 @@ const onNode = (t, { env = {}, ...opts } = {}) => setup(t, {
 
 test("it runs the named channel's agy with `login --status`, signed in when that exits 0", async (t) => {
   const { ag, agents } = onNode(t);
-  assert.deepEqual(await ag.signedIn('First'), { signedIn: true, command: `${process.execPath} ${FAKE} login --status`, failed: '' });
-  assert.deepEqual(await ag.signedIn('Signed out'), { signedIn: false, command: `${process.execPath} ${FAKE} login --status`, failed: 'exited with code 1' },
+  assert.deepEqual(await ag.signedIn('First'), { signedIn: true, command: `${process.execPath} ${FAKE} login --status`, failed: '', account: 'tester@example.com' },
+    'with the account its output names');
+  assert.deepEqual(await ag.signedIn('Signed out'), { signedIn: false, command: `${process.execPath} ${FAKE} login --status`, failed: 'exited with code 1', account: '' },
     "the other channel's environment reached it");
   assert.equal(agents.length, 0, 'no agy acp is started for it');
 });
 
 test('a channel of no such name, or a run that does not end, is not taken for signed in', async (t) => {
   const { ag } = onNode(t, { env: { FAKE_AGY_LOGIN: 'hang' }, loginStatusMs: 300 });
-  assert.deepEqual(await ag.signedIn('Nowhere'), { signedIn: false, command: '', failed: 'there is no channel named "Nowhere" here' });
-  assert.deepEqual(await ag.signedIn('First'), { signedIn: false, command: `${process.execPath} ${FAKE} login --status`, failed: 'did not finish within 0.3 seconds' });
+  assert.deepEqual(await ag.signedIn('Nowhere'), { signedIn: false, command: '', failed: 'there is no channel named "Nowhere" here', account: '' });
+  assert.deepEqual(await ag.signedIn('First'), { signedIn: false, command: `${process.execPath} ${FAKE} login --status`, failed: 'did not finish within 0.3 seconds', account: '' });
 });
 
 test('a program that cannot be started is not taken for signed in', async (t) => {

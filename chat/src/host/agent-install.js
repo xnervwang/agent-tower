@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -98,9 +98,12 @@ const TEXT = {
     still: (label) => `${label} is still not found.`,
     failed: (code) => `The install command did not finish (exit code ${code}).`,
     output: (name) => `Its output is in the Install ${name} terminal.`,
-    runHere: (name, shell) => `Choose Install ${name} to run this in ${shell === 'powershell' ? 'PowerShell' : 'a terminal'} here, or run it yourself, then choose Installed, Check Again:`,
-    run: (shell) => `Run this in ${shell === 'powershell' ? 'PowerShell' : 'a terminal'} to install it, then choose Installed, Check Again:`,
-    orDownload: (product, label) => `Choose Download ${label} to have ${product} download it, or run this in a terminal to install it, then choose Installed, Check Again:`,
+    /* What to do, the command under it, then how to go on: the buttons are named in quotes, as one has a comma in it. */
+    runHere: (name, shell) => `Choose "Install ${name}" to run this command in ${shell === 'powershell' ? 'PowerShell' : 'a terminal'} here:`,
+    hereThen: 'Or run it yourself, then choose "Installed, Check Again".',
+    run: (shell) => `Run this command in ${shell === 'powershell' ? 'PowerShell' : 'a terminal'} to install it:`,
+    orDownload: (product, label) => `Choose "Download ${label}" to have ${product} download it, or run this command in a terminal to install it:`,
+    then: 'Then choose "Installed, Check Again".',
     extension: (label, id) => `Or install its VS Code extension (${id}), which comes with ${label}.`,
     restart: 'If you installed it just now, VS Code may need a restart to find it.',
     install: (name) => `Install ${name}`,
@@ -121,9 +124,11 @@ const TEXT = {
     still: (label) => `还是没找到 ${label}。`,
     failed: (code) => `安装命令没有完成（退出码 ${code}）。`,
     output: (name) => `输出在「Install ${name}」终端里。`,
-    runHere: (name, shell) => `点「安装 ${name}」在这里的${shell === 'powershell' ? ' PowerShell ' : '终端'}里运行下面这条命令，或者自己运行，装好后点「装好了，重新检测」：`,
-    run: (shell) => `在${shell === 'powershell' ? ' PowerShell ' : '终端'}里运行下面这条命令安装，装好后点「装好了，重新检测」：`,
-    orDownload: (product, label) => `可以点「下载 ${label}」让 ${product} 下载，或者在终端里运行下面这条命令安装，装好后点「装好了，重新检测」：`,
+    runHere: (name, shell) => `点「安装 ${name}」在这里的${shell === 'powershell' ? ' PowerShell ' : '终端'}里运行下面这条命令：`,
+    hereThen: '或者自己运行，装好后点「装好了，重新检测」。',
+    run: (shell) => `在${shell === 'powershell' ? ' PowerShell ' : '终端'}里运行下面这条命令安装：`,
+    orDownload: (product, label) => `可以点「下载 ${label}」让 ${product} 下载，或者在终端里运行下面这条命令安装：`,
+    then: '装好后点「装好了，重新检测」。',
     extension: (label, id) => `也可以装它的 VS Code 扩展（${id}），扩展自带 ${label}。`,
     restart: '如果刚装好，可能要重启 VS Code 才能找到它。',
     install: (name) => `安装 ${name}`,
@@ -270,7 +275,7 @@ function createAgentInstall({ vscode, engines = () => [], stopped = () => false,
     /* OpenCode installs with Agent Tower's download alone: its install script is only shown. */
     const installs = engine !== 'opencode';
     const extensionId = (engineRegistry.byId(engine) || {}).officialExtension || '';
-    const byHand = [t.run(step.shell), '', step.command, ...(extensionId ? ['', t.extension(label, extensionId)] : [])];
+    const byHand = [t.run(step.shell), '', step.command, '', t.then, ...(extensionId ? ['', t.extension(label, extensionId)] : [])];
     let after = '';
     let code = null;
     for (;;) {
@@ -283,11 +288,11 @@ function createAgentInstall({ vscode, engines = () => [], stopped = () => false,
         detail = [t.output(step.name), '', ...byHand].join('\n');
       } else if (still) {
         title = t.still(label);
-        detail = [t.restart, ...(after === 'ran' ? byHand : [t.run(step.shell), '', step.command])].join('\n');
+        detail = [t.restart, ...(after === 'ran' ? byHand : [t.run(step.shell), '', step.command, '', t.then])].join('\n');
       } else {
         title = t.missing(label);
         const lead = downloads ? t.orDownload(brand.displayName, label) : installs ? t.runHere(step.name, step.shell) : t.run(step.shell);
-        detail = [lead, '', step.command].join('\n');
+        detail = [lead, '', step.command, '', installs && !downloads ? t.hereThen : t.then].join('\n');
       }
       const first = offers && downloads ? [t.download(label)] : offers && installs ? [t.install(step.name)] : [];
       const buttons = [...first, t.check, t.copy, t.how];

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -155,6 +155,9 @@ async function run(t) {
       expect: 'A Claude Code chat tab with the card "Allow this bash command?" over the empty message box. In the box\'s bottom row the mode button ("Manual" or the like) stands well in from the orange stop button at the right end, clearly further apart than the buttons before it are from one another. Not: the mode button right beside the stop button.' });
     check(overFits(over), 'its view is no taller than the page less the blocks under the log, and the card fits in it',
       { view: over.card.view, height: over.card.height, page: over.page, log: over.log, under: over.under });
+    /* The permission mode the box's own Shift+Tab would move on: the Shift+Tabs that go to the card leave it as it is. */
+    const modeNow = () => f.evaluate(() => { const s = document.querySelector('#tools .send-group .mode-pick select'); return s ? s.value : null; });
+    const modeBeforeTabs = await modeNow();
     await box.click();
     await page.keyboard.press('Shift+Tab');
     const toCard = await once((y) => y.answer >= 0);
@@ -173,8 +176,10 @@ async function run(t) {
     await page.keyboard.press('Shift+Tab');
     const onFold = await once((y) => y.active === 'fold');
     check(onFold.active === 'fold' && !!onFold.card.fold && onFold.card.fold.label === 'Collapse', 'then to the card\'s fold button, Collapse', { active: onFold.active, fold: onFold.card && onFold.card.fold });
+    const modeAfterTabs = await modeNow();
+    check(!!modeBeforeTabs && modeAfterTabs === modeBeforeTabs, 'the Shift+Tabs that went from the box to the card left the permission mode as it was', { was: modeBeforeTabs, now: modeAfterTabs });
     await shot('claude-card-states-07-shift-tab-fold', { features: ['claude-card-states'], part: EDITOR,
-      expect: 'A Claude Code chat tab in Dark Modern: the card "Allow this bash command?" over the empty message box, python3 -c "print(1)" in its box, the answers 1 Yes highlighted, 2 and 3 No under it; the arrow button at the card\'s top right has a focus ring and its hover "Collapse" may show. Not: a focus ring around the whole card or on an answer, or the card folded.' });
+      expect: 'A Claude Code chat tab in Dark Modern: the card "Allow this bash command?" over the empty message box, python3 -c "print(1)" in its box, the answers 1 Yes highlighted, 2 and 3 No under it; the arrow button at the card\'s top right has a focus ring and its hover "Collapse" may show; the mode button in the box\'s bottom row still "Manual". Not: a focus ring around the whole card or on an answer, the card folded, or the mode "Plan" or "Accept edits".' });
     await page.keyboard.press('Shift+Tab');
     const out = await once((y) => !['fold', 'card', 'in-card', 'box'].includes(y.active) && y.answer < 0);
     check(!['fold', 'card', 'in-card', 'box'].includes(out.active) && out.answer < 0 && !out.onWhat, 'and then out of the card, which is no stop of its own', out.active);

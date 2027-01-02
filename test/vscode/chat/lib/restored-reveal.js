@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -98,6 +98,9 @@ async function otherWindow(t, { behind, ahead, word }) {
     await h.row(behind, 'ungrouped').hover().catch(() => {});
     const tip = await until(async () => { const x = await h.hover().catch(() => ''); return /the VS Code window/.test(x) ? x : null; }, 8000);
     check(!!tip && tip.includes(behind), "its row's hover says the VS Code window it is open in, with its session id", tip || await h.hover().catch(() => ''));
+    const notes = await h.notice().catch(() => []);
+    check(notes.every((x) => x.logo && !/\(not installed\)/.test(x.logo)),
+      `the notes above the list (${notes.length}) start with their agent's logo, not the grey icon the New bar gives an agent that is not installed`, notes);
     await h.away();
     await shot('restored-reveal-00b-other-window', { on: two.page, part: '#workbench\\.parts\\.sidebar', features: ['restored tab in another window'],
       expect: `A second window's side bar with Agent Tower's session list. Among the rows, two whose titles start "Reply with only the" (the side bar may cut them short) stand for the two tabs of the first window, one of them "${ASK(word)}", restored behind the other and not clicked yet: both rows have an outlined stripe at their start, their title and logo greyed, and a small icon of two windows just before their time, as open in another VS Code window. Rows of other conversations an earlier step left may be there too. No error and no notice.` });

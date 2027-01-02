@@ -605,7 +605,44 @@ body[data-look="codex"] #queued .cx-queued-lead {
   justify-content: center;
   width: 16px;
   height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
   color: var(--vscode-descriptionForeground);
+  font: inherit;
+  cursor: grab;
+  touch-action: none;
+}
+body[data-look="codex"] #queued .cx-queued-lead:disabled {
+  cursor: default;
+}
+body[data-look="codex"] #queued .cx-queued-lead:focus-visible {
+  outline: 1px solid var(--at-theme-accent, var(--vscode-focusBorder));
+  outline-offset: 1px;
+}
+/* The handle's grip, in the line's left padding, shows on hover and while the handle has the keyboard, as on Codex's
+   own page; not on a line with nothing to move past. */
+body[data-look="codex"] #queued .cx-queued-lead > .cx-queued-grip {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 10px;
+  font-size: 10px;
+  line-height: 10px;
+  transform: translateY(-50%);
+  opacity: 0;
+  pointer-events: none;
+}
+body[data-look="codex"] #queued .cx-queued:hover .cx-queued-lead:not(:disabled) > .cx-queued-grip,
+body[data-look="codex"] #queued .cx-queued-lead:focus-visible > .cx-queued-grip,
+body[data-look="codex"] #queued .cx-queued[data-dragging] .cx-queued-grip {
+  opacity: 1;
+}
+body[data-look="codex"] #queued > .cx-queued[data-dragging] {
+  z-index: 1;
+  opacity: 0.6;
+  cursor: grabbing;
 }
 body[data-look="codex"] #queued .cx-queued-lead > svg {
   width: 14px;
@@ -714,13 +751,25 @@ body[data-look="codex"] #queued .cx-queued .queued-actions {
 }
 /* The card of a waiting approval takes the message box's place, as on Codex's own page (chat.js coverBox marks the
    bar, codex-chrome.js approvalCovers): the box and its row of buttons are hidden, with their contents and the caret
-   kept, until the approval is answered or its card is folded. Work locally stays on its own under the card. */
+   kept, until the approval is answered or its card is folded. Work locally stays on its own under the card, as Codex's
+   run location stays under a request, where the page has room for both. */
 body[data-look="codex"] #bottom[data-cx-approval] #composer {
   display: none;
 }
 body[data-look="codex"] #bottom[data-cx-approval] .cx-where {
   margin-bottom: 0;
   padding-bottom: 10px;
+  border-bottom: 1px solid transparent;
+  border-radius: 16px;
+}
+/* On a page too short for the card to show whole under the header with Work locally under it, Work locally gives way
+   to the card (codex-chrome.js whereGivesWay marks the bar) until the card has that room or the approval is no longer
+   waiting; a goal bar over it then ends the panel with corners of its own. */
+body[data-look="codex"] #bottom[data-cx-approval][data-cx-where-gives] .cx-where {
+  display: none;
+}
+body[data-look="codex"] #bottom[data-cx-approval][data-cx-where-gives] .goal-bar:not([hidden]) {
+  margin-bottom: 0;
   border-bottom: 1px solid transparent;
   border-radius: 16px;
 }

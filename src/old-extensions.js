@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -82,6 +82,9 @@ function wording(list) {
     parts.push(`While ${who}, a second conversation list sits beside Agent Tower's in the activity bar, and the `
       + 'conversations it opens go to the Claude Code and Codex panels rather than to Agent Tower.');
   }
+  /* The conversations are the claude, codex and opencode programs' own records, outside any extension's folders, and
+     what the old extensions kept themselves Agent Tower copies (docs/migrate.md). */
+  parts.push(`Uninstalling ${single ? 'it' : 'them'} deletes no conversation: the agents keep their conversations themselves.`);
   return { message: parts.join(' '), uninstall: single ? 'Uninstall It' : 'Uninstall Them', keep: KEEP };
 }
 

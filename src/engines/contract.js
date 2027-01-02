@@ -59,9 +59,10 @@
  *                              extension runs them in a terminal after the channel's program and arguments, with its
  *                              environment, and never sees the account's tokens
  *   signedIn(channelName)      optional (Antigravity, among its remoteCalls; chat/src/antigravity/index.js): Promise of
- *                              { signedIn, command, failed }, whether the program is signed in on the channel of that
- *                              name, which Sign In to an Agent asks before it runs loginArgs (chat/src/host/sign-in.js):
- *                              signed in, no terminal opens unless the user picks Sign In Again
+ *                              { signedIn, command, failed, account }, whether the program is signed in on the channel
+ *                              of that name, and as which account, which Sign In to an Agent asks before it runs
+ *                              loginArgs (chat/src/host/sign-in.js): signed in, no terminal opens unless the user picks
+ *                              Sign In Again
  *   pluginReview(name)         optional (Antigravity, among its remoteCalls; chat/src/antigravity/index.js): Promise of
  *                              { applies, version, listed, enabled, path, command, failed }, whether agy 1.6.2 or later
  *                              loads that plugin on the first channel, as `agy plugin list --json` says; the window's
@@ -1630,7 +1631,7 @@
  *                    and keeps the messages queued behind it, which run once it has stopped.
  *   interrupt        optional (OpenCode, among its conversation's remoteCalls): stops the running turn as abort() does
  *                    and holds the messages queued behind it, as OpenCode's own interrupt does: they go, first and in
- *                    order, once another message is sent or one of them is sent at once (sendNow()). The page's Stop
+ *                    order, once another message is sent or sendNow() sends them all at once. The page's Stop
  *                    and Esc use it where the conversation has it, abort() elsewhere.
  *   stopAllLeftRunning optional (Codex): stops everything the conversation left running at once, the commands that
  *                    left the agent too (Codex's: stopAllBackground(), then each of detached()'s detached commands,
