@@ -49,7 +49,7 @@ test('each agent\'s model its new conversations start with is marked in its row'
     ['amazon-bedrock/us.xai.grok-4.7', ''],
   ]);
   const handbook = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'docs', 'chat.md'), 'utf8');
-  assert.match(handbook, /`New Claude Code conversations start with this model`/, 'the handbook quotes the row\'s words');
+  assert.match(handbook, /`New <agent> conversations start with this model`/, 'the handbook quotes the row\'s words');
 });
 
 test('an agent whose new conversations start on no model named here has none marked; the first message\'s list marks none', async () => {
