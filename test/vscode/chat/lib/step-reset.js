@@ -275,7 +275,7 @@ function createStepReset({ page = () => null, call = () => null, ext = null, unt
     if (put.length) say(`localStorage of the webviews: ${put.join(', ')} put back as the step before ${name} found them`);
     const found = {};
     for (const f of files) found[f.file] = readSettings(f.file);
-    now = { name, found, memo: await remembered() };
+    now = { name, found, memo: await remembered(), own: settings ? Object.keys(settings) : [] };
     if (settings && Object.keys(settings).length) {
       const user = files.find((f) => f.scope === 'user');
       const changes = Object.entries(settings).map(([key, value]) => (value === undefined ? { key, remove: true } : { key, value }));
@@ -299,7 +299,10 @@ function createStepReset({ page = () => null, call = () => null, ext = null, unt
       const changes = settingsChanges(before, after);
       if (!changes.length) continue;
       const said = await putSettings({ call: c, until, file: f.file, scope: f.scope, changes });
-      notes.push(`${was.name} left ${changes.map((x) => x.key).join(', ')} changed in the ${f.scope === 'user' ? "user's" : "workspace folder's"} settings; put back as it found them${said ? ` (${said})` : ''}`);
+      const own = f.scope === 'user' ? changes.filter((x) => was.own.includes(x.key)).map((x) => x.key) : [];
+      const left = changes.filter((x) => !own.includes(x.key)).map((x) => x.key);
+      if (left.length) notes.push(`${was.name} left ${left.join(', ')} changed in the ${f.scope === 'user' ? "user's" : "workspace folder's"} settings; put back as it found them${said ? ` (${said})` : ''}`);
+      if (own.length) notes.push(`${was.name}'s own ${own.join(', ')} taken out of the user's settings again${said && !left.length ? ` (${said})` : ''}`);
     }
     if (was.memo && ext) {
       const mem = await remembered();

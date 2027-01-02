@@ -98,7 +98,8 @@ test("a step that a later step needs keeps the settings it leaves, and a step's 
   fs.mkdirSync(path.dirname(files[0].file), { recursive: true });
   fs.writeFileSync(files[0].file, JSON.stringify({ base: 1 }));
   const w = fakeWindow(files, { refuse: /^claudeCode\./ });
-  const r = R().createStepReset({ call: () => w.call, until, files, keep: new Set(['opencode']) });
+  const notes = [];
+  const r = R().createStepReset({ call: () => w.call, until, files, keep: new Set(['opencode']), say: (l) => notes.push(l) });
   await r.begin('opencode');
   fs.writeFileSync(files[0].file, JSON.stringify({ base: 1, left: 'for modes' }));
   await r.end();
@@ -108,6 +109,9 @@ test("a step that a later step needs keeps the settings it leaves, and a step's 
   assert.deepStrictEqual(R().readSettings(files[0].file), { base: 1, left: 'for modes', ...own }, 'while the step runs');
   await r.end();
   assert.deepStrictEqual(R().readSettings(files[0].file), { base: 1, left: 'for modes' }, 'after it');
+  assert.deepStrictEqual(notes.filter((n) => /^cc-compare/.test(n) && !/ in the user's settings while it runs/.test(n)),
+    ["cc-compare's own claudeCode.claudeProcessWrapper, claudeCode.disableLoginPrompt taken out of the user's settings again (claudeCode.claudeProcessWrapper, claudeCode.disableLoginPrompt written into User/settings.json itself (Unable to write to User Settings because claudeCode.claudeProcessWrapper is not a registered configuration.))"],
+    'said as its own settings, not as what it left');
 });
 
 test('what the chat pages remember across conversations is put back as the step found it', async () => {
