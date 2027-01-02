@@ -13547,8 +13547,23 @@
   /* A Claude Code or OpenCode conversation's title is a button that renames it (claude-page-head.js), through the
      page's /rename, which the host runs with the agent's own rename. */
   const PH = pageHead && window.ClaudePageHead ? window.ClaudePageHead.create({ head: pageHead, rename: (title) => api.postMessage({ type: 'pageCommand', name: 'rename', text: title }) }) : null;
-  /* The bar at the top of a temporary conversation's page, under the worktree bar's and drawn as it is: the tab's
-     hourglass, what the conversation is and when it is deleted; hidden for `n` 0, one that is not temporary. */
+  /* The bar's hourglass, drawn with the strokes of the Conversations list's (src/page/session-list-page.js ICONS):
+     the emoji the tab's title has shows as a box on a machine without a colour emoji font. */
+  const TEMP_SIGN = ['M4 2.5h8', 'M4 13.5h8', 'M5 2.5c0 3 3 3.5 3 5.5s-3 2.5-3 5.5', 'M11 2.5c0 3-3 3.5-3 5.5s3 2.5 3 5.5'];
+  function tempSign() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'temp-sign');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const d of TEMP_SIGN) {
+      const line = document.createElementNS(SVG_NS, 'path');
+      line.setAttribute('d', d);
+      svg.append(line);
+    }
+    return svg;
+  }
+  /* The bar at the top of a temporary conversation's page, under the worktree bar's and drawn as it is: an hourglass,
+     what the conversation is and when it is deleted; hidden for `n` 0, one that is not temporary. */
   function paintTempBar(n) {
     const bar = $('tempBar');
     if (!bar) return;
@@ -13556,7 +13571,7 @@
     bar.hidden = !(n > 0);
     if (bar.hidden) return;
     const [what, when] = P.tempBarWords(n);
-    bar.append(el('span', 'temp-sign', '\u23F3'), el('span', 'worktree-words', what), el('span', 'temp-when', when));
+    bar.append(tempSign(), el('span', 'worktree-words', what), el('span', 'temp-when', when));
   }
   function paintPageHead() {
     if (PH) { PH.paint((head && head.title) || ''); return; }

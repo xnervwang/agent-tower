@@ -50,14 +50,17 @@ async function run(t) {
   const groups = () => call(`return vscode.window.tabGroups.all.map((g) => ({ column: g.viewColumn,
     chats: g.tabs.filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.scheme === "agenttowerchat-session").map((x) => x.input.uri.path.split("/")[1]) }));`).catch(() => []);
   const viaUi = async (command, act) => { console.log(`  ui    ${command}`); return act(); };
-  /* The bar at the top of conversation `convId`'s chat page: { hidden, text }, or null while no frame has that page. */
+  /* The bar at the top of conversation `convId`'s chat page: { hidden, text, sign }, `sign` the size its drawn hourglass
+     takes, or null while no frame has that page. */
   const tempBarOf = async (convId) => {
     for (const fr of page.frames()) {
       try {
         const r = await fr.evaluate((x) => {
           if (!document.getElementById('input') || document.body.dataset.conversation !== x) return null;
           const b = document.getElementById('tempBar');
-          return { hidden: !b || b.hidden, text: b ? b.textContent : '' };
+          const s = b && b.querySelector('svg.temp-sign');
+          const box = s ? s.getBoundingClientRect() : null;
+          return { hidden: !b || b.hidden, text: b ? b.textContent : '', sign: box ? [Math.round(box.width), Math.round(box.height)] : null };
         }, convId);
         if (r) return r;
       } catch (_) { /* not ready */ }
@@ -107,8 +110,10 @@ async function run(t) {
     const label = await until(async () => { const l = await labelOf(id); return l === `${HOURGLASS} ${TITLE}` ? l : null; }, 15000);
     check(!!label, `its tab is titled "${HOURGLASS} ${TITLE}"`, await labelOf(id));
     const bar = await until(async () => { const b = await tempBarOf(id); return b && !b.hidden ? b : null; }, 10000);
-    check(!!bar && bar.text.startsWith(HOURGLASS) && /Temporary conversation/.test(bar.text) && /Deleted \d+ minutes? after you close it/.test(bar.text),
+    check(!!bar && bar.text.startsWith('Temporary conversation') && /Deleted \d+ minutes? after you close it/.test(bar.text),
       'its page says at its top that it is a temporary conversation and when it is deleted once closed', bar || await tempBarOf(id));
+    check(!!bar && !!bar.sign && bar.sign[0] === 14 && bar.sign[1] === 14 && !bar.text.includes(HOURGLASS),
+      'the bar starts with a drawn hourglass, not the emoji a machine without an emoji font shows as a box', bar);
     const rows = replied ? (await ext('return api.test.source.listSessions({ folders: [arg] });', replied.cwd)).sessions || [] : [];
     check(rows.some((r) => r.sessionId === id && r.title === TITLE), 'the source lists it as before, under its title without the hourglass', rows.map((r) => [r.sessionId, r.title]));
     await sleep(2500);

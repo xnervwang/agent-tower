@@ -68,3 +68,13 @@ test('the bar says the conversation is temporary and when it is deleted, in the 
   assert.match(GAPS, /body\[data-look="panel"\] #worktreeBar, body\[data-look="panel"\] #tempBar \{/, 'and the same card on the other pages');
   assert.match(CSS, /#worktreeBar\[hidden\], #tempBar\[hidden\] \{\s*display: none;/);
 });
+
+test('the bar\'s hourglass is drawn with the Conversations list\'s strokes, not the emoji a machine may show as a box', () => {
+  const paint = PAGE.slice(PAGE.indexOf('function paintTempBar('), PAGE.indexOf('function paintPageHead('));
+  assert.ok(paint.includes('bar.append(tempSign(), '), 'the bar starts with the drawn sign');
+  assert.ok(!/\\u23F3|\u23F3/.test(paint), 'and has no emoji');
+  const strokes = (src, re) => JSON.parse(src.match(re)[1].replace(/'/g, '"'));
+  const LIST = fs.readFileSync(path.join(ROOT, '..', 'src', 'page', 'session-list-page.js'), 'utf8');
+  assert.deepEqual(strokes(PAGE, /const TEMP_SIGN = (\[[^\]]*\]);/), strokes(LIST, /\n\s*hourglass: (\[[^\]]*\]),/));
+  assert.match(CSS, /#tempBar \.temp-sign \{[^}]*fill: none;[^}]*stroke: currentColor;/, 'in the colour of the bar\'s words');
+});

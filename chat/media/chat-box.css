@@ -457,6 +457,13 @@ body[data-look="panel"] #tools .channel-pick {
 }
 #tempBar .temp-sign {
   flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 #tempBar .temp-when {
   min-width: 0;
