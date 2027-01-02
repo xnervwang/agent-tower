@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -91,7 +91,7 @@ test('the chime: none for a question the agent answers by itself, the permission
 
 /* ---------- the session list ---------- */
 
-test("the session list's activity: a question the agent answers itself leaves it working, an approval waits for that tool", async () => {
+test("the session list's activity: a question the agent answers itself waits for the user until it is settled, as Codex's panel lists it; an approval waits for that tool", async () => {
   const listeners = new Set();
   const conv = { on(fn) { listeners.add(fn); return () => listeners.delete(fn); }, dispose() {} };
   const fire = (ev) => { for (const fn of [...listeners]) fn(ev); };
@@ -102,10 +102,11 @@ test("the session list's activity: a question the agent answers itself leaves it
     assert.equal((await manager.open(SESSION)).ok, true);
     fire({ type: 'turnStart', turnId: 't1', at: 100 });
     fire(nonBlocking);
-    assert.equal(manager.snapshot(SESSION).activity, 'working');
+    assert.equal(manager.snapshot(SESSION).activity, 'waiting', 'its tab, its row and the status bar say it waits for the user while the card is up');
+    assert.deepEqual(manager.snapshot(SESSION).waitingFor, { kind: 'question' });
+    fire({ type: 'questionSettled', requestId: 'q1', action: 'cancel', timedOut: true });
+    assert.equal(manager.snapshot(SESSION).activity, 'working', 'once the agent answers it itself, the turn goes on');
     assert.equal(manager.snapshot(SESSION).waitingFor, undefined);
-    fire({ type: 'questionSettled', requestId: 'q1', action: 'cancel' });
-    assert.equal(manager.snapshot(SESSION).activity, 'working');
     fire(mcpApproval);
     assert.equal(manager.snapshot(SESSION).activity, 'waiting');
     assert.deepEqual(manager.snapshot(SESSION).waitingFor, { kind: 'permission', tool: 'mcp__docs__search' });
