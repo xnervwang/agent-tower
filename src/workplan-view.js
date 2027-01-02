@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -30,7 +30,9 @@ function waitingIcon(version) {
   return have[0] > 1 || (have[0] === 1 && have[1] >= 111) ? 'clockface' : 'watch';
 }
 
-const asksUser = (node) => !!node && node.state === 'waiting' && node.waitingOn === 'user'
+/* A row that asks the user a question, waiting on them or under discussion with them, as the plan bar and the
+   Conversations view count one (src/plan-summary.js asks, src/folders.js planQuestions). */
+const asksUser = (node) => !!node && (node.state === 'waiting' || node.state === 'discussing') && node.waitingOn === 'user'
   && typeof node.question === 'string' && node.question.trim() !== '';
 
 /*
