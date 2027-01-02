@@ -159,7 +159,7 @@ You can also install the **Google Antigravity** extension for VS Code from the [
 | Google Workspace, Gemini Enterprise or Google Cloud account | Run `agy` in a terminal once and sign in there. Agent Tower uses the saved sign-in. |
 | Gemini API key, or Google Cloud credentials set up with `gcloud` | Follow [Sign in](antigravity-setup.md#sign-in) in Set up Antigravity. |
 
-To start a conversation, click the agent logo in the **New** bar at the top of the **Conversations** sidebar and choose **Antigravity** from its menu. Click **New in tab** or **New in sidebar**. The model button under the message box shows the model you're using and lets you choose another. See [Models, thinking level and mode](antigravity.md#models-thinking-level-and-mode).
+To start a conversation, click the agent logo in the **New** bar at the top of the **Conversations** sidebar and choose **Antigravity** from its menu. Click **New in tab** or **New in sidebar**. The model button under the message box shows the model you're using and lets you choose another. See [Models, effort and mode](antigravity.md#models-effort-and-mode).
 
 ## If Agent Tower still can't find it
 

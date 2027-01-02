@@ -90,7 +90,7 @@ For Antigravity, you also need a trusted workspace with the work plan on. Agent 
 
 ### When the conversation in front can't be one
 
-You'll see a message such as `"Plain Codex" is a Codex conversation, which cannot be a supervisor. To have it managed, bring a conversation that can be a supervisor to the front and tick it there.`
+You'll see a message such as `"Plain Codex" is a Codex conversation, which cannot be a supervisor. To have it managed, bring a conversation that can be a supervisor to the front and tick it there.` An Antigravity conversation gets the same message, naming it an Antigravity conversation, while `agy` has not loaded the [work plan plugin](antigravity-work-plan.md#review-the-work-plan-plugin).
 
 If other supervisors manage the conversation in front, a line names them: `Led by <lead>; observed by <names>`, or `No supervisor leads it now`. Its list stays visible under this message: `This conversation is managed by <names>, so it cannot be a supervisor and the boxes here are greyed out. To make it one, untick it in the Supervisor panel of that supervisor, or ask a supervisor, in its own conversation, to move conversations to it.`
 

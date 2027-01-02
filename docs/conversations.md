@@ -322,6 +322,8 @@ You can open the dependency graph in an editor tab with **Agent Tower: Show Conv
 - Cards you moved keep their places in this workspace, even after you close the tab or reload the window. When the graph refreshes, cards already in it stay where they are and new cards take free spots. **Reset layout** puts every card back in the automatic layout.
 - A row of the list shows the same counts: yellow, rows waiting on you; `→n`, rows waiting on other conversations; `←n`, rows of other conversations waiting on it.
 
+The dependency graph counts only work plan rows in state `doing` or `waiting`. A waiting line comes from a `waiting` row; a supervisor's line comes from the Supervisor panel. You see no waiting lines from a conversation without a work plan. In the **Interface features** [token mode](token-costs.md#choose-a-token-mode), no conversation keeps a work plan. When the graph has no cards to draw, the tab reads `No conversation in this window has rows under way.`
+
 ## See every conversation on this machine
 
 Use **Agent Tower: Show Global Conversations** to see what conversations across your VS Code windows are doing now. The list icon runs the same command from the **Conversations** list's title bar and from every editor's title bar, where it follows the dependency graph's hierarchy icon. Each window has one **Global Conversations** tab, and the command brings it to the front.
