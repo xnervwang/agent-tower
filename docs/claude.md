@@ -110,7 +110,7 @@ Each call in a turn has its own row. A `Bash` row shows the description the agen
 
 You'll find the file name in a `Read` row. For tools outside Claude Code's built-in set, the row shows the tool's name. If the call has a short field such as a description, you see that too. Once the call ends, the row opens on the other fields and the result.
 
-On an `Edit` or `Write` row, click **Open diff** to see the change in VS Code's diff. You see the whole file if it still contains the edit. If the file no longer contains the edit or the `Write` is very large, you see only the changed parts (see [Limits](#limits)). If a `Write` replaced a file, the left side shows the file as it was before the write.
+To see an `Edit` or `Write` row's change in VS Code's diff, point at the open row and click **Open diff**, the icon that appears at the row's right end. A `Write` that creates a file has **Open in editor** there instead, which opens the new text in an editor tab. In the diff, you see the whole file if it still contains the edit. If the file no longer contains the edit or the `Write` is very large, you see only the changed parts (see [Limits](#limits)). If a `Write` replaced a file, the left side shows the file as it was before the write.
 
 #### Subagent rows
 
