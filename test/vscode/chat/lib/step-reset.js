@@ -133,8 +133,10 @@ async function putSettings({ call, until, file, scope, changes }) {
  * the journal of the frame's localStorage, in the frames of VS Code's webviews only. It wraps the storage's setItem,
  * removeItem and clear so that the first change to each key under a step keeps what the key held in JOURNAL, and
  * settles: a journal of an earlier step, not kept, is undone, and a journal for this one begun. Each frame runs it once
- * and after that only settles; a plan older than one it had is not taken. Returns { at, put } (the step the journal is
- * now of, the keys given their old values), or null where it does nothing. Self-contained: it runs in the page.
+ * and after that only settles; a plan older than one it had is not taken. Returns { at, put, via } (the step the
+ * journal is now of, the keys given their old values, and the `via` of the plan that wrapped the frame's storage:
+ * 'init' before its page's scripts, 'step' as a step started), { error } when the storage could not be read, or null
+ * where it does nothing. Self-contained: it runs in the page.
  */
 function storageJournal(plan) {
   const KEY = 'agent-tower-test-step-storage';
@@ -175,7 +177,7 @@ function storageJournal(plan) {
         j.was[k] = raw.get.call(store, k);
         save(j);
       };
-      kit = { plan, settle };
+      kit = { plan, settle, via: plan.via || '' };
       window.__agentTowerStepStorage = kit;
       proto.setItem = function setItem(k, v) { if (this === store) note(String(k)); return raw.set.call(this, k, v); };
       proto.removeItem = function removeItem(k) { if (this === store) note(String(k)); return raw.remove.call(this, k); };
@@ -191,8 +193,8 @@ function storageJournal(plan) {
       };
     }
     if (!kit.plan || plan.epoch >= kit.plan.epoch) kit.plan = plan;
-    return kit.settle(kit.plan);
-  } catch (_) { return null; }
+    return { ...kit.settle(kit.plan), via: kit.via };
+  } catch (e) { return { error: String((e && e.message) || e) }; }
 }
 
 /* The page's script that runs storageJournal() with `plan` in each frame before the frame's own scripts. */
@@ -264,21 +266,27 @@ function createStepReset({ page = () => null, call = () => null, ext = null, unt
   let script = null;
   /* The journal's plan for the step under way, as a page's script for each frame before its own, and in the frames
      open now. */
-  const plan = () => ({ epoch, kept: kept.slice() });
+  const plan = (via) => ({ epoch, kept: kept.slice(), via });
+  /* With AGENT_TOWER_CHAT_STEP_RESET_TRACE set, a line for the page's script and each webview frame as a step starts. */
+  const trace = /^(1|on|true|yes)$/i.test(process.env.AGENT_TOWER_CHAT_STEP_RESET_TRACE || '');
   const settle = async () => {
     const pg = page();
     if (!storage || !pg || (typeof pg.isClosed === 'function' && pg.isClosed())) return [];
-    const next = await within(pg.addInitScript(storageScript(plan())).catch(() => null), 10000, null);
+    let added = '';
+    const next = await within(pg.addInitScript(storageScript(plan('init'))).catch((e) => { added = String((e && e.message) || e); return null; }), 10000, null);
     if (script && typeof script.dispose === 'function') await within(script.dispose().catch(() => {}), 10000, null);
     script = next;
     const put = [];
+    const seen = [];
     for (const f of pg.frames()) {
       let url = '';
       try { url = f.url(); } catch (_) { continue; }
       if (!/^vscode-webview:/.test(url)) continue;
-      const r = await within(f.evaluate(storageJournal, plan()).catch(() => null), 5000, null);
+      const r = await within(f.evaluate(storageJournal, plan('step')).catch((e) => ({ error: String((e && e.message) || e) })), 5000, { error: 'no answer in 5 s' });
       if (r && Array.isArray(r.put)) put.push(...r.put);
+      if (trace) seen.push(`${url.replace(/^vscode-webview:\/\/([^/]{0,8})[^/]*\/([^?]*).*$/, '$1…/$2')} ${JSON.stringify(r)}`);
     }
+    if (trace) say(`step-reset trace, step ${epoch}: page script ${added || (next ? 'added' : 'added, no handle to take it off')}; ${seen.length} webview frame(s)${seen.length ? `: ${seen.join('; ')}` : ''}`);
     return [...new Set(put)];
   };
   const remembered = async () => {
