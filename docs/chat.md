@@ -586,7 +586,7 @@ The pill's dot is red while the conversation waits for you and green while anyth
 
 #### Agent map
 
-The map shows how one conversation connects to others and what work it started. You can see its active and waiting work plan rows and who each waiting row is waiting for. To open **Agent map** in place of the conversation, click the background pill under the message box. The message box stays below the map, so you can still write to the conversation. The pill looks pressed while the map is open.
+The map shows how one conversation connects to others and what work it started. You can see its active and waiting work plan rows and who each waiting row is waiting for. To open **Agent map** in place of the conversation, click the background pill under the message box. The pill opens the same map on Claude Code, Codex, OpenCode and Antigravity pages. The message box stays below the map, so you can still write to the conversation. The pill looks pressed while the map is open.
 
 ![Agent map in place of a Claude Code conversation, above the message box. In the left column, you can see which conversation supervises the open conversation and which one is waiting on it. The middle column shows the conversation and its work plan rows. For each work plan row in the waiting state, the right column shows who the row is waiting for: another conversation, you, or a question mark if the row names no one. At the view's right, halfway down, the buttons that go back to the conversation and open the dependency graph.](../images/shots/chat-agent-map-view.png)
 
@@ -628,13 +628,13 @@ In **Timers**, use **Remove** to delete a wake-up. For scheduled tasks, use **Pa
 
 If the call that started an item is in the conversation, click **Show in conversation** to close the map and go to that call.
 
-Clicking a row, or pressing Enter or Space on it, works like clicking its card. **Show ended** adds ended items to their tables. To return to the drawing, click **Graph**. Each conversation remembers which view you last used, even after you close its tab or reload the window.
+Clicking a row, or pressing Enter or Space on it, works like clicking its card. **Show ended** adds ended items to their tables. To return to the drawing, click **Graph**. Each conversation remembers which view you last used, even after you close its tab or reload the window, so a conversation you left on **Table** opens the map on its tables.
 
 In a Claude Code conversation, type `/tasks` or `/workflows` in the message box to open a dialog over the page. It lists the conversation itself and everything it started. Click the row for a running subagent or background task, then choose **Stop agent** or **Stop** in its details. Cards for work left running have **Stop** on the card itself. Either command opens the dialog even when nothing is running in the background. In that case, the conversation's own row is the only row. If scheduled tasks are on, you can also choose **Schedule a task for this conversation** in the **Scheduled tasks** section. See [scheduled tasks in the Agent map](scheduled-tasks-manage.md#in-the-agent-map).
 
-In Codex and OpenCode conversations, `/tasks` and `/workflows` do not open a dialog. Choose **Table** in the map instead. In OpenCode, clicking a card or table row for an item with no details of its own opens, beside the drawing or tables, a list of everything the conversation started. This applies to a scheduled task, a [wake-up](opencode.md#wake-ups), or a command left running detached. Clicking a subagent or a background command shows its details. To open the same list beside the Codex drawing, click the conversation's own card.
+In Codex, OpenCode and Antigravity conversations, `/tasks` and `/workflows` do not open a dialog. Choose **Table** in the map instead. In Claude Code, OpenCode and Antigravity, clicking a card or table row for an item with no details of its own opens, beside the drawing or tables, a list of everything the conversation started. This applies to a scheduled task, a scheduled prompt, a [wake-up](opencode.md#wake-ups), or a command left running detached. Clicking a subagent or a background command shows its details. To open the same list beside the Codex drawing, click the conversation's own card.
 
-In Claude Code and OpenCode conversations, the list shows these items in order:
+In Claude Code, OpenCode and Antigravity conversations, the list shows these items in order:
 
 - A line below the dialog title shows the subagent count, such as `2 agents`, or reads `Agents and tasks show here while they run.` if there are no subagents or background tasks.
 - The conversation's own row shows its title (`This session` if it has no title yet), the label `Main agent`, the model, and the number of tokens in context (`0 tokens in context` before the first reply).
