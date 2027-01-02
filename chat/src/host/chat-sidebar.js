@@ -645,7 +645,7 @@ box.addEventListener('keydown', (e) => {
   const codex = document.body.dataset.look === 'codex';
   if (C.selectAllKey(e, MAC)) { e.preventDefault(); e.stopPropagation(); box.select(); return; }
   const history = C.historyKey(e, MAC, codex);
-  if (history) { e.preventDefault(); e.stopPropagation(); document.execCommand(history); return; }
+  if (history) { e.preventDefault(); e.stopPropagation(); if (window.EditKeys) window.EditKeys.history(box, history, document); else document.execCommand(history); return; }
   const listed = !!(CX && CX.menuOpen());
   if (EK.altEnterKey(e) && !listed) { e.preventDefault(); EK.newLineIn(box, document); return; }
   if (EK.ctrlJKey(e) && EK.takesCtrlJ(codex ? 'codex' : 'panel', boxKeys.ctrlJ)) {

@@ -20774,9 +20774,10 @@
        panel (undoPaste). */
     if (C.undoPasteKey(e) && undoPaste()) { e.preventDefault(); e.stopPropagation(); return; }
     /* Undo and Redo are done in the box and stopped there (C.historyKey): in a chat tab VS Code would give them to the
-       tab's own history, which holds nothing, instead of to the page as it does for the panels' webviews. */
+       tab's own history, which holds nothing, instead of to the page as it does for the panels' webviews. They take
+       back nothing of another box, such as a Find bar's words (EditKeys.history). */
     const history = C.historyKey(e, MAC_KEYS, LOOK === 'codex');
-    if (history) { e.preventDefault(); e.stopPropagation(); document.execCommand(history); return; }
+    if (history) { e.preventDefault(); e.stopPropagation(); if (EDIT) EDIT.history(input, history, document); else document.execCommand(history); return; }
     /* Alt+Enter (Option+Enter on a Mac) starts a new line, which is what Claude Code's panel and Codex's composer do.
        On a Claude Code or an OpenCode page it does so with a list open too, since the panel's lists leave it to the
        box. It goes on to VS Code, which binds nothing to it here (EnterKeys). */
