@@ -2578,10 +2578,13 @@ function holdMessage(s, ev, messageId, at) {
     at: known >= 0 ? held[known].at : (qi >= 0 && s.queued[qi].at) || (shown && shown.at) || at, full: text.slice(0, MAX_SHOWN * 10) };
   if (from) row.supervisor = { sourceId: from.sourceId, sessionId: from.sessionId, title: from.title };
   if (peer) row.sender = { sourceId: peer.sourceId, sessionId: peer.sessionId, title: peer.title };
-  /* A notice, and a hand-off, which the row draws as they are drawn once taken up; `typed` stays as it was. */
+  /* A notice, and a hand-off, which the row draws as they are drawn once taken up. Neither is words the user typed:
+     it offers no Edit, and once withdrawn it does not come back to the message box, where sending it would make it
+     the user's. */
   const told = from ? null : relayOf(text);
   if (told && told.notice) { row.notice = told.notice; delete row.sender; }
   if (told && told.sender && !peer) { row.sender = told.sender; row.text = clip(told.body); }
+  if (told && (told.notice || told.sender)) row.typed = false;
   /* Not written to the agent yet (Claude Code's `waiting`): it can be taken back, but not sent at once. */
   if (ev.waiting === true) row.waiting = true;
   const attached = attachmentsOf(ev.attachments);
@@ -3596,8 +3599,11 @@ function reduce(s, ev, now) {
       const items = (Array.isArray(ev.items) ? ev.items : []).filter((q) => q && typeof q.id === 'string' && q.id).slice(0, 50)
         .map((q) => {
           const told = relayOf(q.text);
+          /* A supervisor's message for the user, which is not words the user typed (the page offers it no Edit message). */
+          const sup = told ? null : supervisorOf(q.text);
           return { id: q.id.slice(0, 200), text: clip(told && told.sender ? told.body : splitEnd(String(q.text == null ? '' : q.text))[0], 4000), mine: q.mine !== false,
             ...(told && told.notice ? { notice: told.notice } : {}), ...(told && told.sender ? { sender: told.sender } : {}),
+            ...(sup ? { supervisor: { sourceId: sup.sourceId, sessionId: sup.sessionId, title: sup.title } } : {}),
             ...(attachmentsOf(q.attachments).length ? { attachments: attachmentsOf(q.attachments) } : {}) };
         });
       const paused = ev.paused === 'interrupted';

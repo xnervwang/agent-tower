@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -298,7 +298,7 @@ test("a message from another conversation and a hand-off are that conversation's
   held = vm.reduce(held, { type: 'userMessage', messageId: 'm2', text: HANDOFF, held: true, at: T + 3 }, T + 3);
   held = vm.reduce(held, { type: 'userMessage', messageId: 'm3', text: FROM, held: true, at: T + 4 }, T + 4);
   assert.equal(held.held[0].full, NA.splitEnd(HANDOFF)[0], 'the hand-off as the agent holds it');
-  assert.equal(held.held[0].typed, true, 'what Edit and a withdrawal do with it stays as it was');
+  assert.equal(held.held[0].typed, false, 'not words the user typed: it offers no Edit, and a withdrawal does not put it in the message box');
   const p = page({ lang: 'zh' });
   p.paintQueued({ status: 'running', heldActions: null, held: vm.head(held).held, queued: [qm, qh] });
   const rows = rowsOf(p);

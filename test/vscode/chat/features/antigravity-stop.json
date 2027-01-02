@@ -1,6 +1,6 @@
 {
   "id": "antigravity-stop",
-  "what": "An Antigravity turn stopped with Stop, ending in one Interrupted row and no Stopped. line, and agy killed during a turn, shown as the box of a program that exited (Antigravity exited)",
+  "what": "While an Antigravity turn runs the empty message box reads Add to the running turn…, as agy takes a message sent then into that turn; an Antigravity turn stopped with Stop, ending in one Interrupted row and no Stopped. line, and agy killed during a turn, shown as the box of a program that exited (Antigravity exited)",
   "steps": [
     "antigravity-stop"
   ],
