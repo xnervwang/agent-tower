@@ -365,7 +365,8 @@
      filtered its rows and when its width changes; rows under the pointer or the arrow keys, being renamed, or not drawn
      are left as they are.
      Each row is given the width of its title's words (--sl-title-w), so that a title shorter than the room titles keep
-     keeps only its own width, and of its time or Needs input (--sl-end-w), which that room leaves room for.
+     keeps only its own width, and of its time or Needs input and its count of processes (--sl-end-w, --sl-procs-w),
+     which that room leaves room for.
      First, a row keeps the room of an icon other rows have at their end only while that room costs it nothing it shows.
      Once a badge, a count of its plan's waits, a label, its count of processes or an icon of its end is left out or cut
      short with that room kept, the row keeps none (sl-crowded); it keeps it again once all of those fit and the blank
@@ -385,15 +386,19 @@
       p.procs.classList.remove('sl-out');
     }
     /* The width of each title's words, which a title shorter than the room titles keep keeps instead (session-row.css
-       --sl-title-w), and of the time or Needs input at its end, which the title's room leaves room for (--sl-end-w):
-       all read first, then written, so that the rows are laid out once for them. */
+       --sl-title-w), and of the time or Needs input at its end and of its whole count of processes, which the title's
+       room leaves room for (--sl-end-w, --sl-procs-w): all read first, then written, so that the rows are laid out once
+       for them. */
     const words = list.map((r) => {
       const t = r._p.title, main = t.querySelector('.sl-title-main'), end = t.querySelector('.sl-title-end');
       return Math.ceil(main ? main.scrollWidth + (end ? end.offsetWidth : 0) : t.scrollWidth);
     });
     const ends = list.map((r) => Math.ceil(r._p.end.offsetWidth));
+    const counts = list.map((r) => (r._p.procs.classList.contains('sl-hidden') ? 0 : Math.ceil(r._p.procs.scrollWidth)));
     list.forEach((r, i) => {
-      for (const [k, v] of [['--sl-title-w', `${words[i]}px`], ['--sl-end-w', `${ends[i]}px`]]) if (r.style.getPropertyValue(k) !== v) r.style.setProperty(k, v);
+      for (const [k, v] of [['--sl-title-w', `${words[i]}px`], ['--sl-end-w', `${ends[i]}px`], ['--sl-procs-w', `${counts[i]}px`]]) {
+        if (r.style.getPropertyValue(k) !== v) r.style.setProperty(k, v);
+      }
     });
     const at = new Map(list.map((r, i) => [r, words[i]]));
     const turn = [];

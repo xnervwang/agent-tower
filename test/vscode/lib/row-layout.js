@@ -107,6 +107,8 @@ const ICONS = { away: 'window or terminal icon', pin: 'pin', mail: 'bell' };
    the marks after the title, the history list's label and the icons at the end; not the alarm clock before the title,
    the count of processes or the time. */
 const YIELDS = [/^badge /, /^question count /, /^count of waits /, /^supervisor icon$/, /^label /, /^window or terminal icon$/, /^pin$/, /^bell$/];
+/* The marks after the title, in the order they stand on the row. */
+const MARKS = YIELDS.slice(0, 4);
 
 /* What is rough in `rows` (rowsIn()) at one width: parts that overlap or reach past the row; a row that waits for you
    with neither Needs input nor its short form showing, or a time cut short or left out; a thing the row has left out
@@ -124,12 +126,17 @@ function faultsOf(rows, { narrow = false, strict = !narrow, longTitle = '' } = {
     if (x.waits && !x.waitShown) out.push(`${x.title}: it waits for you, and neither Needs input nor its short form shows`);
     const room = x.room.free + x.room.kept + x.room.give;
     const said = `(${Math.round(x.room.free)} px free, ${Math.round(x.room.kept)} px kept for columns, ${Math.round(x.room.give)} px the title could give)`;
+    /* The marks after the title leave from the last one back: once one is left out, those after it go with it. */
+    let markOut = false;
     for (const it of x.items) {
+      const mark = MARKS.some((re) => re.test(it.name));
       if (it.state === 'whole') continue;
       const how = it.state === 'cut' ? 'is cut short' : 'is left out';
+      const after = mark && markOut;
+      if (mark && it.state === 'out') markOut = true;
       if (it.name === 'time') out.push(`${x.title}: its time ${how}`);
       else if (strict) out.push(`${x.title}: its ${it.name} ${how} ${said}`);
-      else if (it.width <= room + 0.5) out.push(`${x.title}: its ${it.name} ${how} though there is room for it, ${Math.round(it.width)} px ${said}`);
+      else if (!after && it.width <= room + 0.5) out.push(`${x.title}: its ${it.name} ${how} though there is room for it, ${Math.round(it.width)} px ${said}`);
     }
     /* The title keeps about six letters before what gives way for it shows: a badge or another mark after it, a label,
        the icon for where else the row is open, the pin and the bell. */
