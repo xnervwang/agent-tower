@@ -116,7 +116,7 @@ test("an error's web addresses are links, as on Codex's own page, without the fu
 });
 
 test('another error is a row with a red dot, its time, the error and the ways on, on every agent\'s page', () => {
-  assert.match(PAGE, /entry\.el\.className = `notice level-\$\{item\.level \|\| 'info'\}`;\n\s*if \(item\.turnError === true && item\.system !== true\) fillTurnError\(entry, item\);\n\s*else fillNotice\(entry, item\);/);
+  assert.match(PAGE, /entry\.el\.className = `notice level-\$\{item\.level \|\| 'info'\}`;\n\s*if \(item\.turnError === true && item\.system !== true\) fillTurnError\(entry, item\);\n\s*else if \(item\.olderSteps === true\) olderStepsLine\(entry, item\);\n\s*else fillNotice\(entry, item\);/);
   const fill = body('fillTurnError');
   assert.match(fill, /entry\.el\.classList\.toggle\('state-error', !limit\);[\s\S]*?\n\s*stampIn\(entry\.fail\.time, item\);/, 'a red dot, the time and the delay');
   assert.match(fill, /const said = P\.errorHead\(item\.text\);\n\s*linksIn\(entry\.fail\.lead, said\.head\);\n\s*linksIn\(entry\.fail\.rest, said\.rest\);/,
