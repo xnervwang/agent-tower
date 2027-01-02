@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -12,6 +12,7 @@
  *     interrupt, and the subagent goes on to the edit's card;
  *   - Esc on the edit's card: the same, with byEscape; the subagent hands back its report and the turn ends with the
  *     model's reply, with no Interrupted row;
+ *   - under the Agent row, the boxes of the two refused calls: none of the program's sentence for a refused call;
  *   - in the agent map, the subagent's tool calls: the command and the edit each end Declined, each named as the
  *     panel names the call: a file by its name alone, a command by its description.
  * The channel setting and the tab are put back as they were.
@@ -40,8 +41,10 @@ function read() {
   const sub = dlg ? dlg.querySelector('.map-sub:not(.map-me-detail):not(.map-task-detail)') : null;
   const calls = sub ? [...sub.querySelectorAll('.map-calls > li')].map((li) => ({ end: li.dataset.end || '', words: text(li.querySelector('.map-tool-words')),
     name: text(li.querySelector('.map-tool-name')), said: text(li.querySelector('.map-tool-end')) })) : [];
+  /* Whether the program's sentence for a subagent's refused call shows in the log, as the boxes of its calls would. */
+  const said = ((document.getElementById('log') || {}).textContent || '').includes('Permission for this tool use was denied');
   return { status: document.body.dataset.status || '', cards, interrupted: document.querySelectorAll('#log .interrupted-row').length,
-    log: text(document.getElementById('log')).slice(-400), open: !!bg && bg.open, view: dlg ? (sub ? 'sub' : 'list') : '', calls };
+    log: text(document.getElementById('log')).slice(-400), open: !!bg && bg.open, view: dlg ? (sub ? 'sub' : 'list') : '', calls, said };
 }
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
@@ -76,6 +79,7 @@ async function run(t) {
     check(!!esc && esc.behavior === 'deny' && esc.message === REFUSED && esc.interrupt === false && esc.byEscape === true && esc.decisionClassification === 'user_reject',
       'Esc on a subagent\'s card: the program is told the same, with byEscape, and not to interrupt', esc);
     check(!!ended && ended.interrupted === 0, 'the subagent hands back its report and the turn ends with the model\'s reply, with no Interrupted row', ended || await now());
+    check(!!ended && ended.said === false, 'the boxes of the subagent\'s two refused calls show nothing of the program\'s sentence for them, as Claude Code\'s panel shows such a result', ended ? ended.log : await now());
     await pointerAway(page, c.f, until);
     await shot('claude-sub-deny-01-ended', { features: ['claude-sub-deny'], part: kit.EDITOR,
       expect: `A Claude Code chat tab after a turn: the reply "${RUN.opening}", an Agent row "Agent ${RUN.agent.description}", then the reply "${RUN.closing}". Not: an "Interrupted" row, a card still waiting over the message box.` });

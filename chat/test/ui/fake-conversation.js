@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -27,8 +27,10 @@
  * With opts.holds, a message sent during a turn is held as OpenCode's engine holds one (src/opencode/index.js): a
  * userMessage with `held` and an id of its own (`ownId`) at once, with the attachments its turn's userMessage names,
  * and a `queue` event naming the held ones; its turn gives the userMessage again under that id. takeBack(id) withdraws
- * one ('takenBack'), sendNow(id) stops the turn that plays so that they go next, abort() drops them ('discarded') and
- * dispose() lets them go ('unsent').
+ * one ('takenBack'), sendNow(id) stops the turn that plays so that every message held then goes next, all in one turn,
+ * each given again under its id in the order sent and the turn playing the first one's steps, as the engine sends them
+ * in one prompt, sendOne(id) so that that one alone goes next and the others after it in order; abort() drops them
+ * ('discarded') and dispose() lets them go ('unsent').
  */
 
 const TIMED = new Set(['turnStart', 'userMessage', 'toolCall', 'toolResult', 'turnEnd']);
@@ -192,10 +194,21 @@ function createFakeConversation(opts = {}) {
       },
       async sendNow(id) {
         if (!queue.some((x) => x.heldId && x.heldId === id)) return false;
+        for (const job of queue) if (job.heldId) job.together = true;
         stop();
         return true;
       },
-      queueActions: () => ({ takeBack: true, sendNow: true }),
+      /* Stops the turn that plays so that held message `id` alone goes next, the others after it in the order sent. */
+      async sendOne(id) {
+        const job = queue.find((x) => x.heldId && x.heldId === id);
+        if (!job) return false;
+        queue.splice(queue.indexOf(job), 1);
+        job.together = false;
+        queue.unshift(job);
+        stop();
+        return true;
+      },
+      queueActions: () => ({ takeBack: true, sendNow: true, sendOne: true }),
       queued: () => queue.filter((job) => job.heldId).map((job) => ({ messageId: job.heldId, text: job.text, attachments: carried(job) })),
     });
   }
@@ -235,8 +248,18 @@ function createFakeConversation(opts = {}) {
     aborted = false;
     if (!steps.some((s) => s && s.type === 'turnStart')) fake.emit({ type: 'turnStart', turnId, ...startFields(), ...(job.own ? { unsolicited: true } : {}) });
     const id = job.heldId ? { messageId: job.heldId, ownId: true } : messageId ? { messageId: messageId() } : {};
-    if (!job.own && !steps.some((s) => s && s.type === 'userMessage')) fake.emit({ type: 'userMessage', text: job.text, ...id });
-    if (job.heldId) fake.emit(queueEvent());
+    /* The held messages sendNow() sent with this one, each given after it under its own id. */
+    const alongside = [];
+    if (job.together) while (queue.length && queue[0].together) alongside.push(queue.shift());
+    const takeUp = () => {
+      for (const other of alongside.splice(0)) {
+        const att = carried(other);
+        fake.emit({ type: 'userMessage', text: other.text, messageId: other.heldId, ownId: true, ...(att.length ? { attachments: att } : {}) });
+      }
+      if (job.heldId) fake.emit(queueEvent());
+    };
+    if (!job.own && !steps.some((s) => s && s.type === 'userMessage')) { fake.emit({ type: 'userMessage', text: job.text, ...id }); takeUp(); }
+    else if (job.heldId && !alongside.length) fake.emit(queueEvent());
     let ended = false;
     const todo = steps.slice();
     if (todo[0] && typeof todo[0] === 'object' && todo[0].withStart === true) {
@@ -281,9 +304,11 @@ function createFakeConversation(opts = {}) {
         continue;
       }
       /* A turn of its own that gives the message itself gives it under the id it was held by. */
-      if (job.heldId && step.type === 'userMessage' && !job.taken) { job.taken = true; fake.emit({ turnId, ...step, messageId: job.heldId, ownId: true }); continue; }
+      if (job.heldId && step.type === 'userMessage' && !job.taken) { job.taken = true; fake.emit({ turnId, ...step, messageId: job.heldId, ownId: true }); takeUp(); continue; }
       fake.emit({ turnId, ...step });
     }
+    /* A turn stopped before its own message's step still took the ones sent with it. */
+    if (alongside.length) takeUp();
     if (aborted) fake.emit({ type: 'turnEnd', turnId, reason: 'aborted' });
     else if (!ended && !fake.disposed) fake.emit({ type: 'turnEnd', turnId, reason: 'endTurn' });
     await pause(0);

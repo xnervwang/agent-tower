@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -371,7 +371,7 @@ test('a pick in /approve\'s list keeps it open, saying Recording approval…, ev
   part.onMessage({ type: 'codexDenials', denials: DENIALS });
   const menu = menus[0];
   let rows = part.rows(menu);
-  assert.equal(rows[1].title, '', 'no tooltip on a row');
+  assert.equal(rows[1].title, 'rm -rf /var/tmp/ledger-cache\nNot asked for.', 'its hover holds the whole action and reason');
   assert.equal(part.accept(menu, menu.items[0], ''), null);
   assert.equal(part.accept(menu, menu.items[1], ''), null, 'a second pick while one is recorded does nothing');
   assert.deepEqual(posted.filter((m) => m.type === 'codexApproveDenied'), [{ type: 'codexApproveDenied', reviewId: 'rv-2' }]);

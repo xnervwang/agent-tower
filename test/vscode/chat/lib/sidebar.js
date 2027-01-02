@@ -76,7 +76,7 @@ async function run(t) {
   const shownIn = await ext('return api.test.source.shownIn(arg);', id);
   check(shownIn === 'sidebar', "the session list's source says the sidebar shows it", shownIn);
   await shot('sidebar-01-chat', { features: ['sidebar chat'], part,
-    expect: 'The side bar holds the chat page of a conversation: its title bar names Agent Tower Chat and shows as many of the view\'s buttons as fit (here its close button), the others under its … menu; the conversation\'s title, which the view\'s description holds, may be left out where VS Code draws the view as a tab, as here; below are the user\'s message "Reply with only the word sidebar." and the reply "sidebar", and the message box with its model pill at the bottom. The page fits the side bar\'s width, with nothing cut off on the right.' });
+    expect: 'The side bar holds the chat page of a conversation: its title bar names Agent Tower Chat and shows the view\'s history and + buttons, or puts them under its … menu where they do not fit, and no close button of the view\'s; the conversation\'s title, which the view\'s description holds, may be left out where VS Code draws the view as a tab, as here; below are the user\'s message "Reply with only the word sidebar." and the reply "sidebar", and the message box with its model pill at the bottom. The page fits the side bar\'s width, with nothing cut off on the right.' });
 
   // S1b. Once the conversation has a title the sidebar's page draws the panel's header there, the title and Bookmarks
   // (claude-side-head.js): its Bookmarks opens the Bookmarks panel, which lists a reply bookmarked there.

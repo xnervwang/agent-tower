@@ -217,7 +217,7 @@
       {
         "command": "agentTower.filterSessions",
         "title": "Agent Tower: Choose the Agents Shown",
-        "icon": "$(filter)"
+        "icon": "$(hubot)"
       },
       {
         "command": "agentTower.newSession",
@@ -317,8 +317,8 @@
         "title": "New Codex Conversation in a Tab",
         "category": "Agent Tower",
         "icon": {
-          "light": "chat/images/editor-title-codex-light.svg",
-          "dark": "chat/images/editor-title-codex-dark.svg"
+          "light": "chat/images/editor-title-codex-new-light.svg",
+          "dark": "chat/images/editor-title-codex-new-dark.svg"
         }
       },
       {
@@ -423,8 +423,7 @@
       {
         "command": "agentTower.chat.closeSidebarConversation",
         "title": "Close the Sidebar's Conversation",
-        "category": "Agent Tower",
-        "icon": "$(close)"
+        "category": "Agent Tower"
       },
       {
         "command": "agentTower.chat.showHistory",
@@ -1035,11 +1034,6 @@
           "command": "agentTower.chat.sidebarNewSession",
           "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && isWorkspaceTrusted",
           "group": "navigation@1"
-        },
-        {
-          "command": "agentTower.chat.closeSidebarConversation",
-          "when": "(view == agentTower.chat.sidebar || view == agentTower.chat.sidebarSecondary) && agentTower.chat.sidebarShows && !agentTower.chat.sidebarNarrow",
-          "group": "navigation@2"
         }
       ],
       "view/item/context": [
@@ -1436,7 +1430,7 @@
         },
         {
           "command": "agentTower.chat.closeSidebarConversation",
-          "when": "agentTower.chat.sidebarShows && agentTower.chat.sidebarNarrow && isWorkspaceTrusted"
+          "when": "agentTower.chat.sidebarShows && isWorkspaceTrusted"
         },
         {
           "command": "agentTower.chat.showHistory",
@@ -2646,9 +2640,9 @@
         "agentTower.chat.tabBarButton": {
           "type": "string",
           "enum": ["tab", "sidebar", "off"],
-          "enumDescriptions": ["Runs Agent Tower: Open. The command uses agentTower.chat.preferredLocation to show the chat sidebar or the last-used chat tab. If it targets a tab and no chat tab is open, it starts a conversation in a new tab.", "Opens the chat sidebar with its current conversation.", "Hides the Agent Tower, hourglass, Codex and hierarchy buttons."],
+          "enumDescriptions": ["Runs Agent Tower: Open. The command uses agentTower.chat.preferredLocation to show the chat sidebar or the last-used chat tab. If it targets a tab and no chat tab is open, it starts a conversation in a new tab.", "Opens the chat sidebar with its current conversation.", "Hides the Agent Tower, hourglass, Codex, hierarchy and list buttons."],
           "default": "tab",
-          "markdownDescription": "Controls the Agent Tower button in the editor title bar. The hourglass button right after it runs Agent Tower: Open Temporary Conversation, which starts a temporary conversation where the Agent Tower button would start a new one. Open Codex starts a new Codex conversation in the chat sidebar with `sidebar` and in a tab otherwise. When Agent Tower finds the Codex program, a button with the Codex logo appears beside the Agent Tower button. With `tab`, the Codex button runs New Codex Conversation in a Tab. If New Conversation already starts Codex, there is no Codex button. With `sidebar`, the Codex button runs Agent Tower: Open Codex Sidebar to show the sidebar's Codex conversation or start one there. The hierarchy button follows these buttons and runs Agent Tower: Show Conversation Dependencies."
+          "markdownDescription": "Controls the Agent Tower button in the editor title bar. The hourglass button right after it runs Agent Tower: Open Temporary Conversation, which starts a temporary conversation where the Agent Tower button would start a new one. Open Codex starts a new Codex conversation in the chat sidebar with `sidebar` and in a tab otherwise. When Agent Tower finds the Codex program, a button with the Codex logo appears beside the Agent Tower button. With `tab`, the Codex button runs New Codex Conversation in a Tab. If New Conversation already starts Codex, there is no Codex button. With `sidebar`, the Codex button runs Agent Tower: Open Codex Sidebar to show the sidebar's Codex conversation or start one there. The hierarchy button follows these buttons and runs Agent Tower: Show Conversation Dependencies. The list button after it runs Agent Tower: Show Global Conversations."
         },
         "agentTower.chat.openOnStartup": {
           "type": "boolean",

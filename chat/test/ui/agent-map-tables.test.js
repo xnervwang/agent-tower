@@ -38,7 +38,7 @@ const byKey = (ts) => Object.fromEntries(ts.map((t) => [t.key, t]));
 test('one table a section, in the picture\'s order, Started here as three, none for a section with nothing in it', () => {
   const ts = T.tables(built());
   assert.deepStrictEqual(ts.map((t) => t.key), ['supervisedBy', 'waitingOnThis', 'messages', 'rows', 'subagents', 'work', 'timers', 'manages', 'waitsOn']);
-  assert.deepStrictEqual(ts.map((t) => t.title), ['Supervised by', 'Waiting on this', 'Messages', 'Under way', 'Subagents', 'Background tasks', 'Timers', 'Manages', 'Waits on']);
+  assert.deepStrictEqual(ts.map((t) => t.title), ['Supervised by', 'Waiting on this', 'Messages', 'Under way', 'Subagents', 'Background tasks', 'Scheduled', 'Manages', 'Waits on']);
   const bare = T.tables(G.build({ links: { rows: [{ number: '1', title: 'Only this', state: 'doing' }] }, me: {} }));
   assert.deepStrictEqual(bare.map((t) => t.key), ['rows'], 'only the sections the picture draws');
   assert.deepStrictEqual(T.tables(G.build({ me: { title: 'Alone' } })), [], 'this conversation\'s own card has no table');
@@ -129,5 +129,5 @@ test('the words of the tables in both languages', () => {
     for (const k of ['name', 'details', 'pid', 'started', 'state', 'count', 'waits', 'rows', 'ran', 'tokens']) assert.ok(W.cols[k], `${lang}: column ${k}`);
   }
   const zh = byKey(T.tables(built({ lang: 'zh' }), { lang: 'zh' }));
-  assert.deepStrictEqual([zh.subagents.title, zh.work.title, zh.timers.title, zh.supervisedBy.title], ['子 agent', '后台任务', '定时器', '主管']);
+  assert.deepStrictEqual([zh.subagents.title, zh.work.title, zh.timers.title, zh.supervisedBy.title], ['子 agent', '后台任务', '定时', '主管']);
 });

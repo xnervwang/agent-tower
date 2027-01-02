@@ -46,7 +46,7 @@ module.exports = async ({ eq, root }) => {
     [true, false, true], 'what a row\'s end wrapped out of view is left out, and its time or Needs input comes first, as tall as the row, so it never wraps');
   const rowJs = read('src', 'page', 'session-row.js');
   eq([/\n\.sl-row > \.sl-procs\.sl-out \{ display: none !important; \}/.test(rowCss),
-    /\.sl-row:has\(> \.sl-procs:not\(\.sl-hidden\):not\(\.sl-out\)\) > \.sl-meta \{ --sl-procs-gap:/.test(rowCss),
+    /\.sl-row:has\(> \.sl-procs:not\(\.sl-hidden\):not\(\.sl-out\)\) > :is\(\.sl-name, \.sl-meta\) \{ --sl-procs-gap:/.test(rowCss),
     /p\.procs\.classList\.remove\('sl-out'\)/.test(rowJs), /p\.end\.offsetWidth > p\.end\.parentElement\.clientWidth/.test(rowJs),
     /r\._p\.procs\.classList\.add\('sl-out'\)/.test(rowJs)], [true, true, true, true, true],
     'a row too narrow for its time beside its count of processes leaves the count out, and its end keeps no room for it then, rather than the time running over it');

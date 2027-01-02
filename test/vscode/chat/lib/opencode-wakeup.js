@@ -24,7 +24,7 @@ const WOKE = 'Woke up and looked at the build.';
 const HEAD = '[Wake-up set in this conversation:';
 const PROMPT = `Look at the build.\nPlay: ${JSON.stringify([{ type: 'text', delta: WOKE }])}`;
 
-/* In the page: the wake-up's messages, the replies they got, and the rows of the map's Timers table with their Remove. */
+/* In the page: the wake-up's messages, the replies they got, and the rows of the map's Scheduled table with their Remove. */
 function read(woke) {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   /* The mark is a badge after the message's time, or the line a folded message shows (chat/media/line-msg.js). */
@@ -72,7 +72,7 @@ async function run(t) {
     try { fired = Number(JSON.parse(fs.readFileSync(woke, 'utf8')).firedAt) || 0; } catch (_) { fired = 0; }
     check(fired > 0 && fired <= Date.now(), 'and records when it was sent, in a file beside the plan', { woke: fs.existsSync(woke) ? fs.readFileSync(woke, 'utf8') : null });
     await shot('opencode-wakeup-00-sent', { features: ['opencode-wakeups'], part: oc.EDITOR,
-      expect: 'An OpenCode chat tab: after the reply "Second.", one folded grey line "Scheduled wake-up: Look at the build. ..." with a chevron, then the reply "Woke up and looked at the build."; a "1 timer" pill under the message box. No error is shown.' });
+      expect: 'An OpenCode chat tab: after the reply "Second.", one folded grey line "Scheduled wake-up: Look at the build. ..." with a chevron, then the reply "Woke up and looked at the build."; a "1 scheduled" pill under the message box. No error is shown.' });
 
     // W3. The map's picture says when it comes next on its card, whole; its Timers table lists it, with Remove in its
     //     row; Remove takes it away, and no other message is sent.

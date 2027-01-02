@@ -8,7 +8,7 @@
  * new look folds its footer, for test/vscode/chat/run.js on the stand-in claude program
  * (helper/stand-in-turns/claude-map-look.js on the background profile of lib/t7-bg-kit.js): two subagents that
  * finished, one in the background and one in the foreground, and a Monitor and a command left in the background, so
- * that the agent map's pill says "2 tasks" and the button that shows one subagent's messages "Agents · 2".
+ * that the agent map's pill says "2 tasks" and the button that shows one subagent's messages "Show: All".
  * First, before the turn and once the page has opened, the page 262px wide in plan mode, as the panel's footer with
  * the information, Focus view and sound buttons lays out then: the mode's words keep the room of "Auto"
  * (media/claude-mode-pill.css) and the fitting counts how much of them is cut off from that room, as the panel counts
@@ -110,8 +110,8 @@ async function run(t) {
       await c.f.evaluate((v) => { const s = document.getElementById('mode'); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }, was);
     }
     check(await c.send('[turn:claude-map-look] List the expense files, then watch the log and wait in the background.'), 'the message goes to the stand-in program', await now());
-    const left = await when((r) => r.status === 'idle' && r.log.includes(RUN.closing) && r.label === '2 tasks' && /^Agents · 2$/.test(r.sub), 60000);
-    if (!check(!!left, 'the turn ends with the agent map\'s pill saying "2 tasks" and the subagent button "Agents · 2"', left || await now())) return;
+    const left = await when((r) => r.status === 'idle' && r.log.includes(RUN.closing) && r.label === '2 tasks' && /^Show: All$/.test(r.sub), 60000);
+    if (!check(!!left, 'the turn ends with the agent map\'s pill saying "2 tasks" and the subagent button "Show: All"', left || await now())) return;
     await pointerAway(page, c.f, until);
     for (const px of WIDTHS) {
       const w = await sizeTo(px);
@@ -131,10 +131,10 @@ async function run(t) {
       check(!over.length, `${w}px: no part of the row runs past its inner edge (${Math.round(r.edge * 10) / 10})`, over);
       if (px === 346) {
         await shot('claude-row-pills-01-346', { features: ['claude-row-pills'], part: kit.EDITOR,
-          expect: 'A Claude Code chat tab narrowed to a strip about 346px wide in a dark theme, an empty group beside it. Under the message box two lines: on the upper one the model\'s name, the agent map\'s pill "2 tasks" after a green dot, and right after it the button "Agents · 2"; on the lower one +, the other buttons, the mode and the send button. Not: "Agents · 2" on the lower line, or anything cut off at the box\'s right edge.' });
+          expect: 'A Claude Code chat tab narrowed to a strip about 346px wide in a dark theme, an empty group beside it. Under the message box two lines: on the upper one the model\'s name, the agent map\'s pill "2 tasks" after a green dot, and right after it the button "Show: All"; on the lower one +, the other buttons, the mode and the send button. Not: "Show: All" on the lower line, or anything cut off at the box\'s right edge.' });
       } else if (px === 262) {
         await shot('claude-row-pills-02-262', { features: ['claude-row-pills'], part: kit.EDITOR,
-          expect: 'The same tab narrowed to about 262px: the agent map\'s pill on the line of the model\'s name or squeezed to a diagram mark, its dot and "2", and the button "Agents · 2" on that line or the one over it, never on the lowest line with + and the send button. Nothing runs past the box\'s right edge.' });
+          expect: 'The same tab narrowed to about 262px: the agent map\'s pill on the line of the model\'s name or squeezed to a diagram mark, its dot and "2", and the button "Show: All" on that line or the one over it, never on the lowest line with + and the send button. Nothing runs past the box\'s right edge.' });
       }
     }
   } finally {

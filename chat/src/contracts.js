@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -277,8 +277,10 @@
  *                    steerSignal for one steered into the turn that runs (Codex's). src/engines/contract.js says when
  *                    each comes.
  *   takeBack, sendNow, queueActions, queued   takeBack(messageId) takes a held message back: its send() resolves
- *                    with null. sendNow(messageId) stops the running turn, so that the held messages go next. Each is a
- *                    Promise of whether it did it. queueActions() is { takeBack, sendNow }, what the conversation can
+ *                    with null. sendNow(messageId) stops the running turn, so that every message held then goes next,
+ *                    together in one prompt in the order sent, as Claude Code's program takes up the messages that
+ *                    waited; the page offers it as Send now, Send all now for more than one. Each is a Promise of
+ *                    whether it did it. queueActions() is { takeBack, sendNow }, what the conversation can
  *                    do; queued() gives the held messages, [{ messageId, text, attachments }] in the order sent.
  *   options          returns [] when the agent offers no settings.
  *   setOption        changes a setting from the next turn on.

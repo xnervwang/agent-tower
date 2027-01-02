@@ -89,7 +89,7 @@ const VIEW_SECONDARY = 'agentTower.chat.sidebarSecondary';
 const VIEWS = Object.freeze([VIEW, VIEW_SECONDARY]);
 /* True where VS Code has no secondary side bar, so the view is in its own activity bar container. */
 const NO_SECONDARY = 'agentTower.chat.noSecondarySidebar';
-/* True while the view holds a conversation, for its Close button. */
+/* True while the view holds a conversation, for Close the Sidebar's Conversation in the Command Palette. */
 const SHOWS = 'agentTower.chat.sidebarShows';
 /* True while the view is on the screen, for Ctrl+N there (package.json), as Claude Code's claude-vscode.sideBarActive:
    VS Code sets no focusedView for a webview view's page. */
@@ -99,13 +99,6 @@ const AHEAD = 'agentTower.chat.sidebarAhead';
 /* 'open' while the history list is open on the view's page, else 'closed': its title bar then has Hide Session History
    in place of Session History, as Claude Code's sidebar has it. */
 const HISTORY = 'agentTower.chat.sidebarHistory';
-/* True while the view is narrower than NARROW_BELOW pixels, as its page measures itself: the title bar then drops its
-   Close button (package.json; the command stays in the Command Palette), keeping only Session History and New Session,
-   as the Claude Code panel's sidebar has, so that the view's name keeps its room there and nothing of the view's is
-   beside VS Code's own close. A … menu for the button would take the same room as the button: VS Code draws one for any
-   item of the title bar's menu. */
-const NARROW = 'agentTower.chat.sidebarNarrow';
-const NARROW_BELOW = 400;
 const KEY = 'agentTower.chat.sidebarConversation';
 /* The new conversation made for the empty view (deps.standby), as its start() gave it: { id, key, at, startsAnew?,
    picks? }, `picks` what was picked on its page (noteStandbyPicks()). */
@@ -919,17 +912,6 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   };
   /* A page's word that its history list opened or closed; any page the view loads starts with it closed. */
   const historyHeard = (m) => { if (m && (m.type === 'historyOpen' || m.type === 'historyClose' || m.type === 'historyReady')) markHistory(m.type === 'historyOpen'); };
-  /* The page's width, as the conversation page in the view reports it ({ type: 'sideWidth', width }, media/chat.js):
-     the context key is set only when the width crosses NARROW_BELOW. */
-  let narrow = null;
-  const widthHeard = (m) => {
-    if (!m || m.type !== 'sideWidth' || typeof m.width !== 'number' || !(m.width > 0)) return;
-    const on = m.width < NARROW_BELOW;
-    if (on === narrow) return;
-    narrow = on;
-    Promise.resolve(vscode.commands.executeCommand('setContext', NARROW, on)).catch(() => { narrow = null; });
-  };
-  const pageHeard = (m) => { historyHeard(m); widthHeard(m); };
   const remember = (id) => {
     shown = id;
     if (memo && typeof memo.update === 'function') Promise.resolve(memo.update(KEY, id || undefined)).catch(() => {});
@@ -1324,9 +1306,9 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     webview: () => (view ? view.webview : null),
     /* Whether the history list is open on the view's page. noteHistory(m) takes the messages of the conversation page
        the view holds, which that page's own listener passes on, as the home page's messages are taken here: the list
-       opening or closing, and the page's width (widthHeard). */
+       opening or closing. */
     historyOpen: () => historyOpen === true,
-    noteHistory: (m) => pageHeard(m),
+    noteHistory: (m) => historyHeard(m),
     /* The view's webview once VS Code has built the view, or null after `ms`. */
     whenBuilt(ms = 5000) {
       if (view) return Promise.resolve(view.webview);
@@ -1453,4 +1435,4 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   };
 }
 
-module.exports = { createChatSidebar, viewPanel, hasSecondary, emptyPage, homeChats, homeRow, sketchParts, picturesOf, HOME_STYLES, VIEW, VIEW_SECONDARY, VIEWS, NO_SECONDARY, SHOWS, HISTORY, NARROW, NARROW_BELOW, KEY, STANDBY_KEY, EMPTY, START, HINT, VIEW_ALL, PLACEHOLDER, RECENT };
+module.exports = { createChatSidebar, viewPanel, hasSecondary, emptyPage, homeChats, homeRow, sketchParts, picturesOf, HOME_STYLES, VIEW, VIEW_SECONDARY, VIEWS, NO_SECONDARY, SHOWS, HISTORY, KEY, STANDBY_KEY, EMPTY, START, HINT, VIEW_ALL, PLACEHOLDER, RECENT };

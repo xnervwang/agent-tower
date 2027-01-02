@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -29,6 +29,7 @@ const path = require('path');
 const { kit, litRow, readMenu } = require('./t1-menu');
 const opencode = require('./opencode-turns');
 const { sideLeftAsFound } = require('./editor-room');
+const { noQuickInput } = require('./step-reset');
 const { MEMORY_NAME } = require('../helper/stand-in-profiles/box-other-keys');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -146,8 +147,12 @@ async function run(t) {
     await dispatch(id, { type: 'turnEnd', turnId, reason: 'endTurn', at: Date.now() });
   };
   /* Ctrl+O on page `f`, with the focus where `where()`, run in the page, puts it: every thinking row open, then closed
-     again; off a Mac the key goes no further, and VS Code shows no Open File. */
+     again; off a Mac the key goes no further, and VS Code shows no Open File. Whether VS Code opened a file is read
+     from a quick input showing after the keys, so none is open before them: one left open is closed first
+     (lib/step-reset.js noQuickInput). */
   const ctrlO = async (f, name, where, what) => {
+    const before = await noQuickInput({ page, call, until });
+    if (!check(before.closed, `${name}: no quick input is open before the keys`, before)) return;
     const at = await f.evaluate(where).catch(() => false);
     if (!check(at === true, `${name}: the keyboard ${what}`, at)) return;
     await f.evaluate(watchKeys);

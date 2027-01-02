@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* The column and the call rows of a Claude Code or OpenCode page, as the Claude Code panel's new look lays them out.
@@ -687,6 +687,17 @@ body[data-look="panel"] .question.tl.settled.q-declined::before {
   box-sizing: border-box;
   border: 1.5px solid var(--cc-quiet, var(--at-ink-quiet));
   background: transparent;
+}
+/* A question the user let go of on a page whose questions are not Claude Code's card (an OpenCode or an Antigravity
+   page, chat.js fill): the user's no, not a failure, so its dot is the quiet ring of the declined row above and its
+   Dismissed is in the quiet ink, not in the error colours chat-log.css gives a denied request. */
+body[data-look="panel"] .question.tl.settled.decision-dismissed:not(.q-declined)::before {
+  box-sizing: border-box;
+  border: 1.5px solid var(--cc-quiet, var(--at-ink-quiet));
+  background: transparent;
+}
+body[data-look="panel"] .question.settled.decision-dismissed:not(.q-declined) > .perm-result {
+  color: var(--cc-quiet, var(--at-ink-quiet));
 }
 body[data-look="panel"] .question.settled.q-declined .q-box {
   padding: 8px 10px;

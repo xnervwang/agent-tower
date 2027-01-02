@@ -10,9 +10,11 @@
  * servers), Instructions (AGENTS.md files) and Permissions under Customize, as a Claude Code page lists its own there,
  * and /skills among the slash commands. /permissions opens a quick pick titled with the project, a rule's Remove asks
  * first in a modal that names the project and says OpenCode asks again, and once confirmed the rule is gone from the
- * list and from the saved data. /mcp lists Add server… and each configured server with what it runs and the file it is
- * set in, no state. /skills lists the skills under Project and Built in. /instructions in a folder with a CLAUDE.md and
- * no AGENTS.md lists that CLAUDE.md, saying OpenCode reads it there, and the global AGENTS.md as none yet; Enter opens
+ * list and from the saved data, and the line over the message box that says so is not in the warning colour. /mcp,
+ * titled with the folder, lists Add server… and each configured server with what it runs and the file it is set in,
+ * no state. /skills lists the skills under Project and Built in. /instructions in a folder with a CLAUDE.md and no
+ * AGENTS.md lists that CLAUDE.md, saying OpenCode reads it there, and the global AGENTS.md as none yet, which opens as
+ * a new file; Enter opens
  * the CLAUDE.md, and no AGENTS.md is made. Every editor closed right after, the CLAUDE.md is not shown again once the
  * time the store keeps the focus on it is over (REFOCUS_MS), so no file goes with the next step's messages. The step
  * puts back the engine setting and removes the files it wrote.
@@ -94,14 +96,28 @@ async function run(t) {
     const after = await quick((q) => /Permission rules saved for/.test(q.title) && q.rows.length === 1);
     const left = (() => { try { return JSON.parse(fs.readFileSync(savedFile, 'utf8')).rules.map((r) => r.id); } catch (_) { return null; } })();
     check(!!after && after.rows[0].startsWith('webfetch:') && JSON.stringify(left) === '["psv_two"]', 'once confirmed the rule is removed and the list read again', { after, left });
+    /* The line over the message box that says the rule was removed tells of something done: it is not in the warning
+       colour of a line that says something could not be done. */
+    const noted = await until(() => f.evaluate(() => {
+      const n = document.getElementById('note');
+      if (!n || n.hidden || !/Removed the permission rule/.test(n.textContent || '')) return null;
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--vscode-editorWarning-foreground)';
+      document.body.append(probe);
+      const warning = getComputedStyle(probe).color;
+      probe.remove();
+      return { color: getComputedStyle(n).color, warning };
+    }).catch(() => null), 10000, 100);
+    check(!!noted && noted.color !== noted.warning, 'the line saying the rule was removed is not in the warning colour', noted);
     await escape();
 
     // /mcp
     await typeCommand(f, '/mcp');
-    const mcp = await quick((q) => q.title === 'MCP servers' && q.rows.length >= 2);
+    const mcp = await quick((q) => /^MCP servers for /.test(q.title) && q.rows.length >= 2);
     check(!!mcp && /Add server/.test(mcp.rows[0]) && mcp.rows.some((r) => r.includes('docs') && r.includes('https://docs.example/mcp') && r.includes('opencode.json'))
       && mcp.rows.every((r) => !/connected|needs auth|failed/i.test(r)), '/mcp lists Add server… and each configured server with where it connects and its file, no state', mcp);
-    await shot('oc-store-4-mcp', { features: ['OpenCode saved data'], expect: 'A quick pick "MCP servers": a first row "Add server…" with a plus, then under Configured the row "docs", "remote", with its URL and the opencode.json it is set in; no connected or failed marks.' });
+    check(!!mcp && [folder, folder.replace(require('os').homedir(), '~')].some((x) => mcp.title.endsWith(x)), '/mcp is titled with the conversation\'s folder, as /skills and /instructions are', mcp && { title: mcp.title });
+    await shot('oc-store-4-mcp', { features: ['OpenCode saved data'], expect: 'A quick pick "MCP servers for …" (the folder): a first row "Add server…" with a plus, then under Configured the row "docs", "remote", with its URL and the opencode.json it is set in; no connected or failed marks.' });
     await escape();
 
     // /skills
@@ -116,9 +132,9 @@ async function run(t) {
     // /instructions
     await typeCommand(f, '/instructions');
     const ins = await quick((q) => /^Instructions for/.test(q.title) && q.rows.length >= 2);
-    check(!!ins && ins.rows.some((r) => r.startsWith('CLAUDE.md') && /reads it here, as this folder has no AGENTS\.md/.test(r)) && ins.rows.some((r) => r.startsWith('AGENTS.md') && /none yet/.test(r)),
-      '/instructions lists the folder\'s CLAUDE.md, which OpenCode reads there, and the global AGENTS.md as none yet', ins);
-    await shot('oc-store-6-instructions', { features: ['OpenCode saved data'], expect: 'A quick pick "Instructions for …": under Project "CLAUDE.md", saying OpenCode reads it here as the folder has no AGENTS.md, and under Global "AGENTS.md", every folder, none yet.' });
+    check(!!ins && ins.rows.some((r) => r.startsWith('CLAUDE.md') && /reads it here, as this folder has no AGENTS\.md/.test(r)) && ins.rows.some((r) => r.startsWith('AGENTS.md') && /none yet/.test(r) && /opens as a new file/.test(r)),
+      '/instructions lists the folder\'s CLAUDE.md, which OpenCode reads there, and the global AGENTS.md as none yet, which opens as a new file', ins);
+    await shot('oc-store-6-instructions', { features: ['OpenCode saved data'], expect: 'A quick pick "Instructions for …": under Project "CLAUDE.md", saying OpenCode reads it here as the folder has no AGENTS.md, and under Global "AGENTS.md", for every folder, none yet, so it opens as a new file.' });
     await page.keyboard.press('Enter');
     const tabNow = () => call('const t = vscode.window.tabGroups.activeTabGroup.activeTab; return t && t.input && t.input.uri ? t.input.uri.fsPath : "";').catch(() => '');
     /* The tab's path is VS Code's, whose drive letter on Windows is in lower case ("c:\..."), while the folder's is

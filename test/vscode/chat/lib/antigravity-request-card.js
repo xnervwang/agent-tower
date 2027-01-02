@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -12,7 +12,8 @@
  *           lines added and removed); the focus moved to Allow in this project lights that answer and it stays lit
  *           once the focus goes back to the empty message box, where Enter gives it: agy is told "always" and says
  *           "edited"
- *   write   "Allow write to new.txt?", with its line; words typed in the card's box for other words and Enter deny the
+ *   write   "Allow write to new.txt?", with its line, the call's row over it named write as the card names it; words typed
+ *           in the card's box for other words and Enter deny the
  *           request with them: agy is told no, says "not written", and the words reach it as a message of the turn,
  *           which it takes into that turn ("noted: <words>"); the page draws them as your message once
  * The channel and the tab are put back.
@@ -92,9 +93,11 @@ async function run(t) {
     if (!check(!!w, 'antigravity request card: agy\'s request to make new.txt shows a card that waits', await f.evaluate(readCard).catch(() => null))) return;
     check(w.label === 'Allow write to' && w.tool === 'new.txt?', 'antigravity request card: the card asks "Allow write to new.txt?"', { label: w.label, tool: w.tool });
     check(!!w.line && w.line.shown && /new\.txt$/.test(w.line.dir), 'antigravity request card: under the question, the new file\'s line', w.line);
+    const rowName = await f.evaluate(() => { const r = [...document.querySelectorAll('#log .tool')].find((e) => /new\.txt/.test(e.textContent || '')); return r ? r.dataset.tool || '' : null; }).catch(() => null);
+    check(rowName === 'write', 'antigravity request card: the call\'s row over the card names it write, as the card asks to write the file, not edit', { rowName });
     await page.mouse.move(2, 450);
     await shot('antigravity-request-card-02-write', { on: page, part: EDITOR, features: ['antigravity-request-card'],
-      expect: 'The same conversation, the edit answered ("edited" said under it), and a new card at its foot asking "Allow write to new.txt?", with the new file\'s line under the question and the answers after it. Not: "Make this edit to", "Allow bash?", or a raw JSON of the call.' });
+      expect: 'The same conversation, the edit answered ("edited" said under it), the row "write new.txt", and a new card at its foot asking "Allow write to new.txt?", with the new file\'s line under the question and the answers after it. Not: "Make this edit to", a row "edit new.txt", "Allow bash?", or a raw JSON of the call.' });
     const n0 = permissionAnswers().length;
     await f.fill('#log .permission:not(.settled) input.perm-deny', WORDS);
     await f.press('#log .permission:not(.settled) input.perm-deny', 'Enter');

@@ -6,7 +6,8 @@
 /*
  * Tests for Codex's own queue on the chat page, as Codex's page has it: the view model keeps the queue the engine's
  * `queue` events give and none of its own for a Codex conversation; the page draws a row per queued message with Steer,
- * Edit message, Delete and Turn off queueing, the line after a stop with Resume, and sends a message with the other
+ * Edit message, Delete, Move up, Move down and Turn off queueing, its mark the handle that drags it to another place,
+ * the line after a stop with Resume, and sends a message with the other
  * follow-up behaviour on the key that reverses it; the panel takes those buttons to the conversation and asks first
  * when a message is sent while the queue waits after a stop. The events are made up in the engine's shapes.
  */
@@ -85,6 +86,7 @@ function codexConv(extra = {}) {
   c.unqueue = async (id) => { c.calls.push(['unqueue', id]); return { text: `the words of ${id}`, images: id === 'q2' ? [{ mediaType: 'image/png', data: 'iVBORw0K' }] : [], files: [] }; };
   c.editQueued = async (id, text) => { c.calls.push(['editQueued', id, text]); return true; };
   c.steerQueued = async (id) => { c.calls.push(['steerQueued', id]); return true; };
+  c.reorderQueued = async (ids) => { c.calls.push(['reorderQueued', ids]); return true; };
   c.resumeQueue = async () => { c.calls.push(['resumeQueue']); return true; };
   c.clearQueue = async () => { c.calls.push(['clearQueue']); return 1; };
   return Object.assign(c, extra);
@@ -123,6 +125,79 @@ test('the panel takes the queue\'s buttons to the conversation, and Turn off que
     await until(() => conv.sent.length);
     assert.equal(conv.sent[0][1].followUp, 'steer', 'the other one of the setting, queue');
   } finally { chat.dispose(); }
+});
+
+test('Send all now steers every queued message into the running turn in the queue\'s order; with no turn running the queue goes on, as Resume has it', async () => {
+  const panel = createFakePanel();
+  const conv = codexConv({ steerQueued: async (id) => { conv.calls.push(['steerQueued', id]); return id !== 'q9'; } });
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond: () => {} });
+  try {
+    panel.fromPage({ type: 'ready' });
+    await settle();
+    conv.emit({ type: 'turnStart', turnId: 't1', at: 1 });
+    conv.emit({ type: 'queue', items: ['q3', 'q1', 'q2'].map((id) => ({ id, text: `words of ${id}`, mine: true })) });
+    await settle();
+    panel.fromPage({ type: 'queueAction', action: 'steerAll' });
+    await until(() => conv.calls.length === 3);
+    assert.deepEqual(conv.calls, [['steerQueued', 'q3'], ['steerQueued', 'q1'], ['steerQueued', 'q2']], 'each in the queue\'s order, as it is now');
+    conv.emit({ type: 'queue', items: ['q1', 'q9', 'q2'].map((id) => ({ id, text: `words of ${id}`, mine: true })) });
+    await settle();
+    panel.fromPage({ type: 'queueAction', action: 'steerAll' });
+    await until(() => conv.calls.length === 5);
+    await settle(40);
+    assert.deepEqual(conv.calls.slice(3), [['steerQueued', 'q1'], ['steerQueued', 'q9']], 'one Codex would not take stops the rest, which stay queued in their order');
+    conv.emit({ type: 'turnEnd', turnId: 't1', reason: 'aborted', at: 2 });
+    conv.emit({ type: 'queue', items: [{ id: 'q2', text: 'words of q2', mine: true }], paused: 'interrupted' });
+    await settle();
+    panel.fromPage({ type: 'queueAction', action: 'steerAll' });
+    await until(() => conv.calls.length === 6);
+    assert.deepEqual(conv.calls[5], ['resumeQueue']);
+  } finally { chat.dispose(); }
+});
+
+test('Move up, Move down and dragging a queued message give Codex the queue\'s new order, that message moved and the others in theirs', async () => {
+  const panel = createFakePanel();
+  const conv = codexConv();
+  const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond: () => {} });
+  try {
+    panel.fromPage({ type: 'ready' });
+    await settle();
+    conv.emit({ type: 'turnStart', turnId: 't1', at: 1 });
+    conv.emit({ type: 'queue', items: ['q1', 'q2', 'q3', 'q4'].map((id) => ({ id, text: `words of ${id}`, mine: true })) });
+    await settle();
+    panel.fromPage({ type: 'queueAction', action: 'move', id: 'q3', to: 1 });
+    await until(() => conv.calls.length === 1);
+    panel.fromPage({ type: 'queueAction', action: 'move', id: 'q1', to: 3 });
+    await until(() => conv.calls.length === 2);
+    panel.fromPage({ type: 'queueAction', action: 'move', id: 'q4', to: 0 });
+    await until(() => conv.calls.length === 3);
+    assert.deepEqual(conv.calls, [['reorderQueued', ['q1', 'q3', 'q2', 'q4']], ['reorderQueued', ['q2', 'q3', 'q4', 'q1']], ['reorderQueued', ['q4', 'q1', 'q2', 'q3']]],
+      'each from the queue as the page shows it, the message at its new place');
+    for (const m of [{ id: 'q2', to: 1 }, { id: 'q9', to: 0 }, { id: 'q2', to: 'first' }, { id: 'q2' }]) panel.fromPage({ type: 'queueAction', action: 'move', ...m });
+    await settle(60);
+    assert.equal(conv.calls.length, 3, 'to its own place, for a message not queued or with no place, nothing');
+    panel.fromPage({ type: 'queueAction', action: 'move', id: 'q2', to: 99 });
+    await until(() => conv.calls.length === 4);
+    assert.deepEqual(conv.calls[3], ['reorderQueued', ['q1', 'q3', 'q4', 'q2']], 'past the end, to the end');
+  } finally { chat.dispose(); }
+});
+
+test('on a Codex page a queued message\'s mark is the handle that drags it, named as Codex\'s page names it, and its … has Move up and Move down where it can go', () => {
+  assert.deepEqual([T.QUEUE_WORDS.moveUp, T.QUEUE_WORDS.moveDown, T.QUEUE_WORDS.reorder(2, 'Then the docs.')], ['Move up', 'Move down', 'Reorder queued message 2: Then the docs.']);
+  const row = /function cxQueuedRow\(it, acts\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(row, /const lead = el\('button', 'cx-queued-lead'\);\n\s*lead\.type = 'button';/);
+  assert.match(row, /queueDrag\(row, lead, it\.id\);/);
+  const drag = /function queueDrag\(row, lead, id\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(drag, /if \(to !== from\) api\.postMessage\(\{ type: 'queueAction', action: 'move', id, to \}\);/);
+  assert.match(drag, /to = mids\.filter\(\(m, i\) => i !== from && m < mids\[from\] \+ dy\)\.length;/, 'let go, it goes to the place of the lines whose middles it passed');
+  const menu = /function openQueueMenu\(btn, id\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(menu, /queueMenu\.append\(mover\('queue-menu-up', 'arrow-up', T\.QUEUE_WORDS\.moveUp, -1\), mover\('queue-menu-down', 'arrow-down', T\.QUEUE_WORDS\.moveDown, 1\), off\);/,
+    'Move up and Move down before Turn off queueing, in the order of Codex\'s menu');
+  assert.match(menu, /queueMenu\.querySelector\('\.queue-menu-up'\)\.hidden = place <= 0;/);
+  assert.match(menu, /queueMenu\.querySelector\('\.queue-menu-down'\)\.hidden = place < 0 \|\| place >= agentQueueNow\.items\.length - 1;/);
+  assert.match(menu, /api\.postMessage\(\{ type: 'queueAction', action: 'move', id: queueMenu\.dataset\.id, to: at \+ by \}\);/);
+  const chrome = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
+  assert.match(chrome, /\.cx-queued\[data-dragging\] \{[^}]*opacity: 0\.6;/, 'faded while it is dragged, as on Codex\'s page');
 });
 
 test('Edit message leaves a notice, another conversation\'s message and a supervisor\'s in the queue: in the message box they would go as the user\'s', async () => {
@@ -178,7 +253,7 @@ test('a message sent while the queue waits after a stop asks first: Clear queue,
   } finally { chat.dispose(); }
 });
 
-test('a queued Codex message has Delete, Edit message and Steer among the box\'s buttons, only Turn off or on queueing under its …, and the send button says Queue or Steer while a turn runs', () => {
+test('a queued Codex message has Delete, Edit message and Steer among the box\'s buttons, Move up, Move down and Turn off or on queueing under its …, and the send button says Queue or Steer while a turn runs', () => {
   const paint = /function paintAgentQueue\(q\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(paint, /acts\.append\(act\('remove', 'trash', W\.remove, [^\n]*\n\s*\.\.\.\(it\.notice \|\| it\.sender \|\| it\.supervisor \? \[\] : \[act\('edit', 'edit', W\.edit, [^\n]*\n\s*act\('steer', 'arrow-up', W\.steer, [^\n]*\n\s*act\('more', 'ellipsis', W\.more, /,
     'the buttons that show on hover, as on a queued message of the Claude Code panel, Edit message on words the user typed');

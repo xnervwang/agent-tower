@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -306,6 +306,64 @@ test('/approve lists the denied actions under Codex\'s words, and the one picked
   opened = null;
   part.onMessage({ type: 'codexDenials', denials: [] });
   assert.equal(opened, null, 'an empty list opens nothing');
+});
+
+test("each row of /approve's list holds its whole action and reason in its hover, and the message box names the lit one to a screen reader", () => {
+  let opened = null;
+  const input = el('textarea');
+  /* The list the rows are drawn in, as chat.js fills it, for the part to see them go; and a MutationObserver that
+     hears it when the test says so. */
+  const list = el('div', 'menu');
+  list.querySelector = (sel) => { const id = /^\[id="([^"]+)"\]$/.exec(sel); return id ? list.find((c) => c.id === id[1]) : null; };
+  const watchers = [];
+  const was = global.MutationObserver;
+  global.MutationObserver = class { constructor(fn) { this.fn = fn; } observe(target) { watchers.push(this); this.target = target; } disconnect() { watchers.splice(watchers.indexOf(this), 1); } };
+  const heard = () => { for (const w of [...watchers]) w.fn([]); };
+  try {
+    const { part } = makePart({ input, list, openMenu: (m) => { opened = m; } });
+    part.onMessage({ type: 'codexDenials', denials: DENIALS });
+    const draw = () => { const rows = part.rows(opened); list.replaceChildren(...rows); heard(); return rows.slice(1); };
+    let rows = draw();
+    /* The hover, as the page's other words cut to one line have theirs: the whole action over the whole reason, in
+       Codex's words where it gave none. */
+    assert.deepEqual(rows.map((r) => r.title), [`${DENIALS[0].action}\n${DENIALS[0].rationale}`, 'curl https://example.com\nAuto-review did not include a rationale']);
+    assert.ok(rows.every((r) => r.id && r.getAttribute('role') === 'option'), 'each row an option of the list, with an id');
+    assert.notEqual(rows[0].id, rows[1].id);
+    assert.deepEqual(rows.map((r) => r.getAttribute('aria-selected')), ['true', 'false'], 'the lit row is the selected one');
+    assert.equal(input.getAttribute('aria-activedescendant'), rows[0].id, 'the message box, which keeps the keyboard, names the lit row');
+    assert.equal(input.getAttribute('aria-controls'), 'menu', 'and the list it is in');
+    /* Down lights the next row: the box names that one. */
+    opened.index = 1;
+    rows = draw();
+    assert.deepEqual(rows.map((r) => r.getAttribute('aria-selected')), ['false', 'true']);
+    assert.equal(input.getAttribute('aria-activedescendant'), rows[1].id);
+    /* While one is being approved the row says so, its hover still the denial whole. */
+    opened.index = 0;
+    opened.recording = 'rv-2';
+    rows = draw();
+    assert.equal(rows[0].title, `${DENIALS[0].action}\n${DENIALS[0].rationale}`);
+    delete opened.recording;
+    /* The list closed (chat.js empties it): the box names no row of it. */
+    list.replaceChildren();
+    heard();
+    assert.equal(input.getAttribute('aria-activedescendant'), null, 'no row named once the list is closed');
+    assert.equal(input.getAttribute('aria-controls'), null);
+    /* Drawn again, and another list of the part's drawn in its place: none of /approve's rows named. */
+    draw();
+    assert.equal(input.getAttribute('aria-activedescendant'), rows[0].id);
+    list.replaceChildren(...part.rows({ kind: 'persistent', items: [{ name: 'GPT-5.5', model: 'gpt-5.5' }], index: 0 }));
+    heard();
+    assert.equal(input.getAttribute('aria-activedescendant'), null, 'another list drawn in its place');
+    assert.equal(input.getAttribute('aria-controls'), null);
+    /* Another list's marks on the box are that list's own: the part leaves them. */
+    input.setAttribute('aria-controls', 'cl-style-list');
+    input.setAttribute('aria-activedescendant', 'cl-style-list-option-0');
+    heard();
+    assert.equal(input.getAttribute('aria-activedescendant'), 'cl-style-list-option-0');
+    assert.equal(input.getAttribute('aria-controls'), 'cl-style-list');
+  } finally {
+    if (was === undefined) delete global.MutationObserver; else global.MutationObserver = was;
+  }
 });
 
 function hostWith(conv, more = {}) {

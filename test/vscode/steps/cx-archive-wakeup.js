@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 module.exports = {
@@ -33,9 +33,9 @@ module.exports = {
       b.dataset.dot = was;
       return r;
     });
-    const timer = tab ? await until(async () => { const r = await pillDot(); return r && r.dot === 'timer' && /\b1 timer\b/.test(r.text) ? r : null; }, 15000, 250) : null;
+    const timer = tab ? await until(async () => { const r = await pillDot(); return r && r.dot === 'timer' && /\b1 scheduled\b/.test(r.text) ? r : null; }, 15000, 250) : null;
     check(!!timer && timer.color === timer.orange && timer.color !== 'rgb(34, 197, 94)',
-      'the pill of the conversation with only its wake-up left says 1 timer and its dot is the theme\'s orange, not green', timer || (tab && await pillDot()));
+      'the pill of the conversation with only its wake-up left says 1 scheduled and its dot is the theme\'s orange, not green', timer || (tab && await pillDot()));
     check(!!timer && timer.idle.color === timer.grey && timer.idle.opacity === '0.4',
       'with nothing left its dot is the theme\'s grey at 0.4, not green', timer && timer.idle);
     await clearToasts();
@@ -47,8 +47,8 @@ module.exports = {
     const told = await toastWith('It stays open here, and the conversation list shows it under Archived.');
     check(!!told && !await dialog(), 'the tab says it was archived, with no dialog asked first', told || await dialog());
     check(fs.existsSync(wakeupFile(id)), 'its wake-up stays', wakeupFile(id));
-    const still = tab ? await until(async () => { const r = await pillDot(); return r && r.dot === 'timer' && /\b1 timer\b/.test(r.text) ? r : null; }, 15000, 250) : null;
-    check(!!still, 'and the pill under its box still says 1 timer', still || (tab && await pillDot()));
+    const still = tab ? await until(async () => { const r = await pillDot(); return r && r.dot === 'timer' && /\b1 scheduled\b/.test(r.text) ? r : null; }, 15000, 250) : null;
+    check(!!still, 'and the pill under its box still says 1 scheduled', still || (tab && await pillDot()));
     await slOpen('Archived sessions').catch(() => {});
     await cxRest();
     const shown = { away: await slOutOfView(['Archived sessions'], ['Watch the nightly build']), hover: await slHoverUp() };
