@@ -116,7 +116,7 @@ To pass environment variables to OpenCode, set `agentTower.chat.opencode.environ
 
 Run **Test OpenCode Connection** to count the models OpenCode lists. For example, you might see `OpenCode 2.4.1 is connected: 120 models, 40 of them on Amazon Bedrock.` Before you open a conversation, you see `OpenCode <version> is installed. Its models show up once you open a conversation.`
 
-The test can also report `OpenCode <version> lists N models, none on Amazon Bedrock.` or `Amazon Bedrock refused the credentials: <error>.` Both messages have a **How to fix** button that lists the ways to set up Bedrock credentials.
+If OpenCode lists no models on Amazon Bedrock, you see the information message `OpenCode <version> is connected: N models, none of them on Amazon Bedrock.` You can still use OpenCode with its other providers. Select **Set Up Amazon Bedrock** in the message to see the ways to set up Bedrock credentials. If Amazon Bedrock refuses the credentials, you see the error message `Amazon Bedrock refused the credentials: <error>.` Its **How to fix** button lists the same setup options.
 
 ### Restarting OpenCode
 
@@ -143,6 +143,14 @@ Choose a mode under the message box: **Build** or **Plan**. In **Build**, OpenCo
 When a **Plan** turn ends with a reply, `Implement this plan?` appears above the message box with **Yes** and **No**. You won't see it after a turn you stopped or one that ended in an error.
 
 Choose **Yes** to leave **Plan**. Agent Tower returns to the mode the conversation was in before **Plan**. It then sends a single message on your behalf: `Please implement the plan.` **No** dismisses the question.
+
+## Questions
+
+With OpenCode 2.4.1 or later, the model can ask you questions. They appear in a card above the message box, under a **Question** row in the conversation. For each question, the card shows a heading such as `Colour`, the question text, its options, and a box with the placeholder `Type your own answer`.
+
+Choose an option or type your own answer for each question, then select **Submit**. The row shows `Answered:` followed by your answers, for example `Answered: Colour: Blue`.
+
+If you select **Cancel**, OpenCode ends the turn without an answer and the row shows `Dismissed`. While the card waits for your answer, the line under it shows the keyboard shortcut to stop the turn: `Esc stops the turn`.
 
 ## Changed files
 
