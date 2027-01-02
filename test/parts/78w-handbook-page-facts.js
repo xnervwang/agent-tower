@@ -47,7 +47,7 @@ module.exports = async ({ eq, root }) => {
 
   /* The folder trust dialog sends you to Review trust, which is above the message box of the chat page. */
   const trust = require(path.join(root, 'src', 'engines', 'claude', 'trust.js'));
-  const page = read('chat/media/chat.js');
+  const page = require(path.join(root, 'chat', 'test', 'ui', 'page-text.js')).script();
   eq([trust.DIALOG.declined.includes('Review trust'), /the Claude Code panel/.test(trust.DIALOG.declined), page.includes("el('button', 'trust-review', 'Review trust')")], [true, false, true],
     'the trust dialog names Review trust, which the chat page draws, not a place in Claude Code\'s panel');
 
