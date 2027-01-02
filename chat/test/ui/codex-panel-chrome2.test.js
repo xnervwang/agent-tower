@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -7,7 +7,8 @@
  * Three parts of what a Codex conversation's page has around its log and message box (media/codex-chrome.js):
  *   the foot's heading   "Latest response", only a screen reader's, is there once the log has a row, as Codex's page
  *                        has it in a conversation's thread and not on the page of a new chat
- *   Work locally         Local's hover in its menu is Codex's tooltip at the row's right, not a native title
+ *   Work locally         a down arrow after its words, as Codex's run location has; Local's hover in its menu is Codex's
+ *                        tooltip at the row's right, not a native title
  *   Ctrl+F               opens the page's Find in session bar, as on the other agents' pages (media/claude-find.js): the
  *                        page takes no find of its own, and Find in Conversation's key is the one every chat tab has
  * A page of elements enough for codex-chrome.js create() drives them.
@@ -218,6 +219,16 @@ function localRow(p, branch = 'main') {
   return row;
 }
 const tipsOf = (p) => p.doc.body.children.filter((c) => c.nodeType === 1 && c.classList.contains('cx-tip'));
+
+test("Work locally ends with a down arrow, as Codex's run location does, which stays where its words give way", () => withPage({}, (p) => {
+  const btn = p.doc.body.querySelector('.cx-where-btn');
+  assert.ok(btn, 'Work locally is drawn');
+  const last = btn.children[btn.children.length - 1];
+  assert.ok(last && last.classList.contains('codicon') && last.classList.contains('codicon-chevron-down'), 'its last part is the arrow of a menu');
+  assert.equal(btn.textContent, 'Work locally', 'after its words');
+  /* Under 348px its words go, the icons stay: the rule hides only what is not an icon. */
+  assert.match(CSS, /@media \(max-width: 348px\) \{\n\s*\.cx-where-btn > span:not\(\.codicon\) \{\n\s*display: none;/);
+}));
 
 test("Local's hover in Work locally's menu is Codex's tooltip at the row's right, not a native title", () => withPage({ rows: true }, (p) => {
   const row = localRow(p);

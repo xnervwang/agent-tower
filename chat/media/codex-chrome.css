@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* What a Codex conversation's page has around its log and message box (codex-chrome.js), drawn as Codex's own page
@@ -702,6 +702,12 @@ body[data-look="codex"] #queued .cx-queued .queued-actions {
 .cx-where-btn:hover, .cx-where-btn[aria-expanded="true"] {
   background: var(--pill);
 }
+/* The arrow after its words, smaller than its icon and in the quiet ink, as Codex's run location draws its chevron. */
+.cx-where-btn > .codicon-chevron-down {
+  margin-left: -2px;
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
 /* The card of a waiting approval takes the message box's place, as on Codex's own page (chat.js coverBox marks the
    bar, codex-chrome.js approvalCovers): the box and its row of buttons are hidden, with their contents and the caret
    kept, until the approval is answered or its card is folded. Work locally stays on its own under the card. */
@@ -714,9 +720,9 @@ body[data-look="codex"] #bottom[data-cx-approval] .cx-where {
   border-bottom: 1px solid transparent;
   border-radius: 16px;
 }
-/* Work locally shows only its icon where Codex's composer footer would be no wider than 300px, the width at which Codex
-   hides the labels of its smallest controls. Codex's footer is 48px narrower than its page, so that is a page no wider
-   than 348px. */
+/* Work locally shows only its icon and its arrow where Codex's composer footer would be no wider than 300px, the width
+   at which Codex hides the labels of its smallest controls. Codex's footer is 48px narrower than its page, so that is a
+   page no wider than 348px. */
 @media (max-width: 348px) {
   .cx-where-btn > span:not(.codicon) {
     display: none;

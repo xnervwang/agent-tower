@@ -2511,7 +2511,9 @@
     const whereBtn = el('button', 'cx-where-btn');
     whereBtn.type = 'button';
     whereBtn.setAttribute('aria-haspopup', 'menu');
-    whereBtn.append(icon('device-desktop'), el('span', '', 'Work locally'));
+    /* The arrow after its words, as Codex's run location has, says it opens a menu; it stays where the words give way
+       (codex-chrome.css), so that the button is not a bare icon in an empty field. */
+    whereBtn.append(icon('device-desktop'), el('span', '', 'Work locally'), icon('chevron-down'));
     whereBtn.setAttribute('aria-label', WHERE_HOVER);
     tip(whereBtn, [WHERE_HOVER]);
     /* The goal bar's buttons (goal-bar.js) have the hover box of the other controls over the message box, as on Codex's
