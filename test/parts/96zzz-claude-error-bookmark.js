@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -50,11 +50,11 @@ module.exports = async ({ eq, root }) => {
   const start = page.indexOf('  function fillTurnError(entry, item) {');
   const body = start >= 0 ? page.slice(start, page.indexOf('\n  }\n', start)) : '';
   eq([
-    /ways\.append\(copy\);\s+if \(LOOK === 'panel'\) \{\s+entry\.markBtn = actButton\('error-bookmark', 'bookmark', 'Bookmark response'\);\s+ways\.append\(entry\.markBtn\);\s+\}\s+ways\.append\(model, again\);/.test(body),
+    /ways\.append\(copy\);\s+if \(LOOK === 'panel'\) \{\s+entry\.markBtn = actButton\('error-bookmark', 'bookmark', 'Bookmark response'\);\s+ways\.append\(entry\.markBtn\);\s+\}\s+ways\.append\(model, again, logs\);/.test(body),
     /if \(entry\.markBtn\) paintMark\(entry, item\);/.test(body),
     /function paintMark\(host, item = host\.item\) \{\s+const on = marked\.has\(item\.id\);/.test(page),
   ], [true, true, true],
-  'a failed row has Copy, then Bookmark on a Claude Code or OpenCode page, then Switch model and Try again, its Bookmark painted pressed or not by the row\'s item');
+  'a failed row has Copy, then Bookmark on a Claude Code or OpenCode page, then Switch model, Try again and Show logs, its Bookmark painted pressed or not by the row\'s item');
   /* A click on it is the log's click on a reply-act button that is not Copy or the … menu: toggleMark. */
   eq(/const act = target\.closest\('button\.reply-act'\);[\s\S]{0,1200}\} else toggleMark\(entry\);/.test(page), true,
     'a click on it puts the bookmark on or takes it off, as a reply\'s Bookmark does');
