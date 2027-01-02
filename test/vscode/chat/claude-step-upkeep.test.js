@@ -21,6 +21,8 @@
  *                            stopped request opened again are told as the steps check them
  *   the side fork's rename   the stand-in turn of claude-side-fork writes the custom-title record of its /rename, as
  *                            Claude Code does, so that the conversation and its copy go by the new name
+ *   the focus given back     claude-deny-box-lit reads the card after the focus comes back only once the page holds
+ *                            the focus, so that a page VS Code left without it is not judged for where the focus is
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -217,4 +219,12 @@ test('the stand-in turn of claude-side-fork writes the custom-title record of it
   await side.play(ctx, 'Say one word');
   assert.deepEqual(done.slice(-2), [['keep', 'system', 'local_command'], ['retitle', side.SIDE_FORK.name]],
     'the rename\'s custom-title record comes after what it printed, as Claude Code writes them');
+});
+
+test('claude-deny-box-lit judges where the focus lands only once the page holds the focus again', () => {
+  const src = source('claude-deny-box-lit.js');
+  const body = src.slice(src.indexOf('const comeBack = async (how) => {'), src.indexOf('const windowFocus = async'));
+  assert.ok(body.length > 0, 'comeBack is there');
+  assert.match(body, /return read\(\(r\) => r\.hasFocus,/, 'the card it hands on is read with the page holding the focus');
+  assert.doesNotMatch(body, /return read\(\(\) => true\)/, 'not whatever the card is when the wait for the focus ends');
 });
