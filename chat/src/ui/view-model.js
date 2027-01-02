@@ -1605,7 +1605,7 @@ function endTurn(s, ev, at) {
        you stopped on a page that ends it with its own Interrupted row, has no notice either. */
   } else if (ev.reason === 'error') {
     /* Codex's page tells of its usage limit as information, not as an error. `turnError`: an error's notice has Copy
-       error, Try again and Show Logs drawn under it, as the Claude Code panel does. A failure because the server was
+       error, Try again and Show logs drawn under it, as the Claude Code panel does. A failure because the server was
        busy (the error's `busy`, which Codex's engine sets) is of kind serverBusy, under which Codex's page offers Retry. */
     const atLimit = !!ev.error && ev.error.kind === 'usageLimit';
     const limit = atLimit && s.engine === 'codex';

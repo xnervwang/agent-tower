@@ -9029,7 +9029,7 @@
     }));
   }
   /* Under a turn that failed, as on the Claude Code panel: Copy error, Try again, which sends what P.againWords gives
-     while the conversation is idle, and Show Logs. */
+     while the conversation is idle, and Show logs, in the words of the panel's banner. */
   function errorActions(item) {
     const row = el('span', 'error-acts');
     const btn = (label, fn) => {
@@ -9045,7 +9045,7 @@
     }));
     const asked = P.turnMessage(userEntries.map((u) => u.item), item.turn);
     if (asked) row.append(btn('Try again', () => { if (!head || head.status === 'idle') api.postMessage({ type: 'send', text: P.againWords(ordered.map((x) => x.item)) }); }));
-    row.append(btn('Show Logs', () => api.postMessage({ type: 'showLogs' })));
+    row.append(btn('Show logs', () => api.postMessage({ type: 'showLogs' })));
     return row;
   }
   /* The badge on a message a scheduled wake-up sent, in VS Code's display language. */

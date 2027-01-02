@@ -4674,7 +4674,7 @@ ${files.scripts}
       case 'copyConversation':
         this.copyConversation(typeof msg.tag === 'string' ? msg.tag.slice(0, 40) : '').catch((err) => this.showError(err));
         break;
-      /* Show Logs under a turn that failed: Agent Tower's log, as the command of that name shows it. */
+      /* Show logs under a turn that failed: Agent Tower's log, as the Show Logs command shows it. */
       case 'showLogs':
         Promise.resolve(this.vscode.commands.executeCommand(`${brand.prefix}.showLogs`)).catch(() => {});
         break;
