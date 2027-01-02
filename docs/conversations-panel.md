@@ -33,7 +33,7 @@ After the title, you'll see `N questions`, `N open`, `N in a state this version 
 
 A conversation with a plan shows the open count even at `0 open`. The unknown-state count appears only above zero and covers rows in a state from a newer version of Agent Tower. No other count includes those rows.
 
-A conversation without a plan shows `no work plan` after its state in place of the open count. A bell at the end of the row means there's a reply you haven't read. An alarm clock (⏰) there, before the bell when both show, means a [scheduled task](scheduled-tasks-manage.md#conversations-with-an-alarm-clock) will send its prompt to the conversation or can wake it with a command's result.
+If a conversation has no work plan, its row shows its state without an open count. You see `no work plan` only when you hover over the row, on the line after the state. A bell at the end of the row means there's a reply you haven't read. An alarm clock (⏰) there, before the bell when both show, means a [scheduled task](scheduled-tasks-manage.md#conversations-with-an-alarm-clock) will send its prompt to the conversation or can wake it with a command's result.
 
 Hover over a conversation to see its title, agent, state, and what it's doing: `Running a turn`, `Turn over, only background work running`, `Waiting for you` or `Stopped`. You'll also see `Folder: <path>` and, if there's an unread reply, `Has a reply you have not read`.
 
@@ -55,7 +55,7 @@ An orange warning icon and `Could not list the running conversations` appear in 
 
 ## Answer a question
 
-Before you choose a question, **Answer** says `Click a question on the left to answer it here.` Click a question in **Conversations** to open it in **Answer**, type your answer and click **Send**.
+Before you choose a question, **Answer** says `When a conversation's work plan asks you a question, click it on the left to answer it here.` Click a question in **Conversations** to open it in **Answer**, type your answer and click **Send**.
 
 You can also click a row with a yellow question mark in **Work plan** to open its question in **Answer**. On a [plan bar](plan-bar.md#read-the-bar), click `to decide` to open that plan's first question. Either way, the conversation's row in **Conversations** is selected too, if the list shows it.
 

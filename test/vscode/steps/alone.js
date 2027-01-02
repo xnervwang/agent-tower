@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 module.exports = {
@@ -19,7 +19,7 @@ module.exports = {
     check(noAsk === true, 'on a first install, with its chat pages alone, no notice asks for a token mode as the window opens', await toasts());
     const owed = await tokenAskNow();
     check(!!owed && owed.start === 'new' && owed.ask === null, 'the mode is still to be picked, left for the chat pages to ask about at their first message', owed);
-    await look('token-mode-no-notice', { toasts: true, expect: 'The whole window of a first install with only Agent Tower installed, some 30 seconds after it opened. No notification at the bottom right says that some features add text to the agent\'s context and use tokens, and none asks to choose a mode; the status bar\'s right end may show the token mode entry with a dashboard icon and All.' });
+    await look('token-mode-no-notice', { toasts: true, expect: 'The whole window of a first install with only Agent Tower installed, some 30 seconds after it opened. No notification at the bottom right says that some features add text to the agent\'s context and use tokens, and none asks to choose a mode; the status bar\'s right end may show the token mode entry with a dashboard icon and Token mode: All.' });
     check((await quiet) === true, 'installed with nothing else that uses it, Agent Tower says nothing about being alone, as its chat pages use it', await toasts());
     const bar = await until(() => page.evaluate(() => {
       const labels = [...document.querySelectorAll('.activitybar .action-item .action-label')].map((a) => a.getAttribute('aria-label') || '').filter((t) => /^Agent Tower/.test(t));

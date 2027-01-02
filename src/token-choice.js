@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -244,7 +244,9 @@ function create(host, opts = {}) {
     if (closed) return;
     if (!shown) { item.hide(); return; }
     const { mode, on, off } = describe();
-    item.text = `$(dashboard) ${(tokenMode.modeById(mode) || {}).short}`;
+    /* The mode's short name after what it is the mode of, as VS Code's own Spaces: 4 says it: All alone does not say
+       what it governs. */
+    item.text = `$(dashboard) Token mode: ${(tokenMode.modeById(mode) || {}).short}`;
     item.tooltip = tipLines(mode, on, off).join('\n');
     item.show();
   };

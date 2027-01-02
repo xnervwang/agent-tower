@@ -1537,9 +1537,10 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
 
   async function openRow(key, where) { return (await opening(key, where, false)).outcome; }
 
-  /* Row `r` not opened here because the program `label` names has it open. */
+  /* Row `r` not opened here because the program `label` names has it open. The notice starts with what to do, which a
+     notification too long for its line keeps in view as it cuts the rest: the title and the place can be long. */
   function heldOutside(r, label, quiet) {
-    if (!quiet) tell(`"${r.title || r.sessionId}" is open in ${label}. Close it there first, so that two programs do not write the same conversation.`);
+    if (!quiet) tell(`Close "${r.title || r.sessionId}" in ${label} first, so that two programs do not write the same conversation.`);
     return { outcome: 'elsewhere', reason: `it is open in ${label}; close it there first, so that two programs do not write the same conversation` };
   }
 

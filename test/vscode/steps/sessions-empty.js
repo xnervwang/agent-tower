@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 module.exports = {
@@ -37,6 +37,20 @@ module.exports = {
     }).catch((e) => String(e));
     check(Array.isArray(logoBeside) && logoBeside.every((r) => r.beside),
       'the note\'s logo is beside the first line of its words, in this list and in ones 200 and 150 pixels wide, not on a line of its own above them', logoBeside);
+    /* A note that an agent was not found comes while its program is not installed, when its source gives the New bar
+       the grey icon (rowIcons `missing`): the note still starts with the agent's logo, as its rows draw it, since the grey
+       icon alone before the words reads as a button that closes the note. */
+    await src('return src.configure({ notInstalled: true });');
+    /* The page has the grey icon once the New bar or an Account & usage head, which draw it, says Codex is not installed. */
+    const logos = () => sl.evaluate(() => {
+      const i = document.querySelector('.sl-notice .sl-logo-img');
+      const grey = [...document.querySelectorAll('img.sl-logo-img')].filter((x) => !x.closest('.sl-notice')).map((x) => x.alt).filter((a) => /\(not installed\)/.test(a || ''));
+      return { note: i ? i.alt : null, grey };
+    });
+    const noteLogo = await until(async () => { const l = await logos(); return l.grey.length ? l : null; }, 10000, 300) || await logos().catch(() => null);
+    check(!!noteLogo && noteLogo.grey.includes('Codex (not installed)') && noteLogo.note === 'Codex',
+      'with Codex\'s program not installed, the note starts with the Codex logo, not the grey icon the New bar gives it', noteLogo);
+    await src('return src.configure({ notInstalled: false });');
     await look('sessions-empty', { expect: 'The list with no conversations: the New bar and no filter button under it, a note with the Codex logo saying "Codex was not found on this machine." with an Install Codex button, and No conversations yet below.' }, sidebarBox());
     await src('return src.configure(arg);', { sessionsNotice: null, ran: [] });
     await sl.locator('.sl-note-btn').filter({ hasText: 'Install Codex' }).click().catch(() => {});

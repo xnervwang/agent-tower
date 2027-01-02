@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* The rules of chat.css for an OpenCode page alone: the parts it draws in its blue (a running call's dot and ring, the
@@ -117,15 +117,3 @@ body.vscode-high-contrast-light[data-agent="OpenCode"] #status.working {
   --st-dots: var(--palette-opencode-deep);
 }
 /* chat.css: the rest of the new look, on every page */
-/* On an OpenCode page an answered question's row keeps its question after "Question", and the line under its title
-   says what was answered ("Answered: Config: Staging"), as OpenCode Agent Plus writes the row; the button at the right
-   that folds the box is its arrow alone. */
-body[data-agent="OpenCode"] .question.settled .perm-title .perm-summary:not(:empty) {
-  display: inline;
-}
-body[data-agent="OpenCode"] .question.settled.decision-answered > .perm-result:not(:empty) {
-  display: block;
-}
-body[data-agent="OpenCode"] .question.settled .q-state > :not(.chev) {
-  display: none;
-}

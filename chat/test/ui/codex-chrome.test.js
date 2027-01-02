@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -101,7 +101,7 @@ test('the header\'s Chat actions and Settings menus have Codex\'s rows', () => {
   assert.deepEqual(CH.chatActions({}).map((r) => r.label), ['Copy'], 'Rename and Archive only where the page has those commands');
   assert.deepEqual(CH.chatActions({}).find((r) => r.id === 'copy').sub.map((r) => r.id), ['deeplink', 'markdown', 'cwd'], 'the working directory greyed without a folder');
   assert.deepEqual(CH.SETTINGS_ROWS.map((r) => r.label), ['Codex settings', 'Keyboard shortcuts']);
-  for (const name of ['Chat actions', 'Recent chats', 'Settings', 'New chat']) assert.ok(OWN.includes(`'${name}'`), name);
+  for (const name of ['Chat actions', 'Settings', 'New chat']) assert.ok(OWN.includes(`'${name}'`), name);
 });
 
 test('the box shows Codex\'s placeholders: Ask Codex anything in a new conversation, Ask for follow-up changes after that', () => {

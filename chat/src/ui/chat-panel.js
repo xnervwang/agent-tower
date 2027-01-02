@@ -1439,7 +1439,10 @@ class ChatPanel {
        mode's button where the mode is (codex-chrome.js). */
     const ring = '<button id="ring" class="ring tool-btn" type="button" aria-label="Context usage" aria-haspopup="dialog" aria-expanded="false" aria-controls="ctxBox"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle class="track" cx="8" cy="8" r="6" fill="none"></circle><circle class="fill" cx="8" cy="8" r="6" fill="none"></circle></svg></button>';
     const modelPill = '<span class="pill model-pill"><button id="model" type="button" title="Model" aria-haspopup="listbox" aria-expanded="false">Loading models…</button><select id="effort" class="option" hidden></select></span>';
-    const infoSound = '<button id="infoBtn" class="tool-btn" type="button" title="' + attr(pageLogic.INFO_TITLE) + '" hidden>&#8505;</button><button id="sound" class="tool-btn" type="button" hidden></button>';
+    /* Each shows a sign alone, so each has a name of its own for a screen reader, as Focus view beside them has; whether
+       the chime is on is its pressed state (media/chat.js paintSound). */
+    const infoSound = '<button id="infoBtn" class="tool-btn" type="button" title="' + attr(pageLogic.INFO_TITLE) + '" aria-label="About this conversation" hidden>&#8505;</button>'
+      + '<button id="sound" class="tool-btn" type="button" aria-label="Turn-end chime" hidden></button>';
     const ideCtx = `<button id="ideCtx" class="pill turn-toggle" type="button" aria-pressed="true" hidden>${icon('code')}<span>IDE context</span></button>`;
     const place = this.panel && this.panel.inSidebar === true ? 'sidebar' : 'tab';
     /* The header over the conversation of a page in a tab, as the Claude Code panel's new look has one: the
@@ -1522,7 +1525,7 @@ ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
 <body data-agent="${agent}" data-look="${ENGINE_PAGES[engine].look}" data-caps="${attr(capWords)}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}${cxWhere ? ` data-cx-where="${attr(JSON.stringify(cxWhere))}"` : ''}${tipInfo ? ` data-tower-tip="${attr(JSON.stringify(tipInfo))}"` : ''}>
-${openingSplash.markup({ engine, title: splashTitle, pageLate: true })}${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
+${openingSplash.markup({ engine, title: splashTitle, pageLate: true })}${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div><div id="tempBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
 <div id="welcome"${heldWelcome ? ' hidden data-held=""' : ''}><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${engine === 'codex' ? AGENT_MARK_SET : ROW_MARK_SET}</template></div>
@@ -3962,6 +3965,7 @@ ${files.scripts}
         for (const requestId of this.planNotes.keys()) this.postPlanNotes(requestId);
         this.postRecent();
         this.postWorktree();
+        this.postTemporary();
         this.postReadOnly();
         this.postParent();
         this.postTrust();
@@ -5409,6 +5413,22 @@ ${files.scripts}
       this.worktree = null;
       this.post({ type: 'worktree' });
     });
+  }
+
+  /* The bar a temporary conversation has at the top of its page (media/chat.js 'temporary'): `minutes`, how long after
+     its close Agent Tower deletes it, 0 for a conversation that is not temporary. The editor (chat-editor.js retitle)
+     says so as the conversation's looks change; the page is told once it has loaded and whenever it changes. */
+  setTemporary(minutes) {
+    const n = Number(minutes) > 0 ? Math.floor(Number(minutes)) : 0;
+    if (n === (this.temporaryMinutes || 0)) return;
+    this.temporaryMinutes = n;
+    if (this.ready) this.postTemporary();
+  }
+  postTemporary() {
+    if (this.ready && !this.disposed && (this.temporaryMinutes || this.temporaryTold)) {
+      this.temporaryTold = true;
+      this.post({ type: 'temporary', minutes: this.temporaryMinutes || 0 });
+    }
   }
 
   /* The latest conversations under an empty page's mark. With `changed`, only when they differ from the ones last

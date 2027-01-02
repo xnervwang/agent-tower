@@ -154,6 +154,57 @@ test("Agent Tower's notice to a supervisor says in one line which conversations 
   assert.match(CSS, /#log details\.aside\.tower-notice \.tn-words \{[^}]*overflow: hidden;\s*text-overflow: ellipsis;\s*white-space: nowrap;/);
 });
 
+test("a notice line whose words after the id start a sentence of their own keeps the colon before them in the summary", () => {
+  const head = 'Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:\n';
+  const stop = '- "Release notes" (claude-code:00000000-0000-4000-8000-0000000000c1): Agent Tower stopped its process pid 7096, started 2026-03-01 09:12 UTC, '
+    + 'in an extension host whose window is gone, as it was idle and its window was gone.';
+  const failed = '- "Fix CI" (codex:00000000-0000-4000-8000-0000000000c2): its last turn ended with an error at 10:00, 3 minutes ago, and no turn has started since: "timeout".';
+  const ended = '- "Docs pass" (claude-code:00000000-0000-4000-8000-0000000000c3) finished its turn.';
+  const card = P.noticeCard(`${head}${stop}\n${failed}\n${ended}\n[End of this Agent Tower notice.]`);
+  assert.equal(card.summary, '"Release notes": Agent Tower stopped its process pid 7096 · "Fix CI": its last turn ended with an error at 10:00 · "Docs pass" finished its turn',
+    'the title and a sentence with its own subject are not run together; a status that goes on from the title stays after a space');
+  assert.deepEqual(card.rows.map((r) => r.status.slice(0, 24)), ['Agent Tower stopped its ', 'its last turn ended with', 'finished its turn'], 'the opened rows keep their words as they were');
+  assert.equal(P.towerSummary(`"Release notes" (claude:a1): Agent Tower stopped its process pid 7096, started 2026-03-01 09:12 UTC.`), '"Release notes": Agent Tower stopped its process pid 7096');
+  assert.equal(P.towerSummary(`- "Release notes" (claude:a1) finished its turn.`), '"Release notes" finished its turn');
+});
+
+test("the summary line of the notice of a stop to a lead supervisor says what Agent Tower resumed", () => {
+  const NA = require('../../src/notices.js');
+  const RN = require('../../../src/agent-host/resume-notice.js');
+  const line = (text) => P.noticeCard(NA.noticeParts(text).text).summary;
+  const stop = { cause: 'update', at: Date.UTC(2026, 11, 20, 2, 31), from: '2.30.1', to: '2.30.2' };
+  const a = { key: 'claude:00000000-0000-4000-8000-0000000000d1', title: 'Docs pass' };
+  const b = { key: 'codex:00000000-0000-4000-8000-0000000000d2', title: 'Fix CI', reason: 'its tab could not be opened' };
+  assert.equal(line(RN.leadText(stop, { resumed: [a] })),
+    'An Agent Tower update from 2.30.1 to 2.30.2 at 2026-12-20 02:31 UTC stopped the turn of a conversation you lead, and Agent Tower resumed it.');
+  assert.equal(line(RN.leadText(stop, { resumed: [a, a] })),
+    'An Agent Tower update from 2.30.1 to 2.30.2 at 2026-12-20 02:31 UTC stopped the turns of 2 conversations you lead, and Agent Tower resumed them.');
+  assert.equal(line(RN.leadText(stop, { failed: [b] })),
+    'An Agent Tower update from 2.30.1 to 2.30.2 at 2026-12-20 02:31 UTC stopped the turn of a conversation you lead, and Agent Tower could not resume it.');
+  assert.equal(line(RN.leadText(stop, { resumed: [a, a], failed: [b] })),
+    'An Agent Tower update from 2.30.1 to 2.30.2 at 2026-12-20 02:31 UTC stopped the turns of 3 conversations you lead; Agent Tower resumed 2 and could not resume 1.');
+  assert.equal(line(RN.leadText({ cause: 'restart', bootAt: Date.UTC(2026, 11, 20, 3, 0) }, { resumed: [a], failed: [b] })),
+    'A machine restart stopped the turns of 2 conversations you lead; Agent Tower resumed 1 and could not resume 1.',
+    'the folded card says whether they go on without opening it, after a restart too');
+});
+
+test('the summary line of the notice of a detached command that ended names the command, on every page', () => {
+  /* The page gives the card the notice as it came (item.raw). */
+  const line = (text) => P.noticeCard(text).summary;
+  const at = Date.UTC(2026, 11, 20, 2, 31);
+  const one = [{ pid: 4242, command: 'bash watch-build.sh', startedAt: at - 600000, goneAt: at, endedAt: at }];
+  const two = one.concat([{ pid: 4243, command: 'npm run serve', startedAt: at - 300000, goneAt: at + 1000, endedAt: at + 1000 }]);
+  const opencode = require('../../src/host/detached-ends.js').noticeText;
+  const claude = require('../../../src/engines/claude/notices.js').noticeText;
+  const codex = require('../../../src/engines/codex/background.js').noticeText;
+  assert.equal(line(opencode(one)), 'A command this conversation left running detached is no longer running: bash watch-build.sh', 'OpenCode');
+  assert.equal(line(claude(one.map((e) => Object.assign({ type: 'detached' }, e)))),
+    'A command this conversation left running detached is no longer running: bash watch-build.sh', 'Claude Code');
+  assert.equal(line(codex(one)), 'a command this conversation left running detached is no longer running: bash watch-build.sh', 'Codex');
+  assert.equal(line(opencode(two)), 'Commands this conversation left running detached are no longer running: bash watch-build.sh, npm run serve',
+    'each command, in the order they ended');
+});
+
 test("the summary line of Agent Tower's notice to a new lead supervisor names the conversation without its id", () => {
   const NA = require('../../src/notices.js');
   const line = (raw) => P.towerSummary(NA.noticeParts(NA.withEnd(raw)).text);

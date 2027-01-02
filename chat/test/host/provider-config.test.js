@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -146,8 +146,19 @@ test("describe: one sentence for each state, and OpenCode's help with ours when 
     { level: 'info', text: 'OpenCode 1.19.6 is installed. Its models show up once you open a conversation.' });
   const failed = cfg.describe({ status: { state: 'authFailed', error: 'AWS default credential chain failed', help: 'H1\nH2' }, models: [1], found });
   assert.deepStrictEqual(failed, { level: 'error', text: 'Amazon Bedrock refused the credentials: AWS default credential chain failed.', detail: `H1\nH2\n${OUR_WAY}` });
-  assert.strictEqual(cfg.describe({ status: { state: 'notListed', help: 'H' }, models: [1, 2], found }).text, 'OpenCode 1.19.6 lists 2 models, none on Amazon Bedrock.');
+  /* Models of other providers only: OpenCode is connected, so no warning; the way to Bedrock is still one click away,
+     under a button that does not call it a fault. */
+  assert.deepStrictEqual(cfg.describe({ status: { state: 'notListed', help: 'H' }, models: [1, 2], found }),
+    { level: 'info', text: 'OpenCode 1.19.6 is connected: 2 models, none of them on Amazon Bedrock.', detail: `H\n${OUR_WAY}`, button: 'Set Up Amazon Bedrock' });
   assert.deepStrictEqual(cfg.describe({ error: new Error('OpenCode was not found. Install it with ...') }), { level: 'error', text: 'OpenCode was not found. Install it with ...' });
+});
+
+test('show: a report that names its own button offers that one, and it opens the same dialog', async () => {
+  const s = setup();
+  s.control.state.answers.push(['connected', 'Set Up Amazon Bedrock']);
+  await s.cfg.show({ level: 'info', text: 'OpenCode 2.4.1 is connected: 2 models, none of them on Amazon Bedrock.', detail: 'do this', button: 'Set Up Amazon Bedrock' });
+  assert.deepStrictEqual(s.control.state.said.map((x) => [x.kind, x.message, x.buttons]),
+    [['info', 'OpenCode 2.4.1 is connected: 2 models, none of them on Amazon Bedrock.', ['Set Up Amazon Bedrock']], ['info', 'OpenCode 2.4.1 is connected: 2 models, none of them on Amazon Bedrock.', []]]);
 });
 
 test('show: the fix opens in a dialog on request', async () => {
@@ -166,4 +177,12 @@ test('the Bedrock help names how OpenCode starts again in the background process
   }
   assert.match(bedrockHelp(2), /"providers": \{ "amazon-bedrock": \{ "settings"/);
   assert.match(bedrockHelp(1), /"provider": \{ "amazon-bedrock": \{ "options"/);
+});
+
+test("the handbook quotes the connection test's report without Bedrock models and its button as describe() words them", () => {
+  const { cfg } = setup();
+  const d = cfg.describe({ status: { state: 'notListed', help: 'H' }, models: [1, 2], found: { version: { text: '<version>' } } });
+  const handbook = require('fs').readFileSync(require('path').join(__dirname, '..', '..', '..', 'docs', 'opencode.md'), 'utf8');
+  assert.ok(handbook.includes(`\`${d.text.replace(': 2 models', ': N models')}\``), d.text);
+  assert.ok(handbook.includes(`**${d.button}**`), d.button);
 });

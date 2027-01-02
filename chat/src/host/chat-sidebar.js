@@ -77,6 +77,7 @@ const agentMarks = require('../ui/agent-marks');
 const { pageUri } = require('../../../src/page-mark');
 const homeAttach = require('../../media/home-attach.js');
 const composer = require('../../media/composer.js');
+const homeStarts = require('./home-starts');
 const mentions = require('./mentions');
 const { pickedDocument } = require('./picked-files');
 const engineRegistry = require('../../../src/engines/registry');
@@ -98,9 +99,6 @@ const AHEAD = 'agentTower.chat.sidebarAhead';
 /* 'open' while the history list is open on the view's page, else 'closed': its title bar then has Hide Session History
    in place of Session History, as Claude Code's sidebar has it. */
 const HISTORY = 'agentTower.chat.sidebarHistory';
-/* While the view shows Codex's sign-in page (the home page's homeInfo.signIn), its title bar has no Session History
-   and no New Session (package.json), as Codex's own view has none before a sign-in. */
-const SIGN_IN = 'agentTower.chat.sidebarSignIn';
 const KEY = 'agentTower.chat.sidebarConversation';
 /* The new conversation made for the empty view (deps.standby), as its start() gave it: { id, key, at, startsAnew?,
    picks? }, `picks` what was picked on its page (noteStandbyPicks()). */
@@ -129,7 +127,7 @@ const MEDIA = path.join(__dirname, '..', '..', 'media');
 /* Sketch's entry and the home page's pictures come last: sketch.js reads the addresses of the editor's files from its
    own tag's data-sketch, as on a conversation's page. */
 const EMBEDDED = Object.freeze(['kit.js', 'codex-composer.js', 'codex-chrome.js', 'slash-match.js', 'codex-home.js', 'edit-keys.js', 'composer.js', 'enter-keys.js', 'codex-cmds.js', 'signin-page.js', 'codex-signin.js', 'codex-mcp-reauth.js',
-  'sketch.js', 'home-attach.js', 'tower-tips.js']);
+  'sketch.js', 'home-attach.js', 'home-starts.js', 'tower-tips.js']);
 let embedded = null;
 const embeddedScripts = () => {
   if (embedded === null) {
@@ -406,6 +404,19 @@ body[data-agent="Codex"] #homeImages { flex-wrap: wrap; overflow-x: visible; ali
 body.vscode-high-contrast #homeAttach:hover { background: transparent; outline: 1px dashed var(--vscode-contrastActiveBorder, var(--vscode-focusBorder)); outline-offset: -1px; }
 #homeAttach[hidden], #homeNote[hidden] { display: none; }
 #home.home-attaching #homeInput { padding-bottom: 40px; }
+/* The model and the mode a conversation started here begins with, on a home page other than Codex's
+   (media/home-starts.js), where a Claude Code or OpenCode page has them: the model after the "+", the mode before the
+   send button, each its name at 12px on a 26px button with rounded corners, the hover's fill also while its menu is
+   open; a name too long for half the box is cut with an ellipsis. */
+.home-tool.home-start { position: absolute; bottom: 9px; display: block; height: 26px; max-width: calc(50% - 44px); padding: 0 6px; border: none; border-radius: 6px;
+  line-height: 26px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vscode-descriptionForeground); }
+#homeStartModel { left: 38px; }
+#homeStartMode { right: 40px; }
+.home-tool.home-start:hover, .home-tool.home-start[aria-expanded="true"] { background: var(--home-fill-hover); color: var(--vscode-foreground); }
+body.vscode-high-contrast .home-tool.home-start:hover { background: transparent; outline: 1px dashed var(--vscode-contrastActiveBorder, var(--vscode-focusBorder)); outline-offset: -1px; }
+.home-tool.home-start[hidden] { display: none; }
+#home.home-starting #homeInput { padding-bottom: 40px; }
+#homeStartPop { width: calc(100vw - 24px); max-width: 320px; max-height: 60vh; overflow-y: auto; }
 #homeAttachPop .home-item { align-items: center; }
 #homeAttachPop .home-glyph { padding-top: 0; }
 /* What a paste, a drop or Attach file left out, at the top of the box, as a Claude Code or OpenCode page says it: the
@@ -578,8 +589,8 @@ body.vscode-light .home-effort-persistent:not(.current), body.vscode-high-contra
 <body data-look="panel"${tip ? ` data-tower-tip="${esc(JSON.stringify(tip)).replace(/"/g, '&quot;')}"` : ''}><button id="homeSettings" class="home-icon" type="button" hidden title="${esc(SETTINGS)}" aria-label="${esc(SETTINGS)}" aria-haspopup="menu">${GEAR}</button>
 <div id="recent" hidden><div id="empty" class="home-head">${esc(EMPTY)}</div><div id="rows"></div><button id="all" type="button"></button><template id="agentMarks">${agentMarks.rowMarkSet()}</template></div>
 <div class="home-space">${extra ? '' : `<p class="hint">${esc(HINT)}</p>`}<p id="homeTip" hidden></p></div>
-<form id="home"><div id="homeNote" role="alert" hidden><span class="home-glyph">${ICONS.error}</span><span class="home-note-text"></span><button class="home-note-x" type="button" title="${esc(homeAttach.WORDS.dismiss)}" aria-label="${esc(homeAttach.WORDS.dismiss)}">${ICONS.close}</button></div><div id="homeChips" hidden></div><div id="homeImages" hidden></div><textarea id="homeInput" rows="3" placeholder="${esc(ask)}" aria-label="${esc(ask)}"></textarea><button id="homeAttach" class="home-tool" type="button" title="${esc(homeAttach.WORDS.add)}" aria-label="${esc(homeAttach.WORDS.add)}" aria-haspopup="menu" hidden>${PLUS}</button><div id="homeTools" hidden><button id="homeAdd" class="home-tool" type="button" aria-label="${esc(ADD)}" aria-haspopup="menu">${PLUS}</button><button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button><button id="homeInfo" class="home-tool" type="button" title="${esc(INFO)}" aria-label="${esc(INFO)}" hidden>&#8505;</button><button id="homeSound" class="home-tool" type="button" hidden>&#9834;</button><button id="homeGoal" class="home-tool" type="button" aria-label="${esc(CLEAR_GOAL)}" hidden><span class="home-goal-icon" aria-hidden="true">${ICONS.target}</span><span class="home-goal-x" aria-hidden="true">${ICONS.clear}</span><span class="home-goal-word">${esc(GOAL_WORD)}</span></button><span class="home-tools-gap"></span><span id="homeModelFit" class="home-fit" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeModel" class="home-tool" type="button" aria-haspopup="dialog" hidden></button></span></span><span class="home-fit-size" aria-hidden="true"></span></span><span id="homeIdeFit" class="home-fit home-fit-natural" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeIde" class="home-tool" type="button" aria-pressed="true" hidden>IDE context</button></span></span><span class="home-fit-size" aria-hidden="true">IDE context</span></span></div><div id="homeToolsLine" hidden></div><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button><div id="homeInfoBox" role="dialog" hidden></div></form>
-<div id="homePop" class="home-pop" role="menu" hidden></div><div id="homeAttachPop" class="home-pop" role="menu" hidden></div>
+<form id="home"><div id="homeNote" role="alert" hidden><span class="home-glyph">${ICONS.error}</span><span class="home-note-text"></span><button class="home-note-x" type="button" title="${esc(homeAttach.WORDS.dismiss)}" aria-label="${esc(homeAttach.WORDS.dismiss)}">${ICONS.close}</button></div><div id="homeChips" hidden></div><div id="homeImages" hidden></div><textarea id="homeInput" rows="3" placeholder="${esc(ask)}" aria-label="${esc(ask)}"></textarea><button id="homeAttach" class="home-tool" type="button" title="${esc(homeAttach.WORDS.add)}" aria-label="${esc(homeAttach.WORDS.add)}" aria-haspopup="menu" hidden>${PLUS}</button><button id="homeStartModel" class="home-tool home-start" type="button" aria-haspopup="menu" hidden></button><button id="homeStartMode" class="home-tool home-start" type="button" aria-haspopup="menu" hidden></button><div id="homeTools" hidden><button id="homeAdd" class="home-tool" type="button" aria-label="${esc(ADD)}" aria-haspopup="menu">${PLUS}</button><button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button><button id="homeInfo" class="home-tool" type="button" title="${esc(INFO)}" aria-label="${esc(INFO)}" hidden>&#8505;</button><button id="homeSound" class="home-tool" type="button" hidden>&#9834;</button><button id="homeGoal" class="home-tool" type="button" aria-label="${esc(CLEAR_GOAL)}" hidden><span class="home-goal-icon" aria-hidden="true">${ICONS.target}</span><span class="home-goal-x" aria-hidden="true">${ICONS.clear}</span><span class="home-goal-word">${esc(GOAL_WORD)}</span></button><span class="home-tools-gap"></span><span id="homeModelFit" class="home-fit" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeModel" class="home-tool" type="button" aria-haspopup="dialog" hidden></button></span></span><span class="home-fit-size" aria-hidden="true"></span></span><span id="homeIdeFit" class="home-fit home-fit-natural" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeIde" class="home-tool" type="button" aria-pressed="true" hidden>IDE context</button></span></span><span class="home-fit-size" aria-hidden="true">IDE context</span></span></div><div id="homeToolsLine" hidden></div><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button><div id="homeInfoBox" role="dialog" hidden></div></form>
+<div id="homePop" class="home-pop" role="menu" hidden></div><div id="homeAttachPop" class="home-pop" role="menu" hidden></div><div id="homeStartPop" class="home-pop" role="menu" hidden></div>
 ${embeddedScripts().map((code, i) => `<script nonce="${nonce}"${EMBEDDED[i] === 'sketch.js' && sketchFiles ? ` data-sketch="${esc(sketchFiles).replace(/"/g, '&quot;')}"` : ''}>${code}</script>`).join('')}
 <script nonce="${nonce}">const vscode = acquireVsCodeApi();
 window.ChatVsCodeApi = () => vscode;
@@ -611,13 +622,17 @@ const CX = window.CodexHome ? window.CodexHome.create({ api: vscode, box, put: p
   sketch: { row: () => (HA ? HA.sketchRow() : false), offered: () => !!HA && HA.sketchOffered(), open: () => { if (HA) HA.openSketch(); } } }) : null;
 HA = window.HomeAttach ? window.HomeAttach.create({ doc: document, win: window, api: vscode, box, C, Sketch: window.ChatSketch || null, icons: ${JSON.stringify({ upload: ICONS.upload, plus: ICONS.plus, file: ICONS.file })},
   codex: { toast: (t) => { if (CX) CX.toast(t); }, goal: () => !!CX && CX.goalOn(), holdDialog: window.CodexChrome ? window.CodexChrome.holdDialog : null } }) : null;
+/* The mode and the model a conversation started here begins with, on a home page other than Codex's
+   (media/home-starts.js). */
+const HS = window.HomeStarts ? window.HomeStarts.create({ doc: document, win: window, api: vscode, box,
+  buttons: { mode: document.getElementById('homeStartMode'), model: document.getElementById('homeStartModel') }, pop: document.getElementById('homeStartPop') }) : null;
 const go = () => {
   const carried = HA ? HA.message(box.value) : { images: [], documents: [], files: [] };
-  vscode.postMessage({ type: 'start', text: box.value, ...(CX ? CX.picks(box.value) : {}), ...(carried.images.length ? { images: carried.images } : {}),
+  vscode.postMessage({ type: 'start', text: box.value, ...(CX ? CX.picks(box.value) : {}), ...(HS ? HS.picks() : {}), ...(carried.images.length ? { images: carried.images } : {}),
     ...(carried.documents.length ? { documents: carried.documents } : {}), ...(carried.files.length ? { refs: carried.files } : {}) });
   box.value = '';
 };
-window.addEventListener('message', (ev) => { if (CX) CX.onMessage(ev.data); if (HA) HA.onMessage(ev.data); });
+window.addEventListener('message', (ev) => { if (CX) CX.onMessage(ev.data); if (HA) HA.onMessage(ev.data); if (HS) HS.onMessage(ev.data); });
 /* Codex's prompt to reconnect an MCP server whose sign-in expired, as on a conversation's page (media/codex-mcp-reauth.js). */
 const RA = window.CodexMcpReauth ? window.CodexMcpReauth.create({ api: vscode, document, el: (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; },
   icon: (n) => { const e = document.createElement('span'); e.className = 'home-glyph'; e.innerHTML = (${JSON.stringify({ info: ICONS.info, close: ICONS.close })})[n] || ''; return e; } }) : null;
@@ -831,7 +846,7 @@ function viewPanel(vscode, view, show) {
  *                   message box; tipChanged() sends its new info() to the home page while it is shown
  *   log(line)       optional
  */
-function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, standby = null, keys = null, boxKeys = null, chatUri = null, towerTip = null, log = () => {} }) {
+function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = () => {}, history = null, home = null, ask = null, standby = null, keys = null, boxKeys = null, chatUri = null, towerTip = null, starts = null, log = () => {} }) {
   const secondary = hasSecondary(vscode.version, vscode.env && vscode.env.appName);
   const viewId = secondary ? VIEW_SECONDARY : VIEW;
   let view = null;
@@ -875,7 +890,6 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   };
   const flag = () => {
     lookChanged.fire();
-    markSignIn();
     const on = !!holder && !standing;
     if (on === flagged) return;
     flagged = on;
@@ -1005,7 +1019,9 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     blankSub = w.onDidReceiveMessage((m) => {
       if (!m || typeof m.type !== 'string') return;
       if (m.type === 'homeReady') {
-        if (m.page === shownNow.page && homeShown === shownNow && shownNow.said && view && view.webview === w && !holder) Promise.resolve(w.postMessage(shownNow.said)).catch(() => {});
+        if (m.page === shownNow.page && homeShown === shownNow && view && view.webview === w && !holder) {
+          for (const said of [shownNow.said, shownNow.starts && shownNow.starts.said]) if (said) Promise.resolve(w.postMessage(said)).catch(() => {});
+        }
         return;
       }
       historyHeard(m);
@@ -1018,7 +1034,9 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
         /* The @ references the words name go with the message as files named with @ do from a conversation's page. */
         const refs = (Array.isArray(m.refs) ? m.refs : []).map((r) => r && r.path).filter((f) => typeof f === 'string' && path.isAbsolute(f));
         const files = [...new Set([...(codex.files || []), ...refs])].slice(0, MAX_PICKED);
-        Promise.resolve().then(() => start({ text, ...codex, ...(files.length ? { files } : {}), ...(images.length ? { images } : {}), ...(documents.length ? { documents } : {}) }))
+        /* On a home page other than Codex's, the mode and the model its box picked, among those the page was told of. */
+        const startPicks = homeStarts.picksOf(shownNow.starts && shownNow.starts.told, m);
+        Promise.resolve().then(() => start({ text, ...codex, ...(homeInfo ? {} : startPicks), ...(files.length ? { files } : {}), ...(images.length ? { images } : {}), ...(documents.length ? { documents } : {}) }))
           .catch((e) => log(`starting a conversation in the sidebar: ${(e && e.message) || e}`));
       } else if (m.type === 'openLink') {
         /* The day's tip's link to the handbook (media/tower-tips.js), which opens in the browser. */
@@ -1077,15 +1095,6 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   /* What Codex's home page draws, as last told to the page, or null while it is another agent's. */
   let homeInfo = null;
   let homeSeq = 0;
-  /* The value last given to SIGN_IN: true while the view shows its home page (no conversation held) and that page is
-     Codex's sign-in page. */
-  let signInFlag = null;
-  function markSignIn() {
-    const on = !!view && !holder && !!homeInfo && homeInfo.signIn === true;
-    if (on === signInFlag) return;
-    signInFlag = on;
-    Promise.resolve(vscode.commands.executeCommand('setContext', SIGN_IN, on)).catch(() => { signInFlag = null; });
-  }
   /* The agent New Conversation starts, by its name, for another agent's home page ({ agent, ask }, {} where none is
      known): how far the page makes a large picture smaller is that agent's (media/composer.js imageFit), and the
      message box asks in the words of its conversation page (askWords), Codex's in its home page's own. */
@@ -1102,7 +1111,6 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     Promise.resolve().then(() => home()).catch((e) => { log(`the sidebar's home page: ${(e && e.message) || e}`); return null; }).then((info) => {
       if (n !== homeSeq || !view || view.webview !== w || holder) return;
       homeInfo = info && Array.isArray(info.modes) ? info : null;
-      markSignIn();
       const said = homeInfo ? { type: 'homeCodex', on: true, modes: homeInfo.modes, mode: homeInfo.mode, title: homeInfo.title, learn: !!homeInfo.learn,
         ...(homeInfo.model ? { model: homeInfo.model } : {}), ...(typeof homeInfo.ide === 'boolean' ? { ide: homeInfo.ide } : {}), ...(homeInfo.tools ? { tools: homeInfo.tools } : {}),
         ...(homeInfo.init === true ? { init: true } : {}), ...(['loading', 'failed'].includes(homeInfo.modelState) ? { modelState: homeInfo.modelState } : {}),
@@ -1110,8 +1118,23 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
         : { type: 'homeCodex', on: false, ...homeAgent() };
       if (homeShown) homeShown.said = said;
       Promise.resolve(w.postMessage(said)).catch(() => {});
+      /* On another agent's home page, what a conversation started from it begins with, for its box's mode and model
+         buttons (starts(), src/host/home-starts.js), once known: the page's first message picks among them. */
+      if (!homeInfo && typeof starts === 'function') tellStarts(w, n, homeShown);
       /* Codex's models still loading: the page is told again once they are listed or could not be. */
       if (homeInfo && homeInfo.later && typeof homeInfo.later.then === 'function') homeInfo.later.then(() => { if (n === homeSeq) tellHome(); });
+    });
+  }
+  function tellStarts(w, n, shownNow) {
+    let engine = '';
+    try { engine = standby && typeof standby.engine === 'function' ? String(standby.engine() || '') : ''; } catch (_) { engine = ''; }
+    if (!engine || engine === 'codex') return;
+    Promise.resolve().then(() => starts(engine)).catch((e) => { log(`what the sidebar's home page starts with: ${(e && e.message) || e}`); return null; }).then((s) => {
+      if (n !== homeSeq || !view || view.webview !== w || holder) return;
+      const told = { mode: (s && s.mode) || null, model: (s && s.model) || null };
+      const said = { type: 'homeStarts', ...told };
+      if (shownNow) shownNow.starts = { told, said };
+      Promise.resolve(w.postMessage(said)).catch(() => {});
     });
   }
   /* Files and folders on Codex's home page: VS Code's open dialog, files and folders at once. An image goes with the

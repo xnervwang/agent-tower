@@ -169,6 +169,9 @@ async function run(t) {
         }, ms, 200);
         const r = await settle(20000) || await read();
         const cards = r ? r.cards : [];
+        const stopped = cards.find((c) => /Index the logs/.test(c.words));
+        check(!!stopped && /was stopped at (\d{4}\/)?\d\d\/\d\d \d\d:\d\d$/.test(stopped.words) && cards.every((c) => !/ UTC\b/.test(c.all)),
+          `${p.agent}: a notice's times are in the reader's own time, as the card's own time is, not in the UTC Agent Tower wrote for the model`, cards.map((c) => c.words));
         if (codex) {
           check(cards.length === 2 && cards.every((c) => !c.queued && c.mark && c.name === 'Agent Tower notice' && !leaks(c.all)),
             `${p.agent}: the two notices delivered are Agent Tower's cards in the log, with none of a notice's opening words, its end line or a conversation's key`, r);

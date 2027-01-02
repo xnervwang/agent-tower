@@ -1321,8 +1321,8 @@
    * `agent` is the page's agent. On every page the subagents counted are those still running (runsNow), as the agent
    * map folds the others into its card of ended work: a Codex sub-agent whose dot is stopped has finished, and counts
    * no more than an OpenCode subagent that ended. A Claude Code conversation's work is counted with the
-   * subagents that run first: "1 agent · 2 detached · 1 scheduled · 3 tasks · 1 worker · 1 bg (1 waiting)". Its ended
-   * claude --bg sessions are named only when nothing else is: "2 bg done". With nothing running and only subagents that
+   * subagents that run first: "1 agent · 2 detached · 1 scheduled · 3 tasks · 1 claude -p · 1 claude --bg (1 waiting)". Its
+   * ended claude --bg sessions are named only when nothing else is: "2 claude --bg done". With nothing running and only subagents that
    * ended, finished or stopped, the pill says "Agents", as Claude Code's own does, and on the other pages their own word
    * for them without a count: "Agents" on a Codex page, "Subagents" on the others. `inTurn` is how many commands the
    * running turn runs now (inTurnOf): they count with the map's background commands, the terminals of a Codex
@@ -1338,10 +1338,12 @@
       if (failures > 0) return `${failures} ${failures === 1 ? 'agent' : 'agents'} failed`;
       const subs = listOf(map, 'subagents'), sessions = listOf(map, 'sessions');
       const live = sessions.filter(runsNow), waiting = live.filter((x) => x.state === 'blocked' || x.needs).length;
+      /* The claude -p workers and claude --bg sessions are named by their commands, as the agent map's sections and a
+         Codex conversation's pill name them. */
       const parts = [part(subs.filter(runsNow).length, 'agent', 'agents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled') + n('schedules'), 'scheduled', 'scheduled'),
-        part(commands, 'task', 'tasks'), part(n('workers'), 'worker', 'workers'), live.length ? `${live.length} bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
+        part(commands, 'task', 'tasks'), part(n('workers'), 'claude -p', 'claude -p'), live.length ? `${live.length} claude --bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
       if (parts.length) return parts.join(' · ');
-      return sessions.length ? part(sessions.length, 'bg done', 'bg done') : subs.length ? 'Agents' : '';
+      return sessions.length ? part(sessions.length, 'claude --bg done', 'claude --bg done') : subs.length ? 'Agents' : '';
     }
     /* A Codex conversation's claude -p workers and claude --bg sessions come after its codex exec runs. */
     const subs = listOf(map, 'subagents'), running = subs.filter(runsNow).length;

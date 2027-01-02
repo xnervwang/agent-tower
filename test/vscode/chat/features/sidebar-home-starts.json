@@ -1,0 +1,16 @@
+{
+  "id": "sidebar-home-starts",
+  "what": "The message box of the chat sidebar's home page of an agent other than Codex has the mode and the model a conversation started from it begins with: the model after the box's +, the mode before its send button, each opening a menu of its choices; the conversation the box starts begins in the mode and with the model picked there",
+  "steps": [
+    "sidebar"
+  ],
+  "looks": [
+    "sidebar-home-starts"
+  ],
+  "settings": [],
+  "commands": [],
+  "views": [
+    "agentTower.chat.sidebar",
+    "agentTower.chat.sidebarSecondary"
+  ]
+}

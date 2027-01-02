@@ -210,8 +210,9 @@
   const DETAIL_MODES = Object.freeze(['STEPS_PROSE', 'STEPS_COMMANDS', 'STEPS_EXECUTION']);
   const PROSE = 'STEPS_PROSE';
   const detailLevel = (v) => (v === PROSE ? PROSE : 'STEPS_COMMANDS');
-  /* The name the working line gives a call still running out of view: Codex's own name for a command. */
-  const clockName = (name) => (isShell(name) ? 'exec_command' : String(name || 'tool'));
+  /* The name the working line gives a call still running out of view: Shell for a command, the name its row has
+     (codex-chat.js CODEX_CALL_NAMES). */
+  const clockName = (name) => (isShell(name) ? 'Shell' : String(name || 'tool'));
   /* A wait of Codex's clock.sleep tool (Codex's sleep item), which Codex's page leaves out of the log altogether. */
   const isSleep = (it) => !!it && it.kind === 'tool' && it.name === 'sleep';
   const REVIEW_KIND = /^item\/autoApprovalReview\//;
@@ -3499,7 +3500,9 @@
        a reply's Copy or a banner's Dismiss) lends it as its tip while the pointer is on it, as the browser does not show
        a webview's title in every VS Code; the title goes back when the pointer leaves, a new one the page set meanwhile
        kept. One inside an editor keeps the browser's, and the goal bar's buttons are left to the hover box codex-chrome.js
-       gives them as the pointer first comes onto them, which takes their titles. */
+       gives them as the pointer first comes onto them, which takes their titles. A button whose menu is open
+       (aria-expanded) shows none, and a press or a key takes the tip away, as the hover boxes of codex-chrome.js go:
+       the tip of the header's Settings would otherwise stay over its menu's first row. */
     const LENDS = 'button[title], [role="button"][title], label[title]';
     let lent = null;
     const giveBack = () => {
@@ -3524,8 +3527,10 @@
         }
         if (node && node === lent && node.getAttribute('title')) lend(node);
         if (!node || node !== lent) giveBack();
-        if (node && node.dataset.tip) showTip(node); else hideTip();
+        if (node && node.dataset.tip && node.getAttribute('aria-expanded') !== 'true') showTip(node); else hideTip();
       });
+      document.addEventListener('mousedown', hideTip, true);
+      document.addEventListener('keydown', hideTip, true);
       document.addEventListener('mouseleave', hideTip);
       document.addEventListener('scroll', hideTip, true);
       /* One that takes the focus to show its tip (data-tip-focus) shows it with the focus, as Codex's page does. */

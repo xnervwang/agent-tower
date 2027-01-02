@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -255,7 +255,7 @@ test('row 6: a page with a button for its reason has Try again after that button
   await resolveTab(s.provider, panel);
   const html = panel.webview.html;
   assert.match(html, /<button id="failAction" type="button">Install Claude Code<\/button><button id="atTryAgain" class="at-try-again" type="button">Try again<\/button>/, 'the action first, Try again after it');
-  assert.match(html, /#failAction \{[^}]*background: var\(--vscode-button-background\)/, 'the action in the primary colours');
+  assert.match(html, /#failAction:not\(\.at-try-again\) \{[^}]*background: var\(--vscode-button-background\)/, 'the action in the primary colours');
   assert.match(html, /\.at-try-again \{[^}]*background: var\(--vscode-button-secondaryBackground, transparent\)/, 'Try again in the secondary ones');
   panel.fromPage({ type: 'failAction' });
   await flush();

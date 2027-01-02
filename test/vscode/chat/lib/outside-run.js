@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -26,8 +26,8 @@ const PLACE = NAMED ? 'opencode run in <a folder>' : 'opencode run';
 const BANNER = NAMED ? /^Open in opencode run in .+\. This tab opens it here once it is closed there\.$/
   : /^Open in opencode run\. This tab opens it here once it is closed there\.$/;
 const RUNS_IN = NAMED ? /^Runs in opencode run in / : /^Runs in opencode run$/;
-const REFUSED = NAMED ? /is open in opencode run in .+\. Close it there first, so that two programs do not write the same conversation\./
-  : /is open in opencode run\. Close it there first, so that two programs do not write the same conversation\./;
+const REFUSED = NAMED ? /Close ".+" in opencode run in .+ first, so that two programs do not write the same conversation\./
+  : /Close ".+" in opencode run first, so that two programs do not write the same conversation\./;
 
 /* The fake backend's record of the last turn of `id` in `file` once more, as the run would have added it: the user's
    words `said`, the reply `reply`, ending at `at`. */
@@ -178,7 +178,7 @@ async function run(t) {
     await sleep(500);
     check(!!told && !((await chatUris()) || []).includes(uri), 'a click on the row says where it runs and opens no tab', { told, tabs: await chatUris() });
     await shot('or4-row-click-refused', { features: ['outside-run'],
-      expect: `The session list in the side bar with the dimmed row of "${FIRST.slice(5)}" and its green dot; no chat tab of it is open (the editor area may show another conversation's tab, such as an empty "New conversation"), and a notification at the bottom right reads ""${FIRST.slice(5)}" is open in ${PLACE}. Close it there first, so that two programs do not write the same conversation."` });
+      expect: `The session list in the side bar with the dimmed row of "${FIRST.slice(5)}" and its green dot; no chat tab of it is open (the editor area may show another conversation's tab, such as an empty "New conversation"), and a notification at the bottom right that starts "Close "${FIRST.slice(5)}" in ${PLACE} first", which may be cut short after that with an ellipsis."` });
 
     // R7. That run ends too: the row opens the conversation, which shows the turn it added while no tab was open.
     /* Its end is later than what the page last showed by more than the slack between the two clocks (outside.js). */

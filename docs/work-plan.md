@@ -32,7 +32,7 @@ Each row shows its number and title. The shape and colour of its icon tell you t
 | done | Green check | Finished |
 | dropped | Faint grey slashed circle | Decided against, with the reason in its description |
 
-A waiting or discussing row with a question for you shows a yellow question mark in place of its clock or speech bubbles, and the [Conversations panel](conversations-panel.md) and the plan bar count it as a question for you.
+A waiting or discussing row with a question for you shows a yellow question mark in place of its clock or speech bubbles, and the [Conversations panel](conversations-panel.md) and the plan bar count it as a question for you. A waiting row handed to another conversation shows a blue arrow leaving an open box, the icon the plan bar gives these rows.
 
 Done and dropped rows are closed; every other state, parked included, is open.
 

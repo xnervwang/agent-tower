@@ -116,7 +116,7 @@ To pass environment variables to OpenCode, set `agentTower.chat.opencode.environ
 
 Run **Test OpenCode Connection** to count the models OpenCode lists. For example, you might see `OpenCode 2.4.1 is connected: 120 models, 40 of them on Amazon Bedrock.` Before you open a conversation, you see `OpenCode <version> is installed. Its models show up once you open a conversation.`
 
-The test can also report `OpenCode <version> lists N models, none on Amazon Bedrock.` or `Amazon Bedrock refused the credentials: <error>.` Both messages have a **How to fix** button that lists the ways to set up Bedrock credentials.
+If OpenCode lists no models on Amazon Bedrock, you see the information message `OpenCode <version> is connected: N models, none of them on Amazon Bedrock.` You can still use OpenCode with its other providers. Select **Set Up Amazon Bedrock** in the message to see the ways to set up Bedrock credentials. If Amazon Bedrock refuses the credentials, you see the error message `Amazon Bedrock refused the credentials: <error>.` Its **How to fix** button lists the same setup options.
 
 ### Restarting OpenCode
 
@@ -144,11 +144,21 @@ When a **Plan** turn ends with a reply, `Implement this plan?` appears above the
 
 Choose **Yes** to leave **Plan**. Agent Tower returns to the mode the conversation was in before **Plan**. It then sends a single message on your behalf: `Please implement the plan.` **No** dismisses the question.
 
+## Questions
+
+With OpenCode 2.4.1 or later, the model can ask you questions. They appear in a card above the message box, under a **Question** row in the conversation. For each question, the card shows a heading such as `Colour`, the question text, its options, and a box with the placeholder `Type your own answer`, or `Add your own answer` where you can choose several options.
+
+Choose an option or type your own answer for each question, then select **Submit**. The row shows `Answered:` followed by your answers, for example `Answered: Colour: Blue`.
+
+If you select **Cancel**, OpenCode ends the turn without an answer and the row shows `Dismissed`. While the card waits for your answer, the line under it shows the keyboard shortcut to stop the turn: `Esc stops the turn`.
+
 ## Changed files
 
 After the first turn, **Review changes** appears as the first button at the top right of the chat tab's header. Before you click it, the button shows only an icon.
 
 Click **Review changes** to open a multi-file diff named `Changes: <title>`. The diff compares each file as it is now with the version just before the conversation first changed it. The button then shows `+N −M`, the lines added and removed. Agent Tower asks OpenCode for the changes only when you click the button, and each click starts a separate OpenCode process that runs for about a second.
+
+For each call that changes a file, the row and the card that asks you to allow it show `+N −M`, the lines that call added and removed. **Review changes** compares each file with its contents before the conversation first changed it, so the row counts can add up to a different total from the one on the button. When there are too many lines to compare one by one, the call's count starts with `Up to`. For example, `Up to +700 −700` means the call added at most 700 lines and removed at most 700.
 
 OpenCode takes snapshots of the conversation's folder at the start and end of each step in a reply. The diff also covers files changed by shell commands, but not files outside the conversation's folder. If you click while a turn is running, the count includes only the finished steps of that turn along with changes from earlier turns.
 

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -225,10 +225,11 @@ class ConversationsProvider {
       item.iconPath = (from && c.icon) || new vscode.ThemeIcon(icon, color ? new vscode.ThemeColor(color) : undefined);
       if (c.unseen === true || c.alarm === true) item.resourceUri = vscode.Uri.from({ scheme: schemeOf(c), path: '/' + where });
       /* VS Code cuts a description from its end when the row is too narrow, so the counts come first: nothing else on
-         the row shows them, and the icon and the envelope already show most of the state. */
+         the row shows them, and the icon and the envelope already show most of the state. That it keeps no work plan is
+         in the hover alone: on the row it read as a warning. */
       item.description = [c.questions.length ? t.questions(c.questions.length) : '', c.hasPlan ? t.open(c.open) : '',
-        c.unknown ? t.unknown(c.unknown) : '', t.state[c.state], c.hasPlan ? '' : t.noPlan].filter(Boolean).join(' · ');
-      item.tooltip = [c.title, from ? from.label : '', t.state[c.state], t.activity[activity], c.alarm === true ? c.alarmWords || t.alarm : '', c.unseen === true ? t.unseen : '',
+        c.unknown ? t.unknown(c.unknown) : '', t.state[c.state]].filter(Boolean).join(' · ');
+      item.tooltip = [c.title, from ? from.label : '', t.state[c.state], c.hasPlan ? '' : t.noPlan, t.activity[activity], c.alarm === true ? c.alarmWords || t.alarm : '', c.unseen === true ? t.unseen : '',
         c.cwd ? t.folder(c.cwd) : '', c.unknown ? t.unknownTip(c.unknown) : ''].filter(Boolean).join('\n');
       item.contextValue = 'agentTowerConversation';
       item.command = c.briefs

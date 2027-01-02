@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -27,7 +27,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const warned = (control) => control.state.said.filter((s) => s.message.includes(WARN));
   const uninstalls = (control) => control.state.commands.filter((c) => c[0] === 'workbench.extensions.uninstallExtension').map((c) => c[1]);
   const both = `Old Claude and Old Core are installed beside Agent Tower, which replaces them. While they are, a second conversation list sits `
-    + 'beside Agent Tower\'s in the activity bar, and the conversations it opens go to the Claude Code and Codex panels rather than to Agent Tower.';
+    + 'beside Agent Tower\'s in the activity bar, and the conversations it opens go to the Claude Code and Codex panels rather than to Agent Tower. '
+    + 'Uninstalling them deletes no conversation: the agents keep their conversations themselves.';
 
   /* ── which ones ── */
   eq(M.found([ext(CORE, 'Old Core'), ext('ms-python.python', 'Python'), ext(CLAUDE, 'Old Claude', [CORE]), ext(CODEXID, 'Old Codex', ['openai.chatgpt', TOWER]),
@@ -71,6 +72,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const [s] = warned(control);
     eq([s.message.split(', a second')[0], s.buttons], ['Old Core is installed beside Agent Tower, which replaces it. While it is',
       ['Uninstall It', 'Don\'t Show Again']], 'one of them alone is named in the singular, with Uninstall It');
+    eq(s.message.split('Agent Tower. ').pop(), 'Uninstalling it deletes no conversation: the agents keep their conversations themselves.',
+      'and the warning ends by saying that uninstalling it loses no conversation');
   }
 
   /* ── Uninstall Them ── */
@@ -120,7 +123,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const { vscode, control } = fake.create();
     control.state.extensions = [self(), ext(CLAUDE, 'Old Claude', [TOWER], { last: true }), ext(CORE, 'Old Core', [TOWER], { last: true })];
     await M.create({ vscode, memento: fake.memento() }).check();
-    eq(warned(control).map((x) => [x.message, x.buttons]), [['Old Claude and Old Core are installed beside Agent Tower, which replaces them.', ['Uninstall Them', 'Don\'t Show Again']]],
+    eq(warned(control).map((x) => [x.message, x.buttons]), [['Old Claude and Old Core are installed beside Agent Tower, which replaces them. Uninstalling them deletes no conversation: the agents keep their conversations themselves.', ['Uninstall Them', 'Don\'t Show Again']]],
       'releases that keep only their settings are warned about, but not about a second conversation list, which they do not add');
     const mixed = fake.create();
     mixed.control.state.extensions = [self(), ext(CLAUDE, 'Old Claude', [TOWER], { last: true }), ext(CORE, 'Old Core')];
