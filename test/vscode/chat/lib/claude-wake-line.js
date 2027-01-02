@@ -163,7 +163,7 @@ async function steps(t, reloaded) {
         `${tag}: another conversation's message is the line "Message from ${LINES.peerName}: …", about as tall as a line of the reply (${r ? r.lineHeight : '?'}px), in the column, with no box`, peer || all);
       check(!!r && r.sys.some((x) => x.tower && /Agent Tower/.test(x.label) && /"Release notes" finished its turn/.test(x.label)) && !r.peers.some((p) => /Agent Tower/.test(p)) && !all.some((x) => /Agent Tower/.test(x.label)),
         `${tag}: the supervisor's notice passed on by that conversation shows as Agent Tower's notice, '"Release notes" finished its turn', not as a message from "Agent Tower"`, r && { sys: r.sys, peers: r.peers });
-      check(!!r && r.sys.some((x) => x.label.startsWith(`Message from channel @${LINES.eventSource}`) && x.text.includes(LINES.event)) && !r.sys.some((x) => /<channel/.test(x.text)),
+      check(!!r && r.sys.some((x) => x.label.includes(`Message from channel @${LINES.eventSource}: `) && x.text.includes(LINES.event)) && !r.sys.some((x) => /<channel/.test(x.text)),
         `${tag}: the channel's message is a line "Message from channel @${LINES.eventSource}" with its words, as the Claude Code panel names it, without its <channel> tags`, r && r.sys);
       if (tag === 'dark') {
         await shot('claude-wake-line-01-folded-dark', { features: ['claude-line-messages'], part: common.EDITOR,
