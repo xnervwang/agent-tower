@@ -597,6 +597,21 @@ body[data-look="panel"] #tools .channel-pick {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* A fork's title (chat.js paintRecent): the words before its " (fork)" are cut with an ellipsis, and " (fork)" stays
+   whole. */
+#recent .recent-title.forked {
+  display: flex;
+}
+#recent .recent-title.forked > .recent-base {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#recent .recent-title.forked > .recent-fork {
+  flex: none;
+  white-space: pre;
+}
 #recent .recent-meta {
   flex: none;
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);

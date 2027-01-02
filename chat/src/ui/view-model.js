@@ -377,6 +377,16 @@ function channelText(text) {
   }
   return parts.length ? parts.join('\n\n') : t.trim();
 }
+/* The line for an event from outside the conversation (`text`): a single channel's message named as the Claude Code
+   panel names it, "Message from channel @<source>", with its words; anything else "Event from outside the
+   conversation" with channelText(). */
+function eventLine(text) {
+  const t = String(text || '').trim();
+  const all = [...t.matchAll(CHANNEL)];
+  const source = all.length === 1 && all[0].index === 0 && all[0][0].length === t.length ? (/\bsource="([^"]*)"/.exec(all[0][1]) || [])[1] || '' : '';
+  if (source) return { label: `Message from channel @${source}`, text: all[0][2].trim() };
+  return { label: 'Event from outside the conversation', text: channelText(t) };
+}
 /* A name on one line, at most 200 characters. */
 const nameOf = (t) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 200);
 /* The sender of what a subagent of this conversation said: `kind` 'subagent', its title, and `toolId`, the call that
@@ -2806,11 +2816,12 @@ function originMessage(s, ev, at) {
     return addTaskRows(s, task, line, at, keptBy, raw);
   }
   if (own) s = replace(s, own.id, { hidden: true, own: false });
-  /* An event from outside the conversation: its words (channelText()) fold under a line of the program's that says
-     what it is. */
+  /* An event from outside the conversation: its words fold under a line of the program's that says what it is
+     (eventLine()). */
   if (ev.origin === 'event') {
-    const r = append({ ...s, lastAt: at }, { kind: 'aside', turn, at, label: 'Event from outside the conversation', text: clip(channelText(text)), origin: ev.origin,
-      system: true, raw: clip(channelText(text)) });
+    const line = eventLine(text);
+    const r = append({ ...s, lastAt: at }, { kind: 'aside', turn, at, label: line.label, text: clip(line.text), origin: ev.origin,
+      system: true, raw: clip(line.text) });
     if (s.turn) return { ...r.s, turnBy: s.turnBy === 'user' ? 'user' : 'message' };
     return placed(r, keptBy === 'user' ? 'user' : 'message');
   }

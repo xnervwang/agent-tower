@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -129,7 +129,13 @@ test("a supervisor notice relayed from another conversation shows as the notice,
 test('an event from outside the conversation is a line of the program\'s without its <channel> tags', () => {
   const s = reduceAll([{ type: 'userMessage', text: '<channel source="ci">The nightly build failed on main.</channel>', at: 1000, synthetic: true, origin: 'event' }]);
   const it = s.items.find((x) => x.kind === 'aside');
-  assert.deepEqual([it.label, it.text, it.system], ['Event from outside the conversation', 'ci: The nightly build failed on main.', true]);
+  /* A channel's message, named as the Claude Code panel names it: "Message from channel @ci". */
+  assert.deepEqual([it.label, it.text, it.system], ['Message from channel @ci', 'The nightly build failed on main.', true]);
+  /* Two channels' messages at once, or words from no channel, keep the line of an outside event, each source before its words. */
+  const two = reduceAll([{ type: 'userMessage', text: '<channel source="ci">Build 12 failed.</channel>\n<channel source="pager">Disk full.</channel>', at: 1000, synthetic: true, origin: 'event' }]).items.find((x) => x.kind === 'aside');
+  assert.deepEqual([two.label, two.text], ['Event from outside the conversation', 'ci: Build 12 failed.\n\npager: Disk full.']);
+  const none = reduceAll([{ type: 'userMessage', text: 'A periodic check-in.', at: 1000, synthetic: true, origin: 'event' }]).items.find((x) => x.kind === 'aside');
+  assert.deepEqual([none.label, none.text], ['Event from outside the conversation', 'A periodic check-in.']);
   assert.ok(!P.focusHidden(s.items).has(it.id), 'Focus view keeps the event in view');
 });
 
