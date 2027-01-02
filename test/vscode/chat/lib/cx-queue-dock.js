@@ -64,9 +64,10 @@ const QUEUE = Object.freeze([
   { id: 'cq-3', text: 'Then run the slow tests as well.', mine: true, attachments: [{ kind: 'image', name: 'image', url: `data:image/png;base64,${PNG}` }] },
 ]);
 /* The rows of QUEUE that are not words the user typed, a hand-off and a notice, which have Delete, Steer and the …
-   but no Edit message (chat.js paintAgentQueue); the others have all four. */
+   but no Edit message (chat.js paintAgentQueue); the others have all four. The last of two or more rows has Send all
+   now too, after its Steer (chat.js placeSendAll). */
 const NOT_TYPED = new Set(['cq-1', 'cq-2']);
-const ACTIONS = (id) => (NOT_TYPED.has(id) ? ['remove', 'steer', 'more'] : ['remove', 'edit', 'steer', 'more']);
+const ACTIONS = (id, last) => [...(NOT_TYPED.has(id) ? ['remove', 'steer'] : ['remove', 'edit', 'steer']), ...(last ? ['steerAll'] : []), 'more'];
 const PLAN_BAR = Object.freeze({
   total: 3, done: 1, questions: 0, counts: { doing: 1, todo: 1, done: 1 }, current: { number: '2', title: 'Split the parser' },
   open: [{ number: '2', title: 'Split the parser', state: 'doing', depth: 1 }, { number: '3', title: 'Update the docs', state: 'todo', depth: 1 }],
@@ -178,7 +179,8 @@ function roughRows(r) {
     }
     if (!x.acts || Number(x.shown) < 1) say('its buttons do not show');
     else if (x.acts.l < x.l - NEAR || x.acts.r > x.r + NEAR || x.acts.t < x.t - NEAR || x.acts.b > x.b + NEAR) say('its buttons out of the row');
-    if ((x.actions || []).join() !== ACTIONS(x.id).join()) say(`buttons ${(x.actions || []).join(', ')}, not ${ACTIONS(x.id).join(', ')}`);
+    const want = ACTIONS(x.id, i === r.rows.length - 1 && r.rows.length > 1);
+    if ((x.actions || []).join() !== want.join()) say(`buttons ${(x.actions || []).join(', ')}, not ${want.join(', ')}`);
     if (x.hit.some((h) => !h)) say('a button covered at its middle');
     if (x.lead && Math.abs((x.lead.t + x.lead.b) / 2 - (x.t + x.b) / 2) > 1) say('its mark off the row\'s middle');
     if (x.l < r.queue.l - NEAR || x.r > r.queue.r + NEAR) say('out of the queue\'s panel');

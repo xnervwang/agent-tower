@@ -271,6 +271,7 @@ function withModelChoice(inner, deps) {
     'selectChromeBrowser',
     'sendBlocked',
     'sendNow',
+    'sendOne',
     'sessionChangeText',
     'sessionChanges',
     'setChromeSetting',
