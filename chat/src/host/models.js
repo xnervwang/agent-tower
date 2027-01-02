@@ -73,9 +73,11 @@ const matches = (m, name) => !!name && (fullId(m) === name || m.id === name || m
  *   listModels()      Promise<ModelInfo[]>
  *   memo              optional: the extension's global state, where the OpenCode model picked last is kept (KEPT_KEY)
  *   kept              optional: the models used last (src/engines/start-choice.js createKept()), for startListed()
+ *   startModels()     optional: Promise of { [engine id]: model id }, the model each agent's new conversations start
+ *                     with now (src/engines/index.js startModels), which the list of every agent's models marks
  *   log(line)         optional
  */
-function createModels({ vscode, listModels, memo, kept: startKept = null, log = () => {} }) {
+function createModels({ vscode, listModels, startModels = null, memo, kept: startKept = null, log = () => {} }) {
   let last = [], listed = false;
   moveOldKept(memo);
 
@@ -99,7 +101,12 @@ function createModels({ vscode, listModels, memo, kept: startKept = null, log = 
      pick on its page is. */
   async function pick(placeHolder, opts) {
     const agent = opts && typeof opts.agent === 'string' ? opts.agent : '';
-    const all = await list();
+    /* The list of every agent's models marks the one each agent's new conversations start with now, asked for while the
+       models are listed; none where the router cannot say. */
+    const asking = !agent && typeof startModels === 'function'
+      ? Promise.resolve().then(() => startModels()).then((v) => (v && typeof v === 'object' ? v : {}), (e) => { log(`what new conversations start with could not be read: ${(e && e.message) || e}`); return {}; })
+      : Promise.resolve({});
+    const [all, starts] = await Promise.all([list(), asking]);
     const l = visibleModels(agent ? (Array.isArray(all) ? all : []).filter((m) => engineOfModel(m) === agent) : all, mode(), setting());
     if (!l.length) {
       noticeTime.warning(vscode, 'OpenCode has not listed any models yet. Open a conversation once, or connect a provider in OpenCode (opencode auth login), then try again.');
@@ -117,8 +124,11 @@ function createModels({ vscode, listModels, memo, kept: startKept = null, log = 
     for (const [g, models] of [...groups].sort((x, y) => rank(x[1]) - rank(y[1]))) {
       if (vscode.QuickPickItemKind) items.push({ label: g, kind: vscode.QuickPickItemKind.Separator });
       for (const m of models) {
-        items.push({ label: m.name || m.id, description: fullId(m),
-          detail: m.contextWindow ? `${Math.round(m.contextWindow / 1000)}K context` : undefined, model: m });
+        const of = engineOfModel(m);
+        /* In the words of the model menu's row of the settings for new conversations (composer.js newFixedRow). */
+        const start = typeof starts[of] === 'string' && matches(m, starts[of]) ? `New ${engineRegistry.labelOf(of) || of} conversations start with this model` : '';
+        const size = m.contextWindow ? `${Math.round(m.contextWindow / 1000)}K context` : '';
+        items.push({ label: m.name || m.id, description: fullId(m), detail: [start, size].filter(Boolean).join(' \u00b7 ') || undefined, model: m });
       }
     }
     const asked = placeHolder || (agent ? 'Model for new conversations' : 'Model for new conversations; picking one also selects its agent on the New bar');

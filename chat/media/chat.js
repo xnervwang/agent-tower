@@ -8956,19 +8956,21 @@
   }
   /* A notice's words, with the time and the delay after the turn's message in front of one that has an `origin`; a line
      of the program's in the middle of the log, opening to the message as it came where that says more. */
-  /* The line over the first row after the steps of earlier turns the view left out (view-model.js OLDER_STEPS), in
-     Claude Code's panel's words and place; pressed, or Enter or Space on it, it asks for the earliest of them back
-     ('olderSteps', chat-panel.js stepsBack). */
-  function olderStepsLine(entry) {
+  /* The line over the first row after the steps of earlier turns the view left out (view-model.js OLDER_STEPS): Claude
+     Code's panel's words in its place, which do nothing there and do nothing here, then a link, Show older steps,
+     which asks for the earliest of them back ('olderSteps', chat-panel.js stepsBack). Drawn once: the notice drawn
+     again only takes the item's words. */
+  function olderStepsLine(entry, item) {
     entry.el.classList.add('older-steps');
-    if (entry.stepsAsk) return;
-    entry.stepsAsk = true;
-    entry.el.setAttribute('role', 'button');
-    entry.el.tabIndex = 0;
-    entry.el.title = 'Show the older steps';
-    const ask = (e) => { e.preventDefault(); e.stopPropagation(); api.postMessage({ type: 'olderSteps' }); };
-    entry.el.addEventListener('click', ask);
-    entry.el.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) ask(e); });
+    const words = String((item && item.text) || '');
+    if (!entry.stepsWords) {
+      entry.stepsWords = el('span', 'older-steps-words');
+      const show = el('button', 'older-steps-show', 'Show older steps');
+      show.type = 'button';
+      show.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); api.postMessage({ type: 'olderSteps' }); });
+      entry.el.replaceChildren(entry.stepsWords, document.createTextNode(' \u00b7 '), show);
+    }
+    if (entry.stepsWords.textContent !== words) entry.stepsWords.textContent = words;
   }
 
   function fillNotice(entry, item) {
@@ -12051,9 +12053,9 @@
       default:
         entry.el.className = `notice level-${item.level || 'info'}`;
         if (item.turnError === true && item.system !== true) fillTurnError(entry, item);
+        else if (item.olderSteps === true) olderStepsLine(entry, item);
         else fillNotice(entry, item);
         paintInstall(entry, item);
-        if (item.olderSteps === true) olderStepsLine(entry);
         break;
     }
     if (item.hidden === true) entry.el.hidden = true;
@@ -15089,7 +15091,7 @@
    * Every page's map ends with a section for Agent Tower's scheduled tasks that send their prompt to the conversation,
    * while there is one or agentTower.chat.scheduledTasks is on: a card for each, its buttons under it ('mapAction'),
    * and Schedule a task for this conversation ('scheduleTask'), drawn the same on every page (scheduled-tasks.js). The
-   * pill counts the tasks with the timers, and its dot is orange while one of them will run.
+   * pill counts the tasks with the rest of what is scheduled, and its dot is orange while one of them will run.
    */
   /* While the map is open its times go on: a background command's seconds, and how long ago the rest started. */
   const MAP_TICK_MS = 1000;
@@ -16064,6 +16066,17 @@
     s.append(hd, ...items);
     return s;
   }
+  /* The top of the map's list: its title, Agent map, as Claude Code's panel titles the dialog /tasks opens, and Close.
+     Beside the agent map view (paneOpen()), whose bar over the picture already says Agent map, Close alone, at the
+     right end (.map-untitled). */
+  function listTop(top, shut) {
+    if (paneOpen()) {
+      top.classList.add('map-untitled');
+      top.append(shut);
+      return;
+    }
+    top.append(el('h3', 'map-title', 'Agent map'), shut);
+  }
   function mapDialog(m) {
     const dlg = el('div', 'map-dialog');
     dlg.setAttribute('role', 'dialog');
@@ -16119,7 +16132,7 @@
       dlg.append(top, body);
       return dlg;
     }
-    top.append(el('h3', 'map-title', 'Agent map'), shut);
+    listTop(top, shut);
     const wakes = listOf(m.wakeups);
     if (LOOK === 'codex') {
       body.append(mapSection('map-me', 'This conversation', null, '', [meItem(m)]));

@@ -685,7 +685,7 @@ function start(context, log, gate, channel, core) {
   const reopensAfterDownload = (f) => (f.code === 'notFound' || f.code === 'tooOld') && (!f.engine || f.engine === 'opencode');
   /* Whether the path setting names the OpenCode to use, which a download does not take the place of. */
   const openCodeConfigured = () => !!String(vscode.workspace.getConfiguration(brand.prefix).get('opencode.path') || '').trim();
-  const models = createModels({ vscode, listModels: () => backend.listModels(), memo: context.globalState, kept: startKept, log });
+  const models = createModels({ vscode, listModels: () => backend.listModels(), startModels: () => backend.startModels({ cwd: folder() }), memo: context.globalState, kept: startKept, log });
   const locks = createLocks({ dir: path.join(paths.root(), 'locks'), window: windowToken(context.workspaceState, WINDOW_KEY), log });
   subs.push(locks);
   /* The chat pages' part of the record of the answers sent from Agent Tower's Answer view (src/answer-log.js): a page
@@ -1728,7 +1728,8 @@ function start(context, log, gate, channel, core) {
     /* A tab VS Code brings back gets its page after the tab came forward: the context keys of the tab in front now know
        its page. */
     noteRename();
-    /* Why the settings' model or effort was passed over as it started (newConversationId), on its first page. */
+    /* Why the settings' model or effort, or the model used last, was passed over as it started (newConversationId), on
+       its first page. */
     const startSaid = startNotes.get(entry.id);
     if (startSaid) { startNotes.delete(entry.id); for (const t of startSaid) chat.noteLine(t); }
     /* A Codex page says so while a message to its conversation, the window's or one sent from its own box, waits for the
@@ -3105,8 +3106,8 @@ function start(context, log, gate, channel, core) {
     usedEngine(engine);
     if (!s || !s.id) { fail('A new conversation could not be started', 'OpenCode returned no session'); return ''; }
     noteVersion();
-    /* Why the model or effort set for new conversations was passed over (src/engines/start-choice.js notes): said on
-       its page once it opens, as a grey line. */
+    /* Why the model or effort set for new conversations, or the model used last, was passed over
+       (src/engines/start-choice.js notes): said on its page once it opens, as a grey line. */
     if (Array.isArray(s.startNotes) && s.startNotes.length) startNotes.set(s.id, s.startNotes.slice());
     if (!standby && !waiting) titleRecords.noteCreated(s.id);
     made.set(s.id, s);
