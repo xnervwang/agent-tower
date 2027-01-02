@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -10,6 +10,7 @@
    - to fetch FILL.url with WebFetch;
    - to search for FILL.query with WebSearch, on FILL.site only.
    An allow gives each call a short result, a refusal an error; the model then replies with FILL.done. */
+const { DECLINED } = require('../claude-stand-in');
 const FILL = Object.freeze({
   command: 'cd notes && grep --line-number alpha-beta notes-1.txt | sort\necho done > fill-out.txt',
   description: 'Search the notes and write the result',
@@ -27,7 +28,7 @@ async function call(ctx, name, input, description, text, account) {
   const answer = await ctx.ask({ subtype: 'can_use_tool', tool_name: name, input, tool_use_id: toolId, display_name: name, description });
   if (answer && answer.behavior === 'allow') ctx.result(toolId, text, account);
   else {
-    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
+    ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINED, is_error: true }] },
       parent_tool_use_id: null, ...ctx.base() });
   }
 }

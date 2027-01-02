@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -11,6 +11,7 @@
    and k short lines under it (END.steps). A command of CHAIN commands or more is asked for with no
    permission_suggestions, as the program asks for one, its card having no second answer; a shorter one with the
    stand-in program's own. An allowed command gives no output, a denied one the refusal; then the turn ends. */
+const { DECLINED } = require('../claude-stand-in');
 const END = Object.freeze({
   letters: 'abcdefghij',
   file: 'notes/end-check.txt',
@@ -58,7 +59,7 @@ async function play(ctx, words) {
       ...(commandsIn(command) >= CHAIN ? { permission_suggestions: null } : {}) });
     if (answer && answer.behavior === 'allow') ctx.result(toolId, '', { stdout: '', stderr: '', interrupted: false, isImage: false });
     else {
-      ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: 'The user refused this call.', is_error: true }] },
+      ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: DECLINED, is_error: true }] },
         parent_tool_use_id: null, ...ctx.base() });
     }
   }

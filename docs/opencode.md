@@ -8,9 +8,9 @@ You can chat with models from any provider you connect to OpenCode. Agent Tower 
 
 On the **New** bar at the top of the [**Conversations** sidebar](conversations.md#start-a-conversation), click the button with the current agent's logo (tooltip: `Choose the agent of a new conversation`), pick **OpenCode**, then click **New in tab**. In an OpenCode conversation, type `/new` to start another.
 
-Set `agentTower.chat.openCodeNewConversationModel` to an OpenCode model ID in the form `provider/model`, such as `amazon-bedrock/<model>`. When the setting is empty, a new OpenCode conversation starts with the model you used last. You can pick a model from the model list or the **Recent models** group in a chat page's model menu. The first row of **Recent models** is the model you used last.
+Set `agentTower.chat.openCodeNewConversationModel` to an OpenCode model ID in the form `provider/model`, such as `amazon-bedrock/<model>`. When the setting is empty, a new OpenCode conversation starts with the model you used last. You can pick a model from the model list or the **Recent models** group in a chat page's model menu. Your choice counts as the model you used last only if the setting is empty at the time. Either way, it goes to the top of **Recent models**.
 
-At your first message, the chat page asks you to choose a model only if OpenCode lists neither the model in `agentTower.chat.openCodeNewConversationModel` nor the model you used last. The model you choose at that prompt goes to the top of **Recent models** and becomes your last choice. The prompt doesn't write a setting, whatever `agentTower.chat.engine` is.
+At your first message, the chat page asks you to choose a model only if OpenCode lists neither the model in `agentTower.chat.openCodeNewConversationModel` nor the model you used last. The model you choose at that prompt goes to the top of **Recent models**. Agent Tower also remembers it as the model you used last unless the model setting has a value. The prompt doesn't write a setting, whatever `agentTower.chat.engine` is.
 
 Set `agentTower.chat.openCodeNewConversationEffort` to an effort the model menu shows for your model. Leave it empty to start with the effort you used last with that model. While the model or effort setting is fixed, choosing a different value from the chat page's model menu changes only that conversation. Choosing a model on the chat page doesn't change which agent [**New Conversation**](chat.md#start-a-conversation) starts.
 
@@ -152,7 +152,7 @@ Click **Review changes** to open a multi-file diff named `Changes: <title>`. The
 
 OpenCode takes snapshots of the conversation's folder at the start and end of each step in a reply. The diff also covers files changed by shell commands, but not files outside the conversation's folder. If you click while a turn is running, the count includes only the finished steps of that turn along with changes from earlier turns.
 
-Once a later turn ends, the button shows its icon again before the figures, keeps the figures in a paler color, and its tooltip says they were counted before the latest turn. Click **Review changes** to count the changes again.
+When another turn ends, the button's icon reappears before the figures, which turn paler. The tooltip says they were counted before the latest turn. Click **Review changes** to count the changes again.
 
 For OpenCode to take snapshots, the conversation's folder must be in a Git repository and OpenCode's `snapshot` setting must not be `false`. Otherwise, clicking **Review changes** opens a notification that says why the changes can't be shown.
 

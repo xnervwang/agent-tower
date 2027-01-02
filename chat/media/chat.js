@@ -1130,8 +1130,8 @@
   const thoughtSaid = (it) => !!it && it.kind === 'reasoning' && !!String(it.text || '').trim();
   /* Whether `it` is a turn's change card, the files the turn changed (Codex's turn/diff/updated with files). */
   const changeCard = (it) => !!it && it.kind === 'other' && it.otherKind === 'turn/diff/updated' && Array.isArray(it.files) && it.files.length > 0;
-  function focusHidden(items) {
-    const also = focusKept(items);
+  function focusHidden(items, opts = {}) {
+    const also = focusKept(items, opts);
     const narration = new Map();
     const answered = new Set();
     for (const it of items || []) {
@@ -1175,15 +1175,19 @@
      agent's; the line that a hook blocked a message, without which the message would look sent and unanswered; the
      calls of the conversation's own that the panel keeps in view whatever came with them (focusCall); and the
      conversation's latest todo list that has items and did not fail (a Claude Code TodoWrite of its
-     own, not a subagent's), out of its run's line, after it. */
-  function focusKept(items) {
+     own, not a subagent's), out of its run's line, after it. With `panel`, for a page of the panel's look whose Focus
+     view is the panel's on every agent, a todowrite (OpenCode's todo list call) is that list too; a Codex page folds
+     its plan update (a todowrite as well) as Codex's panel does. */
+  const TODO_CALL = /^todo_?write$/i;
+  function focusKept(items, { panel = false } = {}) {
     const out = new Set();
     let todos = null;
+    const listCall = (it) => (panel ? TODO_CALL.test(String(it.name || '')) : it.name === 'TodoWrite');
     for (const it of items || []) {
       if (!it) continue;
       if (it.kind === 'other' && (it.otherKind === 'localCommand' || it.otherKind === 'promptBlocked')) out.add(it.id);
       if (it.kind === 'tool' && !it.subagent && focusCall(it)) out.add(it.id);
-      if (it.kind === 'tool' && it.name === 'TodoWrite' && !it.subagent && it.state !== 'error' && Array.isArray(it.todos) && it.todos.length) todos = it.id;
+      if (it.kind === 'tool' && listCall(it) && !it.subagent && it.state !== 'error' && Array.isArray(it.todos) && it.todos.length) todos = it.id;
     }
     if (todos != null) out.add(todos);
     return out;
@@ -1432,6 +1436,50 @@
     }
     if (from < t.length || !out.length) out.push({ text: t.slice(from), own: false });
     return out;
+  }
+
+  /* A supervisor's tool call (chat/src/ui/view-model.js SUPERVISE_TOOL), whose row's words name the conversations it
+     is about by key and then say what it passes on or does, after " · " (view-model.js superviseSummary). */
+  const SUPERVISE_CALL = /(?:^|[_.:/-])supervise_(?:relay|manage|take_lead|hand_over|model|open|resume|close|archive|transfer|draft|peek|list)$/;
+  const UUID_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const OPENCODE_IDS = ['opencode', 'opencode-plus'];
+  /* The title `titles` (the page's conversation list, by `<sourceId>:<session id in lower case>`) has for the
+     conversation key `key`: `<sourceId>:<sessionId>`, OpenCode's under either of its source ids, or a Claude Code
+     session id alone; '' for none. */
+  function keyTitle(key, titles) {
+    if (!titles || typeof titles.get !== 'function') return '';
+    const k = String(key || '');
+    const cut = k.indexOf(':');
+    const src = cut < 0 ? (UUID_KEY.test(k) ? 'claude-code' : '') : k.slice(0, cut);
+    const id = (cut < 0 ? k : k.slice(cut + 1)).toLowerCase();
+    if (!src || !id) return '';
+    const from = OPENCODE_IDS.includes(src) ? OPENCODE_IDS : [src];
+    for (const s of from) { const t = titles.get(`${s}:${id}`); if (t) return String(t); }
+    return '';
+  }
+  /* The words on the row of a supervisor's call `name`, with each conversation they name by key named by its title, in
+     quotes, where `titles` has one; only the part before the first " · " names conversations, and what the call passes
+     on after it is left as written. Any other call's words as they are. */
+  function superviseWords(name, words, titles) {
+    const s = String(words || '');
+    if (!SUPERVISE_CALL.test(String(name || ''))) return s;
+    const cut = s.indexOf(' \u00b7 ');
+    const head = cut < 0 ? s : s.slice(0, cut);
+    const named = head.split(' ').map((w) => { const t = keyTitle(w, titles); return t ? `"${t}"` : w; }).join(' ');
+    return cut < 0 ? named : named + s.slice(cut);
+  }
+
+  /* The hover of a sentence a supervisor added of its own (supervisorParts), in `lang` (relayLanguage): that the
+     supervisor wrote it, as a task or condition of its own or as a fact it found, and that the user did not. */
+  const OWN_TIPS = Object.freeze({
+    en: Object.freeze({ arrangement: 'Added by the supervisor itself, not your words', finding: 'Found by the supervisor itself, not your words' }),
+    zh: Object.freeze({ arrangement: '主管自己加的，不是你的原话', finding: '主管自己查到的，不是你的原话' }),
+    'zh-tw': Object.freeze({ arrangement: '主管自己加的，不是你的原話', finding: '主管自己查到的，不是你的原話' }),
+  });
+  const FOUND_MARK = /[（(][ \t]*(?:主管查到的|(?:the )?supervisor['’]s findings?|what the supervisor found|found by the supervisor)[ \t]*[）)]\s*$/i;
+  function ownTip(lang, text) {
+    const w = OWN_TIPS[lang] || OWN_TIPS.en;
+    return FOUND_MARK.test(String(text || '')) ? w.finding : w.arrangement;
   }
 
   /* 'zh' or 'en' for the badge on a supervisor's message: `mode` is the setting (auto, chinese, english), `ui` VS
@@ -3766,6 +3814,7 @@
     REPLY_STREAMING,
     SENDER_COLORS,
     SEND_TAKEN_MS,
+    SUPERVISE_CALL,
     TOWER_CARD,
     TOWER_NOTICE,
     TYPING_MS,
@@ -3856,6 +3905,7 @@
     isShell,
     keepTakenLinks,
     keptSteps,
+    keyTitle,
     keysAnswer,
     lastMessage,
     lastReplies,
@@ -3882,6 +3932,7 @@
     opensDiff,
     outcomeOf,
     ownColor,
+    ownTip,
     pacer,
     pageCardKey,
     paragraphSettled,
@@ -3936,6 +3987,7 @@
     speakerTip,
     stepKey,
     stepPlace,
+    superviseWords,
     supervisorParts,
     takeConversationLinks,
     takesSuggestion,
@@ -9051,7 +9103,7 @@
     }));
   }
   /* Under a turn that failed, as on the Claude Code panel: Copy error, Try again, which sends what P.againWords gives
-     while the conversation is idle, and Show Logs. */
+     while the conversation is idle, and Show logs, in the words of the panel's banner. */
   function errorActions(item) {
     const row = el('span', 'error-acts');
     const btn = (label, fn) => {
@@ -9067,7 +9119,7 @@
     }));
     const asked = P.turnMessage(userEntries.map((u) => u.item), item.turn);
     if (asked) row.append(btn('Try again', () => { if (!head || head.status === 'idle') api.postMessage({ type: 'send', text: P.againWords(ordered.map((x) => x.item)) }); }));
-    row.append(btn('Show Logs', () => api.postMessage({ type: 'showLogs' })));
+    row.append(btn('Show logs', () => api.postMessage({ type: 'showLogs' })));
     return row;
   }
   /* The badge on a message a scheduled wake-up sent, in VS Code's display language. */
@@ -10469,6 +10521,11 @@
     }
     const lang = relayLang();
     P.fillRelay(entry.sup, sup, { name: relayTitle(sup), lang, langTag: LANG_TAGS[lang], look: LOOK });
+    /* Each sentence the supervisor added of its own says so on its hover, in the words beside the message. */
+    for (const own of entry.body.querySelectorAll('.sup-own')) {
+      const tip = P.ownTip(lang, own.textContent);
+      if (own.title !== tip) own.title = tip;
+    }
   }
   /* The title a supervisor that passed a message on is named by beside it. */
   function relayTitle(sup) {
@@ -10967,8 +11024,8 @@
         entry.el.classList.toggle('supervisor', !!item.supervisor);
         entry.el.classList.toggle('peer', !!item.sender);
         if (item.supervisor) {
-          paintSupervisor(entry);
           entry.body.replaceChildren(...P.supervisorParts(item.text).map((part) => (part.own ? el('span', 'sup-own', part.text) : document.createTextNode(part.text))));
+          paintSupervisor(entry);
         } else {
           if (entry.sup) { entry.sup.box.remove(); entry.sup = null; }
           /* Its words as the user's are drawn, with a long one folded as theirs is (paintFold); a slash command's name
@@ -11088,7 +11145,8 @@
            have) show the panel's words for them after the name (rowPlainHead). */
         const plain = !asking ? rowPlainHead(item) : null;
         /* A file's row names the file and then, in grey, the folder it is in, as the Claude Code panel does. */
-        const said = inFolder((plain ? plain.words : named ? named.summary : item.summary) || '');
+        /* A supervisor's call names the conversations it is about by their titles (P.superviseWords). */
+        const said = inFolder(P.superviseWords(item.name, (plain ? plain.words : named ? named.summary : item.summary) || '', titleBy));
         const where = item.file && item.file.path ? inFolder(item.file.path) : '';
         const parts = where && !search && said.startsWith(where) ? { ...P.pathParts(where), rest: said.slice(where.length) } : null;
         /* A shell call's command on its row, and in the row's hover, as its request's card writes it (commandShown). */
@@ -13200,6 +13258,8 @@
     /* Past a few dozen changes, as when the list first arrives, every reply is drawn again. */
     const all = selfChanged || change.keys.size > 40;
     for (const e of ordered) {
+      /* A supervisor's call names conversations by the titles the list gives (P.superviseWords): drawn again. */
+      if (e.item && e.item.kind === 'tool' && P.SUPERVISE_CALL.test(String(e.item.name || ''))) { fill(e, e.item); continue; }
       if (!e.item || (e.item.kind !== 'text' && e.item.kind !== 'reasoning') || !e.text) continue;
       if (all || P.touchedBy(e.text, e.links, change)) scheduleRender(e);
     }
@@ -13417,7 +13477,8 @@
     const focusing = view.focus && (subView === 'all' || subView === 'main');
     if (view.focus || focusMarked) {
       const items = focusing ? entries.map((e) => e.item) : null;
-      const out = focusing ? (FF ? FF.folded(items, P.focusHidden(items)) : P.focusHidden(items)) : null;
+      const keeps = { panel: LOOK === 'panel' };
+      const out = focusing ? (FF ? FF.folded(items, P.focusHidden(items, keeps)) : P.focusHidden(items, keeps)) : null;
       /* A Codex page folds the turn's work as Codex's panel groups it (codex-timeline.js focusFold). */
       if (out && LOOK === 'codex' && window.CodexTimeline) window.CodexTimeline.focusFold(items, out);
       focusOut = out;
@@ -14412,9 +14473,9 @@
         act('steer', 'arrow-up', W.steer, () => api.postMessage({ type: 'queueAction', action: 'steer', id: it.id })),
         act('more', 'ellipsis', W.more, (b) => openQueueMenu(b, it.id)));
       if (LOOK === 'codex') return cxQueuedRow(it, acts);
-      /* A notice, a message from another conversation and a hand-off are drawn as they will be once they come
-         (queuedBox), with the queue's buttons. */
-      const relayed = it.notice || it.sender ? queuedBox(it) : null;
+      /* A notice, a message from another conversation, a hand-off and a supervisor's message for the user are drawn
+         as they will be once they come (queuedBox), with the queue's buttons. */
+      const relayed = it.notice || it.sender || it.supervisor ? queuedBox(it) : null;
       const row = relayed || el('div', 'msg user queued-msg');
       row.dataset.queue = it.id;
       row.dataset.canChange = '';
@@ -14442,7 +14503,8 @@
   /* Message `it` of Codex's queue as a line of the list a Codex page has over its message box, as Codex's own page
      lists its queue, with the queue's buttons `acts` at its right, showing throughout: at its left the queue's mark,
      the mark of Agent Tower for a notice, or the round mark of the conversation a message comes from, in its colours;
-     then the pictures it carries, small; the notice's name or the sender's before the words; and the words on one
+     then the pictures it carries, small; the notice's name, the sender's, or for a supervisor's message for the user
+     "Sent by" and the supervisor, before the words; and the words on one
      line, cut where the line ends (codex-chrome.css), all of them on hover. */
   function cxQueuedRow(it, acts) {
     const row = el('div', 'queued-msg cx-queued');
@@ -14465,6 +14527,14 @@
       const w = P.senderWords(supLang(), title, supervises(it.sender));
       lead.append(el('span', 'peer-mark', P.speakerInitial(title)));
       from = el('span', 'cx-queued-from', w.name);
+      from.title = w.full;
+    } else if (it.supervisor) {
+      /* The user's words a supervisor passed on: the queue's mark, and the words that name the supervisor under such a
+         message once it comes. */
+      row.classList.add('supervisor');
+      lead.append(queueGlyph());
+      const w = P.relayWords(relayLang(), P.senderName(it.supervisor, titleBy) || it.supervisor.title);
+      from = el('span', 'cx-queued-from cx-queued-relay', w.full);
       from.title = w.full;
     } else lead.append(queueGlyph());
     row.append(lead);
@@ -17902,13 +17972,25 @@
   modelMenu.appendChild(switchBox);
   /* Set as default for new conversations, last in the menu: the model in use and its effort become what new
      conversations of the page's agent start with (chat-panel.js 'setNewDefault'), when the host offers it
-     (caps.newDefault). */
+     (caps.newDefault). Over it, while the settings of the agent's new conversations fix the model or the effort
+     (caps.newFixed), a row that says what they fix, and that a pick here is for this conversation alone; picked, it
+     opens those settings (chat-panel.js 'openNewFixed'). */
   const newDefaultBox = el('div', 'model-new-default');
   newDefaultBox.hidden = true;
   modelMenu.appendChild(newDefaultBox);
+  /* The levels of the conversation's effort, which name a fixed effort in that row. */
+  const effortValues = () => { const e = effortNow(); return e && Array.isArray(e.values) ? e.values : []; };
   function renderNewDefault() {
-    newDefaultBox.hidden = !caps.newDefault;
-    newDefaultBox.replaceChildren(...(caps.newDefault ? [modelRow('model-action', 'Set as default for new conversations', '', { action: 'newDefault' }, false)] : []));
+    const fixedRow = C.newFixedRow(caps.newFixed, { list: models.list, efforts: effortValues(), agent: AGENT });
+    const rows = [];
+    if (fixedRow) {
+      const row = modelRow('model-new-fixed', fixedRow.name, fixedRow.desc, { action: 'newFixed' }, false);
+      row.title = fixedRow.title;
+      rows.push(row);
+    }
+    if (caps.newDefault) rows.push(modelRow('model-action', 'Set as default for new conversations', '', { action: 'newDefault' }, false));
+    newDefaultBox.hidden = !rows.length;
+    newDefaultBox.replaceChildren(...rows);
   }
   function switchesNow() {
     return (lastOptions || []).filter((o) => o && SWITCH_IDS.includes(o.id) && Array.isArray(o.values)
@@ -18248,7 +18330,7 @@
 
   /* On a Claude Code or OpenCode page the keys go on from the models to the Effort row and the switches, as the panel's
      go on to its Effort and Ultracode rows. */
-  const ROWS = MF ? '.model-action, .model-recent-row, .model-row, .model-more, .model-variant, .model-effort-label, .model-switch' : '.model-action, .model-recent-row, .model-row, .model-more, .model-variant';
+  const ROWS = MF ? '.model-action, .model-new-fixed, .model-recent-row, .model-row, .model-more, .model-variant, .model-effort-label, .model-switch' : '.model-action, .model-new-fixed, .model-recent-row, .model-row, .model-more, .model-variant';
   const modelRows = () => [...modelMenu.querySelectorAll(ROWS)].filter((r) => !r.closest('[hidden]'));
   /* The holder of the keys names the lit row `rows[modelIndex]` while the menu is open, whether the keys or the pointer
      lit it, as the panel's model button names its lit row (media/model-menu-focus.js mark). */
@@ -18354,6 +18436,8 @@
       api.postMessage({ type: 'connectProvider' });
     } else if (row.dataset.action === 'newDefault') {
       api.postMessage({ type: 'setNewDefault' });
+    } else if (row.dataset.action === 'newFixed') {
+      api.postMessage({ type: 'openNewFixed' });
     } else if (CH) {
       /* A row of Codex's list, picked as on Codex's page (codex-chrome.js pickRow). */
       CH.pickRow({ action: row.dataset.action || '', modelId: row.dataset.modelId || '', current: row.classList.contains('current') });
@@ -22119,7 +22203,7 @@
       const imagesWere = caps.replyImages;
       const osWas = caps.hostOs;
       caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, pdf: m.pdf === true, text: m.text === true, anyFile: m.anyFile === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
-        connect: m.connect === true, newDefault: m.newDefault === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
+        connect: m.connect === true, newDefault: m.newDefault === true, newFixed: m.newFixed && typeof m.newFixed === 'object' ? m.newFixed : null, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
         acpRequests: m.acpRequests === true, acpCommands: m.acpCommands === true,
         rewindModes: Array.isArray(m.rewindModes) ? m.rewindModes.filter((x) => typeof x === 'string') : [], codeRewind: m.codeRewind === 'menu' ? 'menu' : '',
         denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true, goal: m.goal === true, contextUsage: m.contextUsage === true };

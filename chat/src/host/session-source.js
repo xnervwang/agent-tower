@@ -220,7 +220,8 @@ function createSessionSource(deps) {
      or too old to read from). */
   function noteFailure(e) {
     const text = String((e && e.message) || e).replace(/\s+/g, ' ').trim();
-    const logs = commands.logs ? [{ label: 'Show Logs', command: commands.logs, arguments: [] }] : [];
+    /* Show logs, as Claude Code's notices word the button that opens the log. */
+    const logs = commands.logs ? [{ label: 'Show logs', command: commands.logs, arguments: [] }] : [];
     /* The note has room for 300 characters: the whole message, which says where else to look, is in the log. */
     if (e && e.code === 'notFound') {
       if (!missing || old) { missing = true; old = ''; retellAccount(); }

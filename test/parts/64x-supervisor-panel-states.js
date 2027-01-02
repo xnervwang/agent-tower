@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -43,9 +43,9 @@ module.exports = async ({ eq, root }) => {
     eq([by['codex:N1'], by['codex:N2'], by['codex:U1'], by['codex:E1']], ['Named in the table', 'N2', '(untitled)', 'New conversation'],
       'a row with no title takes the one the supervisors\' table keeps, else its session id; one titled (untitled) keeps that title, as in the session list; one with no message yet is New conversation');
     const u = view.model(svcOf([conv('S1', '(untitled)')], {}), front, {});
-    eq(u.front && u.front.title, '', 'a Codex conversation in front titled (untitled) has no title, so the heading calls it "this new conversation"');
+    eq(u.front && u.front.title, '', 'a Codex conversation in front titled (untitled) has no title, so the heading calls it "This new conversation"');
     const said = view.body(u).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    eq([/Managed by this new conversation\b/.test(said), /\(untitled\)/.test(said)], [true, false], 'the heading text has no "(untitled)"');
+    eq([/This new conversation manages no conversations\b/.test(said), /\(untitled\)/.test(said)], [true, false], 'the heading text has no "(untitled)"');
   }
 
   /* ── Past 500 ── */

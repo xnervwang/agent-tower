@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -125,7 +125,8 @@
         const said = info.kind === 'work' && typeof facts === 'function' ? (facts(info) || {}) : {};
         const cells = {
           name: str(x.title || x.text),
-          details: str(x.meta),
+          /* A card's second line given as several ways of saying it, longest first (a timer's), is the longest here. */
+          details: str(Array.isArray(x.meta) ? x.meta[0] : x.meta),
           pid: str(said.pid),
           started: str(said.started),
           state: stateOf(x, info),

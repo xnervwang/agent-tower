@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -89,7 +89,7 @@ async function run(t) {
         at: kids.indexOf(m), session: name ? name.dataset.session : '', lang: by ? by.lang : '', full: by ? by.textContent : '', name: name ? name.textContent : '',
         byShown: shown(by), byUnder: !!by && by.getBoundingClientRect().top >= box.getBoundingClientRect().bottom - 1,
         byFg: by ? getComputedStyle(by).color : '', byLines: by ? Math.round(by.getBoundingClientRect().height / parseFloat(getComputedStyle(by).lineHeight)) : 0,
-        own: [...m.querySelectorAll('.sup-own')].map((e) => e.textContent), body: m.querySelector('.bubble').textContent,
+        own: [...m.querySelectorAll('.sup-own')].map((e) => e.textContent), ownTips: [...m.querySelectorAll('.sup-own')].map((e) => e.title), body: m.querySelector('.bubble').textContent,
         timeShown: !!time && time.getClientRects().length > 0,
         bar: getComputedStyle(box).borderLeftColor, barWidth: getComputedStyle(box).borderLeftWidth, tint: getComputedStyle(box).backgroundColor,
         ownTint: own ? getComputedStyle(own).backgroundColor : '', ownPad: own ? `${getComputedStyle(own).paddingLeft} ${getComputedStyle(own).paddingRight}` : '',
@@ -168,8 +168,8 @@ async function run(t) {
   const s1 = after1 && after1.sups[0];
   const mine = after1 && after1.own[0];
   check(!!s1 && !after1.line && s1.session === lead.id && s1.body === EN_BODY.join('\n')
-    && s1.own.length === 1 && s1.own[0] === EN_BODY[1] && s1.ownTint !== s1.tint,
-  "the page leaves out the supervisor's first line, keeps its words, and gives the sentence the supervisor added a patch of its own", s1);
+    && s1.own.length === 1 && s1.own[0] === EN_BODY[1] && s1.ownTint !== s1.tint && s1.ownTips[0] === 'Added by the supervisor itself, not your words',
+  "the page leaves out the supervisor's first line, keeps its words, and gives the sentence the supervisor added a patch of its own, whose hover says the supervisor added it", s1);
   /* It is the user's message: drawn in the user's own box, with its time in front and a purple bar where the user's
      own have the blue one. */
   check(!!s1 && !!mine && s1.timeShown && mine.timeShown && s1.tint === mine.tint && s1.words === mine.words
@@ -327,8 +327,8 @@ async function run(t) {
   const after3 = await until(async () => { const l = await look(chat); return l.sups.length === 3 && l.status === 'idle' ? l : null; }, turnMs);
   const s3 = after3 && after3.sups[2];
   check(!!r3 && r3.outcome === 'submitted' && !!s3 && s3.full === '由 构建主管 发来' && s3.own.length === 1 && s3.own[0] === ZH_BODY[1]
-    && after3.sups.every((s) => s.full === '由 构建主管 发来'),
-  "a supervisor's message in Chinese reads 由 构建主管 发来, as the earlier ones now do, and its sentence marked （主管的安排） has its patch", after3 && after3.sups);
+    && after3.sups.every((s) => s.full === '由 构建主管 发来') && s3.ownTips[0] === '主管自己加的，不是你的原话' && after3.sups[0].ownTips[0] === '主管自己加的，不是你的原话',
+  "a supervisor's message in Chinese reads 由 构建主管 发来, as the earlier ones now do, and its sentence marked （主管的安排） has its patch, whose hover, and the earlier ones', is in Chinese", after3 && after3.sups);
   await setting('auto');
   const auto = await until(async () => { const l = await look(chat); return l.sups.every((s) => s.lang === 'en' && /^Sent by /.test(s.full)) ? l : null; }, 10000);
   await setting('english');

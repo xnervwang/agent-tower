@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const { boot } = require('../boot');
 
-const C = 'dddddddd-0000-4000-8000-000000000004', E = 'eeeeeeee-0000-4000-8000-000000000005';
+const C = 'dddddddd-0000-4000-8000-000000000004', E = 'eeeeeeee-0000-4000-8000-000000000005', F = 'ffffffff-0000-4000-8000-000000000006';
 const SUP = 'aaaaaaaa-0000-4000-8000-000000000001', OBS = 'bbbbbbbb-0000-4000-8000-000000000002';
 
 module.exports = async ({ eq, tmp, root, wait }) => {
@@ -43,7 +43,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   write(SUP, [{ title: 'Watch the others', state: 'doing' }]);
   write(E, [{ title: 'Import', state: 'todo' }]);
   const titles = { [C]: 'Export', [E]: 'Import', [SUP]: 'The supervisor', [OBS]: 'Night watch' };
-  let named = { [C]: [lead, obs], [E]: [lead] };
+  /* F has no plan file and is not in the list, so no list pass counts it for the supervisor. */
+  let named = { [C]: [lead, obs], [E]: [lead], [F]: [lead] };
   const heard = new Set();
   b.api.registerSource({ protocol: 1, id: 'claude-code', label: 'Claude Code', features: ['stewardList'],
     planPath: (id) => path.join(dir, id + '.json'), planDir: () => dir,
@@ -70,6 +71,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       observing: [], manages: 2, self: { sourceId: 'claude-code', sessionId: SUP } }, true, true],
     'with no source giving a supervisor\'s list, its list is the conversations of the last list pass that name it as lead, and the change event fires for it');
   eq(b.api.planSummary('claude-code', E).supervisors.observers, [], 'one with only a lead has an empty observers list');
+  const bare = b.api.planSummary('claude-code', F);
+  eq([bare.total, bare.allDone, bare.open, bare.supervisors.lead, Object.isFrozen(bare.supervisors)],
+    [0, false, [], { sourceId: 'claude-code', sessionId: SUP, title: 'The supervisor', open: false }, true],
+    'a conversation with no plan file that has a lead gets a summary with no rows and its supervisors, so that its page can name the lead');
 
   told.length = 0;
   named = { [C]: [obs], [E]: [lead] };

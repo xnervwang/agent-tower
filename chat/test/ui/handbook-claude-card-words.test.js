@@ -61,6 +61,7 @@ test('an untrusted folder: the handbook gives the words of the model and mode bu
 
 test('the Open diff sentence names the pages whose edit and write rows have the button: all but Codex', () => {
   assert.match(PAGE, /function opensDiff\(item, agent\) \{\n    return agent !== 'Codex' && /, 'every page but the Codex one opens a row\'s diff');
-  const p = line(CHAT, 'In Claude Code, Antigravity and OpenCode, point at an open edit or write row');
-  assert.ok(p.includes('**Open diff**') && !p.includes('Codex'));
+  const p = CHAT.filter((l) => l.includes('point at an open edit or write row'));
+  assert.equal(p.length, 1, 'one paragraph says where Open diff is');
+  assert.ok(p[0].includes('**Open diff**') && ['Claude Code', 'OpenCode', 'Antigravity'].every((a) => p[0].includes(a)) && !p[0].includes('Codex'), p[0]);
 });

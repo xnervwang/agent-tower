@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -29,7 +29,7 @@ test('the figures row and the Interrupted row of a row the filter leaves out are
 
 test('Focus view folds no rows while one subagent is shown, and folds them again under All or Main', () => {
   const side = PAGE.slice(PAGE.indexOf('  function renderSide() {'), PAGE.indexOf('  function placeFocusLines(out) {'));
-  assert.match(side, /const focusing = view\.focus && \(subView === 'all' \|\| subView === 'main'\);\n\s*if \(view\.focus \|\| focusMarked\) \{\n\s*const items = focusing \? entries\.map\(\(e\) => e\.item\) : null;\n\s*const out = focusing \? \(FF \? FF\.folded\(items, P\.focusHidden\(items\)\) : P\.focusHidden\(items\)\) : null;/);
+  assert.match(side, /const focusing = view\.focus && \(subView === 'all' \|\| subView === 'main'\);\n\s*if \(view\.focus \|\| focusMarked\) \{\n\s*const items = focusing \? entries\.map\(\(e\) => e\.item\) : null;\n\s*const keeps = \{ panel: LOOK === 'panel' \};\n\s*const out = focusing \? \(FF \? FF\.folded\(items, P\.focusHidden\(items, keeps\)\) : P\.focusHidden\(items, keeps\)\) : null;/);
   assert.match(side, /focusMarked = focusing;/);
   /* No lines are placed without the rows Focus view hides, and a row drawn later is not marked while none are. */
   assert.match(PAGE, /const lines = !out \? new Map\(\) : FF \? FF\.lines\(items, out, \{[^}]*\}\) : P\.focusLines\(items, out\);/);

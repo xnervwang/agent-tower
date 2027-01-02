@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -10,6 +10,7 @@
    - `write`: the suggestion of the turn before comes again as the turn starts, as one that comes late does, and the
      model asks to Write BOXES.file, writing it if allowed, then answers BOXES.written;
    - `ask`: the model asks BOXES.question with AskUserQuestion, then answers BOXES.answered. */
+const { DECLINED } = require('../claude-stand-in');
 const fs = require('fs');
 const path = require('path');
 
@@ -35,7 +36,7 @@ async function asks(ctx, name, input, extra) {
 async function play(ctx, words) {
   const part = String(words || '').trim();
   const suggest = () => ctx.out({ type: 'prompt_suggestion', suggestion: BOXES.suggestion, ...ctx.base() });
-  const refused = (id) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'The user refused this call.', is_error: true }] },
+  const refused = (id) => ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: DECLINED, is_error: true }] },
     parent_tool_use_id: null, ...ctx.base() });
   let last = BOXES.reply;
   if (part === 'write') {
