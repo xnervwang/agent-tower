@@ -34,7 +34,8 @@
  * history() carries them out with every other box read-only meanwhile, where the browser's step leaves the words as
  * they are and the focus where it is, and puts a step of another box taken that way back at once. The browser's own
  * Undo and Redo, from a key a box lets it have, ask first (a beforeinput event), and install() refuses one that would
- * edit another box than the one that has the focus.
+ * edit another box than the one that has the focus. A box that opens again as the same element, as a name edited in
+ * place and a Find bar do, drops the steps it left before with fresh().
  *
  * No DOM of its own, so the tests can require it. The pages load it as window.EditKeys.
  */
@@ -215,6 +216,21 @@
     return mine;
   }
 
+  /* Drops the steps box `field` left in the page's history, for a box that opens again as the same element (a name
+     edited in place, a Find bar): the browser drops the steps of an element taken out of the page, so it is taken out
+     and put back where it was, and Undo then takes back only what is typed from now on. For a box without the focus.
+     Whether it was done. */
+  function fresh(field) {
+    const up = field && field.parentNode;
+    if (!up || typeof up.insertBefore !== 'function' || typeof field.remove !== 'function') return false;
+    const doc = field.ownerDocument;
+    if (doc && doc.activeElement === field) return false;
+    const next = field.nextSibling;
+    field.remove();
+    up.insertBefore(field, next);
+    return true;
+  }
+
   /* Carries out `action`, one of ACTIONS, in box `field` of page `doc`: `own(field, action)` first, a page's own way for
      a box, which returns true when it did it; else Select All selects the box's words and Undo and Redo go through the
      browser's editing in the box alone (history), as VS Code does in its own boxes. Whether it was carried out. */
@@ -304,5 +320,5 @@
     return true;
   }
 
-  return { MENU_KEY, MENU_MESSAGE, COMMAND_MESSAGE, ACTIONS, selectAllKey, historyKey, clipboardKey, editKey, goesOn, fieldOf, history, run, menuHolds, install };
+  return { MENU_KEY, MENU_MESSAGE, COMMAND_MESSAGE, ACTIONS, selectAllKey, historyKey, clipboardKey, editKey, goesOn, fieldOf, history, fresh, run, menuHolds, install };
 }));

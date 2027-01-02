@@ -1297,11 +1297,8 @@ function noteParts(text) {
      Code drops a hidden page of the view, and the view renames it then with what the page told it last
      (src/session-list-view.js keepRenaming). */
   function editText(span, was, done, tell = () => {}) {
-    /* Undo takes back only what is typed from now on (chat/media/edit-keys.js history): the browser drops the steps a
-       name edited in place before left in the page's history once the name is out of the page, so it is taken out and
-       put back where it was. */
-    const up = span.parentNode;
-    if (up) { const next = span.nextSibling; span.remove(); up.insertBefore(span, next); }
+    /* Undo takes back only what is typed from now on, not a name edited here before (chat/media/edit-keys.js fresh). */
+    if (EK && typeof EK.fresh === 'function') EK.fresh(span);
     span.textContent = was;
     span._drawn = '';
     span.classList.remove('sl-split');

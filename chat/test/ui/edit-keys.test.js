@@ -10,8 +10,9 @@
  * leaving Cut, Copy and Paste to VS Code; the box named in the menu's context; the item picked carried out in the box
  * the menu opened on. The window step field-edit-keys presses the same keys in the boxes of three kinds of webview.
  * Then, on a page with the browser's one history of edits for all its boxes (historyPage), Undo and Redo act in the box
- * that has the focus alone: nothing in a box just opened, its own edits and no further in one edited, and the
- * browser's own Undo from a key refused when it would edit another box.
+ * that has the focus alone: nothing in a box just opened, its own edits and no further in one edited, none of the last
+ * time it was open in a box that opens again as the same element, and the browser's own Undo from a key refused when
+ * it would edit another box.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -312,9 +313,12 @@ function historyPage() {
     to.push(s);
     return true;
   }
+  /* The element the boxes are in: a box put back in it is in the page again. */
+  const holder = { insertBefore(el) { el.isConnected = true; el.parentNode = holder; } };
   function box(id, tag, words = '') {
     const attrs = tag === 'SPAN' ? { contenteditable: 'plaintext-only' } : {};
     const x = { id, tagName: tag, type: tag === 'INPUT' ? 'text' : undefined, readOnly: false, disabled: false, isConnected: true, parentElement: null, ownerDocument: doc,
+      parentNode: holder, nextSibling: null, remove() { remove(x); x.parentNode = null; },
       own: {}, words, selectionStart: 0, selectionEnd: 0, selectionDirection: 'none',
       get value() { return this.words; }, get textContent() { return this.words; },
       get isContentEditable() { return tag === 'SPAN' && attrs.contenteditable !== 'false'; },
@@ -436,6 +440,25 @@ test('text edited in place is read-only while another box takes a step, and edit
   name.focus();
   assert.equal(K.history(name, 'undo', p.doc), true);
   assert.equal(name.textContent, 'alpha beta');
+});
+
+test('a box that opens again as the same element takes back only what is typed from then on (fresh)', () => {
+  const p = pageWithMessage();
+  p.type(p.find, 'needle');
+  p.message.focus();
+  assert.equal(K.fresh(p.find), true, 'the Find bar opened again');
+  p.find.focus();
+  assert.equal(K.history(p.find, 'undo', p.doc), false, 'nothing of the last time it was open is taken back');
+  assert.equal(p.find.value, 'needle');
+  p.type(p.find, 'needles');
+  assert.equal(K.history(p.find, 'undo', p.doc), true, 'what is typed now is');
+  assert.equal(p.find.value, 'needle');
+  assert.equal(K.history(p.find, 'undo', p.doc), false);
+  assert.equal(K.fresh(p.find), false, 'not while it has the focus');
+  p.message.focus();
+  assert.equal(K.history(p.message, 'undo', p.doc), true, 'the message box keeps its own steps');
+  assert.equal(p.message.value, '');
+  assert.equal(K.fresh(null), false);
 });
 
 test('the browser\'s own Undo and Redo from a key edit the box that has the focus or none', () => {

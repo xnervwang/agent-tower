@@ -22,10 +22,11 @@
  * Undo and Redo picked there act in the box, a name or a title being edited staying open meanwhile. The box's words and
  * the clipboard are read back after each. A row's right-click still opens the list's own menu.
  *
- * The page keeps one history of edits for all its boxes, so two more: with words typed in the message box, Undo and
- * Redo in the title just opened, by their keys and from its menu, leave those words as they are, the title open and
- * with the keyboard; and a name being edited in the list when the activity bar's Explorer is clicked, which drops the
- * list's page, is the conversation's name once the list is back, Enter never pressed.
+ * The page keeps one history of edits for all its boxes, so more: with words typed in the message box, Undo and Redo
+ * in the title just opened, by their keys and from its menu, leave those words as they are, the title open and with
+ * the keyboard; Undo in a name edited a second time on the same page, and in the Find bar opened again, takes back
+ * nothing of the time before; and a name being edited in the list when the activity bar's Explorer is clicked, which
+ * drops the list's page, is the conversation's name once the list is back, Enter never pressed.
  */
 const { keysOf, pressRaw } = require('./box-edit-keys');
 const opencode = require('./opencode-turns');
@@ -315,6 +316,10 @@ async function run(t) {
       await part('the name in the list, the side bar switched away', async () => {
         await h.act(oc.id, 'rename');
         if (!check(!!await until(async () => (await editing()) || null, 5000), 'the side bar switched away: Rename puts the name in a box')) return;
+        /* The name was edited on this page before: Undo takes back nothing of that time. */
+        await press(KEYS.undo);
+        const again = await h.sl.evaluate(boxNow, NAME).catch((e) => ({ error: e.message }));
+        check(!!again && again.text === WORDS && again.editing && again.focused, `the name edited a second time: Undo (${KEYS.undo}) before anything is typed leaves "${WORDS}" as it is`, again);
         await page.keyboard.type(AWAY, { delay: 10 });
         const typed = await h.sl.evaluate(boxNow, NAME).catch((e) => ({ error: e.message }));
         if (!check(!!typed && typed.text === AWAY && typed.editing, `the side bar switched away: "${AWAY}" typed in the name`, typed)) return;
@@ -423,6 +428,21 @@ async function run(t) {
         return { empty: c.matches(':empty'), pad: `${s.paddingLeft} ${s.paddingRight}` };
       }).catch(() => null), 3000);
       check(!!bare && bare.empty && bare.pad === '0px 0px', 'the Find bar: its field emptied, its count is empty and has no padding', bare);
+      /* Opened again, the bar keeps its words, and Undo takes back nothing typed the time before. */
+      await oc.f.evaluate(caretIn, [FIND, -1]);
+      await page.keyboard.type('needle', { delay: 10 });
+      const findNow = () => oc.f.evaluate(boxNow, FIND).catch((e) => ({ error: e.message }));
+      const typedIn = await findNow();
+      await page.keyboard.press('Escape');
+      const closed = await until(() => oc.f.evaluate((s) => { const i = document.querySelector(s); return !!i && !!i.closest('[hidden]'); }, FIND).catch(() => false), 5000);
+      await call('return vscode.commands.executeCommand("agentTower.chat.findInConversation");');
+      const reopened = await until(() => oc.f.evaluate((s) => { const i = document.querySelector(s); return !!i && !i.closest('[hidden]') && document.activeElement === i; }, FIND).catch(() => false), 5000);
+      if (check(!!typedIn && typedIn.text === 'needle' && !!closed && !!reopened, 'the Find bar: "needle" typed, Escape closes it and Find in Conversation opens it again', { typedIn, closed, reopened })) {
+        await press(KEYS.undo);
+        const kept = await findNow();
+        check(!!kept && kept.text === 'needle' && kept.focused, `the Find bar opened again: Undo (${KEYS.undo}) leaves "needle", typed the time before`, kept);
+      }
+      await oc.f.evaluate(wordsIn, [FIND, '']).catch(() => {});
       await page.keyboard.press('Escape');
     }
   } finally {
