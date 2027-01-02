@@ -130,7 +130,7 @@ The view's badge counts what a folded header's second count counts: run results 
 
 ### See all of a task's runs
 
-Choose **Show All Runs** on a task's row to open `Runs of #<number> "<task name>"` in the editor area. The tab lists all of the task's runs, newest first, with 50 runs per page. If the task sends its prompt to one conversation, a line under the task's name gives the conversation's current title, for example `Sends to Nightly build watch.` The line updates when you rename the conversation. If the task runs a command, that line shows the command instead, for example `Runs ./check.sh --since 1d.`
+Choose **Show All Runs** on a task's row to open `Runs of #<number> "<task name>"` in the editor area. The tab lists all of the task's runs, newest first, with 50 runs per page. If the task sends its prompt to one conversation, a line under the task's name gives the conversation's current title, for example `Sends to "Nightly build watch".` The line updates when you rename the conversation. If the task runs a command, that line shows the command instead, for example `Runs ./check.sh --since 1d.`
 
 Each entry shows the same details as a run [under the row's arrow](#read-a-tasks-runs). Runs count as seen once a page shows them. If your task uses a new conversation for each run, choose **Open Conversation** to read it. If each run starts a new temporary conversation, the entry shows how much time is left before that conversation is deleted. After deletion, it shows `The temporary conversation was deleted`.
 

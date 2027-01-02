@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -60,10 +60,10 @@ async function run(t) {
     w = await prof.start();
     k = kit(w, T, prof);
     const told = await k.notice(AWAY, 60000);
-    check(!!told && /While you were away, scheduled tasks ran \d+ times? and \d+ did not succeed\./.test(told.text) && told.buttons.join() === 'Show Scheduled Tasks',
-      `${NAME}: the next window says what ran while the user was away and how many runs did not succeed`, told || await k.notices());
+    check(!!told && /While you were away, scheduled tasks ran \d+ times? and \d+ did not succeed \((#\d+ )?"[^"]+"\)\./.test(told.text) && told.buttons.join() === 'Show Scheduled Tasks',
+      `${NAME}: the next window says what ran while the user was away, how many runs did not succeed and the task they were of`, told || await k.notices());
     await shot('scheduled-command-closed-00-told', { on: w.page, features: FEATURES, part: NOTICES,
-      expect: 'A notification at the bottom right: "[<time>] While you were away, scheduled tasks ran <n> times and <n> did not succeed." with a Show Scheduled Tasks button. Nothing is cut off.' });
+      expect: 'A notification at the bottom right: "[<time>] While you were away, scheduled tasks ran <n> times and <n> did not succeed (#<n> "<the task>")." with a Show Scheduled Tasks button. Nothing is cut off.' });
     const f = await k.view();
     if (f && await k.until(f, (r) => !!k.row(r, task.id), 30000)) await k.act(f, task.id, 'pause');
     const paused = await until(() => ((store.state(task.id) || {}).status === 'paused' ? true : null), 15000, 500);

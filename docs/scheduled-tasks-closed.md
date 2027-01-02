@@ -49,7 +49,7 @@ A task that runs a command does not use these saved settings. If no window has t
 
 ## When a window opens again
 
-Agent Tower uses the next window you open to notify you of unsuccessful runs you haven't seen and tasks that paused themselves. For example: `While you were away, scheduled tasks ran 4 times and 1 did not succeed. "Morning triage" paused itself.` **Show Scheduled Tasks** in the notification opens the view.
+Agent Tower uses the next window you open to notify you of unsuccessful runs you haven't seen and tasks that paused themselves. For example: `While you were away, scheduled tasks ran 4 times and 1 did not succeed (#2 "Nightly build"). #3 "Morning triage" paused itself.` Each count names the tasks it counts when there are three or fewer. **Show Scheduled Tasks** in the notification opens the view.
 
 Once you get a notification about a result or pause, Agent Tower doesn't report it again. If the launcher (see [What the launcher does](#what-the-launcher-does)) could not start the background process while VS Code was closed, the same notification tells you what went wrong.
 

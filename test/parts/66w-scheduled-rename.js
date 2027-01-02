@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -105,7 +105,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const hist = panels.find((p) => p.type === 'agentTower.scheduledTaskHistory');
     const form = panels.find((p) => p.type === 'agentTower.scheduledTaskForm');
     const lastHtml = (p) => (p.posted.filter((m) => m && m.type === 'body').pop() || { html: p.webview.html }).html;
-    eq([!!hist && /Sends to Budget desk/.test(lastHtml(hist)), !!form && /Budget desk/.test(form.webview.html)], [true, true], 'the history tab and the form name the conversation as the list does');
+    eq([!!hist && /Sends to &quot;Budget desk&quot;\./.test(lastHtml(hist)), !!form && /Budget desk/.test(form.webview.html)], [true, true], 'the history tab and the form name the conversation as the list does');
 
     /* The rename. */
     title = 'Budget desk, renamed';
@@ -116,7 +116,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([row().target.title, /Budget desk, renamed/.test(html), asked.filter((a) => a[0] === 'schedules.list').length - lists >= 0], ['Budget desk, renamed', true, true],
       'the session list says it changed: the view draws the new name at once, before any list is read again');
     eq([told > 0, w.page.of(`claude:${sid}`).asks.map((a) => a.target)], [true, ['Budget desk, renamed']], 'the chat pages are told, and the card of the task waiting for approval says it sends to the new name');
-    eq([/Sends to Budget desk, renamed/.test(lastHtml(hist)), (form.posted.filter((m) => m && m.type === 'titles').pop() || { titles: {} }).titles[`claude-code\n${sid}`]],
+    eq([/Sends to &quot;Budget desk, renamed&quot;\./.test(lastHtml(hist)), (form.posted.filter((m) => m && m.type === 'titles').pop() || { titles: {} }).titles[`claude-code\n${sid}`]],
       [true, 'Budget desk, renamed — Claude Code'], 'the history tab and the open form show the new name');
     eq(retitles().slice(2), [['aaaaaaaaaaa1', 'Budget desk, renamed'], ['aaaaaaaaaaa2', 'Budget desk, renamed']], 'and the host keeps it as the tasks\' title');
     for (const fn of [...heard]) fn();

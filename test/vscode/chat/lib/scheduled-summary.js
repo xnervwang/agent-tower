@@ -23,7 +23,8 @@ const NAME = 'scheduled-summary';
 const TASK = 'Away check';
 const FAILED = [{ type: 'turnEnd', reason: 'error', error: { kind: 'unavailable', message: 'The fake backend failed this turn.' } }];
 const PROMPT = `Report on the night.\nPlay: ${JSON.stringify(FAILED)}`;
-const TOLD = 'While you were away, scheduled tasks ran 1 time and 1 did not succeed.';
+/* What it tells, naming the task whose run did not succeed by its number, whatever the scheduler gave it, and its name. */
+const TOLD = new RegExp(`While you were away, scheduled tasks ran 1 time and 1 did not succeed \\((#\\d+ )?"${TASK}"\\)\\.$`);
 const AWAY = 'While you were away';
 const SHOW = 'Show Scheduled Tasks';
 
@@ -72,10 +73,10 @@ async function run(t) {
     w = await prof.start();
     k = kit(w, T, prof);
     const told = await k.notice(AWAY, 60000);
-    check(!!told && told.text.endsWith(TOLD) && told.buttons.join() === SHOW,
-      `${NAME}: the next window says what ran while the user was away, one run that did not succeed, with Show Scheduled Tasks`, told || await k.notices());
+    check(!!told && TOLD.test(told.text) && told.buttons.join() === SHOW,
+      `${NAME}: the next window says what ran while the user was away, one run that did not succeed and the task it was of, with Show Scheduled Tasks`, told || await k.notices());
     await shot('scheduled-summary-00-told', { on: w.page, features: ['scheduled-tasks', 'scheduled-tasks-setting'], part: NOTICES,
-      expect: `A notification at the bottom right: "[<time>] ${TOLD}" with a Show Scheduled Tasks button. Nothing is cut off.` });
+      expect: `A notification at the bottom right: "[<time>] While you were away, scheduled tasks ran 1 time and 1 did not succeed (#<n> "${TASK}")." with a Show Scheduled Tasks button. Nothing is cut off.` });
     b = await w.openWindow({ name: 'sched-summary-b' });
     const kb = kit(b, T, prof);
     const fb = await kb.view();

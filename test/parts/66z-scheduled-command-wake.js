@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -81,14 +81,14 @@ module.exports = async ({ eq, tmp }) => {
     'Held until the task is resumed', 'Merged into the run at Mon, Dec 28, 07:00 UTC', 'Not sent: the same failure woke it 3 times in a row',
     'Gave up after 24 hours: no VS Code window was open, and its agent cannot continue a conversation without one (x)', 'No wake: it succeeded'], 'each run says what became of its wake');
   eq(V.runHtml(rowOf({}, [run({ state: 'sent', outcome: 'done', summary: 'Found it.' })]).runs[0], 'aaaaaaaaaaa1').includes('<div class="wake ok">Woke Build triage: done — Found it.</div>'), true, 'drawn under the run');
-  eq(H.pageHtml(H.pageModel({ task, rows: [], page: 1, pages: 1, total: 0 }, { now: NOW, sendsTo: 'Build triage' })).includes('Runs <code>./check.sh</code> and wakes Build triage, when it fails.'), true,
+  eq(H.pageHtml(H.pageModel({ task, rows: [], page: 1, pages: 1, total: 0 }, { now: NOW, sendsTo: 'Build triage' })).includes('Runs <code>./check.sh</code> and wakes &quot;Build triage&quot;, when it fails.'), true,
     'the history tab says whom it wakes');
   eq(Wd.reasonText('failures: wake env-failed'), 'its result could not be delivered three times in a row (the login shell\'s environment could not be read)', 'a pause for failed wakes says so');
 
   /* ── The summary ── */
   const sum = S.summaryOf(list({ status: 'active' }, [run({ state: 'given-up', reason: 'target-gone: x' }, { runId: 'r1' }), run({ state: 'sent', outcome: 'done' }, { runId: 'r2', outcome: 'done', reason: null }),
     run({ state: 'given-up', reason: 'expired: x' }, { runId: 'r3', outcome: 'done', reason: null }), run({ state: 'given-up', reason: 'x: y' }, { runId: 'r4', told: true })]), new Set());
-  eq([sum.runs, sum.unsuccessful, sum.undelivered, S.textOf(sum)], [4, 1, 2, 'While you were away, scheduled tasks ran 4 times; 1 did not succeed, and the results of 2 runs did not reach their conversation.'],
+  eq([sum.runs, sum.unsuccessful, sum.undelivered, S.textOf(sum)], [4, 1, 2, 'While you were away, scheduled tasks ran 4 times; 1 did not succeed (#4 "Nightly build"), and the results of 2 runs did not reach their conversation (#4 "Nightly build").'],
     'the summary counts the results that did not reach their conversation apart, a run told of already not again');
 
   /* ── The alarm clock, the supervisors ── */
