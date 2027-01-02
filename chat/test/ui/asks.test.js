@@ -94,6 +94,14 @@ test('the chime: the question chime for a question, one the agent answers by its
   assert.equal(C.chimeKind(before, headAt([...begin, plain])), 'question');
 });
 
+test('a question read back from a stopped program\'s transcript, which no program waits on, draws its card and leaves the conversation as it was', () => {
+  const earlier = { type: 'question', requestId: 'ask:toolu_e1', message: 'Which one?', schema: PICK, blocking: false, earlier: true, at: 20 };
+  const s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, earlier], vm.initialState(), 10);
+  assert.ok(s.items.some((it) => it.kind === 'question' && it.decision === null), 'its card is drawn');
+  assert.equal(vm.head(s).status, 'idle');
+  assert.equal(vm.head(s).pending, 0);
+});
+
 /* ---------- the session list ---------- */
 
 test("the session list's activity: a question the agent answers itself waits for the user until it is settled, as Codex's panel lists it; an approval waits for that tool", async () => {
@@ -119,6 +127,10 @@ test("the session list's activity: a question the agent answers itself waits for
     assert.equal(manager.snapshot(SESSION).activity, 'working');
     fire(plain);
     assert.deepEqual(manager.snapshot(SESSION).waitingFor, { kind: 'question' });
+    fire({ type: 'questionSettled', requestId: 'q3', action: 'accept' });
+    fire({ type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 200 });
+    fire({ type: 'question', requestId: 'ask:toolu_e1', message: 'Which one?', schema: PICK, blocking: false, earlier: true, at: 210 });
+    assert.equal(manager.snapshot(SESSION).activity, 'stopped', 'one read back from a stopped program\'s transcript, which no program waits on, does not');
   } finally { manager.disposeAll(); }
 });
 
