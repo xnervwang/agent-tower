@@ -461,15 +461,18 @@ function create(deps) {
       return { dispose: () => { approvalHeard.delete(fn); } };
     },
   });
-  /* The view's badge: the run results not seen and the tasks that wait for approval. */
-  const badgeText = (unseen, waits) => [unseen ? `${unseen} scheduled task result${unseen === 1 ? '' : 's'} not seen yet` : '',
-    waits ? `${waits} task${waits === 1 ? '' : 's'} waiting for your approval` : ''].filter(Boolean).join(', ');
+  /* The view's badge: the run results not seen, the tasks that wait for approval, and the tasks the scheduler paused by
+     itself that have no result not seen, as a folded group's head counts them (view.js lookOf), so that no group counts
+     more than the view. */
+  const badgeText = (unseen, waits, paused = 0) => [unseen ? `${unseen} scheduled task result${unseen === 1 ? '' : 's'} not seen yet` : '',
+    waits ? `${waits} task${waits === 1 ? '' : 's'} waiting for your approval` : '',
+    paused ? `${paused} task${paused === 1 ? '' : 's'} the scheduler paused` : ''].filter(Boolean).join(', ');
 
   const paint = () => {
     namesDrawn = namesNow();
     noteApprovals();
     const m = model();
-    view.badge(m.unseen + approvalCount, badgeText(m.unseen, approvalCount));
+    view.badge(m.unseen + approvalCount + m.selfPaused, badgeText(m.unseen, approvalCount, m.selfPaused));
     view.paint();
     noteAlarms();
     tellPages();

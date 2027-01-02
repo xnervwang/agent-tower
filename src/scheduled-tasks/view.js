@@ -286,7 +286,9 @@ const REMOVE_SETTING = 'agentTower.chat.scheduledTasksRemoveOneTimeAfterDays';
  * The line about the system's entry that starts the host while VS Code is closed, for a task that wants it: only when
  * it could not be made, with Try Again. An entry the user turned off in the system (Login Items, Task Scheduler) fails
  * with the reason word 'disabled' and is left off, so its line says it is off rather than that it could not be written.
- * The line's words are the same on every system; `platform` is taken for the callers that pass it.
+ * A file system error the line knows (causeOf) is said in words, what is in the way and where, with the system's own
+ * words as the line's hover text (`title`); any other reason is given as it is. The line's words are the same on every
+ * system; `platform` is taken for the callers that pass it.
  */
 function entryLine(e, platform = process.platform) {
   void platform;
@@ -296,7 +298,28 @@ function entryLine(e, platform = process.platform) {
   const word = (why.includes(':') ? why.slice(0, why.indexOf(':')) : why).trim();
   const detail = why.includes(':') ? said : '';
   if (word === 'disabled') return { tone: 'bad', text: `Tasks run only while VS Code is open: ${detail || 'the entry that starts the background process is turned off in the system'}.`, act: 'entryRetry', label: 'Try Again' };
+  const cause = causeOf(said);
+  if (cause) return { tone: 'bad', text: `Tasks run only while VS Code is open: the entry that starts the background process could not be written, because ${cause}.`, title: said, act: 'entryRetry', label: 'Try Again' };
   return { tone: 'bad', text: `Tasks run only while VS Code is open: the entry that starts the background process could not be written (${said || 'no reason given'}).`, act: 'entryRetry', label: 'Try Again' };
+}
+/* What a file system error of Node in `said` ("EISDIR: illegal operation on a directory, rename 'a' -> 'b'") means for
+   the file it names, in words, '' for an error of another kind: the file is the one a rename goes to, else the last one
+   the message quotes. A folder where the file goes is said so whatever the code: Linux and macOS give EISDIR for it, and
+   Windows EPERM, which would otherwise read as a file one may not write. `isDir(file)` says whether the file is one. */
+const isFolder = (file) => { try { return fs.statSync(file).isDirectory(); } catch (_) { return false; } };
+function causeOf(said, isDir = isFolder) {
+  const m = /^(E[A-Z]+): [^']*(?:'([^']*)'(?: -> '([^']*)')?)?/.exec(String(said || ''));
+  if (!m) return '';
+  const file = m[3] || m[2] || '';
+  if (file && ['EISDIR', 'EPERM', 'EACCES', 'EEXIST', 'ENOTEMPTY'].includes(m[1]) && isDir(file)) return `a folder is in the way at ${file}`;
+  switch (m[1]) {
+    case 'EISDIR': return file ? `a folder is in the way at ${file}` : 'a folder is in the way of its file';
+    case 'ENOTDIR': return file ? `a file is in the way of a folder on the path ${file}` : 'a file is in the way of a folder on its path';
+    case 'EACCES': case 'EPERM': return file ? `you are not allowed to write ${file}` : 'you are not allowed to write its file';
+    case 'EROFS': return file ? `${file} is on a disk that is read-only` : 'its file is on a disk that is read-only';
+    case 'ENOSPC': return 'the disk is full';
+    default: return '';
+  }
 }
 
 /*
@@ -320,7 +343,7 @@ function model(list, ctx = {}) {
   const host = ctx.host && ctx.host.state ? { state: ctx.host.state, reason: String(ctx.host.reason || '') } : { state: list ? 'ok' : 'loading', reason: '' };
   const platform = ctx.platform || process.platform;
   const lang = typeof ctx.lang === 'string' && ctx.lang ? ctx.lang : 'en';
-  const out = { host, background: ctx.background !== false, trusted: ctx.trusted !== false, loaded: !!list, active: 0, unseen: 0, attention: 0, entry: entryLine(ctx.entry, platform),
+  const out = { host, background: ctx.background !== false, trusted: ctx.trusted !== false, loaded: !!list, active: 0, unseen: 0, attention: 0, selfPaused: 0, entry: entryLine(ctx.entry, platform),
     closed: closedToggle(ctx.entry, ctx.consent, platform, lang), groups: [] };
   /* The days a one-time task stays, as the scheduler counts them. */
   const keepDays = list && Number.isInteger(list.removeOneTimeAfterDays) && list.removeOneTimeAfterDays > 0 ? list.removeOneTimeAfterDays : 3;
@@ -387,6 +410,12 @@ function model(list, ctx = {}) {
     if (st === 'active' && !readOnly) out.active++;
     out.unseen += unseen;
     if (attention) out.attention++;
+    /* A task the scheduler paused by itself, counted as a folded group's head counts it (lookOf). */
+    if (status.auto && !unseen) out.selfPaused++;
+    /* A command waiting for approval again because its script changed, whose last run was skipped for it: its state
+       names the file, so the run's reason is left to its hover on the row. */
+    const reasonWord = (x) => String(x || '').split(':')[0].trim();
+    const inStatus = st === 'pending' && reasonWord(state.pausedReason) === 'script-changed' && !!last && reasonWord(last.reason) === 'script-changed';
     const row = {
       id: task.id, number: Number.isSafeInteger(item.number) && item.number > 0 ? item.number : 0, name: String(task.name || '').trim() || 'Untitled task', revision: Number(task.revision) || 0,
       target: target.kind === 'new'
@@ -397,7 +426,7 @@ function model(list, ctx = {}) {
       freq: words.frequencyOf(task.schedule, task.tz, { lang, now }),
       removal: Number(item.removeAt) > 0 && !readOnly ? { text: words.removalText(Number(item.removeAt), now, lang),
         title: textFor(lang).removalTitle(words.timeText(Number(item.removeAt), task.tz, now), keepDays, REMOVE_SETTING) } : null,
-      last: lastOut ? { ...lastOut, took: command && last.command && last.outcome !== 'skipped' ? words.durationText(last.command.activeMs) : '',
+      last: lastOut ? { ...lastOut, inStatus, took: command && last.command && last.outcome !== 'skipped' ? words.durationText(last.command.activeMs) : '',
         ago: agoOf(now - Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0), Number(last.endedAt || last.at || last.dispatchedAt || last.claimedAt || 0)) } : null,
       command: command ? { preview: String(command.line || '').length > COMMAND_SHOWN ? `${String(command.line).slice(0, COMMAND_SHOWN - 1)}…` : String(command.line || ''),
         title: `${String(command.line || '')}\nin ${String(command.cwd || '')}`, wakes: wakes ? '' : 'wakes nobody',
@@ -423,8 +452,10 @@ function model(list, ctx = {}) {
     out.groups.push(g);
   }
   out.groups.sort((a, b) => (b.here - a.here) || a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
-  /* Whether the host runs tasks that run a command, for what the empty list says a task does. */
+  /* Whether the host runs tasks that run a command, and those that start a new conversation, for what the empty list
+     says a task does. */
   out.commands = !!list && list.commands === true && Array.isArray(list.kinds) && list.kinds.includes('command');
+  out.newConversations = newOn;
   /* How many tasks the last Pause All paused are still paused, which Resume All resumes; null before a list, or from a
      host of a build that does not count them. */
   out.pausedAll = list && Number.isSafeInteger(list.pausedAll) && list.pausedAll >= 0 ? list.pausedAll : null;
@@ -498,7 +529,7 @@ function banners(m) {
 /* The line under the top row about an entry that failed, or ''. */
 function entryBanner(m) {
   const e = m.entry;
-  return e ? `<div class="banner${e.tone ? ` ${e.tone}` : ''}">${esc(e.text)}${e.act ? ` <button data-act="${esc(e.act)}"${m.trusted ? '' : ' disabled'}>${esc(e.label)}</button>` : ''}</div>` : '';
+  return e ? `<div class="banner${e.tone ? ` ${e.tone}` : ''}"${e.title ? ` title="${esc(e.title)}"` : ''}>${esc(e.text)}${e.act ? ` <button data-act="${esc(e.act)}"${m.trusted ? '' : ' disabled'}>${esc(e.label)}</button>` : ''}</div>` : '';
 }
 
 /* Run `x` (runOf()) of task `id` as a line of its runs. */
@@ -535,7 +566,8 @@ function row(m, r) {
       : `<button class="icon" data-act="log" data-id="${esc(r.id)}" title="Open Log: no run of it has a log" aria-label="Open Log: no run of it has a log" disabled>${icon('log')}</button>`] : []),
     btn('edit'), btn('remove')].join('');
   const unseen = r.unseen ? `<span class="new" title="${r.unseen} run result${r.unseen === 1 ? '' : 's'} not seen yet">${r.unseen > 99 ? '99+' : r.unseen}</span>` : '';
-  const next = r.next.text ? `<span class="next" title="Next run, in ${esc(r.next.zone)}">${esc(r.next.text)}</span>` : '';
+  /* The next time after the word that says it is the next one, as the Agent map's cards write it, the two on one line. */
+  const next = r.next.text ? `<span class="next-at">next <span class="next" title="Next run, in ${esc(r.next.zone)}">${esc(r.next.text)}</span></span>` : '';
   /* Whom a command wakes: the conversation, which a click opens as a prompt task's does, and when. */
   const woken = r.command && r.command.when ? `${r.target.sourceId && r.target.sessionId ? `<a href="#" class="target" data-open="${esc(r.id)}" title="Go to the conversation">${esc(r.target.title)}</a>`
     : `<span class="target">${esc(r.target.title)}</span>`}<span class="when-wake">, ${esc(r.command.when)}</span>` : r.command ? `<span class="target">${esc(r.command.wakes)}</span>` : '';
@@ -544,7 +576,7 @@ function row(m, r) {
       ? `<a href="#" class="target" data-open="${esc(r.id)}" title="Go to the conversation">${esc(r.target.title)}</a>` : `<span class="target">${esc(r.target.title)}</span>`;
   const last = r.running ? `<span class="last busy">${esc(r.running.text)}</span>`
     : r.last ? `<span class="last ${r.last.tone}"${r.last.why ? ` title="${esc(r.last.why)}"` : ''}>${esc(r.last.text)}</span>${r.last.took ? `<span class="sep">·</span><span class="took">${esc(r.last.took)}</span>` : ''}`
-    + `${r.last.why && r.last.tone !== 'ok' ? `<span class="why">${esc(r.last.why)}</span>` : ''}${r.last.ago ? `<span class="ago">${esc(r.last.ago)}</span>` : ''}` : '<span class="last none">Not run yet</span>';
+    + `${r.last.why && r.last.tone !== 'ok' && !r.last.inStatus ? `<span class="why">${esc(r.last.why)}</span>` : ''}${r.last.ago ? `<span class="ago">${esc(r.last.ago)}</span>` : ''}` : '<span class="last none">Not run yet</span>';
   const status = r.status.text ? `<span class="status ${r.status.tone}">${esc(r.status.text)}</span>` : '';
   const freq = r.freq && r.freq.text ? `<div class="l2 when"><span class="freq" title="${esc(r.freq.title)}">${esc(r.freq.text)}</span></div>` : '';
   const removal = r.removal ? `<span class="sep">·</span><span class="removal" title="${esc(r.removal.title)}">${esc(r.removal.text)}</span>` : '';
@@ -582,7 +614,12 @@ function body(m) {
     return head + banners(m) + wait;
   }
   if (!m.groups.length) {
-    return `${head}${banners(m)}<p class="empty">No scheduled tasks yet. A task sends a prompt to one of your conversations${m.commands ? ', or runs a command,' : ''} at the times you choose, also while no VS Code window is open.</p>`;
+    /* What a task can do here, and that tasks run while VS Code is closed only while Run While Closed is on and its
+       entry works, as the button next to it says. */
+    const kinds = ['sends a prompt to one of your conversations', ...(m.newConversations ? ['starts a new conversation with it'] : []), ...(m.commands ? ['runs a command'] : [])];
+    const does = kinds.length > 2 ? `${kinds.slice(0, -1).join(', ')}, or ${kinds[kinds.length - 1]}` : kinds.join(' or ');
+    const closed = m.closed && m.closed.pressed && !m.entry ? ' Tasks run also while no VS Code window is open.' : '';
+    return `${head}${banners(m)}<p class="empty">No scheduled tasks yet. At the times you choose, a task ${does}.${closed}</p>`;
   }
   /* A group's head is one button, its arrow before the folder's name. Folded, it says how many tasks the group has and
      how many things in it wait to be looked at, and no task is drawn under it; open, it has the group's count as
@@ -640,7 +677,6 @@ button.ghead:hover{background:var(--vscode-list-hoverBackground)}button.ghead:fo
 .l2{opacity:.9}.l3{opacity:.85}
 .num{flex:0 0 auto;opacity:.7;font-variant-numeric:tabular-nums;white-space:nowrap}
 .name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-.task.unseen .name{color:var(--vscode-list-highlightForeground,var(--vscode-foreground))}
 .new{flex:0 0 auto;min-width:16px;box-sizing:border-box;padding:0 5px;border-radius:9px;font-size:.8em;line-height:16px;text-align:center;
 color:var(--vscode-badge-foreground);background:var(--vscode-badge-background)}
 .acts{flex:0 0 auto;display:inline-flex;gap:1px;visibility:hidden}.task:hover .acts,.task:focus-within .acts{visibility:visible}
@@ -651,7 +687,7 @@ button.twist{flex:0 0 auto;display:inline-flex;align-items:center;justify-conten
 button.twist svg{transition:transform .1s}button.twist.open svg{transform:rotate(90deg)}
 .target{color:var(--vscode-textLink-foreground);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 a.target:hover{text-decoration:underline}span.target{color:inherit}
-.sep{opacity:.5}.next{white-space:nowrap}.freq{overflow-wrap:anywhere}.removal{opacity:.85}.ago{opacity:.7;white-space:nowrap}.why{opacity:.85;overflow-wrap:anywhere}.ro{opacity:.75;font-style:italic}
+.sep{opacity:.5}.next,.next-at{white-space:nowrap}.freq{overflow-wrap:anywhere}.removal{opacity:.85}.ago{opacity:.7;white-space:nowrap}.why{opacity:.85;overflow-wrap:anywhere}.ro{opacity:.75;font-style:italic}
 .ok{color:var(--vscode-testing-iconPassed,var(--vscode-charts-green,#89d185))}.busy{color:var(--vscode-charts-blue,#3794ff)}
 .warn{color:var(--vscode-editorWarning-foreground,#cca700)}.bad{color:var(--vscode-errorForeground,#f14c4c)}.none{opacity:.7}
 .banner.warn,.banner.bad{color:var(--vscode-foreground)}

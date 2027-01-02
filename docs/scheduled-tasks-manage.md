@@ -48,7 +48,7 @@ Each row has a line that shows how often the task runs.
 
 Point at the line to see the whole schedule and its time zone, for example `Cron: 0 9 * * * · Time zone: America/Los_Angeles`. With VS Code's display language set to Simplified Chinese, the schedule words are Chinese, for example `每天 09:00 · 0 9 * * *`. The time left before a one-time task is deleted automatically is also in Chinese. The **关闭时也运行** (**Run While Closed**) button has a Chinese label, and you see Chinese text when you point at it. The rest of the view stays in English.
 
-The schedule and next run time use the task's time zone. An example next run time is `Mon, Dec 21, 09:03 PST`. Point at the time to see the full time zone name.
+The schedule and next run time use the task's time zone. The next run time follows the word `next`, for example `next Mon, Dec 21, 09:03 PST`. Point at the time to see the full time zone name.
 
 The row shows the task's state or the result of its last run. For a task that sends a prompt, you see the reason stated in the result and the time since the run ended. A message such as `Running for 12 min` shows the elapsed time for a command in progress. When the command finishes, you see its result, how long it ran and how long ago it ended, as in `Exit 0 · 12 s · 3 min ago`. See [Results, warnings and pauses](scheduled-tasks-commands.md#results-warnings-and-pauses).
 
@@ -126,7 +126,7 @@ When a run has a reply, the entry shows its first paragraph, up to 300 character
 
 In the run list, blue means **Running**, green means **Done**, and yellow means **Skipped**, **Not run** ([Missed times](scheduled-tasks-runs.md#missed-times)) or, for a command, `Stopped`. With **Wake when** set to **It prints something**, a command's non-zero exit code shows in green, for example `Exit 1`. Red marks **Failed**, **Timed out** or **Result unknown**.
 
-The view's badge counts run results you have not seen and tasks waiting for your approval. A bar in the theme's warning colour appears at the left of a row when the task has an unseen result that did not succeed, or paused itself.
+The view's badge counts what a folded header's second count counts: run results you have not seen, tasks waiting for your approval and tasks the scheduler paused automatically. A bar in the theme's warning colour appears at the left of a row when the task has an unseen result that did not succeed, or paused itself.
 
 ### See all of a task's runs
 

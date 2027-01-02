@@ -28,7 +28,7 @@ A red line with **Try Again** appears under the top row only when a task needs t
 
 | What happened | The line says | To change it |
 | --- | --- | --- |
-| Agent Tower could not add the entry | `Tasks run only while VS Code is open: the entry that starts the background process could not be written`, followed by the reason | Address the problem, then choose **Try Again** |
+| Agent Tower could not add the entry | `Tasks run only while VS Code is open: the entry that starts the background process could not be written`, followed by the reason. For a file problem, the line names it, as in `because a folder is in the way at <path>`; point at the line to see your system's own message | Address the problem, then choose **Try Again** |
 | You turned the entry off in **Login Items** on macOS or in **Task Scheduler** on Windows | `Tasks run only while VS Code is open:`, followed by which entry is off | Agent Tower leaves it off. Turn it back on there, then choose **Try Again** |
 
 ## With no window open

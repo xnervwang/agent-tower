@@ -133,7 +133,7 @@ module.exports = async ({ eq, root }) => {
   eq([/<span class="gname">budget<\/span><span class="here">this window<\/span><span class="count">2<\/span>/.test(h), /title="\/w\/other"><svg [^>]*>.*?<\/svg><span class="gname">other<\/span><span class="count">1<\/span>/.test(h)], [true, true],
     'each group with its folder\'s name, its path on hover and its count, this window\'s marked');
   eq([/<li class="task attention unseen" data-task="aaaaaaaaaaa1">/.test(h), /<span class="new" title="1 run result not seen yet">1<\/span>/.test(h),
-    /<a href="#" class="target" data-open="aaaaaaaaaaa1" title="Go to the conversation">Budget desk<\/a><span class="sep">·<\/span><span class="next" title="Next run, in America\/Los_Angeles">Mon, Dec 21, 09:03 PST<\/span>/.test(h),
+    /<a href="#" class="target" data-open="aaaaaaaaaaa1" title="Go to the conversation">Budget desk<\/a><span class="sep">·<\/span><span class="next-at">next <span class="next" title="Next run, in America\/Los_Angeles">Mon, Dec 21, 09:03 PST<\/span><\/span>/.test(h),
     /<span class="last bad" title="the agent could not sign in \(token expired\)">Failed<\/span><span class="why">the agent could not sign in \(token expired\)<\/span><span class="ago">59m ago<\/span>/.test(h)],
   [true, true, true, true], 'a row with its count of unseen runs, its conversation as a link, its next time and its last run in the error colour');
   eq([/data-act="run" data-id="aaaaaaaaaaa1" title="Run now"/.test(h), /data-act="pause" data-id="aaaaaaaaaaa1" title="Pause"/.test(h), /data-act="resume" data-id="aaaaaaaaaaa3" title="Resume"/.test(h),
@@ -183,7 +183,7 @@ module.exports = async ({ eq, root }) => {
     /data-act="edit" data-id="aaaaaaaaaaa1" title="Edit: Trust this workspace to change scheduled tasks"[^>]*disabled/.test(untrusted)], [true, true, true],
   'in Restricted Mode the tasks are shown and nothing can be changed');
   eq([/Reading the scheduled tasks…/.test(V.body(V.model(null, ctx({ host: { state: 'loading' } })))),
-    /No scheduled tasks yet\. A task sends a prompt to one of your conversations at the times you choose, also while no VS Code window is open\./.test(V.body(V.model({ tasks: [] }, ctx())))],
+    /No scheduled tasks yet\. At the times you choose, a task sends a prompt to one of your conversations\./.test(V.body(V.model({ tasks: [] }, ctx())))],
   [true, true], 'before the first answer it says it is reading; with no task, what a task is');
   eq(/[\u{1F4E9}\u2709\u23F0\u23F3\u2705\u274C]/u.test(h + opened + gone), false, 'it draws its marks rather than using emoji, which a machine without a colour emoji font shows as boxes');
 
