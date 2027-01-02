@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -54,6 +54,8 @@
  *                                when the backend cannot say
  *   isChild(id)                  whether a session is a subagent's; false until the module is loaded
  *   listModels(), defaultModel() Promise<ModelInfo[]>, Promise<ModelInfo | string | null>
+ *   startModels({ cwd })         Promise of { [engine id]: model id }: the model each agent's new conversations in `cwd`
+ *                                start with now (src/engines/index.js startModels); {} where the module cannot say
  *   modelErrors()                Promise of { [engine id]: words }: why each engine whose last listing of its models
  *                                failed could not list them; {} where the engines cannot say
  *   keepSupervisorChoice(id, { model, effort })  Promise<boolean>: a supervisor's choice for a conversation no window
@@ -255,6 +257,8 @@ function createBackend({ options = {}, load, onError, host = false } = {}) {
       .then((o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {}), () => ({})),
     keepSupervisorChoice: (id, choice) => call('keepSupervisorChoice', id, choice || {}).then((r) => r === true),
     defaultModel: () => (made && typeof made.defaultModel !== 'function' ? Promise.resolve(null) : call('defaultModel')),
+    startModels: (o) => (made && typeof made.startModels !== 'function' ? Promise.resolve({}) : call('startModels', o || {}))
+      .then((v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})),
     bedrockStatus: () => (made && typeof made.bedrockStatus !== 'function' ? Promise.resolve(null) : call('bedrockStatus')),
     detect: () => call('detect'),
     restart: (next) => (made && typeof made.restart === 'function' ? Promise.resolve().then(() => made.restart(next)) : Promise.resolve()),

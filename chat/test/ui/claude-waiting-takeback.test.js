@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -42,7 +42,8 @@ test('Remove from queue appears on any row in the queue, waiting or not, but Sen
   assert.match(fn, /const acts = ids\.includes\(it\.messageId\);/, 'the queue buttons appear on every row the queue lists');
   assert.match(buttons, /if \(!state \|\| !buttons\) return;/);
   assert.match(fn, /const changeable = held\.filter\(\(it\) => ids\.includes\(it\.messageId\) && !it\.waiting\);/, 'Send now considers only rows the program already holds');
-  assert.match(fn, /const last = acts && !!h\.heldActions\.sendNow && it === changeable\[changeable\.length - 1\];/, 'and the button goes on the last of those rows');
+  assert.match(fn, /const can = acts && sends && changeable\.includes\(it\);/, 'Send now and Send all now only on those rows');
+  assert.match(fn, /const all = can && changeable\.length > 1 && it === changeable\[changeable\.length - 1\];/, 'and Send all now goes on the last of them');
 });
 
 test('the panel passes Remove from queue on a waiting message to the agent, and the message is not restored', async () => {

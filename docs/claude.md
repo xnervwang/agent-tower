@@ -169,7 +169,7 @@ Narration has no `Thinking…` or `Thought for` label and no **Copy response** o
 
 #### Older turns and the subagent filter
 
-When you open a saved conversation with a transcript of up to 5 MiB, you see all turns, including those before compaction. A line across the log marks each compaction. If a larger transcript has been compacted, the log starts at the last compaction, with **Show older messages** at the top. If the conversation has more than 600 message and reply rows, the log opens with the most recent turns. It includes as many whole turns as will fit in 500 message and reply rows. Use **Show older messages** to see earlier turns. If the page hides the oldest tool calls or thinking in the visible turns, **Older steps are not shown** appears in their place. Click it to show the hidden steps. See [A tab kept open for a long time](chat.md#a-tab-kept-open-for-a-long-time).
+When you open a saved conversation with a transcript of up to 5 MiB, you see all turns, including those before compaction. A line across the log marks each compaction. If a larger transcript has been compacted, the log starts at the last compaction, with **Show older messages** at the top. If the conversation has more than 600 message and reply rows, the log opens with the most recent turns. It includes as many whole turns as will fit in 500 message and reply rows. Use **Show older messages** to see earlier turns. If the page hides the oldest tool calls or thinking in the visible turns, **Older steps are not shown** appears in their place, followed by **Show older steps**. Click **Show older steps** to show the hidden steps. See [A tab kept open for a long time](chat.md#a-tab-kept-open-for-a-long-time).
 
 Each click of **Show older messages** goes back no further than the previous compaction. While you wait, the button shows **Loading older messages…**. The row you were reading stays on screen and moves to about halfway down the log, with some of the newly loaded turns visible above it. If the page can't read the older turns, the button stays and a message beneath it says `Couldn’t load older messages. Try again.`
 
@@ -297,6 +297,8 @@ For an edit, you see `Make this edit to <file>?`, the folder and a diff that sho
 If the request's diff has no tab yet, it opens in the editor group that Claude Code's own panel would use (see [Where a request's diff opens](chat.md#where-a-requests-diff-opens)). The tab is named for the file and Claude Code, such as `pyproject.toml · Claude Code`. If several requests are waiting, only the first diff opens automatically, and the next one opens after you answer the previous request. Diffs open this way only while the conversation's page is visible. If you can see the page but another tab is active, the diff opens behind the front tab in its editor group without taking focus. When you bring the conversation to the front, the diff becomes the active tab. Select **View diff** on a card to open that request's diff or bring it to the front.
 
 Opening a conversation's history in a tab leaves the diffs of its requests closed. On a request you have already answered, **View diff** shows the change without the answer buttons.
+
+If you fold a waiting request's card, you can still open its change: click the change under the call's row, or press Enter on it, and it opens in a dialog over the page, as in Claude Code's panel. Press Esc, choose **Close** or click outside the dialog to close it.
 
 In the diff's title bar, **Accept Proposed Changes** and **Reject Proposed Changes** do the same as **Yes** and **No** on the card, respectively. On each change's bar, select the check (**Accept this change**) or the discard icon (**Reject this change**). You can also use **Accept Change at Cursor** or **Reject Change at Cursor** in the editor's context menu.
 
@@ -439,7 +441,7 @@ Choose **Add server** and enter a command or the server's URL. You can share the
 
 ### MCP calls and the editor's diagnostics
 
-When Claude Code calls an MCP tool, the row shows the server name, `MCP ·` and the tool name split into words. For example, `getDiagnostics` on `claude-vscode` appears as `Claude-vscode MCP · get diagnostics`. After the name, you see the target of the call, such as a file. When the call ends, the row opens to show the result. If it's JSON, you see one field per line. Choose **Request** on the right of the row to see the input Claude Code sent to the tool.
+When Claude Code calls an MCP tool, the row shows the server name, `MCP ·` and the tool name split into words. For example, `getDiagnostics` on `claude-vscode` appears as `Claude-vscode MCP · get diagnostics`. After the name, you see the target of the call, such as a file. When the call ends, the row opens to show the result. If it's JSON, you see one field per line. Choose **Request** on the right of a finished call's row to see the input Claude Code sent to the tool. As in Claude Code's panel, a call to the editor's own server, `claude-vscode`, has no **Request**.
 
 Claude Code can use the editor's `getDiagnostics` tool to read the problems VS Code shows for your files. The model sees the tool as `mcp__claude-vscode__getDiagnostics`, the same name it has in Claude Code's panel. As with other MCP tools, Claude Code asks for permission first in Manual mode: `Allow MCP tool getDiagnostics from claude-vscode?`. The editor's own server, `claude-vscode`, does not appear in the MCP servers dialog.
 
@@ -571,7 +573,7 @@ Agent Tower reads the variables from VS Code's environment, the channel's `env` 
 
 ### The sign-in page
 
-If Agent Tower can't detect how Claude Code signs in, you see its sign-in page. When the page asks `How do you want to sign in?`, choose **Claude.ai subscription**, **Anthropic Console** or **Bedrock, Foundry, or Vertex**. To see the conversation without signing in, choose **Cancel**.
+If Agent Tower can't detect how Claude Code signs in, you see its sign-in page. When the page asks `How do you want to sign in?`, choose **Claude.ai subscription**, **Anthropic Console** or **Bedrock, Foundry, or Vertex**. To see the conversation without signing in, choose **Cancel**. If you have more than one channel, **Cancel** also lets you pick another channel in the message box.
 
 If you choose **Claude.ai subscription** or **Anthropic Console**, Agent Tower runs `claude auth login` in a VS Code terminal, adding `--console` for a Console account. You can choose **Back** while the page shows `Signing in…`. With the terminal open, it says `Complete the sign-in in the terminal.` Closing the terminal prompts Agent Tower to check again. You return to your conversation if you're signed in, or to the sign-in choices if you aren't.
 

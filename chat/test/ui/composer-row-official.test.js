@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -79,8 +79,8 @@ test('a file name splits before its extension so that a narrow pill cuts the fir
   assert.match(CSS, /\.ctx-pill #addSelection > \.ctx-name-end \{\n {2}flex: none;/);
 });
 
-test('a Claude Code page queue row has Remove from queue and Send now only', () => {
-  assert.match(PAGE, /if \(it\.typed && AGENT !== 'Claude Code'\) acts\.append\(act\('edit', 'edit', 'Edit', 'Edit'\)\);/);
+test('a Claude Code page queue row has Remove from queue, Edit on a message you typed, and its send button, as the panel\'s', () => {
+  assert.match(PAGE, /acts\.append\(act\('remove', 'trash', 'Remove from queue', 'Remove from queue'\)\);\n(?:\s*\/\*[^]*?\*\/\n)?\s*if \(it\.typed\) acts\.append\(act\('edit', 'edit', 'Edit', 'Edit'\)\);\n\s*if \(one\) acts\.append\(act\('send'/);
 });
 
 test('while a turn runs and the Claude Code box has text, the box shows only the send button and the line says Esc stops the turn', () => {

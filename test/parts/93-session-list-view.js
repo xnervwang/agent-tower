@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -61,6 +61,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'the list\'s page gets the thin scroll bar of VS Code\'s views');
     eq(/^\.vscode-high-contrast \.sl-new-temp:focus-visible, \.vscode-high-contrast-light \.sl-new-temp:focus-visible \{ outline-offset: 2px; \}$/m.test(css), true,
       'in a high contrast theme the temporary toggle\'s focus ring goes outside its border');
+    /* While the hourglass is on, a half of the New bar that starts a temporary conversation (the page's drawTop marks it
+       sl-temp) shows a solid hourglass in place of its plus, and before its place's icon where it shows only that. */
+    const listPage = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
+    eq([/^\.sl-new-half \.sl-temp-mark, \.sl-new-half\.sl-temp > \.sl-add \{ display: none; \}$/m.test(css),
+      /^\.sl-new-half\.sl-temp > \.sl-temp-mark, \.sl-tight \.sl-new-half\.sl-temp:not\(\.sl-primary\) > \.sl-temp-mark \{ display: inline-flex; \}$/m.test(css),
+      ...['New in tab', 'New in sidebar'].map((w) => listPage.includes(`icon('plus', 'sl-icon sl-add'), icon('hourglassSolid', 'sl-icon sl-temp-mark'), el('span', '', '${w}')`)),
+      /b\.classList\.toggle\('sl-temp', tempOn && !b\.disabled\);/.test(listPage)], [true, true, true, true, true],
+    'while the hourglass is on, each half of the New bar that starts a temporary conversation shows a solid hourglass in place of its plus');
     {
       const again = viewOf(vscode);
       new V.SessionListView(vscode, { list, extensionUri: vscode.Uri.file('/ext') }).resolveWebviewView(again);

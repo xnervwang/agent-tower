@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -8,6 +8,7 @@
  * (lib/opencode-turns.js), drawn as a Claude Code Read's row is (lib/claude-read-row.js; chat/media/claude-read-row.js,
  * claude-read-row.css), in Dark 2026 and Light 2026, for a read of part of a file, of the whole of it, of a range and
  * of a file that is not there:
+ *   - a read of part of the file says at its right the lines it got ("lines 1-5"), a read of the whole file nothing;
  *   - the row's head is no button, not in the tab order, says nothing of being open or shut and has no hover title; the
  *     pointer over its words is the page's own, not the hand;
  *   - pointed at, it shows no arrow; a click on the call's name changes nothing;
@@ -37,11 +38,12 @@ const lineOf = (n) => `Line ${n} of the sample file, with some words to read.`;
 const textOf = (count) => `${Array.from({ length: count }, (_, i) => lineOf(i + 1)).join('\n')}\n`;
 /* Lines `from` to `to` of SAMPLE as OpenCode's read gives them to the model. */
 const numbered = (file, from, to) => `<file>\n${Array.from({ length: to - from + 1 }, (_, i) => `${String(from + i).padStart(5, '0')}| ${lineOf(from + i)}`).join('\n')}\n</file>`;
-/* Each read: its file under FOLDER, its input past the file's path, and the lines it gives [first, last] or its error. */
+/* Each read: its file under FOLDER, its input past the file's path, the lines it gives [first, last] or its error, and
+   the words at its row's right: the lines a read of part of the file got, none for a whole one. */
 const READS = Object.freeze([
-  Object.freeze({ file: SAMPLE, input: { limit: 5 }, lines: [1, 5] }),
-  Object.freeze({ file: SAMPLE, input: {}, lines: [1, SAMPLE_LINES] }),
-  Object.freeze({ file: SAMPLE, input: { offset: 10, limit: 4 }, lines: [11, 14] }),
+  Object.freeze({ file: SAMPLE, input: { limit: 5 }, lines: [1, 5], end: 'lines 1-5' }),
+  Object.freeze({ file: SAMPLE, input: {}, lines: [1, SAMPLE_LINES], end: '' }),
+  Object.freeze({ file: SAMPLE, input: { offset: 10, limit: 4 }, lines: [11, 14], end: 'lines 11-14' }),
   Object.freeze({ file: MISSING, input: {}, error: (file) => `File not found: ${file}` }),
 ]);
 
@@ -122,6 +124,7 @@ async function run(t) {
           check(before.open && before.body && !!before.output && before.output.includes('File not found'), `${what}: once failed it is open on the program's words in their box ("File not found: …")`, before);
         } else {
           check(!before.body && before.why === null, `${what}: nothing under it, neither what it read nor its input`, before);
+          check(before.state === w.end, `${what}: at its right ${w.end ? `"${w.end}", the lines it got` : 'nothing, as it read the whole file'}`, { state: before.state });
         }
         check(before.link.role === 'link' && before.link.tabindex === '0', `${what}: its file's name is a link in the tab order`, before.link);
 
@@ -150,7 +153,7 @@ async function run(t) {
       `${name}: the name's ring is the page's focus ring (${focused.ring.width} ${focused.ring.style}) on its own edge with 4px corners, the name underlined in the links' ink`, { ring, page: focused.ring, link: focused.link });
       await rows().nth(1).locator(':scope > .tool-head .tool-name').hover();
       const opts = { features: ['opencode-read-row'], part: oc.EDITOR,
-        expect: `An OpenCode conversation in ${name}. In the log, under the message "Read the notes one way after another." (its last line, the turn it plays, folded under Show more) and "I will read the notes one way after another.", four read rows of files in "${FOLDER}": the first, of sample.txt, its file name "sample.txt" in a thin blue focus ring with small round corners and underlined; the second and third of sample.txt; the fourth, of missing.txt, with a box under it of the words "File not found: …/${FOLDER}/${MISSING}"; then a bash row "ls ${FOLDER}" and the reply "${DONE}". The pointer is over the second row. Not: an arrow at the right of a read row; a box with "IN" or the input of a call; the lines of sample.txt under a read row.` };
+        expect: `An OpenCode conversation in ${name}. In the log, under the message "Read the notes one way after another." (its last line, the turn it plays, folded under Show more) and "I will read the notes one way after another.", four read rows of files in "${FOLDER}": the first, of sample.txt, its file name "sample.txt" in a thin blue focus ring with small round corners and underlined, "lines 1-5" at its right; the second of sample.txt with nothing at its right; the third of sample.txt with "lines 11-14" at its right; the fourth, of missing.txt, with a box under it of the words "File not found: …/${FOLDER}/${MISSING}"; then a bash row "ls ${FOLDER}" and the reply "${DONE}". The pointer is over the second row. Not: an arrow at the right of a read row; a box with "IN" or the input of a call; the lines of sample.txt under a read row.` };
       if (tag === 'dark') await shot('opencode-read-row-01-dark', opts);
       else await shot('opencode-read-row-02-light', opts);
       await page.keyboard.press('Tab');

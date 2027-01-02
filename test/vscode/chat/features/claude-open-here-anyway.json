@@ -1,6 +1,6 @@
 {
   "id": "claude-open-here-anyway",
-  "what": "A message in a Claude Code conversation that a terminal's claude has open, which would start Agent Tower's program, waits: its line says where at once, and once it has waited as long as Claude Code's panel waits before its notice, the line is that notice, with the panel's caution and Open here anyway, which starts the program here anyway and sends the message",
+  "what": "A message in a Claude Code conversation that a terminal's claude has open, which would start Agent Tower's program, waits: its line says where at once, and once it has waited as long as Claude Code's panel waits before its notice, the line is that notice, with the panel's caution and Open here anyway, which starts the program here anyway and sends the message; with both that program and the terminal's having it open, a line at the top of the page says it is open in 2 processes at once and what is sent to it can reach any of them, with no button, and it is not there while one process has it",
   "steps": [
     "claude-other-process"
   ],

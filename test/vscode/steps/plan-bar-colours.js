@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 module.exports = {
@@ -29,7 +29,7 @@ module.exports = {
         await until(() => f.evaluate((c) => document.body.classList.contains(c), BODY[name]), 10000, 200);
         await sleep(500);
         narrow = await f.evaluate(() => { const b = document.querySelector('[data-agent-tower-plan-bar]'); return b ? b.getAttribute('data-compact') === '1' : null; }).catch(() => null);
-        /* The list icon's part at the bar's start: the word Plan is left out of a narrow bar. */
+        /* The list icon's part at the bar's start: Work plan is left out of a narrow bar. */
         await f.locator('[data-agent-tower-plan-bar] > .apb-plan').first().hover();
         await until(() => f.evaluate(() => !!document.querySelector('[data-agent-tower-plan-bar-list]')), 5000, 100);
         const c = await barColours(f);
@@ -67,7 +67,7 @@ module.exports = {
       const clockOf = (name) => (name === THEMES.light ? 'a clock as dark as the text, the theme\'s description colour' : 'a grey clock');
       const barLook = (name) => {
         const light = name === THEMES.light;
-        const start = narrow === true ? 'a list icon, without the word Plan since this bar is narrow' : narrow === false ? 'a list icon and the word Plan' : 'a list icon (and the word Plan where the bar is wide enough)';
+        const start = narrow === true ? 'a list icon, without Work plan since this bar is narrow' : narrow === false ? 'a list icon and Work plan' : 'a list icon (and Work plan where the bar is wide enough)';
         const ask = narrow === true ? 'a solid amber pill with a question mark and 1, without to decide since the bar is narrow'
           : narrow === false ? 'a solid amber pill with a question mark and 1 to decide' : 'a solid amber pill with a question mark and 1 to decide (only the question mark and 1 in a narrow bar)';
         return { pointer: true, expect: `The plan bar in the ${name} theme, one line: ${start}, then four bubbles, each a tinted pill with an icon and the number 1: a blue triangle (doing), ${clockOf(name)} (waiting), an amber speech bubble (discussing), a purple ring (to do); then at the right ${ask}, its words easy to read. The four bubbles are easy to tell apart by colour, ${light ? '' : 'the grey clock reads as quiet next to the others, '}and only the discussing bubble and the question pill share the amber${light || name === THEMES.hcLight ? ' (the bubble\'s icons a little darker than the pill)' : ''}.${name === THEMES.hcDark || name === THEMES.hcLight ? ' Each of the four bubbles is outlined in the theme\'s contrast border colour.' : ''} Above or below the bar, its hover list: 6 rows not done, with each row's icon in its state's colour; the clock of Wait for the CI run is ${light ? 'as dark as the row titles' : 'grey'}, the pause of Port to Windows a fainter grey${name === THEMES.hcDark || name === THEMES.hcLight ? ' (in a high contrast theme only a little fainter)' : ''}, and Pick the grey has an amber question mark.` };
