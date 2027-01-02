@@ -73,8 +73,8 @@ module.exports = {
       check(put.every((x) => !x) && !!there, 'both are installed from the window, the core first', { put, listed: listedIds() });
       const warn = await toastWith(WARN, 30000);
       check(!!warn && sameList(warn.buttons, ['Uninstall Them', 'Don\'t Show Again']) && /^\[[^\]]+\] /.test(warn.text)
-        && /a second conversation list sits beside Agent Tower's in the activity bar, and the conversations it opens go to the Claude Code and Codex panels rather than to Agent Tower\.$/.test(warn.text),
-      'a warning starting with the time names both, says that a second list sits beside Agent Tower\'s and opens conversations in the Claude Code and Codex panels, and has Uninstall Them and Don\'t Show Again',
+        && /a second conversation list sits beside Agent Tower's in the activity bar, and the conversations it opens go to the Claude Code and Codex panels rather than to Agent Tower\. Uninstalling them deletes no conversation: the agents keep their conversations themselves\.$/.test(warn.text),
+      'a warning starting with the time names both, says that a second list sits beside Agent Tower\'s and opens conversations in the Claude Code and Codex panels and that uninstalling them deletes no conversation, and has Uninstall Them and Don\'t Show Again',
       warn || await toasts());
       const labels = await until(async () => { const l = await bar(); return l.some((t) => /^Earlier Core - Conversations/.test(t)) && l; }, 15000, 300);
       check(!!labels && labels.some((t) => /^Agent Tower - Conversations/.test(t)), 'the activity bar has the stand-in core\'s conversation list as well as Agent Tower\'s', labels || await bar());
