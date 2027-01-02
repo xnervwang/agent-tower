@@ -5017,6 +5017,8 @@
   const CS = AGENT === 'Claude Code' && window.ClaudeCardStates ? window.ClaudeCardStates.create({ doc: document, box: input, bar: bottom,
     /* A question waits in the same line as the requests, as the panel's: the one over the box when no request waits. */
     first: () => { const e = openPermission(); return e ? (e.approvalCard ? null : e) : dockedAsk(); }, holds: () => input.value !== '' || attached(), listOpen: () => !!(menu && menu.items && menu.items.length),
+    /* The request whose card holds the focus, whose arrows go round its answers as its keys answer it (keyRequest()). */
+    cardAt: (t) => { const e = t ? openPermission(t) : null; return e && !e.approvalCard ? e : null; },
     isFolded: (id) => foldedAsks.includes(id), setFolded: (id, on) => setFolded(id, on), say: (w) => sayToReader(w),
     waits: (e) => (CG ? CG.waitingFor(e && e.item && e.item.kind === 'question' ? 'question' : e && e.item && e.item.request && typeof e.item.request.plan === 'string' ? 'plan' : 'permission') : 'Waiting for permission'),
     repaint: (e) => { if (e.item) fill(e, e.item); } }) : null;
@@ -5096,7 +5098,7 @@
     document.addEventListener('keydown', (e) => {
       const active = document.activeElement === log ? document.body : document.activeElement;
       if (!RC.entersAnswer(e, { active, box: input, body: document.body, listOpen: !!menu })) return;
-      const entry = openPermission();
+      const entry = keyRequest();
       if (!entry || entry.approvalCard || entry.el.classList.contains('folded')) return;
       /* With the box for other words lit, a denial with its words, as on the panel (RC.enterDecision). */
       const decision = RC.enterDecision(entry.decide, entry.lit, !entry.denyBox.hidden && !entry.denyBox.disabled);
@@ -16878,6 +16880,17 @@
     }
     return null;
   }
+  /* The request the keys answer, by the rule the page holds a card over the message box with and draws its lit answer
+     by (claude-card-gap.js keyCard): of the rows waiting in the log, the one with the focus in it, else the first
+     request; none while the focus is in a question waiting there, whose keys are its own. */
+  function keyRequest() {
+    const at = document.activeElement;
+    const CGAP = window.ClaudeCardGap;
+    const held = CGAP && CGAP.HELD[AGENT] ? CGAP.heldCards(log, CGAP.HELD[AGENT]) : [];
+    if (!held.length) return openPermission(at) || openPermission();
+    const el = CGAP.keyCard(held, at);
+    return el ? openPermission(el) : null;
+  }
   /* Enter's answer to a request (P.enterAnswers): its first answer that can be pressed, the one its card has lit. */
   function answerFirst(entry) {
     /* Claude Code's card gives the answer it has lit (RC.highlighted), which follows the focus; with its box for
@@ -17167,7 +17180,7 @@
        it covers nothing. */
     if (bgEl.open && !paneOpen()) return;
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
-      const at = openPermission(document.activeElement) || openPermission();
+      const at = keyRequest();
       if (at && (at.places || []).length && document.activeElement === at.decide[1]) {
         e.preventDefault();
         if (!e.repeat) turnPlace(at, e.key === 'ArrowRight' ? 1 : -1);
@@ -17195,11 +17208,11 @@
       return;
     }
     /* Enter with the focus on a waiting request's card answers it with its first answer (P.enterAnswers); from the
-       empty message box the box's own Enter does it. With the focus on the log it answers the oldest request waiting,
-       as both panels do with the focus on their list of messages. */
+       empty message box the box's own Enter does it. With the focus on the log it answers the request held over the box
+       (keyRequest()), as both panels do with the focus on their list of messages. */
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement !== input) {
       const at = document.activeElement;
-      const on = openPermission(at === log ? undefined : at);
+      const on = at === log ? keyRequest() : openPermission(at);
       if (on && (at === log ? !menu && !on.el.classList.contains('folded') : P.enterAnswers(at, input, on.el, !!menu)) && answerFirst(on)) { e.preventDefault(); return; }
     }
     /* Enter sends the answer picked on Claude Code's question card, as the card's line says once one is picked, while
@@ -17227,11 +17240,10 @@
        none while something is open over the page (cxCovered). */
     if (LOOK === 'codex' && /^[1-9]$/.test(e.key) && (!P.numberInCard(document.activeElement, (openPermission() || dockedAsk() || {}).el) || (!openPermission() && !!dockedAsk() && cxCovered(dockedAsk().el)))) return;
     /* From the box under a Claude Code card over it, the panel's rule (CS.numberAnswers): a number answers while the box
-       is empty or holds what it held when a card was last answered, and is typed into it otherwise. Of requests waiting
-       at once it answers the one with the focus in it, as Enter and Esc do, else the first, the one whose answer is
-       drawn lit (claude-look.css). */
+       is empty or holds what it held when a card was last answered, and is typed into it otherwise. Of the rows waiting
+       at once it answers the one keyRequest() picks, the one with its answer drawn lit (claude-look.css). */
     if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && (CS && CS.numberAnswers(document.activeElement, !!menu) !== null ? CS.numberAnswers(document.activeElement, !!menu) : P.keysAnswer(document.activeElement, input, performance.now() - typedAt, !!menu))) {
-      const entry = openPermission(document.activeElement) || openPermission();
+      const entry = keyRequest();
       /* The button the key is written on: one of the three, or of the answers the agent offers. */
       const pressed = entry && entry.decide.find((b) => b.dataset.key === e.key && !b.hidden && !b.disabled);
       /* On a Claude Code request all of whose change was rejected, the keys of the two Yes answers press No. */
@@ -20634,9 +20646,10 @@
         return;
       }
     }
-    /* Enter in the empty box answers a waiting request with its first answer, as in the Claude Code panel (P.enterAnswers). */
+    /* Enter in the empty box answers the waiting request the keys answer (keyRequest()) with its first answer, as in the
+       Claude Code panel (P.enterAnswers). */
     if (e.key === 'Enter' && !composing && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !attached()) {
-      const waiting = openPermission();
+      const waiting = keyRequest();
       if (waiting && P.enterAnswers(input, input, waiting.el, !!(menu && menu.items.length)) && answerFirst(waiting)) { e.preventDefault(); return; }
       /* On a Codex page, Enter in the empty box answers the question over it the same way: with what is picked, or with
          its first answer (cxPickFirst). */

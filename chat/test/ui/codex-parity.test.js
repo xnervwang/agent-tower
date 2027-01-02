@@ -19,7 +19,7 @@ const PAGE = chatText.script();
 const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
 
 test("the number keys answer a Codex approval card as they answer the other agents' requests", () => {
-  assert.match(PAGE, /const entry = openPermission\(document\.activeElement\) \|\| openPermission\(\);\n\s*\/\* The button the key is written on/);
+  assert.match(PAGE, /const entry = keyRequest\(\);\n\s*\/\* The button the key is written on/);
   assert.doesNotMatch(PAGE, /if \(entry && LOOK === 'codex'\) return;/);
 });
 

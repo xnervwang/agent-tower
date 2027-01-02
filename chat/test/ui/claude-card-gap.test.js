@@ -424,10 +424,10 @@ test('follow marks NEXT on each request waiting with another under it, none answ
   assert.doesNotThrow(() => G.follow(q.doc, q.Mutations, q.Sizes));
 });
 
-test('of requests waiting at once only the first stays over the box as the log scrolls; the others stay in the log\'s flow, on every page', () => {
+test('of requests waiting at once only one stays over the box as the log scrolls; the others stay in the log\'s flow after it, on every page', () => {
   const after = '#log > .permission[data-cc-card-after]:not(.settled)';
-  assert.deepEqual(of(CHAT, after), { position: 'relative', bottom: 'auto' }, 'out of the sticky place, where it would be laid over the one before it');
-  assert.deepEqual(of(CHAT, '#log > .question[data-cc-card-after]:not(.settled)'), { position: 'relative', bottom: 'auto' }, 'a question waiting in the log as well');
+  assert.deepEqual(of(CHAT, after), { order: '2', position: 'relative', bottom: 'auto' }, 'out of the sticky place, where it would be laid over the one before it, and after the one held');
+  assert.deepEqual(of(CHAT, '#log > .question[data-cc-card-after]:not(.settled)'), { order: '2', position: 'relative', bottom: 'auto' }, 'a question waiting in the log as well');
   assert.equal(of(CHAT, '.permission:not(.settled), .question:not(.settled)').position || of(CHAT, '.permission:not(.settled)').position, 'sticky', 'over chat.css\'s sticky card');
   assert.ok(compare(specificity(after), specificity('.permission:not(.settled)')) > 0);
   const claude = `${P} #log > .permission[data-cc-card-after]:not(.settled)`;
@@ -515,9 +515,69 @@ test('of requests waiting at once, only the one the keys answer draws its lit an
   assert.ok(text.indexOf(`\n${lit}:hover {`) < text.indexOf(`\n${A}[data-cc-idle] > button.primary[data-decision],`), 'after the rule for the lit one under the pointer, which weighs as much');
   assert.equal(G.IDLE, 'data-cc-idle');
   /* A number key answers the card with the focus in it, else the first, as Enter and Esc do. */
-  assert.match(PAGE, /const entry = openPermission\(document\.activeElement\) \|\| openPermission\(\);\n\s*\/\* The button the key is written on/);
-  assert.match(PAGE, /const at = openPermission\(document\.activeElement\) \|\| openPermission\(\);\n\s*if \(at && \(at\.places \|\| \[\]\)\.length && document\.activeElement === at\.decide\[1\]\)/,
-    'and so do Left and Right on its second answer');
+  assert.match(PAGE, /const entry = keyRequest\(\);/, 'a number key answers the card the rule picks (keyRequest), as Enter and Esc do');
+});
+
+test('keyCard: of the rows waiting, the one with the focus in it, else the first request, else the first row: the one the keys answer and the one held over the box', () => {
+  const row = (name, kind) => {
+    const inner = { id: `${name}-inner` };
+    const e = elementOf(name, [kind], { inner, contains: (x) => x === e || x === inner });
+    return e;
+  };
+  const q = row('q', 'question');
+  const p1 = row('p1', 'permission');
+  const p2 = row('p2', 'permission');
+  assert.equal(G.keyCard([q, p1, p2], null), p1, 'a question came first: with the focus in none, the first request, not the question');
+  assert.equal(G.keyCard([q, p1, p2], q.inner), q, 'the focus in the question: the question, so that no key answers a request');
+  assert.equal(G.keyCard([q, p1, p2], p2.inner), p2, 'the focus in the second request: that one');
+  assert.equal(G.keyCard([q], { id: 'elsewhere' }), q, 'a question alone');
+  assert.equal(G.keyCard([], null), null);
+  assert.equal(G.keyCard([p1, p2], p1.inner), p1);
+});
+
+test('on an OpenCode page with a question waiting before a request, the request is the one held over the box, drawn first, with its answers the keys\' and lit; the focus in the question leaves none lit', () => {
+  const p = pageOf('OpenCode');
+  const listeners = [];
+  p.doc.addEventListener = (type, fn, capture) => listeners.push({ type, fn, capture });
+  p.doc.removeEventListener = () => {};
+  const attrsOf = () => {
+    const attrs = new Set();
+    return { toggleAttribute: (n, on) => { if (on) attrs.add(n); else attrs.delete(n); return on; }, attrs };
+  };
+  const card = (name, kind) => {
+    const answers = { ...attrsOf(), id: `${name}-answers` };
+    const inner = { id: `${name}-inner` };
+    const e = elementOf(name, [kind], { ...attrsOf(), answers, inner,
+      querySelector: (sel) => (sel === '.perm-actions' ? answers : null), contains: (x) => x === e || x === answers || x === inner });
+    return e;
+  };
+  const q = card('q', 'question');
+  const r = card('r', 'permission');
+  p.log.children.push(q, r);
+  const g = G.follow(p.doc, p.Mutations, p.Sizes);
+  assert.equal(g.card(), r, 'the request is held over the box, the one the keys answer with the focus in no card');
+  assert.deepEqual([q.attrs.has(G.AFTER), r.attrs.has(G.AFTER)], [true, false], 'the question waits in the log\'s flow, after it');
+  assert.deepEqual([r.attrs.has(G.NEXT), q.attrs.has(G.NEXT)], [true, false], 'drawn first, the request ends the gap over the question, the last drawn');
+  assert.equal(r.answers.attrs.has(G.IDLE), false, 'its answers, the keys\', are lit');
+  assert.deepEqual(p.sized, [p.bar, r], 'the button stands over the request');
+  const focus = (type, where) => { for (const l of listeners.filter((x) => x.type === type)) l.fn(type === 'focusin' ? { type, target: where } : { type, relatedTarget: where }); };
+  focus('focusin', q.inner);
+  assert.equal(r.answers.attrs.has(G.IDLE), true, 'the focus in the question: no key answers the request, whose answers are then none lit');
+  focus('focusout', null);
+  assert.equal(r.answers.attrs.has(G.IDLE), false);
+  g.stop();
+});
+
+test('the rows after the one held over the box are drawn after it, and the page\'s keys answer by the same rule', () => {
+  const after = '#log > .permission[data-cc-card-after]:not(.settled)';
+  assert.equal(of(CHAT, after).order, '2', 'after the one held, which stays first of them whichever came first');
+  assert.equal(of(CHAT, '#log > .question[data-cc-card-after]:not(.settled)').order, '2');
+  assert.equal(of(CHAT, '#log > .permission:not(.settled)').order, '1', 'every row waiting after the log\'s other rows');
+  /* The number keys and Left and Right answer keyRequest(): the rule above over the rows waiting in the log, a question
+     with the focus in it answering no request. */
+  assert.match(PAGE, /function keyRequest\(\) \{[\s\S]*?const el = CGAP\.keyCard\(held, at\);\n\s*return el \? openPermission\(el\) : null;/);
+  assert.match(PAGE, /const entry = keyRequest\(\);\n\s*\/\* The button the key is written on/);
+  assert.match(PAGE, /const at = keyRequest\(\);\n\s*if \(at && \(at\.places \|\| \[\]\)\.length && document\.activeElement === at\.decide\[1\]\)/);
 });
 
 test('heldCards: every request waiting in the log, in its order', () => {

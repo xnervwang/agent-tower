@@ -15,7 +15,8 @@
  * leaves gamma.txt as it was and closes gamma's. No editor group is added. While several cards wait, none is laid over
  * another, with the log at its end and scrolled to its top, nor is the button to the latest message laid over them; only
  * the card the keys answer draws its lit answer, the first, or the one with the focus in it, and 4 with the focus on an
- * answer of the second card takes the focus to that card's box for other words, not to the first one's.
+ * answer of the second card takes the focus to that card's box for other words, not to the first one's; Down there
+ * goes to that card's next answer.
  */
 const C = require('./t2-cards');
 
@@ -132,6 +133,14 @@ async function run(t) {
     const four = await until(async () => { const r = await f.evaluate(readStack); return r.cards.some((c) => c.box) ? r : null; }, 3000, 100) || await f.evaluate(readStack);
     check(four.cards.length === 3 && !four.cards[0].box && four.cards[1].box && four.cards[0].first === four.cards[0].second,
       "4 with the focus on the second card's answer takes it to that card's box for other words, not the first one's, and the first then draws none lit", four);
+    /* Down on beta's Yes goes to beta's next answer, as the keys follow the card with the focus in it. */
+    await f.focus(`#log .permission:not(.settled) button[data-decision="allowOnce"][data-request="${cardOf(all, 'beta.txt').request}"]`);
+    await page.keyboard.press('ArrowDown');
+    const down = await until(() => f.evaluate((req) => {
+      const a = document.activeElement;
+      return a && a.dataset && a.dataset.decision === 'allowSession' ? { decision: a.dataset.decision, request: a.dataset.request || '', mine: a.dataset.request === req } : null;
+    }, cardOf(all, 'beta.txt').request), 3000, 100) || await f.evaluate(() => { const a = document.activeElement; return { tag: a && a.tagName, decision: a && a.dataset && a.dataset.decision, request: a && a.dataset && a.dataset.request }; });
+    check(!!down && down.mine === true, "Down on the second card's Yes goes to that card's second answer, not nowhere nor the first card's", down);
     await f.focus('#input');
     const back = await until(async () => { const r = await f.evaluate(readStack); return r.cards.every((c) => !c.focus) && r.cards[0].first !== r.cards[0].second ? r : null; }, 3000, 100);
     check(!!back, 'the focus back in the message box, the first card draws its answer lit again', back || await f.evaluate(readStack));

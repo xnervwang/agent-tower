@@ -1689,11 +1689,13 @@ body.vscode-high-contrast .exit-code {
 #log > .permission[data-cc-card-next]:not(.settled), #log > .question[data-cc-card-next]:not(.settled) {
   margin-bottom: 2px;
 }
-/* Of those waiting at once only the first stays over the message box as the log scrolls, as the Claude Code panel holds
-   one request at a time over its box; the others (media/claude-card-gap.js marks them) stay in the log's flow after it,
+/* Of those waiting at once only one stays over the message box as the log scrolls, as the Claude Code panel holds one
+   request at a time over its box: the one the keys answer with the focus in no card, the first request, else the first
+   (media/claude-card-gap.js keyCard). The others (the script marks them) stay in the log's flow and are drawn after it,
    so that however the log is scrolled, and however tall they are together, none is laid over another: away from the
-   log's end the first stands over the box and the others are under it, out of view. */
+   log's end the one held stands over the box and the others are under it, out of view. */
 #log > .permission[data-cc-card-after]:not(.settled), #log > .question[data-cc-card-after]:not(.settled) {
+  order: 2;
   position: relative;
   bottom: auto;
 }
