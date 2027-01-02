@@ -2692,6 +2692,9 @@ ${files.scripts}
       });
     } finally { this.replaying = false; }
     if (otherModel(this.state, model)) this.dispatch({ type: 'ui.model', model });
+    /* A request the history leaves waiting, as one of a conversation run in the background has after a reload, opens
+       its diff by itself as Claude Code's panel opens it again then: the first of the queue, as followQueue opens it. */
+    if (this.state.engine === 'claude') this.followQueue(null, null);
   }
 
   /* Whether its view has a row of the conversation's (rowsIn). */
@@ -5190,8 +5193,8 @@ ${files.scripts}
    * View diff opens that of any request. As there, only the request at the head of the conversation's queue opens by
    * itself: one that comes while another waits opens once those before it are answered, allowed, denied or cancelled,
    * NEXT_DIFF_MS later and only if it is at the head still. `before` is the head before event `ev`. Not during a replay:
-   * a request in the history a tab draws when it opens was asked before, and is answered by the time the history ends,
-   * or waits on its card's View diff.
+   * a request in the history a tab draws when it opens was asked before, and is answered by the time the history ends;
+   * one still waiting then opens once the replay is done (replay()), null then for `before` and `ev`.
    */
   followQueue(before, ev) {
     const head = this.queueHead();

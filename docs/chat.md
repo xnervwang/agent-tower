@@ -695,11 +695,11 @@ A Claude Code request's diff has the same title as one from Claude Code's own pa
 
 #### Answering in the diff
 
-Select **View diff** to open a request's diff or bring it to the front. In a Claude Code diff, the title bar has **Accept Proposed Changes** and **Reject Proposed Changes**. To review changes individually, use **Accept this change** or **Reject this change** on a change's bar, or **Accept Change at Cursor** or **Reject Change at Cursor** in the editor's context menu. If you reject some changes and then allow the request, only the remaining changes apply.
+On a Codex, OpenCode or Antigravity page, select **View diff** on a request's card to open its diff or bring it to the front; a Claude Code card has none, as in Claude Code's own panel. In a Claude Code diff, the title bar has **Accept Proposed Changes** and **Reject Proposed Changes**. To review changes individually, use **Accept this change** or **Reject this change** on a change's bar, or **Accept Change at Cursor** or **Reject Change at Cursor** in the editor's context menu. If you reject some changes and then allow the request, only the remaining changes apply.
 
 For a file edit in OpenCode or Codex, the diff's title bar has **Allow Once**, **Allow in This Project** and **Deny**. You can give the same three answers from the request card.
 
-Requests in a conversation's history don't open diffs. You see this history when you open the conversation in a chat tab or the **Agent Tower Chat** view. If the conversation is open elsewhere, you see it below the banner. Select **View diff** on an answered request to see its change without the response buttons.
+Requests in a conversation's history don't open diffs, except that in Claude Code the first request still waiting opens its diff again, as after a window reload. You see this history when you open the conversation in a chat tab or the **Agent Tower Chat** view. If the conversation is open elsewhere, you see it below the banner. On a Codex, OpenCode or Antigravity page, select **View diff** on an answered request to see its change without the response buttons.
 
 ## Images in replies
 
