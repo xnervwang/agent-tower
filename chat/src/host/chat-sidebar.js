@@ -71,13 +71,13 @@ const brand = require('../brand');
 const newSettings = require('./new-settings');
 const openingSplash = require('../ui/opening-splash');
 const pageFiles = require('../ui/page-files');
+const { ROW_MARK_SET, askWords } = require('../ui/chat-panel');
 const { pageUri } = require('../../../src/page-mark');
 const homeAttach = require('../../media/home-attach.js');
 const composer = require('../../media/composer.js');
 const mentions = require('./mentions');
 const { pickedDocument } = require('./picked-files');
 const engineRegistry = require('../../../src/engines/registry');
-const { ROW_MARK_SET, askWords } = require('../ui/chat-panel');
 
 const VIEW = 'agentTower.chat.sidebar';
 const VIEW_SECONDARY = 'agentTower.chat.sidebarSecondary';
