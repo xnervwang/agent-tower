@@ -32,8 +32,8 @@
  * all (N), which opens that list; and a message box at the bottom whose message starts a conversation in the view, of
  * the agent New Conversation starts. Its send button with the box empty starts one with no message. Once another
  * agent's conversation is among the rows of Chats, each row starts with its agent's letter icon, as a new conversation
- * page's Recent sessions does (src/ui/chat-panel.js ROW_MARK_SET), and on another agent's home page than Codex's the
- * box's placeholder names the agent, in the words of that agent's conversation page (src/ui/chat-panel.js askWords).
+ * page's Recent sessions does (src/ui/agent-marks.js rowMarkSet), and on another agent's home page than Codex's the
+ * box's placeholder names the agent, in the words of that agent's conversation page (src/ui/agent-marks.js askWords).
  *
  * While that agent is Codex (deps.home()), the home page has what Codex's own has around its message box, drawn by
  * media/codex-home.js, which the page embeds with codex-composer.js and codex-chrome.js: a settings button at the top
@@ -71,7 +71,9 @@ const brand = require('../brand');
 const newSettings = require('./new-settings');
 const openingSplash = require('../ui/opening-splash');
 const pageFiles = require('../ui/page-files');
-const { ROW_MARK_SET, askWords } = require('../ui/chat-panel');
+/* The letter icons Chats starts its rows with and the words another agent's box asks in, as a conversation's page has
+   them, without its code (../ui/agent-marks.js). */
+const agentMarks = require('../ui/agent-marks');
 const { pageUri } = require('../../../src/page-mark');
 const homeAttach = require('../../media/home-attach.js');
 const composer = require('../../media/composer.js');
@@ -578,7 +580,7 @@ body.vscode-light .home-effort-persistent:not(.current), body.vscode-high-contra
 .home-effort-name.home-orbit { color: var(--home-persistent-text); }
 </style>${extra && extra.head ? extra.head : ''}</head>
 <body data-look="panel"${tip ? ` data-tower-tip="${esc(JSON.stringify(tip)).replace(/"/g, '&quot;')}"` : ''}><button id="homeSettings" class="home-icon" type="button" hidden title="${esc(SETTINGS)}" aria-label="${esc(SETTINGS)}" aria-haspopup="menu">${GEAR}</button>
-<div id="recent" hidden><div id="empty" class="home-head">${esc(EMPTY)}</div><div id="rows"></div><button id="all" type="button"></button><template id="agentMarks">${ROW_MARK_SET}</template></div>
+<div id="recent" hidden><div id="empty" class="home-head">${esc(EMPTY)}</div><div id="rows"></div><button id="all" type="button"></button><template id="agentMarks">${agentMarks.rowMarkSet()}</template></div>
 <div class="home-space">${extra ? '' : `<p class="hint">${esc(HINT)}</p>`}<p id="homeTip" hidden></p></div>
 <form id="home"><div id="homeNote" role="alert" hidden><span class="home-glyph">${ICONS.error}</span><span class="home-note-text"></span><button class="home-note-x" type="button" title="${esc(homeAttach.WORDS.dismiss)}" aria-label="${esc(homeAttach.WORDS.dismiss)}">${ICONS.close}</button></div><div id="homeChips" hidden></div><div id="homeImages" hidden></div><textarea id="homeInput" rows="3" placeholder="${esc(ask)}" aria-label="${esc(ask)}"></textarea><button id="homeAttach" class="home-tool" type="button" title="${esc(homeAttach.WORDS.add)}" aria-label="${esc(homeAttach.WORDS.add)}" aria-haspopup="menu" hidden>${PLUS}</button><div id="homeTools" hidden><button id="homeAdd" class="home-tool" type="button" aria-label="${esc(ADD)}" aria-haspopup="menu">${PLUS}</button><button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button><button id="homeInfo" class="home-tool" type="button" title="${esc(INFO)}" aria-label="${esc(INFO)}" hidden>&#8505;</button><button id="homeSound" class="home-tool" type="button" hidden>&#9834;</button><button id="homeGoal" class="home-tool" type="button" aria-label="${esc(CLEAR_GOAL)}" hidden><span class="home-goal-icon" aria-hidden="true">${ICONS.target}</span><span class="home-goal-x" aria-hidden="true">${ICONS.clear}</span><span class="home-goal-word">${esc(GOAL_WORD)}</span></button><span class="home-tools-gap"></span><span id="homeModelFit" class="home-fit" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeModel" class="home-tool" type="button" aria-haspopup="dialog" hidden></button></span></span><span class="home-fit-size" aria-hidden="true"></span></span><span id="homeIdeFit" class="home-fit home-fit-natural" hidden><span class="home-fit-slot"><span class="home-fit-in"><button id="homeIde" class="home-tool" type="button" aria-pressed="true" hidden>IDE context</button></span></span><span class="home-fit-size" aria-hidden="true">IDE context</span></span></div><div id="homeToolsLine" hidden></div><button id="start" type="submit" title="${esc(START)}" aria-label="${esc(START)}">${arrow}</button><div id="homeInfoBox" role="dialog" hidden></div></form>
 <div id="homePop" class="home-pop" role="menu" hidden></div><div id="homeAttachPop" class="home-pop" role="menu" hidden></div>
@@ -1100,7 +1102,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     let engine = '';
     try { engine = standby && typeof standby.engine === 'function' ? String(standby.engine() || '') : ''; } catch (_) { engine = ''; }
     const agent = engine ? engineRegistry.labelOf(engine) : '';
-    return agent ? { agent, ask: engine === 'codex' ? PLACEHOLDER : askWords(engine, agent) } : {};
+    return agent ? { agent, ask: engine === 'codex' ? PLACEHOLDER : agentMarks.askWords(engine, agent) } : {};
   }
   function tellHome() {
     if (!view || holder || typeof home !== 'function') return;

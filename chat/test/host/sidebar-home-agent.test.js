@@ -7,13 +7,13 @@
  * Which agent the sidebar's home page is for, as the page shows it (src/host/chat-sidebar.js): Chats starts each row
  * with its agent's letter icon once another agent's conversation is among them, as a new conversation's Recent
  * sessions does (media/chat.js paintRecent), and a screen reader is told the agent of another agent's row; another
- * agent's message box says whom it asks in the words that agent's conversation page uses (src/ui/chat-panel.js
- * askWords), where Codex's home page keeps Codex's own.
+ * agent's message box says whom it asks in the words that agent's conversation page uses (src/ui/agent-marks.js
+ * askWords), where Codex's home page keeps Codex's own. The page gets both without loading the chat page's code.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const sidebarMod = require('../../src/host/chat-sidebar');
-const panelMod = require('../../src/ui/chat-panel');
+const marksMod = require('../../src/ui/agent-marks');
 const { Doc, parse } = require('../ui/home-dom.js');
 
 const SOURCES = [{ id: 'codex', label: 'Codex' }, { id: 'claude-code', label: 'Claude Code' }, { id: 'opencode', label: 'OpenCode' }];
@@ -36,7 +36,7 @@ test('the home page holds the letter icons a new conversation\'s Recent sessions
   const html = sidebarMod.emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
   const t = /<template id="agentMarks">([\s\S]*?)<\/template>/.exec(html);
   assert.ok(t, 'a template of marks');
-  assert.equal(t[1], panelMod.ROW_MARK_SET, 'the marks of a new conversation page\'s rows');
+  assert.equal(t[1], marksMod.rowMarkSet(), 'the marks of a new conversation page\'s rows');
   for (const name of ['Claude Code', 'Codex', 'OpenCode', 'Antigravity']) assert.ok(t[1].includes(`data-agent="${name}"`), name);
   assert.match(html, /#rows \.recent-mark \{ flex: none; width: 14px; height: 14px; align-self: center; \}/, 'drawn 14px, centred on the row');
   assert.match(html, /body\.vscode-dark \.mark-light, body\.vscode-high-contrast:not\(\.vscode-high-contrast-light\) \.mark-light,\s*body:not\(\.vscode-dark\):not\(\.vscode-high-contrast\) \.mark-dark, body\.vscode-high-contrast-light \.mark-dark \{ display: none; \}/,
@@ -59,9 +59,9 @@ test('a row of Chats starts with its agent\'s mark where one is given, and names
 });
 
 test('another agent\'s home page asks in the words of that agent\'s conversation page; Codex\'s keeps its own', () => {
-  assert.equal(panelMod.askWords('claude', 'Claude Code'), 'Ask Claude');
-  assert.equal(panelMod.askWords('opencode', 'OpenCode'), 'Ask OpenCode');
-  assert.equal(panelMod.askWords('antigravity', 'Antigravity'), 'Ask Antigravity');
+  assert.equal(marksMod.askWords('claude', 'Claude Code'), 'Ask Claude');
+  assert.equal(marksMod.askWords('opencode', 'OpenCode'), 'Ask OpenCode');
+  assert.equal(marksMod.askWords('antigravity', 'Antigravity'), 'Ask Antigravity');
   const html = sidebarMod.emptyPage('n0nce', { csp: 'x', head: '', tail: '' }, 0, undefined, null, null, 'Ask OpenCode');
   assert.match(html, /<textarea id="homeInput" rows="3" placeholder="Ask OpenCode" aria-label="Ask OpenCode"><\/textarea>/);
   const plain = sidebarMod.emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
@@ -101,4 +101,11 @@ test('the home page of the agent New Conversation starts says whom it asks, from
     assert.deepEqual(said[said.length - 1], { type: 'homeCodex', on: false, agent, ask }, engine);
     if (/id="homeInput"/.test(h.view.webview.html)) assert.ok(h.view.webview.html.includes(`placeholder="${ask}" aria-label="${ask}"`), `${engine}: the page drawn with its words`);
   }
+});
+
+test('drawing the home page loads none of the chat page\'s code', async () => {
+  const h = make('opencode');
+  await settle();
+  assert.ok(/id="homeInput"/.test(h.view.webview.html), 'the home page is drawn');
+  assert.ok(!Object.keys(require.cache).some((f) => f.replace(/\\/g, '/').endsWith('src/ui/chat-panel.js')), 'src/ui/chat-panel.js is not loaded');
 });
