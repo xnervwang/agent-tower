@@ -43,8 +43,9 @@
  *
  * With `host.resources` (src/resources.js), a deletion also removes what the conversation registered as its own, and
  * its scratch folder, which the source then leaves in place (`keepScratch`, docs/protocol.md Actions): Delete... lists
- * them in a confirmation that ticks those resources.js ticks by default, each registered worktree followed by the local
- * branch checked out in it; a temporary conversation, and an archived one deleted on its own, lose only those. Nothing
+ * them in a confirmation that ticks those resources.js ticks by default, under a row for each conversation it deletes,
+ * each registered worktree followed by the local branch checked out in it; a temporary conversation, and an archived
+ * one deleted on its own, lose only those. Nothing
  * is removed for a conversation its source did not delete, and its registration goes once its resources are removed.
  */
 const fs = require('fs');
@@ -1875,7 +1876,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const lines2 = [`This removes ${one ? 'it' : 'them'} from this computer. You can’t undo this. `
       + `Files that ${listed([...new Set(go.map((r) => agentWord(r.sourceId)))])} changed stay as they are.`];
     const running = go.filter((r) => stopping.has(r.key));
-    const runLine = !running.length ? '' : one ? 'It’s still running. Stop and Delete stops it first, and discards any messages waiting to go in.'
+    const STOPS_IT = 'It’s still running. Stop and Delete stops it first, and discards any messages waiting to go in.';
+    const runLine = !running.length ? '' : one ? STOPS_IT
       : `Still running: ${listed(running.map(quoted))}. Stop and Delete stops ${running.length === 1 ? 'it' : 'them'} first, and discards any messages waiting to go in.`;
     const button = running.length ? 'Stop and Delete' : 'Delete';
     if (runLine) lines2.push('', runLine);
@@ -1885,7 +1887,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     const whatLines = [];
     const told = new Map();
     const keeps = new Set();
-    const heading = new Map();
+    const agentOf = new Map();
     for (const e of entries()) {
       const mine = go.filter((r) => r.sourceId === e.id);
       if (!mine.length) continue;
@@ -1894,9 +1896,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       for (const r of mine) {
         const w = (said && said.get(r.sessionId)) || { what: '', scratch: [] };
         told.set(r.key, w);
+        agentOf.set(r.key, sources.labelOf(e.source));
         const line = !one ? `${quoted(r, { agent: false })} (${sources.labelOf(e.source)})${w.what ? `: ${w.what}` : ''}` : w.what ? `${sources.labelOf(e.source)}: ${w.what}` : '';
         if (line) whatLines.push(line);
-        heading.set(r.key, line || (one ? '' : `${quoted(r, { agent: false })} (${sources.labelOf(e.source)})`));
       }
     }
     const planned = resources ? await resources.plan(go.map((r) => ({ sourceId: r.sourceId, sessionId: r.sessionId, scratch: keeps.has(r.sourceId) ? told.get(r.key).scratch : [] })),
@@ -1904,19 +1906,28 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     let chosen = [];
     if (planned && planned.some((p) => p.items.length)) {
       const sizes = await sizesOf(planned.flatMap((p) => p.items));
-      const groups = go.map((r, i) => ({ heading: heading.get(r.key) || '', items: (planned[i] || { items: [] }).items.map((it) => ({ it, description: itemWords(it, sizes) })) }));
-      if (blocked.length) groups.push({ heading: blocked.map(([r, why]) => `Left alone: ${quoted(r)}: ${why}`).join('; '), items: [] });
-      if (runLine) groups.unshift({ heading: runLine, items: [] });
+      /* A row for each conversation, those with items first, each followed by its items; then one for each left alone.
+         A conversation's row is a row of its own, as VS Code draws a separator only on the row after it. */
+      const agentLabel = (r) => agentOf.get(r.key) || (entryOf(r.sourceId) ? sources.labelOf(entryOf(r.sourceId).source) : r.sourceId);
+      const whatOf = (r) => (told.get(r.key) || { what: '' }).what;
+      const groups = go.map((r, i) => ({ conversation: { label: quoted(r, { agent: false }),
+        description: `conversation · ${agentLabel(r)}${whatOf(r) ? `: ${whatOf(r)}` : ''}`, detail: stopping.has(r.key) ? STOPS_IT : '' },
+      items: (planned[i] || { items: [] }).items.map((it) => ({ it, description: itemWords(it, sizes) })) }));
+      const ordered = [...groups.filter((g) => g.items.length), ...groups.filter((g) => !g.items.length),
+        ...blocked.map(([r, why]) => ({ conversation: { label: quoted(r, { agent: false }), description: `conversation · ${agentLabel(r)} · left alone: ${why}`, left: true }, items: [] }))];
       chosen = await pickResources({ title: one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`,
-        placeholder: `You can’t undo this. Checked items go with ${one ? 'it' : 'them'}.`, groups, button });
+        placeholder: `You can’t undo this. Unchecked items stay; ${one ? 'the conversation goes' : 'the conversations go'}.`, groups: ordered, button });
       if (!chosen) return 'cancelled';
     } else {
-      if (whatLines.length) lines2.push('', ...whatLines);
+      /* Those left alone before the line for each conversation, so that what the dialog leaves out is only
+         conversations, which it counts as such. */
       if (blocked.length) lines2.push('', ...blocked.map(([r, why]) => `Left alone: ${quoted(r)}: ${why}`));
+      if (whatLines.length) lines2.push('', ...whatLines);
       let pick;
       try {
         /* A line for each conversation: the dialog keeps what fits on the screen (src/long-dialog.js). */
-        pick = await longDialog.ask(vscode, { message: one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`, detail: lines2.join('\n'), buttons: [button] });
+        pick = await longDialog.ask(vscode, { message: one ? `Delete ${quoted(go[0])}?` : `Delete ${go.length} conversations?`, detail: lines2.join('\n'), buttons: [button],
+          ...(one ? {} : { unit: 'conversation' }) });
       } catch (_) { pick = undefined; }
       if (pick !== button) return 'cancelled';
     }
@@ -2026,7 +2037,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       const id = sources.get(w, 'sessionId');
       if (typeof id !== 'string' || !ids.includes(id)) continue;
       const sc = sources.get(w, 'scratch');
-      out.set(id, { what: str(sources.get(w, 'what'), 300), scratch: Array.isArray(sc) ? sc.filter((x) => typeof x === 'string' && path.isAbsolute(x)).slice(0, 20) : [] });
+      /* One line, as the confirmation gives each conversation one. */
+      out.set(id, { what: str(sources.get(w, 'what'), 300).replace(/\s+/g, ' ').trim(), scratch: Array.isArray(sc) ? sc.filter((x) => typeof x === 'string' && path.isAbsolute(x)).slice(0, 20) : [] });
     }
     return out;
   }
@@ -2088,13 +2100,14 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return parts.join(' · ');
   }
   /*
-   * The confirmation of a deletion that has resources to remove: a QuickPick that ticks many, its groups' headings as
-   * separators. An item resources.js locked cannot be ticked. Resolves to the items ticked when the user confirms, with
-   * Enter, OK or the button (`button` its tooltip, Delete by default), and null when the box is closed.
+   * The confirmation of a deletion that has resources to remove: a QuickPick that ticks many, with a row for each
+   * conversation of `groups`, { conversation: { label, description, detail, left }, items }, followed by its items. A
+   * conversation's row stays ticked, as the conversation goes whatever is ticked, and one `left` alone stays unticked;
+   * an item resources.js locked cannot be ticked. Resolves to the items ticked when the user confirms, with Enter, OK or
+   * the button (`button` its tooltip, Delete by default), and null when the box is closed.
    */
   function pickResources({ title, placeholder, groups, button: tooltip = 'Delete' }) {
     const qp = vscode.window.createQuickPick();
-    const SEPARATOR = vscode.QuickPickItemKind ? vscode.QuickPickItemKind.Separator : -1;
     /* canSelectMany is the QuickPick's own name for it (canPickMany is showQuickPick's): a QuickPick that picks one
        accepts the selection it is shown with, which would delete the conversation before the user saw the list. */
     qp.canSelectMany = true;
@@ -2103,7 +2116,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     qp.placeholder = placeholder;
     const items = [];
     for (const g of groups) {
-      if (g.heading) items.push({ label: g.heading, kind: SEPARATOR });
+      const c = g.conversation;
+      if (c) items.push({ label: c.label, description: c.description, ...(c.detail ? { detail: c.detail } : {}), picked: !c.left, held: !c.left, locked: !!c.left });
       for (const x of g.items) items.push({ label: x.it.path, description: x.description, picked: !!x.it.picked && !x.it.locked, it: x.it, locked: !!x.it.locked });
     }
     qp.items = items;
@@ -2115,7 +2129,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       const end = (v) => { if (over) return; over = true; resolve(v); try { qp.hide(); } catch (_) { /* gone */ } try { qp.dispose(); } catch (_) { /* gone */ } };
       const ticked = () => (qp.selectedItems || []).filter((i) => i && i.it && !i.locked).map((i) => i.it);
       if (typeof qp.onDidChangeSelection === 'function') {
-        qp.onDidChangeSelection((sel) => { if ((sel || []).some((i) => i && i.locked)) qp.selectedItems = sel.filter((i) => i && !i.locked); });
+        qp.onDidChangeSelection((sel) => {
+          const kept = (sel || []).filter((i) => i && !i.locked);
+          const back = items.filter((i) => i.held && !kept.includes(i));
+          if (back.length || kept.length !== (sel || []).length) qp.selectedItems = [...kept, ...back];
+        });
       }
       if (typeof qp.onDidTriggerButton === 'function') qp.onDidTriggerButton((b) => { if (b === button) end(ticked()); });
       qp.onDidAccept(() => end(ticked()));

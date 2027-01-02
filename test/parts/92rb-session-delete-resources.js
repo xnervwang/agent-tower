@@ -1,11 +1,13 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
 /*
  * Deleting conversations that registered resources (src/session-list.js with src/resources.js). Delete... confirms in a
- * QuickPick that ticks many, with the scratch folder the source names and the registered items; cancelling it changes
+ * QuickPick that ticks many, with a row for each conversation it deletes, which stays ticked, whether or not it has
+ * items, and one for each it leaves alone, each followed by the scratch folder the source names and the registered
+ * items, as VS Code draws them; cancelling it changes
  * nothing, a conversation its source does not delete keeps its resources and its registration, and only the items left
  * ticked of one deleted go, its registration with them. With nothing to remove the modal dialog stays. A temporary
  * conversation and an archived one deleted on its own lose only the items ticked by default, with no question. The
@@ -47,19 +49,24 @@ module.exports = async ({ eq, tmp, root }) => {
     return { base, temp, home, other, resources, reg, dir };
   }
 
+  /* `sessions`: ids, titled Conv A, Conv B and on in order, or rows of the source's list to add to such a row. */
   function setup(w, { describe = true, sessions = [A, B, C] } = {}) {
     clock = now0;
     const { vscode, control } = fake.create({ trusted: true });
     vscode.workspace.workspaceFolders = [{ uri: vscode.Uri.file(tmp('ws')) }];
     const s = { protocol: 1, id: 'codex', label: 'Codex', features: ['sessions', 'temporary'], calls: [], refuse: [], made: '',
-      sessions: sessions.map((id, i) => ({ sessionId: id, title: `Conv ${'ABC'[i]}`, cwd: '/w', running: false, activity: 'stopped',
-        createdAt: now0 - 30 * DAY, lastActiveAt: now0 - DAY, lastReplyAt: now0 - DAY })),
-      listSessions: async () => ({ sessions: s.sessions.slice(), cursor: null }), onDidChangeSessions: new fake.EventEmitter().event,
-      sessionActions: { open: ['tab'], create: ['tab'], rename: false, delete: true, own: [] },
+      sessions: sessions.map((x, i) => Object.assign({ title: `Conv ${String.fromCharCode(65 + i)}`, cwd: '/w', running: false, activity: 'stopped',
+        createdAt: now0 - 30 * DAY, lastActiveAt: now0 - DAY, lastReplyAt: now0 - DAY }, typeof x === 'string' ? { sessionId: x } : x)),
+      listSessions: async () => ({ sessions: s.sessions.map((x) => ({ ...x })), cursor: null }), onDidChangeSessions: new fake.EventEmitter().event,
+      sessionActions: { open: ['tab'], create: ['tab'], rename: false, delete: true, stop: true, own: [] },
       sessionForTab: (t) => (t && t.input && t.input.source === 'codex' ? t.input.sid : null),
       runSessionAction: async (action, ids, args) => {
         s.calls.push([action, ids, args]);
         if (action === 'create') return { results: [{ sessionId: s.made, outcome: 'done' }] };
+        if (action === 'stop') {
+          s.sessions = s.sessions.map((x) => (ids.includes(x.sessionId) ? { ...x, activity: 'stopped', running: false, live: false, elsewhere: [] } : x));
+          return { results: ids.map((x) => ({ sessionId: x, outcome: 'done' })) };
+        }
         const results = ids.map((x) => (s.refuse.includes(x) ? { sessionId: x, outcome: 'refused', reason: 'Not deleted: it is open in codex exec. Close it there first.' } : { sessionId: x, outcome: 'done' }));
         if (action === 'delete') s.sessions = s.sessions.filter((x) => !results.some((r) => r.sessionId === x.sessionId && r.outcome === 'done'));
         return { results };
@@ -73,6 +80,14 @@ module.exports = async ({ eq, tmp, root }) => {
     return { vscode, control, s, list, said };
   }
   const deletes = (s) => s.calls.filter((c) => c[0] === 'delete').map((c) => [c[1], c[2]]);
+  /* The rows VS Code draws of a QuickPick's items: one for each item that is not a separator, with the label of the
+     separator right before it drawn on that row. A separator with no item right after it, as one before another
+     separator or at the end, is drawn nowhere. */
+  const drawn = (qp) => qp.items.map((it, i) => (it.kind === -1 ? null
+    : [i > 0 && qp.items[i - 1].kind === -1 ? qp.items[i - 1].label : '', it.label, it.description || '', it.detail || ''].filter(Boolean).join(' '))).filter(Boolean);
+  /* One the Agent Tower background process runs with no tab open, which Delete... stops first. */
+  const HOST = { kind: 'other', label: 'the Agent Tower background process', detail: [], running: true, background: true };
+  const hosted = (id, o = {}) => Object.assign({ sessionId: id, live: true, running: true, activity: 'working', elsewhere: [HOST] }, o);
 
   /* ── the confirmation, and cancelling it ── */
   {
@@ -93,10 +108,10 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(await t.list.act('delete', [JSON.stringify(['codex', A])]), 'cancelled', 'closing the box cancels');
     eq([deletes(t.s), fs.existsSync(scratch), fs.existsSync(data), fs.readFileSync(fileA, 'utf8') === before], [[], true, true, true],
       'and nothing is deleted: not the conversation, not its resources, not its registration');
-    const items = qp.items.filter((i) => i.kind !== -1);
-    eq([qp.canSelectMany, qp.title, qp.placeholder, qp.buttons.map((b) => b.tooltip), qp.items[0].kind, qp.items[0].label],
-      [true, 'Delete “Conv A”?', 'You can’t undo this. Checked items go with it.', ['Delete'], -1, 'Codex: the rollout (1 KB)'],
-      'it is a QuickPick that ticks many, titled as the dialog was, under a line saying what the agent deletes, with a Delete button');
+    const items = qp.items.filter((i) => i.it);
+    eq([qp.canSelectMany, qp.title, qp.placeholder, qp.buttons.map((b) => b.tooltip), qp.items.some((i) => i.kind === -1), drawn(qp)[0]],
+      [true, 'Delete “Conv A”?', 'You can’t undo this. Unchecked items stay; the conversation goes.', ['Delete'], false, '“Conv A” conversation · Codex: the rollout (1 KB)'],
+      'it is a QuickPick that ticks many, titled as the dialog was, with first a row for the conversation saying what its agent deletes, and a Delete button');
     eq(items.map((i) => [i.label, i.description, i.picked, i.locked]), [
       [scratch, 'scratch folder · 0 B · made by this conversation', true, false],
       [data, 'dir · 2 KB · made by this conversation', true, false],
@@ -105,7 +120,7 @@ module.exports = async ({ eq, tmp, root }) => {
       [theirs, 'dir · kept: made on another-machine', false, true],
     ].map(([p, d, picked, locked]) => [p, locked && p === theirs ? 'dir · 0 B · kept: made on another-machine' : d, picked, locked]),
     'each item is labelled with its path and says its kind, size and whose it is; one another conversation also holds names that conversation and cannot be ticked');
-    eq(qp.selectedItems.map((i) => i.label), [scratch, data], 'the scratch folder and what is in the temporary folder start ticked');
+    eq(qp.selectedItems.map((i) => i.label), ['“Conv A”', scratch, data], 'the conversation\'s row, the scratch folder and what is in the temporary folder start ticked');
     t.list.dispose();
   }
 
@@ -152,8 +167,80 @@ module.exports = async ({ eq, tmp, root }) => {
       [[[[A, B], { keepScratch: true }]], true, true, true, false, false, false],
       'the one its source refused keeps its scratch folder, its resources and its registration; the one deleted loses what was ticked');
     const qp = t.control.state.quickPicks[0];
-    eq([qp.title, qp.items.filter((i) => i.kind === -1).map((i) => i.label)], ['Delete 2 conversations?', ['“Conv A” (Codex): the rollout (1 KB)', '“Conv B” (Codex): the rollout (1 KB)']],
-      'several conversations are grouped in the one box under a line for each');
+    eq([qp.title, qp.items.map((i) => i.label)], ['Delete 2 conversations?', ['“Conv A”', sa, da, '“Conv B”', sb, db]],
+      'several conversations are in the one box, each with a row of its own followed by its items');
+    t.list.dispose();
+  }
+
+  /* ── several conversations, only one with items: the box shows each conversation it deletes, and unticking an item
+     keeps that item alone ── */
+  {
+    const w = world();
+    const D = '5e000000-0000-0000-0000-0000000000d4', E = '5e000000-0000-0000-0000-0000000000d5';
+    const ids = [A, B, C, D, E];
+    const data = w.dir(path.join(w.temp, 'data'));
+    const notes = w.dir(path.join(w.other, 'notes'));
+    const fileA = w.reg(B, [[data, 'dir'], [notes, 'dir']]);
+    const t = setup(w, { sessions: ids });
+    let qp = null, held = null;
+    t.control.state.onQuickPick = (q) => {
+      qp = q;
+      /* The user unticks everything, the conversations' rows too, then presses Enter. */
+      q.select([]);
+      held = q.selectedItems.map((i) => i.label);
+      q.confirm();
+    };
+    await t.list.refresh();
+    eq(await t.list.act('delete', ids.map((x) => JSON.stringify(['codex', x]))), 'done', 'Delete of five conversations, one of which registered items, confirms in the list');
+    const rows = drawn(qp);
+    const titles = ['Conv A', 'Conv B', 'Conv C', 'Conv D', 'Conv E'];
+    eq([qp.title, titles.filter((x) => !rows.some((r) => r.startsWith(`“${x}”`)))], ['Delete 5 conversations?', []],
+      `every conversation the list deletes has a row of its own, those that registered nothing too: ${JSON.stringify(rows)}`);
+    eq(rows.filter((r) => r.startsWith('“')).map((r) => /^“Conv .” conversation · Codex: the rollout \(1 KB\)$/.test(r)), [true, true, true, true, true],
+      `each conversation's row says it is a conversation, its agent and what its agent deletes: ${JSON.stringify(rows)}`);
+    eq(qp.placeholder, 'You can’t undo this. Unchecked items stay; the conversations go.',
+      'the box says that an item left unticked stays, and that the conversations go whatever is ticked');
+    eq(titles.map((x) => held.includes(`“${x}”`)), [true, true, true, true, true], 'a conversation\'s row cannot be unticked');
+    eq([deletes(t.s), fs.existsSync(data), fs.existsSync(notes), fs.existsSync(fileA)], [[[ids, { keepScratch: true }]], true, true, false],
+      'with every item unticked all five conversations are deleted and the items stay; the registration goes with its conversation');
+    t.list.dispose();
+  }
+
+  /* ── one that runs and one left alone: each has a row that says so ── */
+  {
+    const w = world();
+    const data = w.dir(path.join(w.temp, 'data'));
+    w.reg(A, [[data, 'dir']]);
+    const t = setup(w, { sessions: [A, hosted(B), C] });
+    t.list.store().pin([['codex', C]], true);
+    let qp = null;
+    t.control.state.onQuickPick = (q) => { qp = q; q.hide(); };
+    await t.list.refresh();
+    eq(await t.list.act('delete', [A, B, C].map((x) => JSON.stringify(['codex', x]))), 'cancelled', 'closing the list cancels');
+    const rows = drawn(qp);
+    eq([qp.buttons.map((b) => b.tooltip), rows.filter((r) => r.startsWith('“Conv B”') && r.endsWith('It’s still running. Stop and Delete stops it first, and discards any messages waiting to go in.')).length,
+      rows.filter((r) => r.startsWith('“Conv C”') && r.includes('left alone: it is pinned')).length], [['Stop and Delete'], 1, 1],
+    `the one still running says it is stopped first, under Stop and Delete, and the pinned one that it is left alone: ${JSON.stringify(rows)}`);
+    eq([qp.selectedItems.some((i) => i.label === '“Conv C”'), deletes(t.s), t.s.calls.filter((c) => c[0] === 'stop')], [false, [], []],
+      'the one left alone is not ticked, and cancelling stops and deletes nothing');
+    t.list.dispose();
+  }
+
+  /* ── one conversation that runs: its row says so ── */
+  {
+    const w = world();
+    const data = w.dir(path.join(w.temp, 'data'));
+    w.reg(A, [[data, 'dir']]);
+    const t = setup(w, { sessions: [hosted(A)] });
+    let qp = null;
+    t.control.state.onQuickPick = (q) => { qp = q; q.confirm(); };
+    await t.list.refresh();
+    eq(await t.list.act('delete', [JSON.stringify(['codex', A])]), 'done', 'Stop and Delete of one conversation that runs');
+    const rows = drawn(qp);
+    eq([qp.title, qp.placeholder, rows[0]], ['Delete “Conv A”?', 'You can’t undo this. Unchecked items stay; the conversation goes.',
+      '“Conv A” conversation · Codex: the rollout (1 KB) It’s still running. Stop and Delete stops it first, and discards any messages waiting to go in.'],
+    'its row comes first and says it is stopped first');
+    eq([t.s.calls.map((c) => c[0]).filter((x) => x === 'stop' || x === 'delete'), fs.existsSync(data)], [['stop', 'delete'], false], 'it is stopped, then deleted, and the item ticked goes');
     t.list.dispose();
   }
 

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -63,6 +63,27 @@ module.exports = async ({ eq, tmp, root }) => {
     await list.act('delete', ids.map(key));
     longAsked(eq, t.p, { label: 'Delete of 60 conversations', whole: ['the file of c0 and', 'the file of c59 and'] });
     eq([t.p.calls[0].message, codex.calls.filter((c) => c[0] === 'delete').flatMap((c) => c[1]).length], ['Delete 60 conversations?', 60], 'Delete: Delete on the dialog asked again deletes them all');
+    list.dispose();
+  }
+
+  /* ── Delete of 40 conversations and one pinned: the dialog names the one left alone, then as many of the others as
+     fit, and says how many more it deletes ── */
+  {
+    const t = setup();
+    const ids = Array.from({ length: 41 }, (_, i) => `c${i}`);
+    const codex = source('codex', ids.map((x) => conv(x)));
+    t.entries.push({ id: 'codex', source: codex });
+    const list = L.createSessionList(t.host, { now, since: now0 - 300 * DAY });
+    list.store().pin([['codex', 'c40']], true);
+    await list.refresh();
+    t.p.script();
+    await list.act('delete', ids.map(key));
+    const d = t.p.calls[0].detail;
+    const shown = d.split('\n').filter((l) => l.startsWith('“Conversation c')).length;
+    const more = /\n… and (\d+) more conversations$/.exec(d);
+    eq([t.p.calls[0].message, d.includes('\nLeft alone: “Conversation c40 '), !!more && shown + Number(more[1]), codex.calls.filter((c) => c[0] === 'delete').length],
+      ['Delete 40 conversations?', true, 40, 0],
+      `Delete: the one left alone is named, and the conversations not shown are counted as conversations: ${JSON.stringify(d)}`);
     list.dispose();
   }
 

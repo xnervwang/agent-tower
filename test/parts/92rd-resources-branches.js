@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -260,6 +260,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     eq(await list.act('delete', [JSON.stringify(['codex', A])]), 'done', 'Delete... deletes the conversation');
     const rows = qp.items.filter((i) => i.kind !== -1).map((i) => [i.label, i.description.replace(/^worktree · [^·]+ · /, 'worktree · <size> · '), i.picked, i.locked]);
     eq(rows, [
+      [rows[0][0], 'conversation · Codex: the rollout (1 KB)', true, false],
       [done, 'worktree · <size> · made by this conversation', true, false],
       ['branch done', 'local branch · merged into main', true, false],
       [wip, 'worktree · <size> · made by this conversation', true, false],

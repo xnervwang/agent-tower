@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -15,8 +15,9 @@
  * So such a dialog shows the start of its text alone, sized for the smallest screen and the narrowest of these
  * dialogs: at most MESSAGE_WIDTH characters of its message, and of its detail DETAIL_LINES lines, a line counted once
  * for each WRAP characters it wraps at, and DETAIL_WIDTH characters in all, a wide character (CJK, full-width) counted
- * as two. What is left out is said ("… and 12 more lines"), and the dialog has one more button, Show Details unless
- * the call names it, that opens the whole text in a read-only editor (chat/src/host/open-content.js). That button
+ * as two. What is left out is said ("… and 12 more lines", or "… and 12 more conversations" from a call whose last
+ * lines are one conversation each), and the dialog has one more button, Show Details unless the call names it, that
+ * opens the whole text in a read-only editor (chat/src/host/open-content.js). That button
  * closes the dialog, as any button of a modal message does, and the same question is asked again at once, so the user
  * then confirms or cancels as before: the buttons a call gives, Cancel and Escape mean what they meant. A dialog whose
  * text fits is shown as it is, without the button.
@@ -25,10 +26,11 @@
  *                       or a closed dialog. opts: { kind: 'info' | 'warning' | 'error', message, detail, buttons
  *                       (labels, or message items), more (the label of the button to the whole text), title (that
  *                       editor's title, else the message), text (what it opens, else the message and the detail),
- *                       open(text, title) (how it opens, for a test) }
+ *                       unit (what each line left out is, 'line' by default), open(text, title) (how it opens, for a
+ *                       test) }
  *   fit(text, opts)     { text, cut, left }: the start of `text` that fits in { lines, width, wrap } (DETAIL_LINES,
- *                       DETAIL_WIDTH, WRAP), with the line that says how much is left after it; whether some was left
- *                       out; how many lines were, the one cut short among them
+ *                       DETAIL_WIDTH, WRAP), with the line that says how many `unit`s ('line' by default) are left
+ *                       after it; whether some was left out; how many lines were, the one cut short among them
  *   short(text, width)  { text, cut }: `text` on one line, cut at `width` (MESSAGE_WIDTH) characters with "…"
  *   width(text)         how many characters wide `text` is, a wide character counted as two
  */
@@ -62,7 +64,7 @@ function head(line, room) {
 
 const plural = (n, word) => `${n} more ${word}${n === 1 ? '' : 's'}`;
 
-function fit(text, { lines = DETAIL_LINES, width: most = DETAIL_WIDTH, wrap = WRAP } = {}) {
+function fit(text, { lines = DETAIL_LINES, width: most = DETAIL_WIDTH, wrap = WRAP, unit = 'line' } = {}) {
   const all = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
   if (all.reduce((n, l) => n + rows(l, wrap), 0) <= lines && width(all.join('')) <= most) return { text: all.join('\n'), cut: false, left: 0 };
   /* Whole lines while they fit, one row kept back for the line that says what is left. */
@@ -80,7 +82,7 @@ function fit(text, { lines = DETAIL_LINES, width: most = DETAIL_WIDTH, wrap = WR
   const part = room > 0 ? head(all[i], room).trimEnd() : '';
   if (part) kept.push(`${part}…`);
   const after = all.length - i - (part ? 1 : 0);
-  if (after > 0) kept.push(`… and ${plural(after, 'line')}`);
+  if (after > 0) kept.push(`… and ${plural(after, unit)}`);
   return { text: kept.join('\n'), cut: true, left: all.length - i };
 }
 
@@ -90,13 +92,13 @@ function short(text, most = MESSAGE_WIDTH) {
   return { text: `${head(one, most - 1).trimEnd()}…`, cut: true };
 }
 
-async function ask(vscode, { kind = 'warning', message = '', detail = '', buttons = [], more = MORE, title = '', text = null, open = null } = {}) {
+async function ask(vscode, { kind = 'warning', message = '', detail = '', buttons = [], more = MORE, title = '', text = null, unit = 'line', open = null } = {}) {
   const w = vscode.window;
   const show = kind === 'info' ? w.showInformationMessage : kind === 'error' ? w.showErrorMessage : w.showWarningMessage;
   const said = String(message == null ? '' : message);
   const told = detail == null ? '' : String(detail);
   const m = short(said);
-  const d = fit(told);
+  const d = fit(told, { unit });
   const list = Array.isArray(buttons) ? buttons : [];
   if (!m.cut && !d.cut) return show.call(w, said, { modal: true, ...(told ? { detail: told } : {}) }, ...list);
   /* Items and labels are not mixed in one dialog; with none of its own, the dialog keeps its OK. */
