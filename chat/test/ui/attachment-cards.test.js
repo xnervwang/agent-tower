@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -191,7 +191,7 @@ test("a picture's chip is its thumbnail and Image, or an image's icon as wide wh
   const thumb = rule('.msg.user .att-card .att-img,\n.msg.user .att-card .att-slot');
   assert.match(thumb, /width: calc\(2 \* var\(--vscode-chat-font-size, 13px\) - 2px\);/, 'the icon takes the thumbnail\'s width, so both chips are as large');
   assert.match(thumb, /height: calc\(100% - 4px\);/);
-  assert.match(rule('.msg.user .mention-chip'), /background: color-mix\(in srgb, var\(--vscode-textLink-foreground, var\(--vscode-focusBorder\)\) 13%, transparent\);/);
+  assert.match(rule('.msg.user .mention-chip,\n#pinned .pinned-text .mention-chip'), /background: color-mix\(in srgb, var\(--vscode-textLink-foreground, var\(--vscode-focusBorder\)\) 13%, transparent\);/);
 });
 
 test('a picture you sent from the page is drawn from its own copy in the message that comes back with its name alone', () => {

@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -66,10 +66,16 @@ test('an opened message\'s words scroll within at most two fifths of the window,
 });
 
 test('code in your message is in the strong ink at nine tenths of the size, a high contrast theme giving the theme\'s code colours', () => {
-  /* A Codex page keeps Codex's colour for it; codex-panel-inkcx.test.js checks that one. */
-  assert.strictEqual(rule('body[data-look="panel"] .msg.user .bubble code'), 'font-size: 0.9em; padding: 1px 3px; color: var(--at-ink-strong);');
-  assert.ok(/var\(--vscode-textPreformat-background/.test(rule('body.vscode-high-contrast[data-look="panel"] .msg.user .bubble code')));
-  assert.strictEqual(rule('body.vscode-light[data-look="panel"] .msg.user .bubble code'), 'background: color-mix(in srgb, var(--vscode-foreground) 7%, transparent);');
+  /* A Codex page keeps Codex's colour for it; codex-panel-inkcx.test.js checks that one. Each rule is the message's and
+     its pinned copy's (chat.js pinWords). */
+  const both = (body) => {
+    const row = `${body} .msg.user .bubble code`, pin = `${body} #pinned .pinned-text code`;
+    assert.ok(css.includes(`${row},\n${pin} {`), `${row} and ${pin} in one rule`);
+    return rule(pin);
+  };
+  assert.strictEqual(both('body[data-look="panel"]'), 'font-size: 0.9em; padding: 1px 3px; color: var(--at-ink-strong);');
+  assert.ok(/var\(--vscode-textPreformat-background/.test(both('body.vscode-high-contrast[data-look="panel"]')));
+  assert.strictEqual(both('body.vscode-light[data-look="panel"]'), 'background: color-mix(in srgb, var(--vscode-foreground) 7%, transparent);');
 });
 
 test('Fork or rewind is a 24px square inside the box, 6px from its right, with a 16px arrow on the message\'s fill', () => {
@@ -132,7 +138,7 @@ test('every rule but the code\'s and the first message\'s room is for every agen
   for (const h of heads) {
     /* The property the fold buttons are sized by, registered so that it holds the box's own line height. */
     if (h.startsWith('@')) { assert.equal(h, '@property --fold-line', h); continue; }
-    if (/ \.msg\.user \.bubble code$/.test(h)) assert.match(h, /^body(\.[\w-]+)?\[data-look="panel"\] /, h);
+    if (/ (\.msg\.user \.bubble|#pinned \.pinned-text) code$/.test(h)) assert.match(h, /^body(\.[\w-]+)?\[data-look="panel"\] /, h);
     /* On Claude Code and OpenCode pages the first message sits 30px under the log's top, where the Claude Code panel
        puts its first turn. */
     else if (/ #log > \.msg\.user:first-child$/.test(h)) assert.equal(h, 'body[data-look="panel"] #log > .msg.user:first-child');
