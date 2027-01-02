@@ -10,9 +10,10 @@
  * is clear where the card is and the page's ground in the 6px under it, and the button to the latest message stands
  * 8px over the card. Of requests waiting at once, which all come last in the log, one after the other, only the last
  * reaches into the strip: the script marks each with another under it, and the sheet ends that one the gap over the
- * next and holds it that far over the ones under it as the log scrolls, by their heights the script gives it, so that no
- * card is laid over another. The script marks the bar while such a card waits and gives the button the height of them
- * all; it
+ * next; and only the first stays over the box as the log scrolls, the script marking the others, which the sheet leaves
+ * in the log's flow, so that none is laid over another. Of those, the keys answer the one with the focus in it, else
+ * the first, and the script marks the answers of the others, which are drawn with none lit. The script marks the bar
+ * while such a card waits and gives the button the card's height; it
  * starts itself on a Claude Code page, on an OpenCode page, whose request or question waiting in the log stands on the
  * bar with no gap of its own and has the button 8px over it too, and on a Codex page, whose approval or plan waits there
  * the same way over the hidden message box. No other rule of the sheet reaches another page.
@@ -80,9 +81,7 @@ test('of requests waiting at once, one with another under it ends the gap over i
   const next = `${P} #log > .permission[data-cc-card-next]:not(.settled)`;
   const opened = `${P} #log > .permission[data-cc-card-next][data-card-state]:not(.settled)`;
   for (const sel of [next, opened]) {
-    assert.deepEqual(of(RULES, sel), { 'margin-bottom': 'var(--cc-card-gap)',
-      bottom: 'calc(var(--cc-card-gap) - var(--fade) + var(--cc-bar-rest, 0px) + var(--cc-under, 0px) + var(--cc-under-n, 0) * var(--cc-card-gap))' },
-    `${sel}: the gap, and held over the cards under it, each the gap over the next, by their heights (the script's ${G.UNDER} and ${G.UNDER_N})`);
+    assert.deepEqual(of(RULES, sel), { 'margin-bottom': 'var(--cc-card-gap)' }, `${sel}: the gap, and nothing else of its place`);
     assert.ok(compare(specificity(sel), specificity(CARD)) > 0, 'over the rule that reaches into the strip');
   }
   const STATES_OPENED = `${P} #log > .permission[data-card-state="opened"]:not(.settled)`;
@@ -96,7 +95,6 @@ test('of requests waiting at once, one with another under it ends the gap over i
   for (const kind of ['permission', 'question']) {
     const sel = `#log > .${kind}[data-cc-card-next]:not(.settled)`;
     assert.equal(of(CHAT, sel)['margin-bottom'], '2px', `${sel}: ends as far over the next as the next is lifted at most`);
-    assert.equal(of(CHAT, sel).bottom, 'calc(var(--cc-under, 0px) + var(--cc-under-n, 0) * 2px)', `${sel}: held that far over the ones under it as the log scrolls`);
     assert.ok(compare(specificity(sel), specificity(`#log > .${kind}:not(.settled)`)) > 0);
     assert.ok(compare(specificity(CARD), specificity(sel)) > 0, 'a Claude Code page\'s own rules over both');
   }
@@ -152,7 +150,7 @@ test('the ground covers the gap under the card\'s rounded corners, out to the ca
 test('on an OpenCode page the button stands 8px over the request held at the log\'s foot, which stands on the bar with no gap', () => {
   /* chat.css holds the card at the log's padding, which is the bar's height: the card's foot is --float-h over the
      page's foot, its top the card's height higher. */
-  assert.equal(of(RULES, OC_JUMP).bottom, 'calc(var(--float-h, var(--fade)) + var(--cc-held-card, 0px) + var(--cc-held-more, 0) * 2px + 8px)');
+  assert.equal(of(RULES, OC_JUMP).bottom, 'calc(var(--float-h, var(--fade)) + var(--cc-held-card, 0px) + 8px)');
   assert.deepEqual(Object.keys(of(RULES, OC_JUMP)), ['bottom'], 'and nothing else');
   assert.ok(compare(specificity(OC_JUMP), specificity('body #toBottom')) > 0);
   /* Its foot 8px over the card's top: the page 833px high, the bar 177px, a card 246px high. */
@@ -179,7 +177,7 @@ test('on a Codex page the button stands 8px over the approval or plan held at th
 test('the button to the latest message stands 8px over the held card, as over the bar without one', () => {
   const base = of(CHAT, 'body #toBottom');
   assert.equal(base.bottom, 'calc(var(--float-h, var(--fade)) - var(--fade) + 8px)');
-  assert.equal(of(RULES, JUMP).bottom, 'calc(var(--float-h, var(--fade)) + var(--cc-bar-rest, 0px) - var(--fade) + var(--cc-card-gap) + var(--cc-held-card, 0px) + var(--cc-held-more, 0) * var(--cc-card-gap) + 8px)');
+  assert.equal(of(RULES, JUMP).bottom, 'calc(var(--float-h, var(--fade)) + var(--cc-bar-rest, 0px) - var(--fade) + var(--cc-card-gap) + var(--cc-held-card, 0px) + 8px)');
   assert.ok(compare(specificity(JUMP), specificity('body #toBottom')) > 0);
   assert.equal(G.HEIGHT, '--cc-held-card');
   assert.equal(G.HOLDS, 'cc-holds-card');
@@ -426,50 +424,19 @@ test('follow marks NEXT on each request waiting with another under it, none answ
   assert.doesNotThrow(() => G.follow(q.doc, q.Mutations, q.Sizes));
 });
 
-test('follow holds each request waiting with others under it over them by their heights, and gives the button the height of them all', () => {
-  const p = pageOf();
-  const withAttr = () => {
-    const attrs = new Set();
-    return { toggleAttribute: (n, on) => { if (on) attrs.add(n); else attrs.delete(n); return on; }, attrs };
-  };
-  const card = (name) => elementOf(name, ['permission'], withAttr());
-  const [a, b, c] = [card('a'), card('b'), card('c')];
-  p.log.children.push(a, b, c);
-  const g = G.follow(p.doc, p.Mutations, p.Sizes);
-  assert.deepEqual(p.sized, [p.bar, a, b, c], 'each card waiting is followed for its size');
-  p.resize(a, 252.5);
-  p.resize(b, 251);
-  p.resize(c, 276.25);
-  const under = (e) => [e.props.get(G.UNDER) || '', e.props.get(G.UNDER_N) || ''];
-  assert.deepEqual([under(a), under(b), under(c)], [['527.25px', '2'], ['276.25px', '1'], ['', '']],
-    'each but the last is held over the ones under it by their heights and their number');
-  assert.deepEqual([p.jump.props.get(G.HEIGHT), p.jump.props.get(G.MORE)], ['779.75px', '2'], 'the button stands over them all');
-  /* The bar's fraction of a pixel goes to every card, the last one standing on it. */
-  p.bar.offsetHeight = 177;
-  p.resize(p.bar, 177.5);
-  assert.deepEqual([a, b, c].map((e) => e.props.get(G.REST)), ['0.5px', '0.5px', '0.5px']);
-  /* Folded, the last one's height follows in the ones over it. */
-  p.resize(c, 39);
-  assert.deepEqual([under(a), under(b)], [['290px', '2'], ['39px', '1']]);
-  assert.equal(p.jump.props.get(G.HEIGHT), '542.5px');
-  /* The first answered: b is held first, and its heights move. */
-  a.set.add('settled');
-  p.change(a);
-  assert.deepEqual([under(a), under(b), under(c)], [['', ''], ['39px', '1'], ['', '']]);
-  assert.equal(a.props.has(G.REST), false, 'the one answered keeps none of it');
-  assert.deepEqual(p.sized, [p.bar, b, c], 'nor is it followed');
-  assert.deepEqual([p.jump.props.get(G.HEIGHT), p.jump.props.get(G.MORE)], ['290px', '1']);
-  p.resize(a, 10);
-  assert.equal(b.props.get(G.UNDER), '39px', 'a late size of the one answered changes nothing');
-  c.hidden = true;
-  p.change(c);
-  assert.deepEqual(under(b), ['', ''], 'the last one hidden: b waits alone');
-  assert.deepEqual([p.jump.props.get(G.HEIGHT), p.jump.props.has(G.MORE)], ['251px', false]);
-  g.stop();
-  assert.deepEqual([under(b), b.props.has(G.REST), p.jump.props.has(G.HEIGHT), p.jump.props.has(G.MORE)], [['', ''], false, false, false], 'stop takes it all away');
+test('of requests waiting at once only the first stays over the box as the log scrolls; the others stay in the log\'s flow, on every page', () => {
+  const after = '#log > .permission[data-cc-card-after]:not(.settled)';
+  assert.deepEqual(of(CHAT, after), { position: 'relative', bottom: 'auto' }, 'out of the sticky place, where it would be laid over the one before it');
+  assert.deepEqual(of(CHAT, '#log > .question[data-cc-card-after]:not(.settled)'), { position: 'relative', bottom: 'auto' }, 'a question waiting in the log as well');
+  assert.equal(of(CHAT, '.permission:not(.settled), .question:not(.settled)').position || of(CHAT, '.permission:not(.settled)').position, 'sticky', 'over chat.css\'s sticky card');
+  assert.ok(compare(specificity(after), specificity('.permission:not(.settled)')) > 0);
+  const claude = `${P} #log > .permission[data-cc-card-after]:not(.settled)`;
+  assert.deepEqual(of(RULES, claude), { bottom: 'auto' }, 'on a Claude Code page none of its inset either');
+  assert.ok(compare(specificity(claude), specificity(CARD)) > 0, 'over the rule that gives the inset');
+  assert.equal(G.AFTER, 'data-cc-card-after');
 });
 
-test('follow marks the answers of each request waiting but the one the keys answer, the one with the focus in it else the first, again as the focus moves', () => {
+test('follow marks each request waiting but the first with AFTER, and the answers of each but the one the keys answer with IDLE, the one with the focus in it else the first, again as the focus moves', () => {
   const p = pageOf();
   const listeners = [];
   p.doc.addEventListener = (type, fn, capture) => listeners.push({ type, fn, capture });
@@ -486,14 +453,17 @@ test('follow marks the answers of each request waiting but the one the keys answ
     return e;
   };
   const idle = (...cards) => cards.map((e) => e.answers.attrs.has(G.IDLE));
+  const after = (...cards) => cards.map((e) => e.attrs.has(G.AFTER));
   const [a, b, c] = [card('a'), card('b'), card('c')];
   p.log.children.push(a);
   const g = G.follow(p.doc, p.Mutations, p.Sizes);
   assert.deepEqual(listeners.map((l) => [l.type, l.capture]), [['focusin', true], ['focusout', true]], 'it follows the focus as it moves');
-  assert.deepEqual(idle(a), [false], 'one waiting: its answers are the keys\'');
+  assert.deepEqual([idle(a), after(a)], [[false], [false]], 'one waiting: nothing marked');
   p.add(b);
   p.add(c);
+  assert.deepEqual(after(a, b, c), [false, true, true], 'every one after the first stays in the log\'s flow');
   assert.deepEqual(idle(a, b, c), [false, true, true], 'with the focus nowhere in them, the keys answer the first');
+  assert.equal(g.card(), a, 'the held card, whose height the button stands over, is the first');
   const focus = (type, where) => { for (const l of listeners.filter((x) => x.type === type)) l.fn(type === 'focusin' ? { type, target: where } : { type, relatedTarget: where }); };
   focus('focusin', b.inner);
   assert.deepEqual(idle(a, b, c), [true, false, true], 'the focus into the second: the keys answer it, the first\'s answers are marked');
@@ -501,16 +471,21 @@ test('follow marks the answers of each request waiting but the one the keys answ
   assert.deepEqual(idle(a, b, c), [false, true, true], 'the focus out of it to nowhere: the first again');
   focus('focusout', c.inner);
   assert.deepEqual(idle(a, b, c), [true, true, false], 'out of one into another, named by where it goes next');
-  /* Being answered moves the keys on: the one with the focus went, the first answers them. */
+  /* Being answered moves the marks on. */
   c.set.add('settled');
   p.doc.activeElement = null;
   p.change(c);
-  assert.deepEqual(idle(a, b, c), [false, true, false], 'c answered: a takes the keys, c keeps no mark');
-  b.set.add('settled');
-  p.change(b);
-  assert.deepEqual(idle(a, b), [false, false], 'one left: nothing marked');
+  assert.deepEqual([idle(a, b, c), after(a, b, c)], [[false, true, false], [false, true, false]], 'c answered: a takes the keys, c keeps no mark');
+  a.set.add('settled');
+  p.change(a);
+  assert.deepEqual([idle(a, b), after(a, b)], [[false, false], [false, false]], 'a answered too: b waits alone, first, with nothing marked');
+  assert.equal(g.card(), b);
+  p.add(c);
+  c.set.delete('settled');
+  p.change(c);
+  assert.deepEqual([after(b, c), idle(b, c)], [[false, true], [false, true]]);
   g.stop();
-  assert.deepEqual(listeners, [], 'stop lets the focus go');
+  assert.deepEqual([after(b, c), idle(b, c), listeners], [[false, false], [false, false], []], 'stop takes the marks away and lets the focus go');
 });
 
 test('of requests waiting at once, only the one the keys answer draws its lit answer: the others\' answers, marked, as their other answers', () => {
@@ -519,11 +494,11 @@ test('of requests waiting at once, only the one the keys answer draws its lit an
   const HC = 'body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions';
   const lit = `${A} > button.primary[data-decision]`;
   const plain = of(LOOK, `${A} > button[data-decision]`);
-  const base = of(CHAT, '.perm-actions button');
+  const base = of(CHAT, 'body .permission:not(.settled) .perm-actions button[data-decision]');
   for (const sel of [`${A}[data-cc-idle] > button.primary[data-decision]`, `${A}[data-cc-idle]:not([data-lit]) > button[data-decision]:first-child`]) {
     const r = of(LOOK, sel);
     assert.deepEqual([r.background, r.color, r['box-shadow']], [base.background, plain.color, plain['box-shadow']], `${sel}: drawn as the card's other answers are`);
-    assert.ok(compare(specificity(sel), specificity(`${lit}:hover`)) >= 0 && at('claude-look.css') >= 0, 'as heavy as the rules that light it, under the pointer too, and after them');
+    assert.ok(compare(specificity(sel), specificity(`${lit}:hover`)) >= 0, 'as heavy as the rules that light it, under the pointer too');
   }
   assert.equal(of(LOOK, `${A}[data-cc-idle] > button.primary[data-decision]:hover`).background, 'var(--at-fill-hover)', 'under the pointer as the others are');
   assert.equal(of(LOOK, `${A}[data-cc-idle] > button.primary[data-esc="Esc"]::after`).color, 'var(--cc-quiet)', 'its Esc in the quiet ink');
@@ -534,7 +509,7 @@ test('of requests waiting at once, only the one the keys answer draws its lit an
   for (const sel of [`${HC}[data-cc-idle] > button.primary[data-decision]`, `${HC}[data-cc-idle]:not([data-lit]) > button[data-decision]:first-child`]) {
     const r = of(LOOK, sel);
     assert.deepEqual([r.background, r['box-shadow'], r['-webkit-text-stroke-width']], [hcPlain.background, hcPlain['box-shadow'], '0'], `${sel}: in a high contrast theme as the others are there`);
-    assert.ok(compare(specificity(sel), specificity(`body.vscode-high-contrast[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button.primary[data-decision]`)) > 0, 'over the rule that lights it there');
+    assert.ok(compare(specificity(sel), specificity(`${HC} > button.primary[data-decision]`)) > 0, 'over the rule that lights it there');
   }
   const text = read('claude-look.css');
   assert.ok(text.indexOf(`\n${lit}:hover {`) < text.indexOf(`\n${A}[data-cc-idle] > button.primary[data-decision],`), 'after the rule for the lit one under the pointer, which weighs as much');

@@ -1,5 +1,5 @@
 /* BSD 3-Clause License
-   Copyright (c) 2026, Xnerv Wang
+   Copyright (c) 2026-2027, Xnerv Wang
    All rights reserved. */
 
 /* The rules of chat.css for the conversation: the log and its rows, tool calls, requests, notices and compaction,
@@ -1680,17 +1680,22 @@ body.vscode-high-contrast .exit-code {
    end too: the log's scroll is laid on whole screen pixels, which leaves the end of its content up to a screen pixel
    over its padding's edge (up to 1.3 CSS pixels in a window zoomed out to level -2), and sticky only ever lifts a box.
    One with another waiting under it (media/claude-card-gap.js marks it) ends 2px over that one, the most the inset
-   lifts the last one by, so that the last one is not lifted over it; its inset is the height of the ones under it and
-   2px for each (the script's --cc-under and --cc-under-n), so that as the log scrolls it stays over them, where it
-   stands at the log's end, rather than under the last one lifted onto the bar. A Claude Code page's card has its own
+   lifts the last one by, so that the last one is not lifted over it. A Claude Code page's card has its own
    (claude-card-gap.css). */
 #log > .permission:not(.settled), #log > .question:not(.settled) {
   order: 1;
   margin-bottom: -2px;
 }
 #log > .permission[data-cc-card-next]:not(.settled), #log > .question[data-cc-card-next]:not(.settled) {
-  bottom: calc(var(--cc-under, 0px) + var(--cc-under-n, 0) * 2px);
   margin-bottom: 2px;
+}
+/* Of those waiting at once only the first stays over the message box as the log scrolls, as the Claude Code panel holds
+   one request at a time over its box; the others (media/claude-card-gap.js marks them) stay in the log's flow after it,
+   so that however the log is scrolled, and however tall they are together, none is laid over another: away from the
+   log's end the first stands over the box and the others are under it, out of view. */
+#log > .permission[data-cc-card-after]:not(.settled), #log > .question[data-cc-card-after]:not(.settled) {
+  position: relative;
+  bottom: auto;
 }
 /* The frame mixes the focus colour with the box's background, so it is paler than the focus colour, as in Claude Code. */
 .permission:not(.settled), .question:not(.settled) {

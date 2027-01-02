@@ -488,7 +488,7 @@ body[data-agent] .permission:not(.settled, .cx-link) .perm-actions > button.prim
    drawn as their other answers are, so that none of them reads as where Enter or a number goes. */
 body[data-agent] .permission:not(.settled, .cx-link) .perm-actions[data-cc-idle] > button.primary[data-decision],
 body[data-agent] .permission:not(.settled, .cx-link) .perm-actions[data-cc-idle]:not([data-lit]) > button[data-decision]:first-child {
-  background: var(--vscode-input-background);
+  background: transparent;
   color: var(--at-ink-read);
   box-shadow: inset 0 0 0 1px transparent;
 }

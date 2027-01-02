@@ -19,23 +19,22 @@
  * - heldCard: the row of those `kinds` (a Claude Code page's by default) in the log that waits for its answer, not
  *   settled and not hidden, null while there is none.
  * - follow: marks the bar (#bottom) with HOLDS while the log holds such a card, and gives the button to the latest
- *   message (#toBottom) the height of the cards waiting as HEIGHT and their number less one as MORE, which the sheet
- *   stands the button over them with, the gap between each two counted once; again as the log gains or loses a row, as
- *   a card there changes its classes or is hidden or shown, and as a card waiting is resized. The heights are the ones
- *   the resize observer gives (each card's border box), so no layout is read here. It also gives each card waiting and
- *   the button REST: the fraction of a pixel by which the bar's height exceeds the whole pixels the page made the log's
- *   bottom padding (media/chat.js floatH, the bar's offsetHeight); the last card stands on it. The bar's box and the
- *   lines in it are laid out in fractions of a pixel (a line of 13px text is 19.5px high), so without it the card would
- *   stand up to half a pixel off its 6px. Both are read as the resize observer reports the bar, when the page is already
- *   laid out.
+ *   message (#toBottom) the card's height as HEIGHT, which the sheet stands the button over the card with; again as the
+ *   log gains or loses a row, as a card there changes its classes or is hidden or shown, and as the held card is
+ *   resized. The height is the one the resize observer gives (the card's border box), so no layout is read here. It
+ *   also gives the held card and the button REST: the fraction of a pixel by which the bar's height exceeds the whole
+ *   pixels the page made the log's bottom padding (media/chat.js floatH, the bar's offsetHeight); the card stands on
+ *   it. The bar's box and the lines in it are laid out in fractions of a pixel (a line of 13px text is 19.5px high), so
+ *   without it the card would stand up to half a pixel off its 6px. Both are read as the resize observer reports the
+ *   bar, when the page is already laid out.
  * - heldCards: every such row, in the log's order. Requests waiting at once all come after the log's other rows, one
  *   after the other (chat-log.css); follow marks each of them but the last with NEXT, which has another one under it,
  *   so that the sheet can end it over the next one rather than reaching into the bar's strip as the last one does, and
- *   gives it UNDER, the height of the ones under it, and UNDER_N, their number: the sheet holds it that far over its
- *   sticky place, so that as the log scrolls each stays over the ones under it, where it stands at the log's end, and
- *   the last one, lifted onto the bar, is never laid over the one before it. While several wait, the keys answer the
- *   one with the focus in it, else the first (media/chat.js openPermission()); follow marks the answers of each of the
- *   others with IDLE, again as the focus moves, and the sheet draws none of them lit (claude-look.css).
+ *   each but the first with AFTER, which the sheet leaves in the log's flow: only the first stays over the message box
+ *   as the log scrolls, as the Claude Code panel holds one request at a time over its box, so that none is laid over
+ *   another however the log is scrolled and however tall they are together. The keys answer the one with the focus in
+ *   it, else the first (media/chat.js openPermission()); follow marks the answers of each of the others with IDLE,
+ *   again as the focus moves, and the sheet draws none of them lit (claude-look.css).
  */
 (function (root, factory) {
   const api = factory();
@@ -50,10 +49,8 @@
   const HEIGHT = '--cc-held-card';
   const REST = '--cc-bar-rest';
   const NEXT = 'data-cc-card-next';
+  const AFTER = 'data-cc-card-after';
   const IDLE = 'data-cc-idle';
-  const UNDER = '--cc-under';
-  const UNDER_N = '--cc-under-n';
-  const MORE = '--cc-held-more';
 
   const HELD = Object.freeze({ 'Claude Code': Object.freeze(['permission']), OpenCode: Object.freeze(['permission', 'question']), Codex: Object.freeze(['permission']),
     Antigravity: Object.freeze(['permission', 'question']) });
@@ -93,43 +90,19 @@
     if (!log || !bar || !bar.classList) return null;
     const kinds = (doc.body && doc.body.dataset && HELD[doc.body.dataset.agent]) || HELD['Claude Code'];
     const jump = doc.getElementById('toBottom');
-    const px = (n) => `${Math.round(n * 1000) / 1000}px`;
+    let card = null;
     let rest = '';
     const put = (e, name, v) => {
       if (!e || !e.style || e.style.getPropertyValue(name) === v) return;
       if (v) e.style.setProperty(name, v);
       else e.style.removeProperty(name);
     };
-    const mark = (e, name, on) => { if (e && typeof e.toggleAttribute === 'function') e.toggleAttribute(name, on); };
-    /* The cards waiting, in the log's order, and the height each was last reported at. */
-    let cards = [];
-    const heights = new Map();
-    /* A card's answers, which IDLE marks. */
-    const answersOf = (e) => (e && typeof e.querySelector === 'function' ? e.querySelector('.perm-actions') : null);
-    /* With `at` the element with the focus, the answers of every card waiting but the one the keys answer are marked. */
-    const keys = (at) => {
-      const own = cards.length > 1 && at ? cards.find((e) => typeof e.contains === 'function' && e.contains(at)) : null;
-      const answered = own || cards[0];
-      for (const e of cards) mark(answersOf(e), IDLE, cards.length > 1 && e !== answered);
-    };
-    /* The focus moving into a card or out of it: focusin names where it goes, focusout where it goes next (none for the
-       page itself, the keys then answering the first). */
-    const onFocus = (ev) => keys(ev.type === 'focusin' ? ev.target : ev.relatedTarget);
-    const listens = typeof doc.addEventListener === 'function';
-    if (listens) { doc.addEventListener('focusin', onFocus, true); doc.addEventListener('focusout', onFocus, true); }
-    /* Each card's height of the ones under it and their number, and the button's height of them all; the height of one
-       not yet reported counts as none, and the button has none until the first one's is. */
-    const paint = () => {
-      let under = 0;
-      for (let i = cards.length - 1; i >= 0; i--) {
-        const last = i === cards.length - 1;
-        put(cards[i], UNDER, last ? '' : px(under));
-        put(cards[i], UNDER_N, last ? '' : String(cards.length - 1 - i));
-        under += heights.get(cards[i]) || 0;
-      }
-      const known = cards.length > 0 && heights.has(cards[0]);
-      put(jump, HEIGHT, known ? px(under) : '');
-      put(jump, MORE, known && cards.length > 1 ? String(cards.length - 1) : '');
+    const putHeight = (h) => {
+      if (!jump || !jump.style) return;
+      const v = typeof h === 'number' ? `${h}px` : '';
+      if (jump.style.getPropertyValue(HEIGHT) === v) return;
+      if (v) jump.style.setProperty(HEIGHT, v);
+      else jump.style.removeProperty(HEIGHT);
     };
     const sizes = typeof Sizes === 'function' ? new Sizes((entries) => {
       const all = Array.from(entries || []);
@@ -137,35 +110,48 @@
       if (foot) {
         rest = restOf(heightOf(foot), bar.offsetHeight);
         put(jump, REST, rest);
-        for (const e of cards) put(e, REST, rest);
+        if (card) put(card, REST, rest);
       }
-      for (const e of all) {
-        const h = heightOf(e);
-        if (e.target !== bar && h !== null && cards.includes(e.target)) heights.set(e.target, h);
-      }
-      paint();
+      const last = all.filter((e) => e.target === card).pop();
+      const h = heightOf(last);
+      if (card && h !== null) putHeight(h);
     }) : null;
     if (sizes) sizes.observe(bar);
+    /* The held rows, in the log's order, marked NEXT but the last, AFTER but the first, and IDLE on the answers of all
+       but the one the keys answer. */
+    let held = [];
+    const mark = (e, name, on) => { if (e && typeof e.toggleAttribute === 'function') e.toggleAttribute(name, on); };
+    const answersOf = (e) => (e && typeof e.querySelector === 'function' ? e.querySelector('.perm-actions') : null);
+    const unmark = (e) => { mark(e, NEXT, false); mark(e, AFTER, false); mark(answersOf(e), IDLE, false); };
+    /* With `at` the element with the focus: the one it is in takes the keys, else the first. */
+    const keys = (at) => {
+      const own = held.length > 1 && at ? held.find((e) => typeof e.contains === 'function' && e.contains(at)) : null;
+      const answered = own || held[0];
+      for (const e of held) mark(answersOf(e), IDLE, held.length > 1 && e !== answered);
+    };
+    /* The focus moving into a card or out of it: focusin names where it goes, focusout where it goes next (none for the
+       page itself, the keys then answering the first). */
+    const onFocus = (ev) => keys(ev.type === 'focusin' ? ev.target : ev.relatedTarget);
+    const listens = typeof doc.addEventListener === 'function';
+    if (listens) { doc.addEventListener('focusin', onFocus, true); doc.addEventListener('focusout', onFocus, true); }
     const sync = () => {
       const all = heldCards(log, kinds);
-      for (const e of cards) {
-        if (all.includes(e)) continue;
-        if (sizes) sizes.unobserve(e);
-        heights.delete(e);
-        for (const name of [REST, UNDER, UNDER_N]) put(e, name, '');
-        mark(e, NEXT, false);
-        mark(answersOf(e), IDLE, false);
-      }
-      for (const e of all) {
-        if (cards.includes(e)) continue;
-        put(e, REST, rest);
-        if (sizes) sizes.observe(e);
-      }
-      all.forEach((e, i) => mark(e, NEXT, i < all.length - 1));
-      cards = all;
+      for (const e of held) if (!all.includes(e)) unmark(e);
+      all.forEach((e, i) => { mark(e, NEXT, i < all.length - 1); mark(e, AFTER, i > 0); });
+      held = all;
       keys(doc.activeElement);
-      paint();
-      if (bar.classList.contains(HOLDS) !== cards.length > 0) bar.classList.toggle(HOLDS, cards.length > 0);
+      const now = all[0] || null;
+      if (now !== card) {
+        if (sizes && card) sizes.unobserve(card);
+        put(card, REST, '');
+        card = now;
+        if (!card) putHeight(null);
+        else {
+          put(card, REST, rest);
+          if (sizes) sizes.observe(card);
+        }
+      }
+      if (bar.classList.contains(HOLDS) !== !!card) bar.classList.toggle(HOLDS, !!card);
     };
     /* Each card is watched for its classes and its hidden attribute once, as it comes into the log. */
     const seen = new WeakSet();
@@ -185,23 +171,21 @@
     }
     sync();
     return {
-      card: () => cards[0] || null,
+      card: () => card,
       stop: () => {
         if (marks) marks.disconnect();
         if (sizes) sizes.disconnect();
         if (listens) { doc.removeEventListener('focusin', onFocus, true); doc.removeEventListener('focusout', onFocus, true); }
-        for (const e of cards) {
-          for (const name of [REST, UNDER, UNDER_N]) put(e, name, '');
-          mark(e, NEXT, false);
-          mark(answersOf(e), IDLE, false);
-        }
-        cards = [];
-        heights.clear();
-        for (const name of [REST, HEIGHT, MORE]) put(jump, name, '');
+        put(card, REST, '');
+        put(jump, REST, '');
+        for (const e of held) unmark(e);
+        held = [];
+        card = null;
+        putHeight(null);
         bar.classList.remove(HOLDS);
       },
     };
   }
 
-  return { HOLDS, HEIGHT, REST, NEXT, IDLE, UNDER, UNDER_N, MORE, HELD, heldCard, heldCards, heightOf, restOf, follow };
+  return { HOLDS, HEIGHT, REST, NEXT, AFTER, IDLE, HELD, heldCard, heldCards, heightOf, restOf, follow };
 }));
