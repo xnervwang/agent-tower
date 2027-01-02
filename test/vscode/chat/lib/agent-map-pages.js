@@ -17,7 +17,8 @@
  *   - the switch's Table, then Back to conversation and the pill again: the view shows the tables, with Table pressed
  *     and Graph, Dependencies and Back to conversation still there, and Graph shows the picture again;
  *   - one background command and no links: the view, its picture in two columns, Dependencies there;
- *   - the same in a window whose Agent Tower gives no links: the view, Dependencies gone and the line that says links
+ *   - a timer alone (a Claude Code conversation's scheduled prompt, the others' wake-up), no links: the same;
+ *   - one background command in a window whose Agent Tower gives no links: the view, Dependencies gone and the line that says links
  *     are not available in this window.
  * Each page's readings are those of the Claude Code page, case by case. The readings are written to
  * agent-map-pages.json in the run's folder. The pages' tabs are closed and the channels put back.
@@ -53,6 +54,12 @@ function workMap() {
   return { type: 'agentMap', shown: true, me: { title: 'Pages of the agent map', dot: 'working' }, subagents: [],
     background: [{ key: 'command:0:amp-only', kind: 'command', id: 'amp-only', pid: 0, command: 'npm run build -- --watch', title: '', startMs: now - 60000, stop: '' }],
     detached: [], runs: [], now };
+}
+/* A timer alone: the scheduled prompt of a Claude Code conversation, the others' wake-up. */
+function timerMap(engine) {
+  const full = fullMap(engine);
+  return { type: 'agentMap', shown: true, me: { title: 'Pages of the agent map', dot: 'idle' }, subagents: [], background: [], detached: [], runs: [],
+    ...(full.scheduled ? { scheduled: full.scheduled } : { wakeups: full.wakeups }), now: full.now };
 }
 const NONE = { type: 'agentMap', shown: false };
 /* A supervisor and a conversation waiting on this one at the left, rows under this one's card, and who one waits on at
@@ -118,14 +125,19 @@ async function cases(t, { f, engine, label }) {
   const { page, check, shot, until } = t;
   const read = () => f.evaluate(readOpened).catch(() => null);
   const when = (ok, ms = 8000) => until(async () => { const r = await read(); return r && ok(r) ? r : null; }, ms, 150);
-  /* Gives the page a map and links as a host does, until it shows them: a host sends its own as they change, which can
-     come after these. */
-  const give = async (map, links, off, ok) => {
-    for (let i = 0; i < 5; i++) {
-      await f.evaluate((m) => window.postMessage(m, '*'), { ...map, now: Date.now() }).catch(() => {});
-      await f.evaluate((m) => window.postMessage(m, '*'), { type: 'agentLinks', links, off, now: Date.now() }).catch(() => {});
-      const r = await when(ok, 2500);
+  /* Gives the page a map and links as a host sends them. */
+  const post = async (map, links, off) => {
+    await f.evaluate((m) => window.postMessage(m, '*'), { ...map, now: Date.now() }).catch(() => {});
+    await f.evaluate((m) => window.postMessage(m, '*'), { type: 'agentLinks', links, off, now: Date.now() }).catch(() => {});
+  };
+  /* Waits up to 12 s for reading `ok`, the map and links given again every 1.5 s meanwhile: the extension sends the
+     page its own map and links as they change, which can come after those given here and replace them. Resolves to
+     the reading, or the last one. */
+  const held = async (map, links, off, ok) => {
+    for (let i = 0; i < 8; i++) {
+      const r = await when(ok, 1500);
       if (r) return r;
+      await post(map, links, off);
     }
     return read();
   };
@@ -134,17 +146,29 @@ async function cases(t, { f, engine, label }) {
     await f.evaluate(() => { const bg = document.getElementById('background'); if (bg && bg.open) bg.open = false; }).catch(() => {});
     return when((r) => !r.view && !r.dialog, 8000);
   };
+  /* A click on the pill, as a person's, the pointer then moved off it. */
   const pill = async () => {
     await page.mouse.move(2, 2);
     await f.click(PILL, { timeout: 5000 }).catch(() => f.evaluate((s) => { const b = document.querySelector(s); if (b) b.click(); }, PILL).catch(() => {}));
+    await page.mouse.move(2, 2);
   };
-  /* After a click on the pill: the view or the dialog, once either has drawn what it was given. */
-  const opened = (more) => when((r) => r.dialog || (r.view && (r.canvas || r.tables) && (!more || more(r))), 8000).then((r) => r || read());
+  /* The map and links given until the pill shows, the pill clicked, and then what opened: the map's dialog as soon as it
+     opens, else the view once it draws what `want` reads. */
+  const openWith = async (map, links, off, want) => {
+    await post(map, links, off);
+    await held(map, links, off, (r) => r.pill);
+    await pill();
+    return held(map, links, off, (r) => r.dialog || (r.view && want(r)));
+  };
+  const LINKED = (r) => r.canvas && r.heads.includes('Supervised by') && r.cards >= 10;
   const out = {};
   await leave();
 
   // Links, nothing started: no pill; a Claude Code page's /tasks and /workflows open the dialog.
-  out.linksOnly = await give(NONE, LINKS, false, (r) => !r.pill);
+  await post(NONE, LINKS, false);
+  out.linksOnly = await held(NONE, LINKS, false, (r) => !r.pill);
+  check(!!out.linksOnly && !out.linksOnly.pill && !out.linksOnly.view && !out.linksOnly.dialog,
+    `agent map pages, ${label}: with links to other conversations and nothing it started, the page has no pill under the message box`, out.linksOnly);
   if (engine === 'claude') {
     for (const cmd of ['/tasks', '/workflows']) {
       await f.fill('#input', cmd);
@@ -157,13 +181,15 @@ async function cases(t, { f, engine, label }) {
   }
 
   // Subagents, a command and a timer, with links.
-  await give(fullMap(engine), LINKS, false, (r) => r.pill);
-  await pill();
-  out.full = await opened((r) => r.cards >= 8);
+  const full = fullMap(engine);
+  out.full = await openWith(full, LINKS, false, LINKED);
   check(!!out.full && out.full.view && !out.full.dialog, `agent map pages, ${label}: the pill opens the agent map view in the conversation's place, not the map's dialog`, out.full);
   check(!!out.full && out.full.columns === 3 && out.full.graphCell && out.full.tableCell && out.full.pressed === 'graph' && out.full.deps && out.full.back,
     `agent map pages, ${label}: with links on every side the view draws its picture in three columns, with Graph (pressed) and Table, Dependencies and Back to conversation`, out.full);
+  /* The pill's tip, which the click brought up, gone before the picture: the pages' own tips (codex-chrome.js
+     .cx-tip, claude-page-tip.js .cc-page-tip) are taken out once the pointer leaves. */
   await page.mouse.move(2, 450);
+  await until(() => f.evaluate(() => ([...document.querySelectorAll('.cx-tip, .cc-page-tip')].some((n) => n.getClientRects().length > 0) ? null : true)).catch(() => null), 5000, 100);
   await pictureOf(shot, engine, { on: page, part: EDITOR, features: ['agent-map-view'],
     expect: `A ${label} chat tab showing the agent map view in the conversation's place, above the message box: a drawing of small cards joined by thin lines in three columns, "Supervised by" and "Waiting on this" at the left, "This conversation" with its rows under way in the middle, "Started here" (two subagents, a background task, a timer) and "Waits on" at the right; at the right edge, halfway down, a column of four small buttons: a back arrow, the Graph and Table switch in one frame with Graph pressed, and Dependencies. Not: a plain list or the map's dialog in place of the drawing, a button missing from the column, a card cut off.` });
 
@@ -171,31 +197,35 @@ async function cases(t, { f, engine, label }) {
   await f.evaluate(() => { const b = document.querySelector('#mapView .mv-side .mv-mode-table'); if (b) b.click(); }).catch(() => {});
   await when((r) => r.tables && !r.canvas, 5000);
   await leave();
-  await pill();
-  out.tableKept = await opened((r) => r.tables);
+  out.tableKept = await openWith(full, LINKS, false, (r) => r.tables && r.tableCount >= 5);
   check(!!out.tableKept && out.tableKept.view && out.tableKept.tables && !out.tableKept.canvas && out.tableKept.pressed === 'table' && out.tableKept.graphCell && out.tableKept.deps && out.tableKept.back,
     `agent map pages, ${label}: Table chosen, the view opened again shows the tables with Table pressed, and Graph, Dependencies and Back to conversation beside them`, out.tableKept);
   await f.evaluate(() => { const b = document.querySelector('#mapView .mv-side .mv-mode-graph'); if (b) b.click(); }).catch(() => {});
-  out.graphAgain = await when((r) => r.canvas && !r.tables, 5000) || await read();
-  check(!!out.graphAgain && out.graphAgain.canvas && out.graphAgain.pressed === 'graph', `agent map pages, ${label}: Graph shows the picture again`, out.graphAgain);
+  out.graphAgain = await held(full, LINKS, false, (r) => !r.tables && LINKED(r));
+  check(!!out.graphAgain && out.graphAgain.canvas && !out.graphAgain.tables && out.graphAgain.pressed === 'graph' && out.graphAgain.columns === 3,
+    `agent map pages, ${label}: Graph shows the picture in three columns again`, out.graphAgain);
   await leave();
 
   // One command, no links.
-  await give(workMap(), null, false, (r) => r.pill);
-  await pill();
-  out.workOnly = await opened((r) => r.cards >= 2 && r.cards < 8);
+  const work = workMap();
+  out.workOnly = await openWith(work, null, false, (r) => r.canvas && r.cards === 2 && !r.noLinks);
   check(!!out.workOnly && out.workOnly.view && out.workOnly.columns === 2 && out.workOnly.deps && !out.workOnly.noLinks,
     `agent map pages, ${label}: one command and no links, the view draws this conversation and what it started in two columns, Dependencies there`, out.workOnly);
   await leave();
 
+  // A timer alone, no links.
+  const timer = timerMap(engine);
+  out.timerOnly = await openWith(timer, null, false, (r) => r.canvas && r.cards === 2 && !r.noLinks);
+  check(!!out.timerOnly && out.timerOnly.view && out.timerOnly.columns === 2 && out.timerOnly.graphCell && out.timerOnly.tableCell && out.timerOnly.deps && out.timerOnly.back,
+    `agent map pages, ${label}: a timer alone, the pill opens the view, its picture in two columns, with the switch, Dependencies and Back to conversation`, out.timerOnly);
+  await leave();
+
   // No links in this window.
-  await give(workMap(), null, true, (r) => r.pill);
-  await pill();
-  out.linksOff = await opened((r) => !!r.noLinks);
+  out.linksOff = await openWith(work, null, true, (r) => r.canvas && !!r.noLinks);
   check(!!out.linksOff && out.linksOff.view && !out.linksOff.deps && !!out.linksOff.noLinks && out.linksOff.graphCell && out.linksOff.back,
     `agent map pages, ${label}: in a window that gives no links, the view says so and has no Dependencies`, out.linksOff);
   await leave();
-  await f.evaluate((m) => window.postMessage(m, '*'), NONE).catch(() => {});
+  await post(NONE, null, false);
   return out;
 }
 
@@ -247,7 +277,7 @@ async function run(t) {
     for (const engine of ['codex', 'opencode', 'antigravity']) {
       const mine = all[engine];
       if (!mine) continue;
-      for (const name of ['linksOnly', 'full', 'tableKept', 'graphAgain', 'workOnly', 'linksOff']) {
+      for (const name of ['linksOnly', 'full', 'tableKept', 'graphAgain', 'workOnly', 'timerOnly', 'linksOff']) {
         const a = shapeOf(base[name]), b = shapeOf(mine[name]);
         check(!!a && !!b && JSON.stringify(a) === JSON.stringify(b), `agent map pages, ${engine}: ${name} shows what the Claude Code page shows`, { claude: a, [engine]: b });
       }
