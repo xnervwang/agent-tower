@@ -9,7 +9,8 @@
  * the others, since its plugin then gives it no supervise_* tool and Agent Tower confirms an OpenCode supervisor's
  * requests only from those tools' calls; in the other modes a Claude Code and an OpenCode conversation can, and a Codex
  * or an Antigravity one while its agent runs this copy of the plugin with the work plan on. chat/index.js goes through
- * this function for every agent.
+ * this function for every agent. whyNot() gives the reason in the same order, which a move of conversations to one that
+ * cannot be a supervisor is refused with.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -39,6 +40,16 @@ test('the OpenCode plugin gives no supervise_* tool in Interface features, and O
   assert.match(plugin, /quiet: unloaded\(snap\)/, 'and it is quiet while config.json says `unloaded`, the token mode\'s Interface features');
   const { asksByCommand } = require('../../src/host/shell-calls');
   assert.equal(asksByCommand('opencode'), false, 'an OpenCode conversation\'s requests are confirmed only from its tool calls');
+});
+
+test('the reason a conversation cannot be a supervisor names the token mode first, then what its agent needs', () => {
+  const { whyNot, WHY } = require('../../src/host/supervises-with');
+  assert.deepEqual(ENGINES.map((e) => whyNot(e, { unloaded: () => true })), ENGINES.map(() => WHY.unloaded));
+  assert.match(WHY.unloaded, /Interface features/);
+  assert.deepEqual(ENGINES.map((e) => whyNot(e, { unloaded: () => false })), [WHY.other, WHY.agent.codex, WHY.other, WHY.agent.antigravity]);
+  assert.match(WHY.agent.codex, /^Codex needs .*work plan on.*work plan plugin loaded/);
+  assert.match(WHY.agent.antigravity, /^Antigravity needs /);
+  assert.equal(whyNot('codex', { unloaded: () => { throw new Error('no mode'); } }), WHY.agent.codex, 'a mode that cannot be read is not Interface features');
 });
 
 test('chat/index.js asks this function for every agent', () => {
