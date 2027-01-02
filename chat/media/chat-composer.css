@@ -2061,6 +2061,10 @@ button.ctx-compact {
   gap: 8px;
   margin-bottom: 8px;
 }
+/* The list beside the agent map view has no title, and its Close alone keeps to the right end (chat.js listTop). */
+.map-top.map-untitled {
+  justify-content: flex-end;
+}
 .map-title {
   flex: 1;
   min-width: 0;

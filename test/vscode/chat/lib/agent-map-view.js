@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -868,7 +868,7 @@ async function onePage(t, p, theme) {
           await sideCheck('with many of everything, as tables');
           await page.mouse.move(2, 2);
           await pictureOf(shot, 'agent-map-view-13-claude-many-table', { features: ['agent-map-view'], part: EDITOR,
-            expect: `The same Claude Code chat tab, the agent map view now showing tables where the picture was: small headings with a count (Supervised by 3, Waiting on this 8, Messages 3, Under way 16, and further down Subagents 12, Background tasks 4, Timers 11, Manages 9, Waits on 1), each over a table with a header row (Name, Details, Count or State, ...) and one thin line a row, its words cut with an ellipsis where they do not fit, and at the right of a conversation's row a small Open button. At the right, at the left of the scroll bar down the page's right edge, the column of buttons: the back arrow, then a framed pair of cells, the upper one with a diagram mark, the lower one with a list mark lit in the page's orange wash as the pill under the box is while the view shows, then the dependency graph's mark. Judge: rows in line, no words over another column, no table running under the column of buttons; tidy as a settings table.` });
+            expect: `The same Claude Code chat tab, the agent map view now showing tables where the picture was: small headings with a count (Supervised by 3, Waiting on this 8, Messages 3, Under way 16, and further down Subagents 12, Background tasks 4, Scheduled 11, Manages 9, Waits on 1), each over a table with a header row (Name, Details, Count or State, ...) and one thin line a row, its words cut with an ellipsis where they do not fit, and at the right of a conversation's row a small Open button. At the right, at the left of the scroll bar down the page's right edge, the column of buttons: the back arrow, then a framed pair of cells, the upper one with a diagram mark, the lower one with a list mark lit in the page's orange wash as the pill under the box is while the view shows, then the dependency graph's mark. Judge: rows in line, no words over another column, no table running under the column of buttons; tidy as a settings table.` });
           await f.evaluate(() => { const r = [...document.querySelectorAll('#mapView .mv-tables tr.mv-row')].find((x) => x.textContent.startsWith('Survey part 1'));
             if (r) r.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
           const pane = await when((x) => !!x.dialog && x.dialog.pane && !!x.tables);

@@ -358,7 +358,7 @@ The model sets a wake-up with the work plan's `set_wakeup` tool by giving it a p
 
 Agent Tower sends a Codex wake-up only when the token mode is All features or when the mode is Custom and `agentTower.chat.codex.wakeUps` is on. Otherwise, the work plan leaves `set_wakeup` out of the tools it offers Codex. If Codex calls `set_wakeup`, the call is refused with a reason, so Codex asks you to turn on wake-ups instead of waiting for one.
 
-![A message sent by a wake-up, shown as a one-line Scheduled wake-up row, with Codex's reply and a 1 timer pill in the message box.](../images/shots/codex-wakeup.png)
+![A message sent by a wake-up, shown as a one-line Scheduled wake-up row, with Codex's reply and a 1 scheduled pill in the message box.](../images/shots/codex-wakeup.png)
 
 ![The Agent map of a Codex conversation, listing its wake-up with the next time it runs and its goal with Pause and Clear.](../images/shots/codex-agent-map.png)
 

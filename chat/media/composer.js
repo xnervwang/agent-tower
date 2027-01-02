@@ -1304,13 +1304,13 @@
 
   /*
    * The words on the background pill for an agent map. In this order, the running work before
-   * the timers and the goal: "2 subagents · 1 detached · 1 command · 1 opencode run · 1 codex exec · 1 timer · goal".
-   * The timers are the wake-ups, or a Claude Code conversation's scheduled prompts, with Agent Tower's scheduled tasks
-   * that send to the conversation (`schedules`).
+   * what is scheduled and the goal: "2 subagents · 1 detached · 1 command · 1 opencode run · 1 codex exec · 1 scheduled ·
+   * goal". What is scheduled is counted under that one word: the wake-ups, or a Claude Code conversation's scheduled
+   * prompts, with Agent Tower's scheduled tasks that send to the conversation (`schedules`).
    * `agent` is the page's agent. On every page the subagents counted are those still running (runsNow), as the agent
    * map folds the others into its card of ended work: a Codex sub-agent whose dot is stopped has finished, and counts
    * no more than an OpenCode subagent that ended. A Claude Code conversation's work is counted with the
-   * subagents that run first: "1 agent · 2 detached · 1 timer · 3 tasks · 1 worker · 1 bg (1 waiting)". Its ended
+   * subagents that run first: "1 agent · 2 detached · 1 scheduled · 3 tasks · 1 worker · 1 bg (1 waiting)". Its ended
    * claude --bg sessions are named only when nothing else is: "2 bg done". With nothing running and only subagents that
    * ended, finished or stopped, the pill says "Agents", as Claude Code's own does, and on the other pages their own word
    * for them without a count: "Agents" on a Codex page, "Subagents" on the others. `inTurn` is how many commands the
@@ -1327,7 +1327,7 @@
       if (failures > 0) return `${failures} ${failures === 1 ? 'agent' : 'agents'} failed`;
       const subs = listOf(map, 'subagents'), sessions = listOf(map, 'sessions');
       const live = sessions.filter(runsNow), waiting = live.filter((x) => x.state === 'blocked' || x.needs).length;
-      const parts = [part(subs.filter(runsNow).length, 'agent', 'agents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled') + n('schedules'), 'timer', 'timers'),
+      const parts = [part(subs.filter(runsNow).length, 'agent', 'agents'), part(n('detached'), 'detached', 'detached'), part(n('scheduled') + n('schedules'), 'scheduled', 'scheduled'),
         part(commands, 'task', 'tasks'), part(n('workers'), 'worker', 'workers'), live.length ? `${live.length} bg${waiting ? ` (${waiting} waiting)` : ''}` : ''].filter(Boolean);
       if (parts.length) return parts.join(' · ');
       return sessions.length ? part(sessions.length, 'bg done', 'bg done') : subs.length ? 'Agents' : '';
@@ -1337,7 +1337,7 @@
     const words = [agent === 'Codex' ? part(running, 'agent', 'agents') : part(running, 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
       agent === 'Codex' ? part(commands, 'terminal', 'terminals') : part(commands, 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
       part(n('claudeWorkers'), 'claude -p', 'claude -p'), part(n('claudeBg'), 'claude --bg', 'claude --bg'),
-      part(n('wakeups') + n('schedules'), 'timer', 'timers'), goal].filter(Boolean).join(' · ');
+      part(n('wakeups') + n('schedules'), 'scheduled', 'scheduled'), goal].filter(Boolean).join(' · ');
     return words || (subs.length ? (agent === 'Codex' ? 'Agents' : 'Subagents') : '');
   }
 

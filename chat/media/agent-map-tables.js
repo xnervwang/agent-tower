@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -31,7 +31,7 @@
 }(typeof self !== 'undefined' ? self : this, () => {
   const WORDS = Object.freeze({
     en: Object.freeze({
-      subagents: 'Subagents', work: 'Background tasks', timers: 'Timers',
+      subagents: 'Subagents', work: 'Background tasks', timers: 'Scheduled',
       cols: { name: 'Name', details: 'Details', pid: 'PID', started: 'Started', state: 'State', count: 'Count', waits: 'Waits on', rows: 'Rows', ran: 'Time', tokens: 'Tokens', acts: '' },
       state: { working: 'working', needs: 'waiting', background: 'work in the background', idle: 'idle', ended: 'ended', doing: 'doing', waits: 'waiting', asks: 'waits on you' },
       empty: 'Nothing to list: this conversation started nothing and nothing links it to another conversation.',
@@ -42,7 +42,7 @@
       question: (q) => `Question: ${q}`, since: (t) => `Since ${t}`, started: (t) => `Started ${t}`,
     }),
     zh: Object.freeze({
-      subagents: '子 agent', work: '后台任务', timers: '定时器',
+      subagents: '子 agent', work: '后台任务', timers: '定时',
       cols: { name: '名字', details: '说明', pid: 'PID', started: '启动时间', state: '状态', count: '次数', waits: '在等', rows: '行', ran: '用时', tokens: 'tokens', acts: '' },
       state: { working: '在做', needs: '在等', background: '后台在跑', idle: '空闲', ended: '已结束', doing: '在做', waits: '在等', asks: '等你' },
       empty: '没有可列的：这个对话没起任何东西，也没有和别的对话的关系。',

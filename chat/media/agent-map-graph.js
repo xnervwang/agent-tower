@@ -83,7 +83,7 @@
         overlapWorktree: 'Another worktree, {n}: these files meet when the two are merged', overlapBoth: 'Both changed:', overlapTheirs: 'No file in common; it changed:',
         overlapMore: 'and {n} more', overlapMoreConvs: 'and {n} more conversations', overlapUntitled: 'a conversation with no title' }),
       legend: { manage: 'supervises', observe: 'observes', start: 'started here', relay: 'relayed or messaged', wait: 'waits on',
-        mutual: 'wait on each other', you: 'waits on you', row: 'waits on a row', timer: 'timer', here: 'this window',
+        mutual: 'wait on each other', you: 'waits on you', row: 'waits on a row', timer: 'scheduled', here: 'this window',
         window: 'another window', background: 'Agent Tower background', none: 'not open' },
       /* The hovers: one fact a line. */
       tips: Object.freeze({

@@ -11,13 +11,13 @@
  * rows and its steps 630, past their line (chat/src/host/turn-pages.js stepLine), so the earliest calls and thoughts go.
  *
  *   SC1 open     (Claude Code) every turn kept, the steps OVER rows under their line; in the log the line "Older steps
- *                are not shown", in italic, between the first turn's message and its remark, where its thought was;
- *                pictured
+ *                are not shown", in italic, then Show older steps, a button upright in the link colour, between the
+ *                first turn's message and its remark, where its thought was; pictured
  *   SC2 find     a call that went is not found, the bar saying "Older steps are not searched"; a call kept is found
  *   SC3 marks    a bookmarked reply keeps its bookmark as calls before it go
  *   SC4 reader   the row being read stays where it is on the screen as calls before it go
  *   SC5 pin      with the log at its end, the last message pinned over it before and after calls go
- *   SC6 line     the line pressed: the earliest calls come back where it was, the line under the next ones that went
+ *   SC6 line     its Show older steps pressed: the earliest calls come back where it was, the line under the next ones that went
  *   SC7 others   an OpenCode page shows the line too; a Codex page, as Codex's own, lets no step go
  *
  * What each check saw is in <out>/steps-cap.json.
@@ -97,8 +97,14 @@ function lineState() {
   const n = rows[at];
   const cs = getComputedStyle(n);
   const r = n.getBoundingClientRect();
+  /* Its words and its Show older steps: their style, and whether the link sits on the words' line, after them. */
+  const w = n.querySelector('.older-steps-words'), b = n.querySelector('.older-steps-show');
+  const ws = w ? getComputedStyle(w) : null, bs = b ? getComputedStyle(b) : null;
+  const wr = w ? w.getBoundingClientRect() : null, br = b ? b.getBoundingClientRect() : null;
+  const link = b ? { tag: b.tagName, text: b.textContent, italic: bs.fontStyle === 'italic', color: bs.color, wordsColor: ws ? ws.color : '', wordsItalic: !!ws && ws.fontStyle === 'italic',
+    after: !!wr && br.left >= wr.right - 0.5 && Math.abs((br.top + br.bottom) / 2 - (wr.top + wr.bottom) / 2) < 4, inside: br.right <= r.right + 0.5 } : null;
   return { found: true, rows: rows.length, words: said(n), id: n.dataset.id, before: said(rows[at - 1]).slice(0, 60), after: said(rows[at + 1]).slice(0, 60),
-    italic: cs.fontStyle === 'italic', role: n.getAttribute('role'), shown: r.height > 0 && r.width > 0, lines: rows.filter((x) => x.classList.contains('older-steps')).length };
+    italic: cs.fontStyle === 'italic', role: n.getAttribute('role'), shown: r.height > 0 && r.width > 0, lines: rows.filter((x) => x.classList.contains('older-steps')).length, link };
 }
 /* In the page: what the find bar shows. */
 function readBar() {
@@ -170,13 +176,16 @@ async function run(t) {
     note('line', line);
     check(opened.turns === TURNS && opened.steps === opened.line - OVER && opened.lines === 1 && opened.lineBefore === 'busy 1' && opened.lineAfter === 'remark 1',
       `steps-cap: a long Claude Code conversation of many calls opens with all its ${TURNS} turns, its earliest calls and thoughts left out down to ${OVER} under their line, and the line over the first row after the first of them`, opened);
-    check(!!line && line.found && line.words === LINE && line.italic && line.shown && line.lines === 1 && /busy 1\b/.test(line.before) && /remark 1\b/.test(line.after),
-      `steps-cap: the page draws "${LINE}" once, in italic, between the first turn's message and its remark`, line);
+    check(!!line && line.found && line.words === `${LINE} \u00b7 Show older steps` && line.italic && line.shown && line.lines === 1 && /busy 1\b/.test(line.before) && /remark 1\b/.test(line.after),
+      `steps-cap: the page draws "${LINE}" once, in italic, with Show older steps after it, between the first turn's message and its remark`, line);
+    const link = line && line.link;
+    check(!!link && link.tag === 'BUTTON' && link.wordsItalic && !link.italic && link.color !== link.wordsColor && link.after && link.inside && line.role === null,
+      'steps-cap: Show older steps is a button of its own, upright in a colour of its own after the italic words, on their line and inside the row; the words are no button', line);
     if (line && line.found) {
       await chat.evaluate(placeId, [line.id, 120]);
       await sleep(600);
       await shot('steps-cap-line', { features: ['steps cap'], part: EDITOR,
-        expect: `A chat page of a long made-up Claude Code conversation scrolled to its first turns: the message "busy 1", then a line in italic in the quiet ink, "${LINE}", then the remark "remark 1", the reply "busy reply 1" and its figures; no thought and no shell call in that turn. The next turns the same way without the line, each its message, its remark and its reply. Nothing broken in the rows.` });
+        expect: `A chat page of a long made-up Claude Code conversation scrolled to its first turns: the message "busy 1", then a line: "${LINE}" in italic in the quiet ink, a middle dot and "Show older steps" upright in the link colour, on one line, then the remark "remark 1", the reply "busy reply 1" and its figures; no thought and no shell call in that turn. The next turns the same way without the line, each its message, its remark and its reply. Nothing broken in the rows.` });
     }
 
     // SC2. Find: a call that went is not found, and the bar says why; a call kept is.
@@ -242,17 +251,17 @@ async function run(t) {
     check(pinBefore === lastBefore, 'steps-cap: with the log at its end, the last message is pinned over it', { pinBefore, lastBefore });
     check(got.resets.length > had && pinAfter === got.last, 'steps-cap: and still the last after calls before it went', { pinAfter, last: got.last, resets: got.resets.length - had });
 
-    // SC6. The line pressed brings the earliest calls back where it was.
+    // SC6. The line's Show older steps pressed brings the earliest calls back where it was.
     await chat.evaluate(toTop);
     await sleep(500);
     const was = await info();
-    await chat.evaluate(() => { const n = document.querySelector('#log .older-steps'); if (n) n.click(); return !!n; });
+    await chat.evaluate(() => { const n = document.querySelector('#log .older-steps .older-steps-show'); if (n) n.click(); return !!n; });
     const back = await until(async () => { const i = await info(); return i.fetched > was.fetched ? i : null; }, 10000);
     const lineThen = await steady();
     const firstBack = await call(`return ${L}.has(arg);`, 'echo 1.0');
     note('back', { was: { steps: was.steps, fetched: was.fetched, lineAfter: was.lineAfter }, back, lineThen, firstBack });
     check(!!back && back.fetched - was.fetched >= 150 && back.steps > was.steps && firstBack && back.lineAfter !== was.lineAfter,
-      'steps-cap: the line pressed brings the earliest calls back, about 200 rows of them, the line under the next ones that went', { was, back, firstBack });
+      'steps-cap: Show older steps pressed brings the earliest calls back, about 200 rows of them, the line under the next ones that went', { was, back, firstBack });
     check(!!lineThen && lineThen.found && lineThen.lines === 1, 'steps-cap: the page draws the line once, in its new place', lineThen);
     fs.writeFileSync(path.join(out, 'steps-cap.json'), JSON.stringify(seen, null, 1));
     await call(`${L}.panel.dispose(); return true;`);
