@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -58,7 +58,7 @@ test('the tips of a feature that is off are left out', () => {
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.resources': false } }), [], 'outside Custom the mode decides');
   assert.deepEqual(skipOf({ set: { 'agentTower.conversationsView': false } }), ['answer', 'brief', 'resources-view', 'answer-log']);
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.planBar': false } }), ['to-decide', 'handed-rows']);
-  assert.deepEqual(skipOf({ set: { 'agentTower.chat.runInBackground': false } }), ['scheduled', 'background', 'background-held', 'all-runs', 'temporary-runs', 'run-closed', 'scheduled-filter', 'scheduled-number', 'model-delete', 'model-target', 'scheduled-command', 'command-wake', 'command-wake-new', 'model-command', 'model-expiry', 'scheduled-fold', 'resume-stopped-turns']);
+  assert.deepEqual(skipOf({ set: { 'agentTower.chat.runInBackground': false } }), ['scheduled', 'background', 'background-held', 'all-runs', 'temporary-runs', 'run-closed', 'scheduled-filter', 'scheduled-number', 'model-delete', 'model-target', 'scheduled-command', 'command-wake', 'command-wake-new', 'model-command', 'model-expiry', 'scheduled-fold', 'resume-stopped-turns', 'resume-all']);
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.scheduledNewConversations': false } }), ['temporary-runs', 'command-wake-new'], 'no new conversations for scheduled tasks, so no temporary ones and none a command wakes');
   assert.deepEqual(skipOf({ set: { 'agentTower.chat.scheduledCommands': false } }), ['scheduled-command', 'command-wake', 'command-wake-new', 'model-command'], 'no command tasks, so no tip about them');
   assert.deepEqual(skipOf({ set: { 'agentTower.sessions.newConversationAgents': { claude: true, codex: true, antigravity: false, opencode: true } } }), ['antigravity', 'antigravity-delete', 'antigravity-usage'],
@@ -74,7 +74,7 @@ test('the tips of a feature that is off are left out', () => {
 
 test('the tip of scheduled tasks is left out while they are off', () => {
   assert.ok(!tip.skipOf(fakeVscode()).includes('scheduled'), 'on by default');
-  assert.deepEqual(tip.skipOf(fakeVscode({ user: { 'agentTower.chat.scheduledTasks': false } })), ['scheduled', 'all-runs', 'temporary-runs', 'run-closed', 'scheduled-filter', 'scheduled-number', 'model-delete', 'model-target', 'scheduled-command', 'command-wake', 'command-wake-new', 'model-command', 'model-expiry', 'scheduled-fold'], 'turned off');
+  assert.deepEqual(tip.skipOf(fakeVscode({ user: { 'agentTower.chat.scheduledTasks': false } })), ['scheduled', 'all-runs', 'temporary-runs', 'run-closed', 'scheduled-filter', 'scheduled-number', 'model-delete', 'model-target', 'scheduled-command', 'command-wake', 'command-wake-new', 'model-command', 'model-expiry', 'scheduled-fold', 'resume-all'], 'turned off');
   assert.ok(!tip.skipOf(fakeVscode({ user: { 'agentTower.chat.scheduledTasks': true } })).includes('scheduled'));
 });
 
