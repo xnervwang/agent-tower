@@ -569,20 +569,55 @@ body[data-look="panel"] #menu .menu-item.slash.panel .menu-trail {
 body[data-look="panel"] #menu[data-kind="slash"] {
   overflow-x: hidden;
 }
-/* On a Claude Code or OpenCode page the cards stay on one row, as the Claude Code panel's row of pills over the box:
-   a card that does not fit is narrowed, its name cut short with an ellipsis while its icon and × keep their size, and
-   the row scrolls sideways once the cards are as narrow as they go. A Codex page keeps its own (codex-messages.css). */
+/* On a page in the panel's look (Claude Code's, OpenCode's, Antigravity's) the cards over the box are laid out as the
+   Claude Code panel's new look lays out its pills over the box. They wrap, and each takes a share of the row: half of
+   it less half the gap, or all of it in a row narrower than 22em and 4px, and at most 28em, in the chat's font size.
+   A card grows into the room left on its line as far as its name's width, and one narrowed below that cuts its name
+   short while its icon and × keep their size. Where giving each card 14em and 16px adds no line to the row, each
+   takes that (composer.js widenCards). The row shows two lines, or three where the view has room to spare, and
+   scrolls a line at a time past that. A Codex page keeps its own (codex-messages.css). */
 body[data-look="panel"] #attachments {
-  flex-wrap: nowrap;
-  overflow-x: auto;
+  --em: var(--vscode-chat-font-size, 13px);
+  --spare: calc(100vh - 400px - 16 * var(--em));
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  max-height: calc(11px + 2 * 24px + 4px + 5px + clamp(0px, var(--spare) * 999, 28px));
+  overflow: hidden auto;
   scrollbar-width: thin;
+  scroll-padding-top: 11px;
+  scroll-snap-type: y mandatory;
 }
 body[data-look="panel"] #attachments > .att-chip {
+  --share: min(28 * var(--em), max(50% - 2px, min(100%, (22 * var(--em) + 4px - 100%) * 999)));
+  flex: 1 1 var(--share);
   min-width: 0;
+  max-width: max-content;
   overflow: hidden;
+  scroll-snap-align: start;
+}
+body[data-look="panel"] #attachments[data-wide-chips] > .att-chip {
+  flex-basis: min(100%, max(var(--share), 14 * var(--em) + 16px));
 }
 body[data-look="panel"] #attachments > .att-chip > :not(.att-name) {
   flex-shrink: 0;
+}
+/* A name with an end that stays (composer.js attName): its first part is cut short with an ellipsis and the end stays
+   whole, as on the Claude Code panel's new look; a screen reader is told the whole name, once. */
+body[data-look="panel"] #attachments .att-name:has(> .att-name-start) {
+  display: flex;
+}
+body[data-look="panel"] #attachments .att-name > .att-name-start {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+body[data-look="panel"] #attachments .att-name > .att-name-end {
+  flex: none;
+  white-space: pre;
+}
+body[data-look="panel"] #attachments .att-name > [data-whole-name]::before {
+  content: "" / attr(data-whole-name);
 }
 /* On a Claude Code or OpenCode page the agent map's pill is framed as a button, so that its dot and its words read as
    one thing to click: drawn as the context chip on the model's line is (claude-composer-footer.css #ctxPill), in the

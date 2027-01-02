@@ -4179,6 +4179,9 @@
      panel, 'panel' for one drawn as the Claude Code panel, as is a page that does not say. What differs only by the look
      reads it, not the agent's name. */
   const LOOK = document.body.dataset.look === 'codex' ? 'codex' : 'panel';
+  /* On a page in the panel's look the cards over the box are widened where that adds no line to their row, as the
+     Claude Code panel's new look widens its pills (C.fitCardRow, claude-chat.css #attachments). */
+  if (LOOK === 'panel') C.fitCardRow(attachEl);
   /* The abilities of the page's program, by the names of the caps message's fields that are on (caps): the words of the
      body's data-caps, which the host writes as it builds the page, until the first caps message, then those of each caps
      message (noteCaps), which writes them on the body again for the style sheets. */
@@ -19027,7 +19030,7 @@
       x.title = 'Remove attachment';
       x.setAttribute('aria-label', `Remove attachment ${imageLabel(img)}`);
       x.dataset.remove = `img:${img.id}`;
-      chip.append(thumb, el('span', 'att-name', imageLabel(img)), x);
+      chip.append(thumb, attName(imageLabel(img)), x);
       chip.title = img.name;
       chips.push(chip);
     }
@@ -19049,7 +19052,7 @@
       x.setAttribute('aria-label', `Remove attachment ${doc.name}`);
       x.dataset.remove = `doc:${doc.id}`;
       chip.title = doc.name;
-      chip.append(icon('file'), el('span', 'att-name', doc.name), x);
+      chip.append(icon('file'), attName(doc.name), x);
       if (doc.editor) chip.dataset.open = String(doc.id);
       /* A Pasted text card opens its words (openPasted), named for a screen reader as Claude Code's panel names it. */
       if (doc.pasted) {
@@ -19068,13 +19071,19 @@
       x.title = 'Remove this selection';
       x.dataset.remove = `sel:${sel.id}`;
       chip.title = sel.path;
-      chip.append(el('span', 'chip-label', 'Selection'), el('span', 'att-name', sel.label), x);
+      chip.append(el('span', 'chip-label', 'Selection'), attName(sel.label), x);
       chips.push(chip);
     }
     /* A Codex page's own cards go with them: the file ranges an @ named and a long paste sent as a file. */
     attachEl.replaceChildren(...(CM ? CM.rangeChips() : []), ...chips, ...(CM ? CM.pasteChips() : []));
     renderCtx();
     paintSend();
+  }
+  /* A card's name, outside a Codex page as the Claude Code panel's new look writes it: where the card is too narrow for
+     it, the first part is cut short and its extension stays (C.attName, claude-chat.css .att-name-start). A Codex
+     page writes it whole, as Codex's own page does. */
+  function attName(name) {
+    return CM ? el('span', 'att-name', name) : C.attName(el, name);
   }
 
   /* The banner at the top of the message box for the files a drop, a paste or Attach file left out, as Claude Code's

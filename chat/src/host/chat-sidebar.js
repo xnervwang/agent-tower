@@ -333,16 +333,22 @@ body[data-agent="Codex"]:not(.vscode-high-contrast) #home:focus-within { border-
 .home-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-chip button { border: none; background: none; color: inherit; cursor: pointer; padding: 0 4px; font: inherit; }
 /* The pictures going with the message, as a conversation's page draws them over its box (chat.css .att-chip.att-image):
-   a thumbnail 24px by 18px, its name in 11px and × at the right end, on a light fill; on one row that narrows its cards
-   and then scrolls sideways, and on Codex's home page in rows 8px apart, as on a Codex page (codex-messages.css). */
+   a thumbnail 24px by 18px, its name in 11px and × at the right end, on a light fill; in lines that share out the row
+   among the cards, two lines of them in sight (three where the view has room to spare) and the rest a scroll away, a
+   name cut short keeping its extension, as on a Claude Code page (claude-chat.css #attachments); and on Codex's home
+   page in rows 8px apart, as on a Codex page (codex-messages.css). */
 :root { --home-fill-control: color-mix(in srgb, var(--vscode-foreground) 10%, transparent); --home-fill-hover: color-mix(in srgb, var(--vscode-foreground) 14%, transparent);
   --home-hairline-strong: color-mix(in srgb, var(--vscode-foreground) 19%, transparent); }
 body.vscode-light { --home-fill-control: color-mix(in srgb, var(--vscode-foreground) 7%, transparent); --home-fill-hover: color-mix(in srgb, var(--vscode-foreground) 11%, transparent); }
 body.vscode-high-contrast { --home-fill-control: transparent; --home-fill-hover: transparent; --home-hairline-strong: var(--vscode-contrastBorder); }
-#homeImages { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; gap: 4px; padding: 11px 14px 5px; }
+#homeImages { display: flex; flex-wrap: wrap; gap: 4px; padding: 11px 14px 5px; }
 #homeImages[hidden] { display: none; }
-body[data-agent="Codex"] #homeImages { flex-wrap: wrap; overflow-x: visible; align-items: flex-end; gap: 8px; padding: 12px 12px 4px; }
+body:not([data-agent="Codex"]) #homeImages { --em: var(--vscode-chat-font-size, 13px); --spare: calc(100vh - 400px - 16 * var(--em)); box-sizing: border-box;
+  max-height: calc(11px + 2 * 24px + 4px + 5px + clamp(0px, var(--spare) * 999, 28px)); overflow: hidden auto; scrollbar-width: thin; scroll-padding-top: 11px; scroll-snap-type: y mandatory; }
+body[data-agent="Codex"] #homeImages { align-items: flex-end; gap: 8px; padding: 12px 12px 4px; }
 #homeImages .att-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 260px; min-width: 0; overflow: hidden; box-sizing: border-box; height: 24px; padding: 0 0 0 2px; border: 1px solid transparent; border-radius: 4px; background: var(--home-fill-control); }
+body:not([data-agent="Codex"]) #homeImages > .att-chip { --share: min(28 * var(--em), max(50% - 2px, min(100%, (22 * var(--em) + 4px - 100%) * 999))); flex: 1 1 var(--share); max-width: max-content; scroll-snap-align: start; }
+body:not([data-agent="Codex"]) #homeImages[data-wide-chips] > .att-chip { flex-basis: min(100%, max(var(--share), 14 * var(--em) + 16px)); }
 #homeImages .att-chip > :not(.att-name) { flex-shrink: 0; }
 #homeImages .att-chip:hover { background: var(--home-fill-hover); }
 #homeImages .att-chip[data-sketch] { cursor: pointer; }
@@ -350,6 +356,10 @@ body[data-agent="Codex"] #homeImages { flex-wrap: wrap; overflow-x: visible; ali
 #homeImages .att-chip:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 #homeImages .att-chip img { width: 24px; height: 18px; object-fit: cover; object-position: top; border-radius: 2px; outline: 1px solid var(--home-hairline-strong); outline-offset: -1px; }
 #homeImages .att-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+#homeImages .att-name:has(> .att-name-start) { display: flex; }
+#homeImages .att-name > .att-name-start { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+#homeImages .att-name > .att-name-end { flex: none; white-space: pre; }
+#homeImages .att-name > [data-whole-name]::before { content: "" / attr(data-whole-name); }
 #homeImages .att-remove { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; padding: 0; border: none; background: none; font: inherit; color: var(--vscode-descriptionForeground); cursor: pointer; }
 #homeImages .att-remove:hover { color: var(--vscode-foreground); }
 /* A file going with the message: its icon, its name and ×, as a conversation's page draws a file's card. */
