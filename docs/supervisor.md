@@ -24,15 +24,15 @@ Your choice stays in place when you switch tabs. Choose **The conversation in fr
 
 ![The Supervisor panel with the conversations a supervisor manages ticked, grouped by window and agent](../images/shots/supervisor.png)
 
-The heading reads `Managed by <title>`, with the title of the conversation whose list you're viewing, or `this new conversation` if it doesn't have a title yet. A long title ends with `…` just before the count when there's no room for it on the line; hovering over it shows the full title.
+The heading reads `<title> manages N conversations`, with the title of the conversation whose list you're viewing, or `This new conversation` if it doesn't have a title yet. When the line has no room for the title and the words after it, the words go on the line under the title. A title too long for the line by itself ends with `…`; hovering over it shows the full title.
 
 When the supervisor manages at least one other conversation, you see the crown icon after the title in the heading. You'll also see it when **All, including new ones** or **New conversations** is on, even if the list is empty (see [Choose which conversations to manage](#choose-which-conversations-to-manage)). As in the supervisor's [chat tab icon](chat.md#a-chat-tabs-icon), the agent's square has a gold crown in place of its letter, but the heading icon has no status dot. The square is filled while the supervisor's agent is running and becomes an outline when it stops.
 
-In the heading `Managed by <title>`, `: <N>` counts all conversations on the list. Other counts can follow it:
+In the heading, `manages <N> conversations` counts all conversations on the list, or reads `manages no conversations` when the list is empty. Other counts can follow it:
 
 - `, <A> active` appears while some conversations on the list aren't active and counts the [active conversations](#conversation-limits). Hover over `<A> active` to see `<A> of the <N> conversations on this list are active: open, at work, waiting for you, asking you a question in its plan, running background work it started, put on the list in the last hour, or active in the last hour. Once the list has 100 active conversations, no conversation can join it; one already on it stays when it becomes active again, so this count can exceed 100 for a while. The others don't count toward the limit.`
 - `, <M> not open` appears if some conversations aren't [open](#groups-of-rows). Hover over it to see `<M> of the <N> conversations on this list are not open and not listed below. One that isn't open counts toward the list's limit of 100 active conversations only while it is active otherwise.`
-- `, K observed` counts conversations on the list that this supervisor doesn't lead (see [See who leads a conversation](#see-who-leads-a-conversation)).
+- `: leads <L>, observes <K>` appears while this supervisor observes some conversations on the list. `<L>` counts the ones it leads, the rows marked **Lead**, and `<K>` the ones it only observes, the rows marked **Observer** (see [See who leads a conversation](#see-who-leads-a-conversation)). It leaves out `leads` when it leads none.
 
 You may also see `<N> ticked conversations are not open, so they are not listed below.` Choose **Untick them** to remove those conversations from the list.
 
@@ -40,7 +40,7 @@ You may also see `<N> ticked conversations are not open, so they are not listed 
 
 Only open conversations appear as rows. A conversation is open while a VS Code window shows it, or while its agent runs a turn, waits for you or runs background work in Agent Tower's background process without a page open. Once you close a conversation's tab and it goes idle, it no longer appears, even though the background process keeps it for a while; if it's on the list, it counts toward `M not open`. With no other conversation open, you'll see `No other conversation is open in a VS Code window or running in the background.`
 
-Claude Code conversations in VS Code windows on this machine are grouped by window, starting with the window that shows the panel's conversation. After the window groups, **Claude Code** lists Claude Code conversations that no window shows; **Codex** and **OpenCode** follow, each with all open conversations for that agent across windows.
+Claude Code conversations in VS Code windows on this machine are grouped by window, starting with the window that shows the panel's conversation. A window's group shows the window's name followed by `VS Code window, Claude Code only`. After the window groups, **Claude Code** lists Claude Code conversations that no window shows; **Codex**, **OpenCode** and **Antigravity** follow, each with all open conversations for that agent across windows.
 
 Within each group, ticked rows come before the fainter unticked ones, and each set starts with the most recently active conversation.
 
@@ -78,7 +78,7 @@ When the panel is 420 pixels wide or narrower, a ticked row's plan titles, state
 
 ## Make a conversation a supervisor
 
-The heading names the conversation; tick the rows you want it to manage. The first tick makes it a supervisor. Hover over a row's box to see `Managed by this conversation`.
+The heading names the conversation; tick the rows you want it to manage. The first tick makes it a supervisor. While its list is empty, a line under the heading says so: `Tick a conversation below to make "<title>" its supervisor.` Hover over a row's box to see `Managed by this conversation`.
 
 A supervisor's own row reads `a supervisor` after its title. Its box is greyed out; hovering over it shows `This conversation is a supervisor, and a supervisor is not managed by another`.
 
@@ -111,6 +111,8 @@ You can untick a row while **New conversations** is on, and it stays unticked. T
 Use **Select all** to tick the listed conversations that aren't supervisors. It ticks as many as fit under the limit of 100 [active conversations](#conversation-limits) and shows `<N> not ticked: <reason>.` for the rest.
 
 Use **Clear** to untick every conversation on the list. With both switches off, clearing the list or unticking its last row makes the conversation in the heading stop being a supervisor.
+
+**Select all** is greyed out when every listed row is ticked already or is a supervisor, and **Clear** when the list is empty. Hover over either to see why.
 
 ### Archive closed rows
 

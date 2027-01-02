@@ -1,5 +1,5 @@
 // BSD 3-Clause License
-// Copyright (c) 2026, Xnerv Wang
+// Copyright (c) 2026-2027, Xnerv Wang
 // All rights reserved.
 
 'use strict';
@@ -93,6 +93,8 @@ function drawAndRead({ html, width }) {
   own.style.display = 'none';
   document.body.style.width = `${width}px`;
   holder.innerHTML = html;
+  /* A group with a part of it ticked has the dash, as the panel's own script gives it to every list it draws. */
+  for (const b of holder.querySelectorAll('input[data-mixed]')) b.indeterminate = true;
   const edge = document.body.getBoundingClientRect().right;
   const part = (el) => {
     const r = el.getBoundingClientRect();
@@ -284,7 +286,7 @@ async function run(t) {
       const alone = got.rows.filter((r) => !r.timeBeside).map((r) => r.title);
       check(!alone.length, `supervisor-narrow: at ${width}px each row's time is beside its title, not on a line of its own`, alone);
       const look = { on: page, part: '#workbench\\.parts\\.panel', features: ['supervisor-narrow-rows'],
-        expect: `The bottom panel shows the Supervisor tab, its list ${width} pixels wide at the left. Under Managed by Say the single word REPLY, the row Cursor quick, ticked with an orange Lead, `
+        expect: `The bottom panel shows the Supervisor tab, its list ${width} pixels wide at the left. Under the heading Say the single word REPLY, with the crown and manages 4 conversations: leads 2, observes 2, the row Cursor quick, ticked with an orange Lead, `
           + `says "finished, not read yet" in full${width <= 420 ? ' on a line of its own under it' : ' after its title'}; Prior method context layer, ticked as Observer, says "working" and has Lead it from here; `
           + 'the row Manage global move note says "a supervisor" in full. Not: a state cut to one or two letters, "a supervisor" missing, a row running past the right edge.' };
       if (width === 300) await shot('supervisor-narrow-300', look); else await shot('supervisor-narrow-500', look);
